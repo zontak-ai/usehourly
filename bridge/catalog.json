@@ -1587,7 +1587,7 @@
     {
       "name": "log_time",
       "title": "Log time",
-      "description": "Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged.",
+      "description": "Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask \"Log these N entries? (y / edit)\"; call again without preview only after they say yes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1616,6 +1616,11 @@
             "description": "What was done (max 2,000 characters)",
             "type": "string",
             "maxLength": 2000
+          },
+          "preview": {
+            "default": false,
+            "description": "true = check and show what would be saved, write nothing",
+            "type": "boolean"
           }
         },
         "required": ["project", "date"]
@@ -1624,6 +1629,7 @@
         "type": "object",
         "properties": {
           "logged": {
+            "description": "The saved entry (absent in a preview)",
             "type": "object",
             "properties": {
               "id": {
@@ -1683,9 +1689,63 @@
             },
             "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
             "additionalProperties": {}
+          },
+          "preview": {
+            "description": "True when this is a preview: nothing was saved",
+            "type": "boolean",
+            "const": true
+          },
+          "would_log": {
+            "description": "What would be saved (preview only)",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "description": "Local calendar date, YYYY-MM-DD"
+              },
+              "minutes": {
+                "type": "number",
+                "description": "Whole minutes"
+              },
+              "hours": {
+                "type": "number",
+                "description": "Hours, rounded to 2 decimals"
+              },
+              "note": {
+                "type": "string",
+                "description": "What was done"
+              },
+              "project": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": {}
+              },
+              "client": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": {}
+              }
+            },
+            "required": ["date", "minutes", "hours", "note", "project", "client"],
+            "additionalProperties": {}
           }
         },
-        "required": ["logged"],
         "additionalProperties": {}
       },
       "annotations": {
@@ -1699,7 +1759,7 @@
     {
       "name": "log_time_on_days",
       "title": "Log the same time on several days",
-      "description": "Add the same entry (project, minutes, note) on up to 31 dates. Days that already have time for this project are skipped and reported unless skip_existing is false.",
+      "description": "Add the same entry (project, minutes, note) on up to 31 dates. Days that already have time for this project are skipped and reported unless skip_existing is false. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask \"Log these N entries? (y / edit)\"; call again without preview only after they say yes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1739,6 +1799,11 @@
             "default": true,
             "description": "Skip days that already have time for this project (default true)",
             "type": "boolean"
+          },
+          "preview": {
+            "default": false,
+            "description": "true = check and show what would be saved, write nothing",
+            "type": "boolean"
           }
         },
         "required": ["project", "dates"]
@@ -1755,8 +1820,8 @@
             "description": "Minutes logged on each day"
           },
           "created": {
-            "type": "number",
-            "description": "Days that got an entry"
+            "description": "Days that got an entry (absent in a preview)",
+            "type": "number"
           },
           "skipped": {
             "type": "array",
@@ -1764,9 +1829,67 @@
               "type": "string"
             },
             "description": "Days skipped because they already had time"
+          },
+          "preview": {
+            "description": "True when this is a preview: nothing was saved",
+            "type": "boolean",
+            "const": true
+          },
+          "would_log": {
+            "description": "The entries that would be saved, by date (preview only)",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "description": "Local calendar date, YYYY-MM-DD"
+                },
+                "minutes": {
+                  "type": "number",
+                  "description": "Whole minutes"
+                },
+                "hours": {
+                  "type": "number",
+                  "description": "Hours, rounded to 2 decimals"
+                },
+                "note": {
+                  "type": "string",
+                  "description": "What was done"
+                },
+                "project": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": {}
+                },
+                "client": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": {}
+                }
+              },
+              "required": ["date", "minutes", "hours", "note", "project", "client"],
+              "additionalProperties": {}
+            }
           }
         },
-        "required": ["project", "minutes", "created", "skipped"],
+        "required": ["project", "minutes", "skipped"],
         "additionalProperties": {}
       },
       "annotations": {
@@ -2836,7 +2959,7 @@
     {
       "name": "log_session_time",
       "title": "Log time for work just done",
-      "description": "Turn a description of finished work and how long it took into a UseHourly entry.",
+      "description": "Turn a description of finished work and how long it took into a UseHourly entry, after showing it and getting a yes.",
       "arguments": [
         {
           "name": "date",
