@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { readDuration } from "@/lib/duration";
 
+import { retryKeySchema } from "../../entry-retry-key";
 import { defineTool, type McpTool } from "./core";
 import { type EntryRow, minutesFromArgs, needsDuration, shapeEntry } from "./entry-shape";
 import { hours } from "./format";
@@ -10,6 +11,9 @@ import { previewDays, previewEntry } from "./log-preview";
 import { resolveProject } from "./lookup";
 
 const previewInput = z.boolean().default(false).describe("true = check and show what would be saved, write nothing");
+const retryKey = retryKeySchema.describe(
+  "Optional retry key, max 100 characters: calling again with the same key returns the first entry instead of adding another",
+);
 
 export const TIME_TOOLS: McpTool[] = [
   defineTool({
@@ -32,7 +36,7 @@ export const TIME_TOOLS: McpTool[] = [
     name: "log_time",
     title: "Log time",
     description:
-      'Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask "Log these N entries? (y / edit)"; call again without preview only after they say yes.',
+      'Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Pass the same key when retrying a call, so the time is logged once. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask "Log these N entries? (y / edit)"; call again without preview only after they say yes.',
     access: "write",
     input: z
       .object({
@@ -42,6 +46,7 @@ export const TIME_TOOLS: McpTool[] = [
         duration: durationText.optional().describe('Duration text such as "1h30" (use this or minutes)'),
         note: noteText.default("").describe("What was done (max 2,000 characters)"),
         preview: previewInput,
+        key: retryKey,
       })
       .refine(needsDuration, { message: "Give minutes or a duration." }),
     run: async (c, a) => {
@@ -53,6 +58,7 @@ export const TIME_TOOLS: McpTool[] = [
         minutes: a.minutes,
         duration: a.duration,
         note: a.note,
+        key: a.key,
       })) as EntryRow;
       return { logged: shapeEntry(created) };
     },
@@ -76,6 +82,7 @@ export const TIME_TOOLS: McpTool[] = [
           .default(true)
           .describe("Skip days that already have time for this project (default true)"),
         preview: previewInput,
+        key: retryKey,
       })
       .refine(needsDuration, { message: "Give minutes or a duration." }),
     run: async (c, a) => {
@@ -88,6 +95,7 @@ export const TIME_TOOLS: McpTool[] = [
         minutes,
         note: a.note,
         skipExisting: a.skip_existing,
+        key: a.key,
       });
       return { project: p.label, minutes, ...r };
     },
