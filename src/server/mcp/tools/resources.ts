@@ -38,7 +38,8 @@ export const PROMPTS: {
   {
     name: "log_session_time",
     title: "Log time for work just done",
-    description: "Turn a description of finished work and how long it took into a UseHourly entry.",
+    description:
+      "Turn a description of finished work and how long it took into a UseHourly entry, after showing it and getting a yes.",
     arguments: [
       { name: "date", description: "Local date, YYYY-MM-DD", required: true },
       { name: "duration", description: 'How long, e.g. "1h30"', required: true },
@@ -50,7 +51,7 @@ export const PROMPTS: {
       (a.project
         ? `Project: ${a.project}.\n`
         : "Work out the project with list_projects; if more than one fits, ask me which.\n") +
-      "Check list_entries for that day first so nothing is logged twice. Write the note as one or two short sentences, past tense, plain words, leading with the outcome. Then call log_time and tell me what was logged.",
+      'Check list_entries for that day first so nothing is logged twice. Write the note as one or two short sentences, past tense, plain words, leading with the outcome. Then call log_time with preview: true and show me the entry as a short list. Ask "Log these N entries? (y / edit)" with the real count ("Log this entry? (y / edit)" for one). Only after I say yes, call log_time with the same arguments without preview and tell me what was logged. If I say edit, change what I ask and preview again.',
   },
   {
     name: "week_summary",

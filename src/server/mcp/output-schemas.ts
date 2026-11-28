@@ -2,26 +2,15 @@ import { z } from "zod";
 
 import { feature } from "@/lib/features";
 
+import { entry, obj } from "./output-schema-parts";
+import { TIME_OUTPUT_SCHEMAS } from "./output-schemas-time";
+
 /**
  * What each tool returns, as the `outputSchema` clients see in tools/list. They describe the JSON a
  * successful call puts in `structuredContent`. Objects are loose so a field added later never makes
  * an older client reject a result; the journey test checks every real result against these, so a
  * schema that drifts from the tool fails there, not in someone's assistant.
  */
-
-const obj = <T extends z.ZodRawShape>(shape: T) => z.looseObject(shape);
-
-const entry = obj({
-  id: z.string().describe("Entry id"),
-  date: z.string().describe("Local calendar date, YYYY-MM-DD"),
-  minutes: z.number().describe("Whole minutes"),
-  hours: z.number().describe("Hours, rounded to 2 decimals"),
-  note: z.string().describe("What was done"),
-  running: z.boolean().describe("True while the timer is running"),
-  started_at: z.string().nullable().describe("ISO time the timer started, or null"),
-  project: obj({ id: z.string(), name: z.string() }),
-  client: obj({ id: z.string(), name: z.string() }),
-});
 
 const project = obj({
   id: z.string(),
@@ -266,24 +255,7 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
   }),
 
   // ---- logging time
-  log_time: obj({ logged: entry }),
-  log_time_on_days: obj({
-    project: z.string().describe('"Client / Project"'),
-    minutes: z.number().describe("Minutes logged on each day"),
-    created: z.number().describe("Days that got an entry"),
-    skipped: z.array(z.string()).describe("Days skipped because they already had time"),
-  }),
-  set_day_totals: obj({
-    project: z.string().describe('"Client / Project"'),
-    created: z.number(),
-    updated: z.number(),
-    deleted: z.number(),
-    skipped: z
-      .array(z.string())
-      .describe(
-        "Days skipped: several entries, a running timer, or time already on an invoice (add a new entry for extra time)",
-      ),
-  }),
+  ...TIME_OUTPUT_SCHEMAS,
   update_entry: obj({ updated: entry }),
   merge_entries: obj({
     id: z.string().describe("The kept entry"),
