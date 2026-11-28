@@ -1,8 +1,8 @@
-// The decisions behind the daily release (.github/workflows/daily-release.yml). The workflow runs git, gh and wrangler
-// and asks this module what to do, so every rule here is unit-tested (src/__tests__/daily-release.test.ts).
-//   node scripts/daily-release.mjs <command> [arg] < input
+// The decisions behind the release (.github/workflows/release.yml). The workflow runs git, gh and wrangler
+// and asks this module what to do, so every rule here is unit-tested (src/__tests__/release.test.ts).
+//   node scripts/release.mjs <command> [arg] < input
 //     added-migrations         stdin: `git diff --name-status` lines   prints the added migration files, one per line
-//     action                   stdin: JSON { hasChanges, addedMigrations, hasTinyPr }   prints skip | wait-for-tiny | release
+//     action                   stdin: JSON { hasChanges }   prints skip | release
 //     verdict                  stdin: JSON statusCheckRollup (from `gh pr view`)   prints green | red | pending
 //     body                     stdin: JSON { files, commits, rollbackVersion }   prints the release PR body
 //     with-rollback <version>  stdin: an existing PR body   prints it with its `Rollback version:` line set
@@ -30,13 +30,12 @@ export function addedMigrations(nameStatusLines) {
 }
 
 /**
- * What today's run does: `skip` when next has nothing main lacks, `wait-for-tiny` when the release adds a migration
- * or a release PR already waits for Tiny (everything else waits with it), otherwise `release`.
+ * What this run does: `skip` when next has nothing main lacks, otherwise `release`. A migration does not hold the
+ * release back: the workflow saves a D1 Time Travel bookmark before the merge, so the list is accepted but unused.
+ * @param {{ hasChanges: boolean, addedMigrations?: string[] }} plan
  */
-export function releaseAction({ hasChanges, addedMigrations: migrations, hasTinyPr }) {
-  if (!hasChanges) return "skip";
-  if (migrations.length > 0 || hasTinyPr) return "wait-for-tiny";
-  return "release";
+export function releaseAction({ hasChanges }) {
+  return hasChanges ? "release" : "skip";
 }
 
 /** One check as green, red or pending. Check runs carry status/conclusion; older commit statuses carry state. */
@@ -70,7 +69,7 @@ export function releaseBody({ files, commits, rollbackVersion }) {
   const listed = commits.slice(0, MAX_LISTED_COMMITS);
   const hidden = commits.length - listed.length;
   const lines = [
-    "Daily release of `next` to `main`. The changed files are the full truth; squash releases keep commits that already shipped in the list below.",
+    "Release of `next` to `main`. The changed files are the full truth; squash releases keep commits that already shipped in the list below.",
     "",
     "## Changed files",
     ...files.map((file) => `- \`${file}\``),
