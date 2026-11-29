@@ -4,6 +4,7 @@ import { buildAgentDigest } from "@/lib/agent-digest-email";
 import { logError } from "@/lib/log";
 import type { Mailer } from "@/lib/mailer";
 import { isValidTimeZone, localParts } from "@/lib/reminder";
+import { agentDigestOffToken } from "@/lib/reminder-token";
 
 export type AgentDigestRun = { considered: number; due: number; sent: number; failed: number };
 
@@ -22,7 +23,7 @@ type Recipient = {
   agent_digest_day: string | null;
   agent_digest_sent_at: Date | null;
 };
-type DigestContext = { prisma: PrismaClient; mailer: Mailer; now: Date; appUrl: string };
+type DigestContext = { prisma: PrismaClient; mailer: Mailer; now: Date; appUrl: string; secret: string };
 
 /**
  * Sends the evening email of AI-logged time to everyone whose local evening has come. Called every hour by the cron job.
@@ -44,6 +45,7 @@ export async function runAgentDigests(opts: {
     mailer: opts.mailer,
     now: opts.now ?? new Date(),
     appUrl: opts.appUrl,
+    secret: opts.secret,
   };
   const run: AgentDigestRun = { considered: 0, due: 0, sent: 0, failed: 0 };
   let cursor = "";
@@ -150,8 +152,19 @@ async function emailWindow(ctx: DigestContext, person: Recipient, since: Date): 
       name: person.name,
       email: person.email,
       appUrl: ctx.appUrl,
+      ...(await turnOffUrls(ctx, person.id)),
       entries: entries.map((e) => ({ ...e, logged_by: e.logged_by ?? "" })),
     }),
   );
   return true;
+}
+
+/** The signed links that turn the evening email off: the page behind the footer link, and the one-click header's route. */
+async function turnOffUrls(ctx: DigestContext, userId: string) {
+  const token = await agentDigestOffToken(ctx.secret, userId);
+  const query = `u=${encodeURIComponent(userId)}&t=${encodeURIComponent(token)}`;
+  return {
+    unsubscribeUrl: `${ctx.appUrl}/agent-digest/off?${query}`,
+    oneClickUrl: `${ctx.appUrl}/api/agent-digest/off?${query}`,
+  };
 }

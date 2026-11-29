@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evening email setting · mockup</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f5f1; color: #1c1b18; margin: 0; padding: 24px; }
+  h1 { font-size: 20px; } h2 { font-size: 15px; margin: 28px 0 8px; color: #555; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .card { background: #fff; border: 1px solid #e2e0d8; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .card h3 { margin: 0; font-size: 17px; } .card p.d { margin: 0; color: #666; font-size: 14px; }
+  label { display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 32px; }
+  .hint { color: #777; font-size: 12px; margin: 0; }
+  .tz { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  .tz p { margin: 0; }
+  button { height: 40px; padding: 0 20px; border-radius: 8px; border: 1px solid #d9c9a3; background: #f7efd9; font-weight: 600; }
+  .label { font: 11px monospace; text-transform: uppercase; letter-spacing: .1em; color: #888; }
+  .page { background: #fff; border: 1px solid #e2e0d8; border-radius: 16px; padding: 40px 24px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .page h1 { margin: 0; }
+</style>
+</head>
+<body>
+<h1>Account &gt; AI assistants: Evening email card</h1>
+<p>Shown under the token list, only while the agentAutoLog switch is on and not for demo accounts.</p>
+<div class="grid">
+  <div>
+    <div class="label">On</div>
+    <div class="card"><h3>Evening email</h3>
+      <p class="d">When your AI assistant logs time, one email at 6pm lists what it saved, so you can check or fix it.</p>
+      <label><input type="checkbox" checked> Email me in the evening with the time my AI logged</label></div>
+  </div>
+  <div>
+    <div class="label">Off</div>
+    <div class="card"><h3>Evening email</h3>
+      <p class="d">When your AI assistant logs time, one email at 6pm lists what it saved, so you can check or fix it.</p>
+      <label><input type="checkbox"> Email me in the evening with the time my AI logged</label></div>
+  </div>
+  <div>
+    <div class="label">On, no time zone saved yet</div>
+    <div class="card"><h3>Evening email</h3>
+      <p class="d">When your AI assistant logs time, one email at 6pm lists what it saved, so you can check or fix it.</p>
+      <label><input type="checkbox" checked> Email me in the evening with the time my AI logged</label>
+      <div class="tz"><p>Set your time zone so the email comes at 6pm your time.</p><button type="button">Use Europe/Berlin</button></div></div>
+  </div>
+  <div>
+    <div class="label">Email not set up (checkbox disabled)</div>
+    <div class="card"><h3>Evening email</h3>
+      <p class="d">When your AI assistant logs time, one email at 6pm lists what it saved, so you can check or fix it.</p>
+      <label><input type="checkbox" disabled> Email me in the evening with the time my AI logged</label>
+      <p class="hint">Email isn’t set up on this server yet, so this can’t be turned on.</p></div>
+  </div>
+  <div>
+    <div class="label">Email not confirmed (checkbox disabled)</div>
+    <div class="card"><h3>Evening email</h3>
+      <p class="d">When your AI assistant logs time, one email at 6pm lists what it saved, so you can check or fix it.</p>
+      <label><input type="checkbox" disabled> Email me in the evening with the time my AI logged</label>
+      <p class="hint">Confirm your email address above to turn this on.</p></div>
+  </div>
+</div>
+
+<h2>/agent-digest/off (public, no sign-in)</h2>
+<div class="grid">
+  <div><div class="label">Ask (valid link)</div>
+    <div class="page"><h1>Evening email</h1><p>Stop the evening email of time your AI logged?</p><button type="button">Yes, turn it off</button></div></div>
+  <div><div class="label">Done (?done=1)</div>
+    <div class="page"><h1>Evening email</h1><p>Done. You won’t get the evening email any more. You can turn it back on any time under Account.</p></div></div>
+  <div><div class="label">Bad link</div>
+    <div class="page"><h1>Evening email</h1><p>This link isn’t valid. You can turn the evening email off under Account in UseHourly.</p></div></div>
+</div>
+
+<h2>Email footer</h2>
+<p>Don't want this email? <a href="https://usehourly.app/agent-digest/off?u=ID&amp;t=TOKEN">Turn it off with one click</a></p>
+</body>
+</html>

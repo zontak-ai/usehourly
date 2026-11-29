@@ -6,7 +6,7 @@
  *   on a normal visit (see the matcher in `src/proxy.ts`), so the page's own `SignedInRedirect`
  *   sends a signed-in visitor on to their day, in the browser.
  * - `/auth/*` are the log-in and create-account pages: public, but pointless once signed in.
- * - `/privacy`, `/terms`, `/reset-password`, `/verify-email`, `/reminders/off`, the app manifest and the offline worker (`/sw.js`, `/offline.html`) are public for everyone, signed in or not.
+ * - `/privacy`, `/terms`, `/reset-password`, `/verify-email`, `/reminders/off`, `/agent-digest/off`, the app manifest and the offline worker (`/sw.js`, `/offline.html`) are public for everyone, signed in or not.
  * - `/timesheet/<token>` is a private link a freelancer sends a client for sign-off: public for everyone, protected by the unguessable token.
  * - `/invoice/<token>` is a private link a freelancer sends a client to view an invoice: public for everyone, protected by the unguessable token.
  * - `/team/join/<token>` is the page a team invitation opens: public so it can send a signed-out visitor to log in and bring them back; the link is claimed only by the signed-in person's button.
@@ -26,6 +26,7 @@ const PUBLIC_FOR_EVERYONE = new Set([
   "/reset-password",
   "/verify-email",
   "/reminders/off",
+  "/agent-digest/off",
   "/stop-emails",
   // Where deleting an account lands: the visitor is signed out by then.
   "/account-deleted",

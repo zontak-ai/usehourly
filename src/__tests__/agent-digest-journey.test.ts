@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AGENT_DIGEST_MAX_ROWS } from "@/lib/agent-digest-email";
 import type { MailMessage } from "@/lib/mailer";
+import { agentDigestOffToken } from "@/lib/reminder-token";
 import { runAgentDigests } from "@/server/agent-digest";
 
 import { fakeD1 } from "./helpers/fake-d1";
@@ -156,6 +157,12 @@ describe("the evening email of AI-logged time", () => {
     expect(mail.text).toContain("0:45 · Footer · Logged by Claude");
     expect(mail.text).not.toContain("By hand");
     expect(mail.text).toContain(`${APP}/dashboard/today?date=2026-11-28`);
+    const query = `u=ada&t=${encodeURIComponent(await agentDigestOffToken("s", "ada"))}`;
+    expect(mail.text).toContain(`${APP}/agent-digest/off?${query}`);
+    expect(mail.headers).toEqual({
+      "List-Unsubscribe": `<${APP}/api/agent-digest/off?${query}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
     expect(users[0]).toMatchObject({ agent_digest_day: "2026-11-28", agent_digest_sent_at: EVENING });
 
     // the claim holds: a second run in the same hour sends nothing

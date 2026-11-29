@@ -32,6 +32,14 @@ export async function verifyUnsubscribeToken(secret: string, userId: string, tok
   return sameString(await unsubscribeToken(secret, userId), token);
 }
 
+/** A signed token to turn the evening email of AI-logged time off for one person. Separate from the Friday one. */
+export const agentDigestOffToken = (secret: string, userId: string) => hmac(secret, `agent-digest-off:${userId}`);
+
+export async function verifyAgentDigestOffToken(secret: string, userId: string, token: string): Promise<boolean> {
+  if (!secret || !userId || !token) return false;
+  return sameString(await agentDigestOffToken(secret, userId), token);
+}
+
 export const cronToken = (secret: string) => hmac(secret, "cron:weekly-reminders");
 
 export async function verifyCronToken(secret: string, header: string | null): Promise<boolean> {
