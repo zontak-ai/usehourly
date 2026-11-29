@@ -66,9 +66,15 @@ describe("the release workflow", () => {
     expect(permissions).toEqual(["contents: read", "issues: write", "pull-requests: write", "actions: read"]);
   });
 
-  it("uses RELEASE_TOKEN only to open and merge the PR, after the empty-token check, and never echoes a secret", () => {
+  it("uses RELEASE_TOKEN only for the release PR and the sync, after the empty-token check, and never echoes a secret", () => {
     const uses = steps.filter((step) => step.includes("secrets.RELEASE_TOKEN")).map((step) => step.split("\n")[0]);
-    expect(uses).toEqual(["name: Release token is set", "name: Open the release PR", "name: Merge the release PR"]);
+    expect(uses).toEqual([
+      "name: Release token is set",
+      "name: Open the release PR",
+      "name: Merge the release PR",
+      "name: Open the sync PR",
+      "name: Fast-forward next to the sync commit",
+    ]);
     const asGhToken = /GH_TOKEN: \$\{\{ secrets\.RELEASE_TOKEN \}\}/;
     expect(stepNamed("Open the release PR")).toMatch(asGhToken);
     expect(stepNamed("Merge the release PR")).toMatch(asGhToken);
@@ -85,6 +91,9 @@ describe("the release workflow", () => {
       "Put the rollback version",
       "Save the D1 Time Travel bookmark",
       "Merge the release PR",
+      "Read the merge commit",
+      "Open the sync PR",
+      "Fast-forward next to the sync commit",
       "Roll back to the recorded version",
       "Open the issue",
     ]) {
@@ -100,7 +109,8 @@ describe("the release workflow", () => {
 
   it("finds the deploy run by the merge commit, and rolls back only after a failed site or health check", () => {
     const find = stepNamed("Find the deploy run");
-    expect(find).toContain('--commit "$merge_sha"');
+    expect(find).toContain('--commit "$MERGE_SHA"');
+    expect(steps.filter((step) => step.includes("mergeCommit"))).toEqual([stepNamed("Read the merge commit")]);
     expect(find).toContain("RUN_APPEAR_TIMEOUT_MINUTES * 60");
     expect(find).toContain("ISSUE_TITLE=Release: deploy run not found");
     expect(find).not.toContain("wrangler rollback");
@@ -109,6 +119,31 @@ describe("the release workflow", () => {
     expect(rollback).toContain("ISSUE_TITLE=Release rolled back");
     expect(steps.filter((step) => step.includes("wrangler rollback"))).toEqual([rollback]);
     expect(steps.at(-1)).toContain("if: always() && env.ISSUE_TITLE != ''");
+  });
+});
+
+describe("the release workflow's sync steps", () => {
+  const names = steps.map((step) => step.split("\n")[0]);
+
+  it("reads the merge commit and opens the sync PR between the merge and the deploy run", () => {
+    const merge = names.indexOf("name: Merge the release PR");
+    expect(names.slice(merge, merge + 4)).toEqual([
+      "name: Merge the release PR",
+      "name: Read the merge commit",
+      "name: Open the sync PR",
+      "name: Find the deploy run",
+    ]);
+  });
+
+  it("fast-forwards next after the release is live, right before the final issue step", () => {
+    const at = names.indexOf("name: Fast-forward next to the sync commit");
+    expect(at).toBe(names.indexOf("name: Release is live") + 1);
+    expect(at).toBe(names.length - 2);
+  });
+
+  it("allows 230 minutes, with 60 minutes for the sync PR's checks", () => {
+    expect(workflow).toContain("timeout-minutes: 230");
+    expect(workflow).toContain("SYNC_CHECKS_TIMEOUT_MINUTES: 60");
   });
 });
 

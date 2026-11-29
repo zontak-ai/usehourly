@@ -29,6 +29,8 @@
 .DS_Store
 *.pem
 *.sh
+# the release workflow's shell scripts are source
+!/scripts/release-*.sh
 
 # debug
 npm-debug.log*
