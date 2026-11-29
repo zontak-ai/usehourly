@@ -76,6 +76,7 @@ Events you may see (all `level: "error"`), and what they mean:
 | `support_notice_read_failed` | The "chip in" setting could not be read (the layout shows no note instead of failing) | Usually migration 0033 not applied yet: run `npm run d1:migrate:remote` |
 | `invoice_email_failed`, `report_email_failed`, `approval_email_failed`, `verification_email_failed`, `password_reset_email_failed` | The email service refused or was unreachable; the user action itself still worked | Check Resend status and the API key; users can retry |
 | `weekly_reminder_failed`, `invoice_reminder_failed` | One reminder in the hourly cron failed; it is retried the next hour where that is safe | Look for a pattern (one bad address vs all) |
+| `agent_digest_failed` | The evening email of AI-logged time failed for one person (`userId`, `error`); the claim is undone and the next hourly run tries again that evening | Look for a pattern (one bad address vs all) |
 | `housekeeping_sweep_failed` | The hourly clean-up of spent rate limits, email links and OAuth codes failed | Harmless for a while; fix before tables grow |
 | `invoice_undo_failed` | Saving an invoice failed while marking its time, and undoing it failed too (`userId`, `invoiceId`): a half-saved invoice may be left, with some of its hours still shown as not invoiced | Check D1 status; once it answers, find the invoice by `invoiceId` and delete it on the Invoices screen, so its hours are not billed twice |
 | `invoice_logo_cleanup_failed` | A leftover logo row after deleting an invoice | Harmless |

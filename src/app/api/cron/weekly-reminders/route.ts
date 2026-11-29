@@ -1,6 +1,8 @@
+import { feature } from "@/lib/features";
 import { appUrl, createMailer } from "@/lib/mailer";
 import { getPrisma } from "@/lib/prisma";
 import { verifyCronToken } from "@/lib/reminder-token";
+import { runAgentDigests } from "@/server/agent-digest";
 import { runHousekeeping } from "@/server/housekeeping";
 import { runInvoiceReminders } from "@/server/invoice-reminders";
 import { runWeeklyReminders } from "@/server/reminders";
@@ -30,7 +32,14 @@ export async function POST(req: Request) {
   const result = await runWeeklyReminders({ prisma, mailer, appUrl: appUrl(), secret });
   // Overdue-invoice reminders (only for invoices whose owner turned them on) ride the same hourly run.
   const invoiceReminders = await runInvoiceReminders({ prisma, mailer, appUrl: appUrl(), secret });
-  return Response.json({ ...result, invoiceReminders, housekeeping }, { headers: { "cache-control": "no-store" } });
+  // The evening email of AI-logged time, only while its switch is on.
+  const agentDigests = feature("agentAutoLog")
+    ? await runAgentDigests({ prisma, mailer, appUrl: appUrl(), secret })
+    : undefined;
+  return Response.json(
+    { ...result, invoiceReminders, ...(agentDigests ? { agentDigests } : {}), housekeeping },
+    { headers: { "cache-control": "no-store" } },
+  );
 }
 
 export const GET = () => new Response(null, { status: 405, headers: { allow: "POST" } });

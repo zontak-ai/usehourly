@@ -43,6 +43,10 @@ model AuthUser {
   avatar        String?
   timezone      String?   // IANA name from the browser, e.g. America/New_York; says when "Friday afternoon" is
   reminder_sent_week String? // the week (e.g. 2026-W42) the last reminder went out, so each week sends once
+  // Evening email of time an access token logged (migration 0044). On for everyone; sent only on evenings the AI logged.
+  agent_digest Boolean @default(true)
+  agent_digest_day String? // the local date (YYYY-MM-DD) last claimed, so each evening sends once
+  agent_digest_sent_at DateTime? // end of the last window; the next email lists entries created after it
   // The GitHub account this one signs in with ("Sign in with GitHub"); null for password-only accounts.
   github_id     String?   @unique
   // The Google account ("sub") this one signs in with; null when not linked.
