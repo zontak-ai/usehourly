@@ -246,6 +246,24 @@ export async function trpc<T>(page: Page, path: string, data: unknown): Promise<
   return ((await res.json()) as { result: { data: T } }).result.data;
 }
 
+/** Logs time the way an AI assistant does: the MCP `log_time` tool, called with an access token (not the signed-in session). */
+export async function logTimeWithToken(
+  page: Page,
+  { token, project, date, minutes }: { token: string; project: string; date: string; minutes: number },
+) {
+  const res = await page.request.post("/api/mcp", {
+    headers: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream" },
+    data: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "log_time", arguments: { project, date, minutes } },
+    },
+  });
+  const body = (await res.json()) as { result?: { isError?: boolean } };
+  expect(res.ok() && body.result?.isError !== true, `log_time answered ${res.status()}`).toBe(true);
+}
+
 /**
  * The state a later part of the first-day journey starts from: a fresh account working for Acme Studio, its project
  * General at `rate` (cents an hour; 0 leaves it without a rate) and one entry today per item of `minutes`. The first

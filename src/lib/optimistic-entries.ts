@@ -109,6 +109,7 @@ export function pendingEntry(input: {
     author_id: null,
     invoice_id: null,
     retry_key: null,
+    logged_by: null,
     project,
     author: null,
     non_billable: input.nonBillable,

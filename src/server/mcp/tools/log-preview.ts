@@ -9,7 +9,7 @@ import type { FlatProject } from "./lookup";
 
 type Minutes = { minutes?: number; duration?: string };
 
-/** The fields `shapeEntry` gives an entry, minus the ones only a stored entry has (id, running, started_at). */
+/** The fields `shapeEntry` gives an entry, minus the ones only a stored entry has (id, running, started_at, logged_by). */
 export type EntryDraft = {
   date: string;
   minutes: number;
