@@ -1,4 +1,5 @@
 import { router } from "../trpc";
+import { agentDigestProcedures } from "./account-agent-digest";
 import { passwordProcedures } from "./account-password";
 import { profileProcedures } from "./account-profile";
 import { sessionProcedures } from "./account-session";
@@ -11,4 +12,5 @@ export const accountRouter = router({
   ...passwordProcedures,
   ...sessionProcedures,
   ...tokenProcedures,
+  ...agentDigestProcedures,
 });

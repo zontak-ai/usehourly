@@ -56,6 +56,11 @@ describe("Who can see which page", () => {
     expect(accessDecision("/privacy/extra", false)).toBe("to-login");
   });
 
+  it("keeps the evening email turn-off page public, signed in or not", () => {
+    expect(accessDecision("/agent-digest/off", false)).toBe("allow");
+    expect(accessDecision("/agent-digest/off", true)).toBe("allow");
+  });
+
   it("serves the app manifest to signed-out visitors so phones can add it to the home screen", () => {
     expect(accessDecision("/manifest.webmanifest", false)).toBe("allow");
     expect(accessDecision("/manifest.webmanifest", true)).toBe("allow");

@@ -67,6 +67,8 @@ export const profileProcedures = {
         email_verified_at: true,
         is_demo: true,
         weekly_reminder: true,
+        agent_digest: true,
+        timezone: true,
         currency: true,
         avatar: true,
         password_hash: true,

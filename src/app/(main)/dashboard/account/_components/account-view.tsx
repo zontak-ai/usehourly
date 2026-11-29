@@ -16,6 +16,7 @@ import { trpc } from "@/lib/trpc";
 import { AccountChecklist } from "./account-checklist";
 import { Section } from "./account-section";
 import { AccountSectionList } from "./account-section-list";
+import { AgentDigestCard } from "./agent-digest-card";
 import { BusinessDetailsCard } from "./business-details-card";
 import { ConnectAssistant } from "./connect-assistant";
 import { CurrencyCard } from "./currency-card";
@@ -105,6 +106,7 @@ export function AccountView() {
           <>
             <ConnectAssistant />
             <ApiTokensCard />
+            {feature("agentAutoLog") && <AgentDigestCard me={account} emailEnabled={emailEnabled.data} />}
             {feature("aiPolish") && <AiPolishCard />}
           </>
         )}
