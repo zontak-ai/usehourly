@@ -1587,7 +1587,7 @@
     {
       "name": "log_time",
       "title": "Log time",
-      "description": "Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask \"Log these N entries? (y / edit)\"; call again without preview only after they say yes.",
+      "description": "Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Pass the same key when retrying a call, so the time is logged once. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask \"Log these N entries? (y / edit)\"; call again without preview only after they say yes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1621,6 +1621,12 @@
             "default": false,
             "description": "true = check and show what would be saved, write nothing",
             "type": "boolean"
+          },
+          "key": {
+            "description": "Optional retry key, max 100 characters: calling again with the same key returns the first entry instead of adding another",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": ["project", "date"]
@@ -1804,6 +1810,12 @@
             "default": false,
             "description": "true = check and show what would be saved, write nothing",
             "type": "boolean"
+          },
+          "key": {
+            "description": "Optional retry key, max 100 characters: calling again with the same key returns the first entry instead of adding another",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": ["project", "dates"]
