@@ -13,15 +13,28 @@ export const dynamic = "force-dynamic";
  * Every call needs `Authorization: Bearer <DRILL_TOKEN>`; 20 calls per 15 minutes per connection, right or wrong.
  */
 const LIMIT = { calls: 20, windowSeconds: 15 * 60 };
+const MAX_LOGGED_MESSAGE = 300;
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const notFound = () => new Response(null, { status: 404 });
+
+/** Fails closed: a counter write that fails is logged and gives undefined, so the token is never checked uncounted. */
+async function countCall(prisma: Awaited<ReturnType<typeof getPrisma>>, ip: string) {
+  try {
+    return await hitRateLimit(prisma, `drill:ip:${ip}`, LIMIT.calls, LIMIT.windowSeconds);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logWarn("drill_limit_failed", { message: message.slice(0, MAX_LOGGED_MESSAGE) });
+    return undefined;
+  }
+}
 
 async function authorise(req: Request): Promise<Response | null> {
   const env = drillEnv();
   if (!drillArmed(env) || !env.token) return notFound();
   const prisma = await getPrisma();
   const ip = clientIpFrom(req.headers) ?? "unknown";
-  const limit = await hitRateLimit(prisma, `drill:ip:${ip}`, LIMIT.calls, LIMIT.windowSeconds);
+  const limit = await countCall(prisma, ip);
+  if (!limit) return json({ error: "Busy, try again in a few seconds." }, 503);
   if (!limit.allowed) return json({ error: "Too many tries. Wait a few minutes." }, 429);
   const given = bearer(req.headers.get("authorization"));
   if (!given || !(await sameSecret(given, env.token))) {
