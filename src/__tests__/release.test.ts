@@ -7,11 +7,11 @@ import {
   releaseAction,
   releaseBody,
   withRollbackLine,
-} from "../../scripts/daily-release.mjs";
+} from "../../scripts/release.mjs";
 
 const run = (status: string, conclusion: string | null = null) => ({ status, conclusion });
 
-describe("which migrations a daily release would add", () => {
+describe("which migrations a release would add", () => {
   it("lists only files added under migrations/", () => {
     expect(addedMigrations(["A\tmigrations/0042_x.sql", "M\tsrc/a.ts"])).toEqual(["migrations/0042_x.sql"]);
   });
@@ -23,23 +23,15 @@ describe("which migrations a daily release would add", () => {
   });
 });
 
-describe("what today's daily release does", () => {
-  it("skips when next has nothing new, even with added migrations", () => {
-    expect(releaseAction({ hasChanges: false, addedMigrations: [], hasTinyPr: false })).toBe("skip");
-    expect(releaseAction({ hasChanges: false, addedMigrations: ["migrations/0042_x.sql"], hasTinyPr: true })).toBe(
-      "skip",
-    );
+describe("what a release run does", () => {
+  it("skips when next has nothing new, with or without added migrations", () => {
+    expect(releaseAction({ hasChanges: false, addedMigrations: [] })).toBe("skip");
+    expect(releaseAction({ hasChanges: false, addedMigrations: ["migrations/0042_x.sql"] })).toBe("skip");
   });
 
-  it("waits for Tiny when the release adds a migration or a release PR already waits for Tiny", () => {
-    expect(releaseAction({ hasChanges: true, addedMigrations: ["migrations/0042_x.sql"], hasTinyPr: false })).toBe(
-      "wait-for-tiny",
-    );
-    expect(releaseAction({ hasChanges: true, addedMigrations: [], hasTinyPr: true })).toBe("wait-for-tiny");
-  });
-
-  it("releases when there are changes, no added migration and no PR waiting for Tiny", () => {
-    expect(releaseAction({ hasChanges: true, addedMigrations: [], hasTinyPr: false })).toBe("release");
+  it("releases when there are changes, with or without an added migration", () => {
+    expect(releaseAction({ hasChanges: true, addedMigrations: [] })).toBe("release");
+    expect(releaseAction({ hasChanges: true, addedMigrations: ["migrations/0042_x.sql"] })).toBe("release");
   });
 });
 

@@ -1,7 +1,8 @@
 name: CI
 
-# Every pull request and every push to main: the checks (`check`, the status branch protection requires) and the browser
-# tests (`e2e`, 4 shards). On a push to main, when both pass, `deploy` ships it and smoke-tests the live site.
+# Every pull request and every push to main or next: the checks (`check`, the status branch protection requires) and the
+# browser tests (`e2e`, 4 shards). Only a push to main deploys: when both pass, `deploy` ships it and smoke-tests the
+# live site. A green run on next starts release.yml.
 # Free: GitHub's standard runners cost nothing for a public repository (CircleCI was used until 2026-11).
 #
 # The deploy reads everything from the GitHub Environment `production` (Settings > Environments), whose deployment
@@ -18,12 +19,12 @@ permissions:
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   pull_request:
 
 # One run at a time per branch. On main a running workflow is never cancelled, so two deploys (and their smoke tests
-# and rollbacks) never overlap and always go out in order; a newer push waits. On a pull request a new push cancels
-# the older run.
+# and rollbacks) never overlap and always go out in order; a newer push waits. On next or a pull request a newer push
+# cancels the older run: only the newest next is released.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

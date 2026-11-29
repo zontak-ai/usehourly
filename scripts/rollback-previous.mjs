@@ -17,7 +17,7 @@ const oldestFirst = (deployments) =>
 
 /**
  * From the output of `wrangler deployments list --json`, the version id live now (the newest deployment's), or
- * undefined when the list has none. The daily release records it before merging, as the version to roll back to.
+ * undefined when the list has none. The release records it before merging, as the version to roll back to.
  */
 export function currentVersionId(deployments) {
   return oldestFirst(deployments).at(-1)?.versions[0].version_id;
