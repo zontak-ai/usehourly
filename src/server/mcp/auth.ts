@@ -47,9 +47,9 @@ export async function authenticateMcp(
           "mcp fail counter",
         );
       } catch (err) {
-        if (!(err instanceof TimeLimitError)) throw err;
-        // The caller has no valid token and gets no data, so a refusal without counting it is safe.
-        logError("mcp_fail_counter_timeout", err);
+        // After a timeout or a database error, refusing without counting is safe: the caller has no valid
+        // token and gets no data, and a 500 here would only hide the 401 they should see.
+        logError(err instanceof TimeLimitError ? "mcp_fail_counter_timeout" : "mcp_fail_counter_failed", err);
         return reject(message);
       }
       if (!hit.allowed) {
