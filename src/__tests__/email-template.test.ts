@@ -88,7 +88,14 @@ describe("evening email of AI-logged time", () => {
     ...over,
   });
   const build = (entries: AgentDigestEntry[]) =>
-    buildAgentDigest({ name: "Ada Lovelace", email: "ada@example.com", entries, appUrl: "https://usehourly.app" });
+    buildAgentDigest({
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+      entries,
+      appUrl: "https://usehourly.app",
+      unsubscribeUrl: "https://usehourly.app/agent-digest/off?u=u1&t=abc",
+      oneClickUrl: "https://usehourly.app/api/agent-digest/off?u=u1&t=abc",
+    });
 
   it("escapes the note and token name in the HTML and puts the button URL bare in the text", () => {
     const m = build([entry()]);
@@ -99,8 +106,14 @@ describe("evening email of AI-logged time", () => {
     expect(m.text).toContain("1:30 · <b>fix & ship</b> · Logged by <b>&Claude");
     expect(m.text).toContain("https://usehourly.app/dashboard/today?date=2026-11-28");
     expect(m.text).toContain("Your AI assistant logged this time today. It is already saved.");
-    expect(m.text).toContain("Don't want this email? Turn it off under Account.");
-    expect(m.text).toContain("https://usehourly.app/dashboard/account");
+    expect(m.text).toContain("Don't want this email?");
+    expect(m.text).toContain("Turn it off with one click");
+    expect(m.text).toContain("https://usehourly.app/agent-digest/off?u=u1&t=abc");
+    expect(m.html).toContain("https://usehourly.app/agent-digest/off?u=u1&amp;t=abc");
+    expect(m.headers).toEqual({
+      "List-Unsubscribe": "<https://usehourly.app/api/agent-digest/off?u=u1&t=abc>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
   });
 
   it("says 1 entry or 2 entries, writes No note, and leaves the date off when the rows span days", () => {

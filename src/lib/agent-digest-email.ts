@@ -23,6 +23,8 @@ export function buildAgentDigest(input: {
   email: string;
   entries: AgentDigestEntry[];
   appUrl: string;
+  unsubscribeUrl: string;
+  oneClickUrl: string;
 }): MailMessage {
   const { entries, appUrl } = input;
   const shown = entries.slice(0, AGENT_DIGEST_MAX_ROWS);
@@ -46,8 +48,8 @@ export function buildAgentDigest(input: {
     greeting: `Hi${first ? ` ${first}` : ""},`,
     blocks,
     footnote: {
-      text: "Don't want this email? Turn it off under Account.",
-      link: { label: "Open Account", url: `${appUrl}/dashboard/account` },
+      text: "Don't want this email?",
+      link: { label: "Turn it off with one click", url: input.unsubscribeUrl },
     },
   });
   return {
@@ -55,5 +57,9 @@ export function buildAgentDigest(input: {
     subject: `Your AI logged ${entries.length} ${entries.length === 1 ? "entry" : "entries"} today`,
     text: mail.text,
     html: mail.html,
+    headers: {
+      "List-Unsubscribe": `<${input.oneClickUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
   };
 }
