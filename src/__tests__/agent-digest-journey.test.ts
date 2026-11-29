@@ -1,9 +1,12 @@
+import { PrismaD1 } from "@prisma/adapter-d1";
+import { PrismaClient } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AGENT_DIGEST_MAX_ROWS } from "@/lib/agent-digest-email";
 import type { MailMessage } from "@/lib/mailer";
 import { runAgentDigests } from "@/server/agent-digest";
 
+import { fakeD1 } from "./helpers/fake-d1";
 import { logLines } from "./helpers/log-lines";
 
 const APP = "https://usehourly.app";
@@ -182,6 +185,24 @@ describe("the evening email of AI-logged time", () => {
     expect(result).toMatchObject({ due: 1, sent: 1, failed: 0 });
     expect(box.sent.map((m) => m.to)).toEqual(["a-new@example.com"]);
     expect(users.find((u) => u.id === "a-new")?.agent_digest).toBe(true);
+  });
+
+  it("the migrated database turns the evening email on for a row that never chose, and the run considers it", async () => {
+    const { db, DB } = fakeD1();
+    const prisma = new PrismaClient({ adapter: new PrismaD1(DB as never) });
+    db.exec("INSERT INTO auth_users (id, email, password_hash) VALUES ('fresh', 'fresh@example.com', 'x')");
+    expect(db.prepare("SELECT agent_digest AS on_ FROM auth_users WHERE id = 'fresh'").get()?.on_).toBe(1);
+    await prisma.authUser.update({
+      where: { id: "fresh" },
+      data: { timezone: "America/New_York", email_verified_at: new Date("2026-01-01") },
+    });
+    const stored = await prisma.authUser.findUniqueOrThrow({ where: { id: "fresh" } });
+    expect(stored.agent_digest).toBe(true);
+    const box = mailbox();
+    const result = await runAgentDigests({ prisma, mailer: box.mailer, now: EVENING, appUrl: APP, secret: "s" });
+    expect(result).toMatchObject({ considered: 1, due: 1, sent: 0, failed: 0 });
+    const after = await prisma.authUser.findUniqueOrThrow({ where: { id: "fresh" } });
+    expect(after.agent_digest_day).toBe("2026-11-28");
   });
 
   it("first window: starts the clock without listing older entries, then sends only what came later", async () => {
