@@ -1,10 +1,11 @@
-name: Daily release
+name: Release
 
-# Every morning: when `next` has something `main` lacks and the release PR's checks are green, merge next into main
-# (squash, as a release by hand), so ci.yml's push run deploys it. Then check the live site and roll back on failure.
-# A release that adds a D1 migration only gets its PR, the `tiny` label and one comment: it waits to be merged by hand.
-# The rules live in scripts/daily-release.mjs (unit-tested); this file only runs git, gh and wrangler.
-# Owner set-up and the whole flow: docs/operations.md, "Staging and daily releases".
+# After CI passes on a push to `next` (and once an hour as a fallback): when `next` has something `main` lacks and the
+# release PR's checks are green, merge next into main (squash, as a release by hand), so ci.yml's push run deploys it.
+# Then check the live site and roll back on failure. A release that adds a D1 migration first saves a Time Travel
+# bookmark in the release PR's comments, then merges like any other.
+# The rules live in scripts/release.mjs (unit-tested); this file only runs git, gh and wrangler.
+# Owner set-up and the whole flow: docs/operations.md, "Staging and releases".
 #
 # Credentials:
 #   secret RELEASE_TOKEN          fine-grained token (this repo only; Contents and Pull requests read/write). Used ONLY
@@ -13,16 +14,19 @@ name: Daily release
 #   secret CLOUDFLARE_API_TOKEN   the production environment's deploy token, only for the wrangler steps.
 #   everything else uses the job's GITHUB_TOKEN.
 #
-# Manual runs default to a dry run: it prints what would ship, the rollback version and whether a migration blocks it,
+# Manual runs default to a dry run: it prints what would ship, the rollback version and whether a migration is in it,
 # and writes nothing. Set dry_run to false to release by hand through the same steps.
 
 on:
-  # The checks run twice before a deploy (on the release PR, then on main), 40–60 minutes together, so a 05:00 ET start
-  # is live by about 06:15 ET. Two UTC crons (05:00 EDT and 05:00 EST); the first step keeps only the one that is
-  # 05:00 in New York. To start at another hour, change START_HOUR_ET and both crons.
+  # A green CI run from a push to `next` starts a release. The checks run twice before a deploy (on the release PR,
+  # then on main), 40–60 minutes together. No step depends on the hour, so a late run still releases.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [next]
+  # Fallback for a missed or failed trigger: it reuses the open release PR, or ends with "nothing to release".
   schedule:
-    - cron: "0 9 * * *"
-    - cron: "0 10 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -30,17 +34,19 @@ on:
         type: boolean
         default: true
 
-# Two runs never overlap: a manual run waits for the morning run (and the other way round).
+# Two release runs never overlap: a newer one waits for the one that runs.
 concurrency:
-  group: daily-release
+  group: release
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    # The release PR's own CI run also has head branch `next` (event pull_request): only a push run starts a release.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     # Checks (60) + deploy run appearing (10) + deploy run (60) + the live check and set-up.
     timeout-minutes: 170
-    # For CLOUDFLARE_API_TOKEN and the variables below. Its deployment branches are limited to main, where schedules run.
+    # For CLOUDFLARE_API_TOKEN and the variables below. Its deployment branches are limited to main, where schedules and workflow_run runs use the workflow file.
     environment: production
     permissions:
       contents: read
@@ -49,7 +55,6 @@ jobs:
       actions: read
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
-      START_HOUR_ET: "05"
       POLL_SECONDS: 30
       CHECKS_TIMEOUT_MINUTES: 60
       RUN_APPEAR_TIMEOUT_MINUTES: 10
@@ -69,15 +74,6 @@ jobs:
     # A step that ends the run early writes STOP=1 to $GITHUB_ENV; every later step checks it. A step that needs the
     # owner writes ISSUE_TITLE and ISSUE_BODY (one line each); the last step opens or updates that issue.
     steps:
-      - name: Run once a day at START_HOUR_ET in New York
-        if: github.event_name == 'schedule'
-        run: |
-          hour=$(TZ=America/New_York date +%H)
-          if [ "$hour" != "$START_HOUR_ET" ]; then
-            echo "It is ${hour}:00 in New York, not ${START_HOUR_ET}:00: the other cron runs today's release."
-            echo "STOP=1" >> "$GITHUB_ENV"
-          fi
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.STOP != '1'
         with:
@@ -101,8 +97,8 @@ jobs:
           if [ "$HAS_RELEASE_TOKEN" = "true" ]; then echo "RELEASE_TOKEN is set"; exit 0; fi
           echo "::warning::RELEASE_TOKEN is not set: no release (docs/operations.md, Owner set-up)."
           if [ "$DRY_RUN" != "true" ]; then
-            echo "ISSUE_TITLE=Daily release skipped: RELEASE_TOKEN is not set" >> "$GITHUB_ENV"
-            echo "ISSUE_BODY=The daily release needs the repo secret RELEASE_TOKEN to open and merge the release PR. Nothing was released. Set it up as in docs/operations.md, 'Staging and daily releases', Owner set-up (once)." >> "$GITHUB_ENV"
+            echo "ISSUE_TITLE=Release skipped: RELEASE_TOKEN is not set" >> "$GITHUB_ENV"
+            echo "ISSUE_BODY=The release needs the repo secret RELEASE_TOKEN to open and merge the release PR. Nothing was released. Set it up as in docs/operations.md, 'Staging and releases', Owner set-up (once)." >> "$GITHUB_ENV"
             echo "STOP=1" >> "$GITHUB_ENV"
           fi
 
@@ -118,25 +114,20 @@ jobs:
           git diff --name-only origin/main origin/next > "$RUNNER_TEMP/files.txt"
           git log --no-merges --format=%s origin/main..origin/next > "$RUNNER_TEMP/commits.txt"
           git diff --name-status --diff-filter=A origin/main origin/next -- migrations/ \
-            | node scripts/daily-release.mjs added-migrations > "$RUNNER_TEMP/migrations.txt"
-          pr=$(gh pr list --base main --head next --state open --json number,url,labels --jq '.[0] // {}')
-          has_tiny_pr=$(jq '[.labels[]?.name] | index("tiny") != null' <<< "$pr")
+            | node scripts/release.mjs added-migrations > "$RUNNER_TEMP/migrations.txt"
+          pr=$(gh pr list --base main --head next --state open --json number,url --jq '.[0] // {}')
           echo "PR_NUMBER=$(jq -r '.number // empty' <<< "$pr")" >> "$GITHUB_ENV"
           echo "PR_URL=$(jq -r '.url // empty' <<< "$pr")" >> "$GITHUB_ENV"
           echo "reused=$(jq '.number != null' <<< "$pr")" >> "$GITHUB_OUTPUT"
-          echo "has_tiny_pr=$has_tiny_pr" >> "$GITHUB_OUTPUT"
-          action=$(jq -n --argjson hasChanges "$has_changes" --argjson hasTinyPr "$has_tiny_pr" \
+          action=$(jq -n --argjson hasChanges "$has_changes" \
             --rawfile added "$RUNNER_TEMP/migrations.txt" \
-            '{hasChanges: $hasChanges, hasTinyPr: $hasTinyPr, addedMigrations: ($added | split("\n") | map(select(. != "")))}' \
-            | node scripts/daily-release.mjs action)
+            '{hasChanges: $hasChanges, addedMigrations: ($added | split("\n") | map(select(. != "")))}' \
+            | node scripts/release.mjs action)
           echo "action=$action" >> "$GITHUB_OUTPUT"
           echo "Action: $action"
           if [ "$action" = "skip" ]; then
-            echo "Nothing new on next"
+            echo "nothing to release"
             echo "STOP=1" >> "$GITHUB_ENV"
-          elif [ "$has_tiny_pr" = "true" ]; then
-            echo "The open release PR has the tiny label: everything else waits with it."
-            if [ "$DRY_RUN" != "true" ]; then echo "STOP=1" >> "$GITHUB_ENV"; fi
           fi
 
       - name: Read the rollback version (the live Worker version)
@@ -160,17 +151,15 @@ jobs:
           fi
           echo "::warning::Could not read the live Worker version from wrangler deployments list."
           echo "ROLLBACK_VERSION=unknown" >> "$GITHUB_ENV"
-          # Only a merge needs the version: a release that waits for Tiny still gets its PR, label and comment.
+          # Only a merge needs the version.
           if [ "$DRY_RUN" != "true" ] && [ "$ACTION" = "release" ]; then
-            echo "ISSUE_TITLE=Daily release held: rollback version unknown" >> "$GITHUB_ENV"
+            echo "ISSUE_TITLE=Release held: rollback version unknown" >> "$GITHUB_ENV"
             echo "ISSUE_BODY=The live Worker version could not be read (wrangler deployments list), so nothing was merged: there would be no version to roll back to. Check the production environment's CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and WORKER_NAME." >> "$GITHUB_ENV"
             echo "STOP=1" >> "$GITHUB_ENV"
           fi
 
       - name: Dry run report (nothing is written)
         if: env.STOP != '1' && env.DRY_RUN == 'true'
-        env:
-          HAS_TINY_PR: ${{ steps.plan.outputs.has_tiny_pr }}
         run: |
           echo "Would release next ($NEXT_SHA) to main."
           echo "Changed files:"
@@ -179,11 +168,10 @@ jobs:
           sed 's/^/  /' "$RUNNER_TEMP/commits.txt"
           echo "Rollback version: $ROLLBACK_VERSION"
           if [ -s "$RUNNER_TEMP/migrations.txt" ]; then
-            echo "Blocked by migration: $(paste -sd ' ' "$RUNNER_TEMP/migrations.txt")"
+            echo "Migration: $(paste -sd ' ' "$RUNNER_TEMP/migrations.txt") (a Time Travel bookmark is saved before the merge)"
           else
             echo "No migration"
           fi
-          if [ "$HAS_TINY_PR" = "true" ]; then echo "Blocked: release PR $PR_URL waits for Tiny (label tiny)"; fi
           echo "Dry run: stopping before any write."
           echo "STOP=1" >> "$GITHUB_ENV"
 
@@ -193,7 +181,7 @@ jobs:
           jq -n --rawfile files "$RUNNER_TEMP/files.txt" --rawfile commits "$RUNNER_TEMP/commits.txt" \
             --arg rollbackVersion "$ROLLBACK_VERSION" \
             '{files: ($files | split("\n") | map(select(. != ""))), commits: ($commits | split("\n") | map(select(. != ""))), rollbackVersion: $rollbackVersion}' \
-            | node scripts/daily-release.mjs body > "$RUNNER_TEMP/body.md"
+            | node scripts/release.mjs body > "$RUNNER_TEMP/body.md"
 
       # RELEASE_TOKEN, so the PR's checks start (a GITHUB_TOKEN PR starts no workflow).
       - name: Open the release PR
@@ -201,7 +189,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          url=$(gh pr create --base main --head next --title "Release $(TZ=America/New_York date +%F) (daily)" \
+          url=$(gh pr create --base main --head next --title "Release $(date -u +'%F %H:%M') UTC" \
             --body-file "$RUNNER_TEMP/body.md")
           echo "Opened $url"
           echo "PR_URL=$url" >> "$GITHUB_ENV"
@@ -212,28 +200,10 @@ jobs:
         run: |
           echo "Reusing the open release PR $PR_URL"
           gh pr view "$PR_NUMBER" --json body --jq .body \
-            | node scripts/daily-release.mjs with-rollback "$ROLLBACK_VERSION" > "$RUNNER_TEMP/body.md"
+            | node scripts/release.mjs with-rollback "$ROLLBACK_VERSION" > "$RUNNER_TEMP/body.md"
           gh pr edit "$PR_NUMBER" --body-file "$RUNNER_TEMP/body.md"
 
-      # Real-data migrations are merged by hand. Later runs see the tiny label and stop quietly, so this comments once.
-      - name: A migration waits for Tiny
-        if: env.STOP != '1' && env.DRY_RUN != 'true' && steps.plan.outputs.action == 'wait-for-tiny'
-        run: |
-          has_label=$(gh label list --limit 500 --json name --jq 'map(.name) | index("tiny") != null')
-          if [ "$has_label" != "true" ]; then
-            gh label create tiny --color FBCA04 --description "Waits for Tiny: merge by hand"
-          fi
-          gh pr edit "$PR_NUMBER" --add-label tiny
-          {
-            echo "This release has a database migration, so it waits for Tiny. Merge by hand."
-            echo
-            sed 's/.*/- `&`/' "$RUNNER_TEMP/migrations.txt"
-          } > "$RUNNER_TEMP/comment.md"
-          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/comment.md"
-          echo "Release PR $PR_URL waits for Tiny."
-          echo "STOP=1" >> "$GITHUB_ENV"
-
-      # Next's own head may have no checks (ci.yml runs on PRs and main pushes), so the gate reads the PR's checks.
+      # Next's own head may have no checks (ci.yml runs on PRs and pushes), so the gate reads the PR's checks.
       - name: Wait for the release PR's checks to be green
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
@@ -242,13 +212,13 @@ jobs:
           while [ "$(date +%s)" -lt "$deadline" ]; do
             pr=$(gh pr view "$PR_NUMBER" --json headRefOid,mergeable,statusCheckRollup)
             if [ "$(jq -r .headRefOid <<< "$pr")" != "$NEXT_SHA" ]; then
-              # Merging now would ship commits the migration gate never saw.
-              echo "::warning::next moved while this release waited. Nothing merged; the next morning's run releases it."
+              # Merging now would ship commits the migration list never saw.
+              echo "::warning::next moved while this release waited. Nothing merged; the next run releases it."
               echo "STOP=1" >> "$GITHUB_ENV"
               exit 0
             fi
             mergeable=$(jq -r .mergeable <<< "$pr")
-            verdict=$(jq .statusCheckRollup <<< "$pr" | node scripts/daily-release.mjs verdict)
+            verdict=$(jq .statusCheckRollup <<< "$pr" | node scripts/release.mjs verdict)
             echo "Checks: $verdict, mergeable: $mergeable"
             if [ "$mergeable" = "CONFLICTING" ]; then reason="the release PR conflicts with main"; break; fi
             if [ "$verdict" = "red" ]; then reason="a check failed"; break; fi
@@ -256,9 +226,40 @@ jobs:
             sleep "$POLL_SECONDS"
           done
           echo "::warning::Not merged: $reason."
-          echo "ISSUE_TITLE=Daily release held: checks on next are not green" >> "$GITHUB_ENV"
+          echo "ISSUE_TITLE=Release held: checks on next are not green" >> "$GITHUB_ENV"
           echo "ISSUE_BODY=Not merged: $reason. The release PR stays open: $PR_URL" >> "$GITHUB_ENV"
           echo "STOP=1" >> "$GITHUB_ENV"
+
+      # Taken right before the merge, in the same run, so it is the restore point for exactly this release. One comment
+      # per merge attempt on purpose: a newer bookmark is a better restore point. Fails closed: no bookmark, no merge.
+      - name: Save the D1 Time Travel bookmark before the migration
+        if: env.STOP != '1' && env.DRY_RUN != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: |
+          if [ ! -s "$RUNNER_TEMP/migrations.txt" ]; then echo "No migration: no bookmark needed."; exit 0; fi
+          db="${D1_DATABASE_NAME:-hourly-db}"
+          bookmark=$(npx wrangler d1 time-travel info "$db" --json | jq -r '.bookmark // empty') || bookmark=""
+          if [ -z "$bookmark" ]; then
+            echo "::warning::Could not read the D1 Time Travel bookmark: not merged."
+            echo "ISSUE_TITLE=Release held: D1 Time Travel bookmark unknown" >> "$GITHUB_ENV"
+            echo "ISSUE_BODY=This release adds a migration, but the D1 Time Travel bookmark could not be read (wrangler d1 time-travel info), so nothing was merged. Release PR: $PR_URL. Check the production environment's CLOUDFLARE_API_TOKEN and D1_DATABASE_NAME." >> "$GITHUB_ENV"
+            echo "STOP=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          {
+            echo "This release adds a database migration:"
+            echo
+            sed 's/.*/- `&`/' "$RUNNER_TEMP/migrations.txt"
+            echo
+            echo "D1 Time Travel bookmark: $bookmark"
+            echo "next: $NEXT_SHA"
+            echo
+            echo "To restore the database by hand: \`npx wrangler d1 time-travel restore $db --bookmark=$bookmark\`"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/comment.md"
+          echo "Saved the bookmark $bookmark on $PR_URL"
 
       # RELEASE_TOKEN, so the merge starts ci.yml's push run (a GITHUB_TOKEN merge starts no workflow). The head check
       # makes sure exactly the commit the gates looked at goes out.
@@ -292,7 +293,7 @@ jobs:
             sleep "$POLL_SECONDS"
           done
           echo "::warning::No ci.yml push run for the merge within $RUN_APPEAR_TIMEOUT_MINUTES minutes."
-          echo "ISSUE_TITLE=Daily release: deploy run not found" >> "$GITHUB_ENV"
+          echo "ISSUE_TITLE=Release: deploy run not found" >> "$GITHUB_ENV"
           echo "ISSUE_BODY=The release PR was merged ($PR_URL, merge commit ${merge_sha:-unknown}) but no ci.yml push run started for it within $RUN_APPEAR_TIMEOUT_MINUTES minutes, so it may not be live. Nothing was rolled back." >> "$GITHUB_ENV"
           echo "STOP=1" >> "$GITHUB_ENV"
 
@@ -314,7 +315,7 @@ jobs:
             sleep "$POLL_SECONDS"
           done
           echo "::warning::The deploy run $outcome."
-          echo "ISSUE_TITLE=Daily release: deploy run failed" >> "$GITHUB_ENV"
+          echo "ISSUE_TITLE=Release: deploy run failed" >> "$GITHUB_ENV"
           echo "ISSUE_BODY=The deploy run $outcome: $RUN_URL (release PR $PR_URL). ci.yml's own smoke test rollback handles a failed deploy; check what is live." >> "$GITHUB_ENV"
           echo "STOP=1" >> "$GITHUB_ENV"
 
@@ -332,8 +333,8 @@ jobs:
           done
           echo "healthy=$healthy" >> "$GITHUB_OUTPUT"
 
-      # Only a failed site or health check rolls back. A release that added a migration is never merged here; if one
-      # ever is, its Worker is not rolled back (the old code may not fit the new data) and the owner is asked instead.
+      # Only a failed site or health check rolls back. A release that added a migration does not roll the Worker back
+      # (the old code may not fit the new data): the owner is asked instead, and the bookmark is in the release PR's comment.
       - name: Roll back to the recorded version
         if: env.STOP != '1' && env.DRY_RUN != 'true' && steps.live.outputs.healthy == 'false'
         env:
@@ -341,32 +342,24 @@ jobs:
         run: |
           # Written first, so the issue opens even if anything below fails.
           details="Release PR: $PR_URL. Deploy run: $RUN_URL. Rollback version: $ROLLBACK_VERSION."
-          echo "ISSUE_TITLE=Daily release rolled back" >> "$GITHUB_ENV"
+          echo "ISSUE_TITLE=Release rolled back" >> "$GITHUB_ENV"
           echo "ISSUE_BODY=The site or health check failed after the deploy, and the rollback step did not finish: check what is live now. $details" >> "$GITHUB_ENV"
-          lookup_failed=0
-          added=$(gh api "repos/$GH_REPO/commits/$MERGE_SHA" \
-            --jq '[.files[] | select(.status == "added") | .filename | select(startswith("migrations/"))] | join(" ")') \
-            || { lookup_failed=1; added=""; }
-          # This workflow never merges a release that adds a migration, so a failed lookup still rolls back.
-          note=""
-          if [ "$lookup_failed" = "1" ]; then
-            echo "::warning::Could not list the merge commit's files; rolling back anyway."
-            note="The migration lookup on the merge commit failed; rolled back anyway, because this workflow never merges a release that adds a migration."
-          fi
+          # The merge used --match-head-commit "$NEXT_SHA", so the plan's migrations are the ones that shipped.
+          added=$(paste -sd ' ' "$RUNNER_TEMP/migrations.txt")
           if [ -n "$added" ]; then
             echo "::error::The site or health check failed after a release that added a migration ($added): not rolled back."
-            echo "ISSUE_TITLE=Daily release: site or health check failed after a migration" >> "$GITHUB_ENV"
-            echo "ISSUE_BODY=The site or health check failed after the deploy. This release added a migration ($added), so the Worker was NOT rolled back: look now, and roll back by hand only if the old code fits the new data. $details" >> "$GITHUB_ENV"
+            echo "ISSUE_TITLE=Release: site or health check failed after a migration" >> "$GITHUB_ENV"
+            echo "ISSUE_BODY=The site or health check failed after the deploy. This release added a migration ($added), so the Worker was NOT rolled back: look now, and roll back by hand only if the old code fits the new data. The D1 Time Travel bookmark is in the release PR's comment. $details" >> "$GITHUB_ENV"
             exit 1
           fi
           if npx wrangler rollback "$ROLLBACK_VERSION" --name "${WORKER_NAME:-hourly}" \
-            --message "Daily release: site or health check failed" --yes; then
+            --message "Release: site or health check failed" --yes; then
             sleep 20
             if curl -fsS --max-time 20 "${APP_URL%/}/api/health"; then after="Health after the rollback: OK."; else after="Health still fails after the rollback: look now."; fi
-            echo "ISSUE_BODY=The site or health check failed after the deploy, so production was rolled back to $ROLLBACK_VERSION. $after $note $details" >> "$GITHUB_ENV"
+            echo "ISSUE_BODY=The site or health check failed after the deploy, so production was rolled back to $ROLLBACK_VERSION. $after $details" >> "$GITHUB_ENV"
             exit 0
           fi
-          echo "ISSUE_BODY=The site or health check failed after the deploy and the rollback to $ROLLBACK_VERSION FAILED: roll back by hand (npx wrangler rollback $ROLLBACK_VERSION). $note $details" >> "$GITHUB_ENV"
+          echo "ISSUE_BODY=The site or health check failed after the deploy and the rollback to $ROLLBACK_VERSION FAILED: roll back by hand (npx wrangler rollback $ROLLBACK_VERSION). $details" >> "$GITHUB_ENV"
           exit 1
 
       - name: Release is live

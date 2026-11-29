@@ -26,7 +26,7 @@ https://github.com/zontak-ai/usehourly/raw/main/public/landing/assistant-demo.mp
 
 ## Use it from any AI assistant (MCP server)
 
-UseHourly runs a remote [Model Context Protocol](https://modelcontextprotocol.io) server at `https://usehourly.app/api/mcp` (Streamable HTTP). It has 31 tools for projects, clients, time entries, timers, timesheets, invoices and reports; each one runs as you, so it only sees your own data. Create a token on Account > AI assistants (read-only or read and write, with an expiry), then:
+UseHourly runs a remote [Model Context Protocol](https://modelcontextprotocol.io) server at `https://usehourly.app/api/mcp` (Streamable HTTP). It has 32 tools for projects, clients, time entries, timers, timesheets, invoices and reports; each one runs as you, so it only sees your own data. Create a token on Account > AI assistants (read-only or read and write, with an expiry), then:
 
 ```bash
 claude mcp add --transport http usehourly https://usehourly.app/api/mcp --header "Authorization: Bearer <your token>"
@@ -105,8 +105,8 @@ Without them the app works as before, and the forgot-password page says email is
 
 ### Deploy from GitHub Actions
 
-`.github/workflows/ci.yml` runs the checks and the browser tests on every pull request and push. On a push to
-`main`, when both pass, it applies the D1 migrations, deploys and smoke-tests the live site. The deploy reads its
+`.github/workflows/ci.yml` runs the checks and the browser tests on every pull request and every push to `main` or `next`. On a push to
+`main` only, when both pass, it applies the D1 migrations, deploys and smoke-tests the live site. The deploy reads its
 settings from a GitHub **Environment** named `production` (Settings > Environments), with deployment branches limited
 to `main`, so pull requests and other branches never see the token.
 

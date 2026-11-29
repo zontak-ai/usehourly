@@ -1,28 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { SyncEngine } from "@/lib/local-sync/engine";
 import { addOp } from "@/lib/local-sync/ops";
 import type { Op } from "@/lib/local-sync/types";
 
-import { fakeServer, memoryStore } from "./helpers/fake-sync-server";
+import { device, fakeServer, ID } from "./helpers/fake-sync-server";
 
-const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-
-function device(server: ReturnType<typeof fakeServer>, userId = "u1") {
-  const store = memoryStore();
-  let n = 0;
-  const refused: string[] = [];
-  const changes = vi.fn();
-  const engine = new SyncEngine({
-    userId,
-    store,
-    remote: server.remote,
-    uuid: () => ID(100 + ++n + (userId === "u1" ? 0 : 500)),
-    onChange: changes,
-    onRefused: (m) => refused.push(m),
-  });
-  return { engine, store, refused, changes };
-}
 const MONDAY = { from: "2026-10-19", to: "2026-10-25" };
 const titles = (d: { engine: SyncEngine }) => d.engine.list(MONDAY).map((e) => [e.id.slice(-3), e.minutes, e.note]);
 

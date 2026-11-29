@@ -1,3 +1,6 @@
+import { vi } from "vitest";
+
+import { SyncEngine } from "@/lib/local-sync/engine";
 import type {
   EntryRow,
   Meta,
@@ -52,6 +55,8 @@ export function fakeServer(userId = "u1") {
     online: true,
     calls: [] as string[],
     refuseCreates: null as string | null,
+    /** When set, every delete is refused with BAD_REQUEST and this message. */
+    refuseDeletes: null as string | null,
     /** Full copies come in pages of this many entries (0 = all at once). */
     pageSize: 0,
     /** Runs after a full-copy page has been read: lets a test change data while the copy is still arriving. */
@@ -147,6 +152,7 @@ export function fakeServer(userId = "u1") {
     async delete({ id }) {
       gate();
       state.calls.push(`delete:${id}`);
+      if (state.refuseDeletes) throw httpError("BAD_REQUEST", 400, state.refuseDeletes);
       if (!entries.delete(id)) throw httpError("NOT_FOUND", 404, "Entry not found.");
       touch(id);
       return { ok: true };
@@ -189,4 +195,24 @@ export function fakeServer(userId = "u1") {
       },
     },
   };
+}
+
+/** Builds a test uuid from a number, so ids are easy to read and stay the same between runs. */
+export const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/** One device of one person: an in-memory store plus an engine talking to the fake server; `refused` collects messages. */
+export function device(server: ReturnType<typeof fakeServer>, userId = "u1") {
+  const store = memoryStore();
+  let n = 0;
+  const refused: string[] = [];
+  const changes = vi.fn();
+  const engine = new SyncEngine({
+    userId,
+    store,
+    remote: server.remote,
+    uuid: () => ID(100 + ++n + (userId === "u1" ? 0 : 500)),
+    onChange: changes,
+    onRefused: (m) => refused.push(m),
+  });
+  return { engine, store, refused, changes };
 }

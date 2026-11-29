@@ -78,7 +78,7 @@ describe("brand-new user: one question, then one tap logs time", () => {
     const entry = await c.entry.create({ projectId: "p1", date: "2026-10-15", minutes: chip.minutes, note: "" });
     expect(prisma.timeEntry.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { id, user_id: "u1", project_id: "p1", date: "2026-10-15", minutes: 60, note: "" },
+        data: { id, user_id: "u1", project_id: "p1", date: "2026-10-15", minutes: 60, note: "", logged_by: null },
       }),
     );
 

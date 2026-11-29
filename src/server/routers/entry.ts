@@ -15,6 +15,10 @@ import { assertWithinQuota } from "@/lib/quotas";
 import { billedLockMessage, deleteUnbilledDay, deleteUnbilledEntry } from "../billed-entry";
 import { cursorArgs, cursorInput, toPage } from "../cursor-page";
 import { drillError, faultActive } from "../drill";
+import { entryOrigin } from "../entry-origin";
+import { addKeyedDays, createDay, findKeyedEntry, isKeyClash, retryKeySchema } from "../entry-retry-key";
+import { localDate, MAX_ENTRY_MINUTES, stoppedMinutes } from "../entry-time";
+import { invoiceNumbersFor } from "../invoice-numbers";
 import { nonBillableDates } from "../non-billable";
 import { accountQuota, insertWithinQuota, QuotaInsertDuplicate } from "../quota-insert";
 import { dateSchema } from "../schemas/dates";
@@ -35,7 +39,7 @@ const noteSchema = z.string().trim().max(NOTE_MAX).default("");
 /** "Started earlier?" moves a start back at most this far (and never to more than this long ago). */
 const MAX_SHIFT_MINUTES = 12 * 60;
 
-type EntryCtx = { prisma: PrismaClient; userId: string; session: Session | null };
+type EntryCtx = { prisma: PrismaClient; userId: string; session: Session | null; loggedBy?: string };
 
 /** Refuses a write that would take the account past its entry limit (see lib/quotas.ts). */
 async function assertEntryQuota(ctx: EntryCtx, adding: number) {
@@ -68,12 +72,20 @@ async function startTimerEntry(ctx: EntryCtx, input: { projectId: string; date: 
       data: { minutes: stoppedMinutes(running.minutes, running.started_at, now), started_at: null },
     });
   }
+  const origin = entryOrigin(ctx);
   try {
     // Losing a race at exactly the limit leaves the old timer stopped with its minutes saved, and shows the limit message.
     const id = await insertWithinQuota(
       ctx.prisma,
       "time_entries",
-      { user_id: ctx.userId, project_id: input.projectId, date: input.date, note: input.note, started_at: now },
+      {
+        user_id: ctx.userId,
+        project_id: input.projectId,
+        date: input.date,
+        note: input.note,
+        started_at: now,
+        ...origin,
+      },
       entryQuota(ctx),
     );
     return await ctx.prisma.timeEntry.findUniqueOrThrow({ where: { id }, include: withProject });
@@ -141,11 +153,17 @@ export const entryRouter = router({
       ? await ctx.prisma.authUser.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true } })
       : [];
     const authorName = new Map(authors.map((a) => [a.id, a.name]));
+    const invoiceNumber = await invoiceNumbersFor(
+      ctx.prisma,
+      ctx.userId,
+      rows.map((e) => e.invoice_id),
+    );
     return rows.flatMap((e) => {
       const project = byId.get(e.project_id);
       if (!project) return []; // cannot happen (an entry's project is deleted with it); never show a half-built row
       const author = e.author_id ? { name: authorName.get(e.author_id) ?? null } : null;
-      return [{ ...e, project, author, non_billable: days.has(e.date) }];
+      const invoice_number = (e.invoice_id && invoiceNumber.get(e.invoice_id)) || null;
+      return [{ ...e, project, author, non_billable: days.has(e.date), invoice_number }];
     });
   }),
 
@@ -241,6 +259,8 @@ export const entryRouter = router({
            * dropped connection (or an entry that waited offline and was sent again) returns the saved entry, never a copy.
            */
           clientId: z.string().uuid().optional(),
+          /** An assistant's retry key (MCP): the same key again returns the first entry. */
+          key: retryKeySchema,
         })
         .refine((v) => v.minutes !== undefined || v.duration !== undefined, { message: "Enter a duration." }),
     )
@@ -251,6 +271,10 @@ export const entryRouter = router({
           include: withProject,
         });
         if (already) return already;
+      }
+      if (input.key) {
+        const kept = await findKeyedEntry(ctx, input.key, withProject);
+        if (kept) return kept;
       }
       const read = entryMinutes(input);
       if ("error" in read) throw new TRPCError({ code: "BAD_REQUEST", message: read.error });
@@ -268,6 +292,8 @@ export const entryRouter = router({
             date: input.date,
             minutes,
             note: input.note,
+            retry_key: input.key,
+            ...entryOrigin(ctx),
           },
           entryQuota(ctx),
         );
@@ -281,6 +307,8 @@ export const entryRouter = router({
           });
           if (won) return won;
         }
+        const keyed = input.key && isKeyClash(err) ? await findKeyedEntry(ctx, input.key, withProject) : null;
+        if (keyed) return keyed;
         throw err;
       }
     }),
@@ -364,6 +392,7 @@ export const entryRouter = router({
       const project = await ctx.prisma.project.findFirst({ where: { id: input.projectId, user_id: ctx.userId } });
       if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found." });
       const note = input.note || undefined;
+      const origin = entryOrigin(ctx);
       await assertEntryQuota(ctx, input.cells.filter((c) => c.minutes > 0).length);
 
       const wanted = new Map(input.cells.map((c) => [c.date, c.minutes])); // last write wins per date
@@ -381,7 +410,7 @@ export const entryRouter = router({
         } else if (rows.length === 0) {
           if (minutes > 0) {
             await ctx.prisma.timeEntry.create({
-              data: { user_id: ctx.userId, project_id: project.id, date, minutes, ...(note && { note }) },
+              data: { user_id: ctx.userId, project_id: project.id, date, minutes, ...(note && { note }), ...origin },
             });
             result.created++;
           }
@@ -417,12 +446,15 @@ export const entryRouter = router({
         minutes: minutesSchema,
         note: noteSchema,
         skipExisting: z.boolean().default(true),
+        /** An assistant's retry key: each day is stored as `<key>:<date>`, and a stored day is skipped. */
+        key: retryKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const project = await ctx.prisma.project.findFirst({ where: { id: input.projectId, user_id: ctx.userId } });
       if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found." });
-
+      const { minutes, note } = input;
+      const origin = entryOrigin(ctx);
       const dates = [...new Set(input.dates)].sort();
       await assertEntryQuota(ctx, dates.length);
       const taken = new Set<string>();
@@ -433,17 +465,13 @@ export const entryRouter = router({
         });
         for (const e of existing) taken.add(e.date);
       }
+      if (input.key) await addKeyedDays(ctx, input.key, dates, taken);
 
       const result = { created: 0, skipped: [] as string[] };
       for (const date of dates) {
-        if (taken.has(date)) {
-          result.skipped.push(date);
-          continue;
-        }
-        await ctx.prisma.timeEntry.create({
-          data: { user_id: ctx.userId, project_id: project.id, date, minutes: input.minutes, note: input.note },
-        });
-        result.created++;
+        const data = { user_id: ctx.userId, project_id: project.id, date, minutes, note, ...origin };
+        if (!taken.has(date) && (await createDay(ctx, data, input.key))) result.created++;
+        else result.skipped.push(date);
       }
       return result;
     }),
@@ -627,20 +655,3 @@ export const entryRouter = router({
       }
     }),
 });
-
-/** The local calendar date of a moment, for a browser `getTimezoneOffset()` value (minutes behind UTC). */
-function localDate(at: Date, tzOffset: number): string {
-  return new Date(at.getTime() - tzOffset * 60_000).toISOString().slice(0, 10);
-}
-
-/** A day is the most one entry can hold (the same limit every other way of adding time has). */
-const MAX_ENTRY_MINUTES = 24 * 60;
-
-function elapsedMinutes(from: Date, to: Date): number {
-  return Math.max(1, Math.ceil((to.getTime() - from.getTime()) / 60_000));
-}
-
-/** What a stopped timer leaves in its entry: the minutes already there plus the elapsed time, never over a day. */
-function stoppedMinutes(banked: number, from: Date, to: Date): number {
-  return Math.min(MAX_ENTRY_MINUTES, banked + elapsedMinutes(from, to));
-}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Entries remember who logged them (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for issue 573. A Today entry row (src/app/(main)/dashboard/today/_components/entry-row.tsx) with the new
+  "by <token name>" pill next to a plain row. The pill uses the team pill's style (rounded-full bg-muted px-2 py-0.5
+  text-xs text-muted-foreground), sits before "Invoiced", and is cut off with an ellipsis when the name is long
+  (max-w 10rem). Colours are the app's tokens from src/app/globals.css (light only here; dark uses the same tokens).
+-->
+<style>
+  :root { --background: #eef2f7; --foreground: #1c2434; --card: #ffffff; --border: #dbe2ec; --muted: #e3e9f1; --muted-fg: #586377; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: var(--background); color: var(--foreground);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { margin: 0 0 24px; max-width: 75ch; color: var(--muted-fg); }
+  .label { font: 11px/1 ui-monospace, monospace; color: var(--muted-fg); margin-bottom: 6px; }
+  .frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .desktop { width: 672px; max-width: 100%; }
+  .phone { width: 343px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 10px 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+  .main { display: flex; min-width: 0; flex: 1; align-items: flex-start; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #2563c9; margin-top: 7px; flex: none; }
+  .head { display: flex; min-width: 0; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 4px; }
+  .name { font-weight: 500; }
+  .client { color: var(--muted-fg); }
+  .pill { flex: none; border-radius: 999px; background: var(--muted); color: var(--muted-fg); padding: 2px 8px; font-size: 12px; }
+  .pill.token { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hours { font-variant-numeric: tabular-nums; font-weight: 500; flex: none; }
+  .sub { color: var(--muted-fg); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Today's entries: who logged it</h1>
+<p class="note">An entry logged through an access token (an AI assistant) gets a small "by &lt;token name&gt;" tag. An entry you logged in the app has none. Long names are cut off with an ellipsis; the full text is in the tooltip and the accessible name "Logged by the access token …".</p>
+<div class="frames">
+  <div class="desktop">
+    <div class="label">DESKTOP</div>
+    <div class="list">
+      <div class="row"><div class="main"><span class="dot"></span><div><div class="head"><span class="name">General</span><span class="client">· Shared Co</span></div></div></div><span class="hours">1:00</span></div>
+      <div class="row"><div class="main"><span class="dot"></span><div><div class="head"><span class="name">General</span><span class="client">· Shared Co</span><span class="pill token" title="by Claude">by Claude</span></div><div class="sub">Homepage fixes</div></div></div><span class="hours">0:30</span></div>
+      <div class="row"><div class="main"><span class="dot"></span><div><div class="head"><span class="name">General</span><span class="client">· Shared Co</span><span class="pill token" title="by Cursor on my laptop, work account">by Cursor on my laptop, work account</span><span class="pill">Invoiced</span></div></div></div><span class="hours">2:00</span></div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="label">PHONE</div>
+    <div class="list">
+      <div class="row"><div class="main"><span class="dot"></span><div><div class="head"><span class="name">General</span><span class="client">· Shared Co</span></div></div></div><span class="hours">1:00</span></div>
+      <div class="row"><div class="main"><span class="dot"></span><div><div class="head"><span class="name">General</span><span class="pill token" title="by Claude">by Claude</span></div><div class="sub">Shared Co</div></div></div><span class="hours">0:30</span></div>
+      <div class="row"><div class="main"><span class="dot"></span><div><div class="head"><span class="name">General</span><span class="pill token" title="by Cursor on my laptop, work account">by Cursor on my laptop, work account</span></div><div class="sub">Shared Co</div></div></div><span class="hours">2:00</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

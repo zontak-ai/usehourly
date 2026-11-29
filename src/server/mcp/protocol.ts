@@ -54,7 +54,7 @@ const tools: McpToolDef<Ctx>[] = TOOLS.map((t) => {
     idempotent: t.idempotent,
     input: t.input,
     output,
-    run: (args: never, ctx: Ctx) => t.run(callerFor(ctx.prisma, ctx.userId), args, ctx),
+    run: (args: never, ctx: Ctx) => t.run(callerFor(ctx.prisma, ctx.userId, ctx.tokenName), args, ctx),
   };
 });
 
@@ -65,7 +65,7 @@ const server = createMcpServer<Ctx>({
   tools,
   resources: RESOURCES,
   resourceTemplates: RESOURCE_TEMPLATES,
-  readResource: (uri, ctx) => readResource(callerFor(ctx.prisma, ctx.userId), uri),
+  readResource: (uri, ctx) => readResource(callerFor(ctx.prisma, ctx.userId, ctx.tokenName), uri),
   prompts: PROMPTS,
   describeError,
   onInternalError: (e) => logError("mcp_internal_error", e),
@@ -88,7 +88,8 @@ export const mcpCatalog = () => server.catalog();
 
 /** Handles a POST body (one message or a batch). `body: undefined` means 202 with nothing to say. */
 export function handleMcp(body: unknown, deps: McpDeps): Promise<{ status: number; body?: unknown }> {
-  return server.handle(body, { prisma: deps.prisma, userId: deps.auth.userId, access: deps.auth.access });
+  const { userId, access, tokenName } = deps.auth;
+  return server.handle(body, { prisma: deps.prisma, userId, access, tokenName });
 }
 
 export { PARSE_ERROR };

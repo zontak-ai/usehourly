@@ -50,6 +50,8 @@ export const FEATURES = {
   reportEmail: false,
   /** The Friday "log your hours" email. */
   weeklyReminder: false,
+  /** Agent time saves at once, and an evening email lists it. */
+  agentAutoLog: false,
   /** Swiping between pages and days on a phone. */
   swipe: false,
   /** Merging several entries of a day into one. */

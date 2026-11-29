@@ -18,6 +18,8 @@ export const QUOTA_TABLES = {
     "note",
     "started_at",
     "author_id",
+    "retry_key",
+    "logged_by",
     "created_at",
     "updated_at",
   ],

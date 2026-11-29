@@ -479,6 +479,10 @@
                   "description": "ISO time the timer started, or null",
                   "type": ["string", "null"]
                 },
+                "logged_by": {
+                  "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                  "type": ["string", "null"]
+                },
                 "project": {
                   "type": "object",
                   "properties": {
@@ -504,9 +508,25 @@
                   },
                   "required": ["id", "name"],
                   "additionalProperties": {}
+                },
+                "billed": {
+                  "description": "Number of the invoice this entry is on, or null when not billed",
+                  "type": ["string", "null"]
                 }
               },
-              "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+              "required": [
+                "id",
+                "date",
+                "minutes",
+                "hours",
+                "note",
+                "running",
+                "started_at",
+                "logged_by",
+                "project",
+                "client",
+                "billed"
+              ],
               "additionalProperties": {}
             },
             "description": "Newest first, at most 500"
@@ -634,6 +654,10 @@
                     "description": "ISO time the timer started, or null",
                     "type": ["string", "null"]
                   },
+                  "logged_by": {
+                    "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                    "type": ["string", "null"]
+                  },
                   "project": {
                     "type": "object",
                     "properties": {
@@ -672,6 +696,7 @@
                   "note",
                   "running",
                   "started_at",
+                  "logged_by",
                   "project",
                   "client",
                   "elapsed_minutes"
@@ -1315,6 +1340,108 @@
       }
     },
     {
+      "name": "unbilled_time",
+      "title": "Unbilled time and what the invoice would be",
+      "description": "The unbilled billable time for one client in a period, per project, with the amount an invoice would come to and the entry ids behind each line. Worked out with the same rules as create_invoice: time already on an invoice, running timers, non-billable projects and non-billable days are left out, and the client's rounding applies. It creates nothing. Use it to answer 'what would I bill this client?' before create_invoice.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Client id or exact client name"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day of the period"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day of the period"
+          }
+        },
+        "required": ["client", "from", "to"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "description": "Client name"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code the amounts are in"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "total_minutes": {
+            "type": "number",
+            "description": "Billed minutes (after the client's rounding)"
+          },
+          "total_hours": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number",
+            "description": "What the invoice would come to, in dollars (no tax)"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project_id": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": "number"
+                },
+                "hours": {
+                  "type": "number"
+                },
+                "rate": {
+                  "type": "number",
+                  "description": "Per hour"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "entry_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The entries this line would bill"
+                }
+              },
+              "required": ["project_id", "project", "minutes", "hours", "rate", "amount", "entry_ids"],
+              "additionalProperties": {}
+            },
+            "description": "One per project, sorted by name; empty when nothing is unbilled"
+          }
+        },
+        "required": ["client", "currency", "from", "to", "total_minutes", "total_hours", "total", "projects"],
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Unbilled time and what the invoice would be",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "get_timesheet",
       "title": "Get a timesheet",
       "description": "The timesheet for a date range as a grid: one row per project, hours per day, totals per project and per day, and the weekdays with nothing logged. Optionally for one client or one project. Use this to 'show me my timesheet for last week' or to check a sheet before sharing it. Days marked non-billable still count here.",
@@ -1470,7 +1597,7 @@
     {
       "name": "log_time",
       "title": "Log time",
-      "description": "Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged.",
+      "description": "Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Pass the same key when retrying a call, so the time is logged once. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask \"Log these N entries? (y / edit)\"; call again without preview only after they say yes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1499,6 +1626,17 @@
             "description": "What was done (max 2,000 characters)",
             "type": "string",
             "maxLength": 2000
+          },
+          "preview": {
+            "default": false,
+            "description": "true = check and show what would be saved, write nothing",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Optional retry key, max 100 characters: calling again with the same key returns the first entry instead of adding another",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": ["project", "date"]
@@ -1507,6 +1645,7 @@
         "type": "object",
         "properties": {
           "logged": {
+            "description": "The saved entry (absent in a preview)",
             "type": "object",
             "properties": {
               "id": {
@@ -1537,6 +1676,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -1564,11 +1707,76 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
+            "additionalProperties": {}
+          },
+          "preview": {
+            "description": "True when this is a preview: nothing was saved",
+            "type": "boolean",
+            "const": true
+          },
+          "would_log": {
+            "description": "What would be saved (preview only)",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "description": "Local calendar date, YYYY-MM-DD"
+              },
+              "minutes": {
+                "type": "number",
+                "description": "Whole minutes"
+              },
+              "hours": {
+                "type": "number",
+                "description": "Hours, rounded to 2 decimals"
+              },
+              "note": {
+                "type": "string",
+                "description": "What was done"
+              },
+              "project": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": {}
+              },
+              "client": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": {}
+              }
+            },
+            "required": ["date", "minutes", "hours", "note", "project", "client"],
             "additionalProperties": {}
           }
         },
-        "required": ["logged"],
         "additionalProperties": {}
       },
       "annotations": {
@@ -1582,7 +1790,7 @@
     {
       "name": "log_time_on_days",
       "title": "Log the same time on several days",
-      "description": "Add the same entry (project, minutes, note) on up to 31 dates. Days that already have time for this project are skipped and reported unless skip_existing is false.",
+      "description": "Add the same entry (project, minutes, note) on up to 31 dates. Days that already have time for this project are skipped and reported unless skip_existing is false. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask \"Log these N entries? (y / edit)\"; call again without preview only after they say yes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1622,6 +1830,17 @@
             "default": true,
             "description": "Skip days that already have time for this project (default true)",
             "type": "boolean"
+          },
+          "preview": {
+            "default": false,
+            "description": "true = check and show what would be saved, write nothing",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Optional retry key, max 100 characters: calling again with the same key returns the first entry instead of adding another",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": ["project", "dates"]
@@ -1638,8 +1857,8 @@
             "description": "Minutes logged on each day"
           },
           "created": {
-            "type": "number",
-            "description": "Days that got an entry"
+            "description": "Days that got an entry (absent in a preview)",
+            "type": "number"
           },
           "skipped": {
             "type": "array",
@@ -1647,9 +1866,67 @@
               "type": "string"
             },
             "description": "Days skipped because they already had time"
+          },
+          "preview": {
+            "description": "True when this is a preview: nothing was saved",
+            "type": "boolean",
+            "const": true
+          },
+          "would_log": {
+            "description": "The entries that would be saved, by date (preview only)",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "description": "Local calendar date, YYYY-MM-DD"
+                },
+                "minutes": {
+                  "type": "number",
+                  "description": "Whole minutes"
+                },
+                "hours": {
+                  "type": "number",
+                  "description": "Hours, rounded to 2 decimals"
+                },
+                "note": {
+                  "type": "string",
+                  "description": "What was done"
+                },
+                "project": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": {}
+                },
+                "client": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": {}
+                }
+              },
+              "required": ["date", "minutes", "hours", "note", "project", "client"],
+              "additionalProperties": {}
+            }
           }
         },
-        "required": ["project", "minutes", "created", "skipped"],
+        "required": ["project", "minutes", "skipped"],
         "additionalProperties": {}
       },
       "annotations": {
@@ -1812,6 +2089,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -1839,7 +2120,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
             "additionalProperties": {}
           }
         },
@@ -1995,6 +2287,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -2022,7 +2318,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
             "additionalProperties": {}
           }
         },
@@ -2079,6 +2386,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -2106,7 +2417,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
             "additionalProperties": {}
           }
         },
@@ -2719,7 +3041,7 @@
     {
       "name": "log_session_time",
       "title": "Log time for work just done",
-      "description": "Turn a description of finished work and how long it took into a UseHourly entry.",
+      "description": "Turn a description of finished work and how long it took into a UseHourly entry, after showing it and getting a yes.",
       "arguments": [
         {
           "name": "date",

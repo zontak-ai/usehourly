@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { type AgentDigestEntry, buildAgentDigest } from "@/lib/agent-digest-email";
 import { escapeHtml, renderEmail, safeUrl } from "@/lib/email-template";
 import {
   createMailer,
@@ -74,6 +75,41 @@ describe("the real messages carry both parts and say the same thing", () => {
     expect(m.text).toContain('"All good"');
     expect(m.html).toContain("All good");
     expect(m.html).toContain("Kirk Smith approved the hours you shared:");
+  });
+});
+
+describe("evening email of AI-logged time", () => {
+  const entry = (over: Partial<AgentDigestEntry> = {}): AgentDigestEntry => ({
+    date: "2026-11-28",
+    minutes: 90,
+    note: "<b>fix & ship</b>",
+    logged_by: "<b>&Claude",
+    project: { name: "Site", client: { name: "Acme" } },
+    ...over,
+  });
+  const build = (entries: AgentDigestEntry[]) =>
+    buildAgentDigest({ name: "Ada Lovelace", email: "ada@example.com", entries, appUrl: "https://usehourly.app" });
+
+  it("escapes the note and token name in the HTML and puts the button URL bare in the text", () => {
+    const m = build([entry()]);
+    expect(m.html).toContain("&lt;b&gt;fix &amp; ship&lt;/b&gt;");
+    expect(m.html).toContain("Logged by &lt;b&gt;&amp;Claude");
+    expect(m.html).not.toContain("<b>fix");
+    expect(m.text).toContain("Nov 28 · Acme · Site");
+    expect(m.text).toContain("1:30 · <b>fix & ship</b> · Logged by <b>&Claude");
+    expect(m.text).toContain("https://usehourly.app/dashboard/today?date=2026-11-28");
+    expect(m.text).toContain("Your AI assistant logged this time today. It is already saved.");
+    expect(m.text).toContain("Don't want this email? Turn it off under Account.");
+    expect(m.text).toContain("https://usehourly.app/dashboard/account");
+  });
+
+  it("says 1 entry or 2 entries, writes No note, and leaves the date off when the rows span days", () => {
+    expect(build([entry()]).subject).toBe("Your AI logged 1 entry today");
+    const two = build([entry({ note: "  " }), entry({ date: "2026-11-27" })]);
+    expect(two.subject).toBe("Your AI logged 2 entries today");
+    expect(two.text).toContain("No note");
+    expect(two.text).toContain("https://usehourly.app/dashboard/today\n");
+    expect(two.text).not.toContain("?date=");
   });
 });
 

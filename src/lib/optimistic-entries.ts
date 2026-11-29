@@ -108,8 +108,11 @@ export function pendingEntry(input: {
     updated_at: now,
     author_id: null,
     invoice_id: null,
+    retry_key: null,
+    logged_by: null,
     project,
     author: null,
     non_billable: input.nonBillable,
+    invoice_number: null,
   };
 }

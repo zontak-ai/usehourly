@@ -2,26 +2,15 @@ import { z } from "zod";
 
 import { feature } from "@/lib/features";
 
+import { entry, obj } from "./output-schema-parts";
+import { TIME_OUTPUT_SCHEMAS } from "./output-schemas-time";
+
 /**
  * What each tool returns, as the `outputSchema` clients see in tools/list. They describe the JSON a
  * successful call puts in `structuredContent`. Objects are loose so a field added later never makes
  * an older client reject a result; the journey test checks every real result against these, so a
  * schema that drifts from the tool fails there, not in someone's assistant.
  */
-
-const obj = <T extends z.ZodRawShape>(shape: T) => z.looseObject(shape);
-
-const entry = obj({
-  id: z.string().describe("Entry id"),
-  date: z.string().describe("Local calendar date, YYYY-MM-DD"),
-  minutes: z.number().describe("Whole minutes"),
-  hours: z.number().describe("Hours, rounded to 2 decimals"),
-  note: z.string().describe("What was done"),
-  running: z.boolean().describe("True while the timer is running"),
-  started_at: z.string().nullable().describe("ISO time the timer started, or null"),
-  project: obj({ id: z.string(), name: z.string() }),
-  client: obj({ id: z.string(), name: z.string() }),
-});
 
 const project = obj({
   id: z.string(),
@@ -140,7 +129,13 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
       by_project: z.array(obj({ project: z.string(), client: z.string(), minutes: z.number(), hours: z.number() })),
       by_date: z.array(obj({ date: z.string(), minutes: z.number(), hours: z.number() })),
     }),
-    entries: z.array(entry).describe("Newest first, at most 500"),
+    entries: z
+      .array(
+        entry.extend({
+          billed: z.string().nullable().describe("Number of the invoice this entry is on, or null when not billed"),
+        }),
+      )
+      .describe("Newest first, at most 500"),
     truncated: z.boolean().describe("True when more than 500 entries matched"),
   }),
   project_totals: obj({
@@ -231,6 +226,28 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
     }),
   }),
   next_invoice_number: obj({ number: z.string().describe("For example INV-2026-004") }),
+  unbilled_time: obj({
+    client: z.string().describe("Client name"),
+    currency: z.string().describe("ISO 4217 code the amounts are in"),
+    from: z.string(),
+    to: z.string(),
+    total_minutes: z.number().describe("Billed minutes (after the client's rounding)"),
+    total_hours: z.number(),
+    total: z.number().describe("What the invoice would come to, in dollars (no tax)"),
+    projects: z
+      .array(
+        obj({
+          project_id: z.string(),
+          project: z.string(),
+          minutes: z.number(),
+          hours: z.number(),
+          rate: z.number().describe("Per hour"),
+          amount: z.number(),
+          entry_ids: z.array(z.string()).describe("The entries this line would bill"),
+        }),
+      )
+      .describe("One per project, sorted by name; empty when nothing is unbilled"),
+  }),
   parse_duration: obj({
     minutes: z.number().nullable().describe("Whole minutes, or null when the text could not be read"),
     hours: z.number().optional(),
@@ -238,24 +255,7 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
   }),
 
   // ---- logging time
-  log_time: obj({ logged: entry }),
-  log_time_on_days: obj({
-    project: z.string().describe('"Client / Project"'),
-    minutes: z.number().describe("Minutes logged on each day"),
-    created: z.number().describe("Days that got an entry"),
-    skipped: z.array(z.string()).describe("Days skipped because they already had time"),
-  }),
-  set_day_totals: obj({
-    project: z.string().describe('"Client / Project"'),
-    created: z.number(),
-    updated: z.number(),
-    deleted: z.number(),
-    skipped: z
-      .array(z.string())
-      .describe(
-        "Days skipped: several entries, a running timer, or time already on an invoice (add a new entry for extra time)",
-      ),
-  }),
+  ...TIME_OUTPUT_SCHEMAS,
   update_entry: obj({ updated: entry }),
   merge_entries: obj({
     id: z.string().describe("The kept entry"),

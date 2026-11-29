@@ -247,9 +247,9 @@ export class SyncEngine {
           return;
         }
         this.offline = false;
-        // The server turned the change down. It stops being shown (the entry returns to what the server holds) and
-        // the person is told. A missing entry on an edit/delete means it was deleted elsewhere: nothing to restore.
-        if (op.kind !== "delete") {
+        // The server turned the change down, so it stops being shown (the entry returns to what the server holds)
+        // and the person is told why. A missing entry on a delete is what was wanted, so that stays silent.
+        if (!(op.kind === "delete" && kind === "gone")) {
           this.deps.onRefused?.(
             kind === "gone" ? "An entry you changed was deleted on another device." : messageOf(err),
           );

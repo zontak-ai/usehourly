@@ -28,7 +28,7 @@ describe("which version an automatic rollback goes back to", () => {
   });
 });
 
-describe("which version the daily release records as its rollback point", () => {
+describe("which version the release records as its rollback point", () => {
   it("is the newest deployment's version, whatever order the list comes in", () => {
     const list = [d("v2", "2026-10-21T12:00:00Z"), d("v3", "2026-10-22T09:00:00Z"), d("v1", "2026-10-21T10:00:00Z")];
     expect(currentVersionId(list)).toBe("v3");

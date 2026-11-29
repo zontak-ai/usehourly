@@ -73,6 +73,7 @@ describe("daily time entry journey", () => {
           date: "2026-10-09",
           minutes: 90,
           note: "homepage",
+          logged_by: null,
         },
       }),
     );
@@ -215,8 +216,22 @@ describe("daily time entry journey", () => {
     expect(prisma.timeEntry.create).toHaveBeenCalledTimes(2);
     const made = prisma.timeEntry.create.mock.calls.map((c) => (c[0] as { data: Record<string, unknown> }).data);
     expect(made).toEqual([
-      { user_id: "u1", project_id: "p1", date: "2026-10-06", minutes: 120, note: "weekly retainer work" },
-      { user_id: "u1", project_id: "p1", date: "2026-10-08", minutes: 120, note: "weekly retainer work" },
+      {
+        user_id: "u1",
+        project_id: "p1",
+        date: "2026-10-06",
+        minutes: 120,
+        note: "weekly retainer work",
+        logged_by: null,
+      },
+      {
+        user_id: "u1",
+        project_id: "p1",
+        date: "2026-10-08",
+        minutes: 120,
+        note: "weekly retainer work",
+        logged_by: null,
+      },
     ]);
   });
 
