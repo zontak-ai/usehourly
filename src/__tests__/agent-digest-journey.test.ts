@@ -66,47 +66,42 @@ const entry = (user_id: string, over: Partial<E> = {}): E => ({
 
 type Where = Record<string, unknown> & { OR?: Record<string, unknown>[] };
 
+/** One field condition as Prisma reads it: a plain value (null included), `{ not }` or `{ gt, lte }`. */
+function fieldMatches(value: unknown, cond: unknown): boolean {
+  if (cond === null || typeof cond !== "object") return value === cond;
+  if (cond instanceof Date) return +(value as Date) === +cond;
+  const c = cond as { not?: unknown; gt?: string | Date; lte?: Date };
+  if ("not" in c && (value ?? null) === (c.not ?? null)) return false;
+  if (c.gt !== undefined && !((value as string | Date) > c.gt)) return false;
+  if (c.lte !== undefined && !((value as Date) <= c.lte)) return false;
+  return true;
+}
+
+/** Filters only on the `where` it is given, so a condition dropped from the code is not filled in by the fake. */
+const matchesWhere = (row: object, where: Where): boolean =>
+  Object.entries(where).every(
+    ([key, cond]) => key === "OR" || fieldMatches((row as Record<string, unknown>)[key], cond),
+  );
+
 function fakeDb(users: U[], entries: E[]) {
-  const findEntries = vi.fn(async ({ where }: { where: { user_id: string; created_at: { gt: Date; lte: Date } } }) =>
-    entries
-      .filter(
-        (e) =>
-          e.user_id === where.user_id &&
-          e.logged_by !== null &&
-          e.created_at > where.created_at.gt &&
-          e.created_at <= where.created_at.lte,
-      )
-      .map((e) => ({ ...e })),
+  const findEntries = vi.fn(async ({ where }: { where: Where }) =>
+    entries.filter((e) => matchesWhere(e, where)).map((e) => ({ ...e })),
   );
   return {
     findEntries,
     prisma: {
       authUser: {
-        findMany: vi.fn(async ({ where, take }: { where: { id: { gt: string } }; take: number }) =>
+        findMany: vi.fn(async ({ where, take }: { where: Where; take: number }) =>
           users
-            .filter(
-              (u) =>
-                u.id > where.id.gt &&
-                u.agent_digest &&
-                !u.is_demo &&
-                u.email_verified_at &&
-                !u.email_bounced_at &&
-                u.timezone,
-            )
+            .filter((u) => matchesWhere(u, where))
             .sort((a, b) => (a.id < b.id ? -1 : 1))
             .slice(0, take)
             .map((u) => ({ ...u })),
         ),
         updateMany: vi.fn(async ({ where, data }: { where: Where; data: Partial<U> }) => {
           const u = users.find((x) => x.id === where.id);
-          if (!u) return { count: 0 };
-          if (where.agent_digest !== undefined && u.agent_digest !== where.agent_digest) return { count: 0 };
-          if (where.OR) {
-            const today = (where.OR[1].agent_digest_day as { not: string }).not;
-            if (u.agent_digest_day === today) return { count: 0 };
-          }
-          if (where.agent_digest_day !== undefined && u.agent_digest_day !== where.agent_digest_day)
-            return { count: 0 };
+          if (!u || !matchesWhere(u, where)) return { count: 0 };
+          if (where.OR && !where.OR.some((c) => matchesWhere(u, c))) return { count: 0 };
           Object.assign(u, data);
           return { count: 1 };
         }),
