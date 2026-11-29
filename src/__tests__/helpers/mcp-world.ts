@@ -51,6 +51,7 @@ export const entryRow = (over: Record<string, unknown> = {}) => ({
   minutes: 90,
   note: "homepage",
   started_at: null,
+  logged_by: null,
   project: { id: "p1", name: "Website", client: { id: "c1", name: "Acme" } },
   ...over,
 });

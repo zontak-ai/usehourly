@@ -27,6 +27,8 @@ import { isNotFound, toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 import { readTypedDuration, TYPED_UNREADABLE } from "@/lib/typed-duration";
 
+import { EntryBadges } from "./entry-badges";
+
 export type EntryData = {
   id: string;
   project_id: string;
@@ -37,6 +39,8 @@ export type EntryData = {
   /** The team member who logged it; absent or null for the account's own entries. */
   author?: { name: string | null } | null;
   author_id?: string | null;
+  /** The access token that logged it; null or absent = logged in the app. */
+  logged_by?: string | null;
   /** The invoice this time was billed on; null or absent = not invoiced yet. */
   invoice_id?: string | null;
   project: { name: string; client: { name: string; color: string } };
@@ -234,16 +238,7 @@ export function EntryRow({
                   </span>
                 </p>
               )}
-              {entry.author_id && (
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
-                  by {entry.author?.name?.trim() || "a team member"}
-                </span>
-              )}
-              {entry.invoice_id && (
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
-                  Invoiced
-                </span>
-              )}
+              <EntryBadges entry={entry} />
             </div>
             {!editing && noteBlock}
           </div>

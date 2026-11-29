@@ -149,6 +149,10 @@ model TimeEntry {
   author_id  String?
   retry_key  String?
 
+  // Where it was logged. null = in the app. Otherwise the access token's name at that time (a copy, so it survives
+  // the token being deleted). Set on insert only (migration 0043).
+  logged_by  String?
+
   // The invoice this time was billed on; null = not invoiced yet (migration 0035). Deleting the invoice frees it.
   invoice_id String?
 

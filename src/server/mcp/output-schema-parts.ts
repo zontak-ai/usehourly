@@ -12,6 +12,10 @@ export const entry = obj({
   note: z.string().describe("What was done"),
   running: z.boolean().describe("True while the timer is running"),
   started_at: z.string().nullable().describe("ISO time the timer started, or null"),
+  logged_by: z
+    .string()
+    .nullable()
+    .describe("Name of the access token that logged this entry, or null when it was logged in the UseHourly app"),
   project: obj({ id: z.string(), name: z.string() }),
   client: obj({ id: z.string(), name: z.string() }),
 });

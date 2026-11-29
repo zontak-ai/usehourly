@@ -3,7 +3,7 @@ import { z } from "zod";
 import { entry, obj } from "./output-schema-parts";
 
 /** An entry that is not saved yet: what `preview: true` shows. */
-const entryDraft = entry.omit({ id: true, running: true, started_at: true });
+const entryDraft = entry.omit({ id: true, running: true, started_at: true, logged_by: true });
 
 const previewFlag = z.literal(true).describe("True when this is a preview: nothing was saved");
 

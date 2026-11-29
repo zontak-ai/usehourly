@@ -7,11 +7,11 @@ import { createCallerFactory } from "../../trpc";
 const makeCaller = createCallerFactory(appRouter);
 export type Caller = ReturnType<typeof makeCaller>;
 
-export function callerFor(prisma: PrismaClient, userId: string): Caller {
-  return makeCaller({ session: { user: { id: userId }, expires: "" }, prisma });
+export function callerFor(prisma: PrismaClient, userId: string, tokenName?: string): Caller {
+  return makeCaller({ session: { user: { id: userId }, expires: "" }, prisma, loggedBy: tokenName });
 }
 
-export type ToolContext = { prisma: PrismaClient; userId: string; access: "read" | "write" };
+export type ToolContext = { prisma: PrismaClient; userId: string; access: "read" | "write"; tokenName: string };
 
 export type McpTool = {
   name: string;

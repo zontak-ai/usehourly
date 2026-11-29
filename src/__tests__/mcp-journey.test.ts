@@ -353,6 +353,7 @@ describe("an assistant tracks a day of work", () => {
           date: "2026-10-09",
           minutes: 90,
           note: "homepage hero",
+          logged_by: "Claude Code",
         },
       }),
     );

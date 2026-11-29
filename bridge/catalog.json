@@ -479,6 +479,10 @@
                   "description": "ISO time the timer started, or null",
                   "type": ["string", "null"]
                 },
+                "logged_by": {
+                  "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                  "type": ["string", "null"]
+                },
                 "project": {
                   "type": "object",
                   "properties": {
@@ -518,6 +522,7 @@
                 "note",
                 "running",
                 "started_at",
+                "logged_by",
                 "project",
                 "client",
                 "billed"
@@ -649,6 +654,10 @@
                     "description": "ISO time the timer started, or null",
                     "type": ["string", "null"]
                   },
+                  "logged_by": {
+                    "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                    "type": ["string", "null"]
+                  },
                   "project": {
                     "type": "object",
                     "properties": {
@@ -687,6 +696,7 @@
                   "note",
                   "running",
                   "started_at",
+                  "logged_by",
                   "project",
                   "client",
                   "elapsed_minutes"
@@ -1666,6 +1676,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -1693,7 +1707,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
             "additionalProperties": {}
           },
           "preview": {
@@ -2064,6 +2089,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -2091,7 +2120,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
             "additionalProperties": {}
           }
         },
@@ -2247,6 +2287,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -2274,7 +2318,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
             "additionalProperties": {}
           }
         },
@@ -2331,6 +2386,10 @@
                 "description": "ISO time the timer started, or null",
                 "type": ["string", "null"]
               },
+              "logged_by": {
+                "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -2358,7 +2417,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["id", "date", "minutes", "hours", "note", "running", "started_at", "project", "client"],
+            "required": [
+              "id",
+              "date",
+              "minutes",
+              "hours",
+              "note",
+              "running",
+              "started_at",
+              "logged_by",
+              "project",
+              "client"
+            ],
             "additionalProperties": {}
           }
         },
