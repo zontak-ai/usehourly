@@ -6,6 +6,8 @@
 //     verdict                  stdin: JSON statusCheckRollup (from `gh pr view`)   prints green | red | pending
 //     body                     stdin: JSON { files, commits, rollbackVersion }   prints the release PR body
 //     with-rollback <version>  stdin: an existing PR body   prints it with its `Rollback version:` line set
+//     sync-message <pr>        prints the commit message of the sync that follows release PR <pr>
+//     sync-hand-fix <pr>       prints the one-line hand fix for a sync that failed
 // No disk or network: it only reads stdin and prints.
 import { pathToFileURL } from "node:url";
 
@@ -91,6 +93,21 @@ export function withRollbackLine(body, rollbackVersion) {
   return `${kept}\n\n${ROLLBACK_PREFIX}${rollbackVersion}\n`;
 }
 
+/** The commit message (and sync PR title) of the merge that brings main's squash commit into next, for release PR `prNumber`. */
+export function syncMessage(prNumber) {
+  return `Sync next with main after release #${prNumber} (keeps next's content exactly)`;
+}
+
+/**
+ * The one-line hand fix for a failed sync. The message is in double quotes: the apostrophe in `next's` breaks single quotes.
+ * Returns the line; run it in a clone, then open a PR into next, wait for green checks and push the same SHA to next.
+ */
+export function syncHandFix(prNumber) {
+  const make = `sha=$(git commit-tree origin/next^{tree} -p origin/next -p origin/main -m "${syncMessage(prNumber)}")`;
+  const push = `git push origin $sha:refs/heads/release-sync/${prNumber}`;
+  return `git fetch && ${make} && git diff --quiet origin/next $sha && ${push}; then open a PR into next, wait for green checks, and run: git push origin $sha:refs/heads/next`;
+}
+
 const nonEmptyLines = (text) => text.split("\n").filter((line) => line.trim() !== "");
 
 const COMMANDS = {
@@ -99,7 +116,15 @@ const COMMANDS = {
   verdict: (input) => checksVerdict(JSON.parse(input) ?? []),
   body: (input) => releaseBody(JSON.parse(input)),
   "with-rollback": (input, version) => withRollbackLine(input, version),
+  "sync-message": (_input, prNumber) => syncMessage(prNumber),
+  "sync-hand-fix": (_input, prNumber) => syncHandFix(prNumber),
 };
+const NEEDS_ARGUMENT = {
+  "with-rollback": "the rollback version id",
+  "sync-message": "the release PR number",
+  "sync-hand-fix": "the release PR number",
+};
+const NO_STDIN = new Set(["sync-message", "sync-hand-fix"]);
 
 async function readStdin() {
   let text = "";
@@ -114,10 +139,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`Unknown command "${command}". Commands: ${Object.keys(COMMANDS).join(", ")}`);
     process.exit(1);
   }
-  if (command === "with-rollback" && !argument) {
-    console.error("with-rollback needs the rollback version id");
+  if (command in NEEDS_ARGUMENT && !argument) {
+    console.error(`${command} needs ${NEEDS_ARGUMENT[command]}`);
     process.exit(1);
   }
-  const output = run(await readStdin(), argument);
+  const output = run(NO_STDIN.has(command) ? "" : await readStdin(), argument);
   if (output) console.log(output.trimEnd());
 }
