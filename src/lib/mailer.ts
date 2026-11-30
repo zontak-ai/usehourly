@@ -1,4 +1,5 @@
 import { renderEmail } from "./email-template";
+import { oneClickUnsubscribeHeaders } from "./one-click-off";
 
 export type MailMessage = {
   to: string;
@@ -207,10 +208,7 @@ export function invoiceEmailMessage(
     ...mail,
     fromName: `${seller} via UseHourly`,
     replyTo: d.sellerEmail,
-    headers: {
-      "List-Unsubscribe": `<${d.oneClickUrl}>`,
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-    },
+    headers: oneClickUnsubscribeHeaders(d.oneClickUrl),
   };
 }
 
@@ -241,6 +239,6 @@ export function teamInviteMessage(
     ...mail,
     fromName: `${owner} via UseHourly`,
     replyTo: d.ownerEmail,
-    headers: { "List-Unsubscribe": `<${d.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    headers: oneClickUnsubscribeHeaders(d.oneClickUrl),
   };
 }

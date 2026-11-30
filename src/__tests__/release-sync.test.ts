@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The sync after a squash release (scripts/release-sync.mjs), against real git repos in a temp folder: a bare
 // "GitHub" and a clone, local paths only.
 import { fastForwardNext, prepareSync } from "../../scripts/release-sync.mjs";
+import { gitVariableNames } from "./helpers/git-env";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,14 +53,17 @@ function setUpSquashRelease() {
 const remoteRef = (ref: string) => git(["rev-parse", ref], bare);
 
 beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "release-sync-"));
+  bare = join(root, "origin.git");
+  clone = join(root, "clone");
+  // Every run starts as inside a git hook (a missing path, so the real repo is never touched), then drops it.
+  vi.stubEnv("GIT_DIR", join(root, "hook-git-dir"));
+  for (const key of gitVariableNames(process.env)) vi.stubEnv(key, undefined);
   // The script under test runs git with the process environment, as the workflow does.
   vi.stubEnv("GIT_AUTHOR_NAME", IDENTITY.GIT_AUTHOR_NAME);
   vi.stubEnv("GIT_AUTHOR_EMAIL", IDENTITY.GIT_AUTHOR_EMAIL);
   vi.stubEnv("GIT_COMMITTER_NAME", IDENTITY.GIT_COMMITTER_NAME);
   vi.stubEnv("GIT_COMMITTER_EMAIL", IDENTITY.GIT_COMMITTER_EMAIL);
-  root = mkdtempSync(join(tmpdir(), "release-sync-"));
-  bare = join(root, "origin.git");
-  clone = join(root, "clone");
 });
 
 afterEach(() => {
