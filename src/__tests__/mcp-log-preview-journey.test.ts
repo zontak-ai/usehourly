@@ -2,37 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { OUTPUT_SCHEMAS } from "@/server/mcp/output-schemas";
 
-import { entryRow, outputChecked, setup } from "./helpers/mcp-world";
+import { entryRow, outputChecked, setup, withMemory } from "./helpers/mcp-world";
 
 /**
  * An assistant drafts the day's entries, previews them (nothing is written), shows the list and saves only after a
  * yes. Everything goes through the real protocol and router; only the database is mocked, with a small memory of the
  * entries so "nothing written" and "now saved" can be seen through list_entries.
  */
-
-type Where = { date?: { in?: string[]; gte?: string; lte?: string } };
-type Stored = ReturnType<typeof entryRow>;
-
-/** A world whose time entries are remembered: create adds one, findMany reads them back by date. */
-function withMemory(access = "write") {
-  const s = setup({ access });
-  const stored: Stored[] = [];
-  s.prisma.project.findMany.mockResolvedValue([
-    { id: "p1", name: "Website", client_id: "c1", client: { id: "c1", name: "Acme" } },
-  ]);
-  s.prisma.timeEntry.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
-    const row = entryRow({ ...data, id: `n${stored.length + 1}` });
-    stored.push(row);
-    return row;
-  });
-  s.prisma.timeEntry.findMany.mockImplementation((async ({ where }: { where?: Where } = {}) => {
-    const d = where?.date;
-    return stored.filter(
-      (e) => (!d?.in || d.in.includes(e.date)) && (!d?.gte || e.date >= d.gte) && (!d?.lte || e.date <= d.lte),
-    );
-  }) as never);
-  return { ...s, stored };
-}
 
 const sameDraft = (e: Record<string, unknown>) => ({
   date: e.date,
@@ -192,6 +168,8 @@ describe("telling the assistant to confirm first", () => {
     expect(text).toContain("short list");
     expect(text).toContain("(y / edit)");
     expect(text).toContain("Only after I say yes");
+    const prompts = (await s.rpc("prompts/list")).result.prompts as { name: string; description: string }[];
+    expect(prompts.find((p) => p.name === "log_session_time")?.description).toContain("getting a yes");
   });
 
   it("keeps the other output schemas as they were", () => {
