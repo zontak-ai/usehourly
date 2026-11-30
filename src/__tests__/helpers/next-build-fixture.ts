@@ -1,3 +1,4 @@
+import { gitVariableNames } from "./git-env";
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -67,10 +68,8 @@ export function writeNextBuild(next: string, chunks: Record<string, string> = CH
   }
 }
 
-// A git hook (pre-push) sets GIT_DIR and friends for every program it starts; without dropping them the script's
-// `git rev-parse` in the temp folder would read the real repository's commit instead of "unknown".
 const env: NodeJS.ProcessEnv = { ...process.env };
-for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
+for (const key of gitVariableNames(env)) delete env[key];
 
 /** Runs a node script in `cwd` as `npm run` would, and resolves with its exit code and output (never rejects). */
 export function runScript(script: string, args: string[], cwd: string) {
