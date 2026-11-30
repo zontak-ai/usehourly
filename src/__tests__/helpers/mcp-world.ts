@@ -231,6 +231,30 @@ const weekEntries = [
   }),
 ];
 
+type Where = { date?: { in?: string[]; gte?: string; lte?: string } };
+type Stored = ReturnType<typeof entryRow>;
+
+/** A world whose time entries are remembered: create adds one, findMany reads them back by date. */
+export function withMemory(access = "write") {
+  const s = setup({ access });
+  const stored: Stored[] = [];
+  s.prisma.project.findMany.mockResolvedValue([
+    { id: "p1", name: "Website", client_id: "c1", client: { id: "c1", name: "Acme" } },
+  ]);
+  s.prisma.timeEntry.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+    const row = entryRow({ ...data, id: `n${stored.length + 1}` });
+    stored.push(row);
+    return row;
+  });
+  s.prisma.timeEntry.findMany.mockImplementation((async ({ where }: { where?: Where } = {}) => {
+    const d = where?.date;
+    return stored.filter(
+      (e) => (!d?.in || d.in.includes(e.date)) && (!d?.gte || e.date >= d.gte) && (!d?.lte || e.date <= d.lte),
+    );
+  }) as never);
+  return { ...s, stored };
+}
+
 /** `setup` with that week's entries on Acme and Globex logged. */
 export const withWeek = async (access = "write") => {
   const s = setup({ access });

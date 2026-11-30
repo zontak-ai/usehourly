@@ -7,6 +7,7 @@ import { defineTool, type McpTool } from "./core";
 import { type EntryRow, minutesFromArgs, needsDuration, shapeEntry } from "./entry-shape";
 import { hours } from "./format";
 import { date, durationText, minutesInt, noteText, projectRef } from "./inputs";
+import { logConfirmStep } from "./log-confirm";
 import { previewDays, previewEntry } from "./log-preview";
 import { resolveProject } from "./lookup";
 
@@ -35,8 +36,7 @@ export const TIME_TOOLS: McpTool[] = [
   defineTool({
     name: "log_time",
     title: "Log time",
-    description:
-      'Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Pass the same key when retrying a call, so the time is logged once. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask "Log these N entries? (y / edit)"; call again without preview only after they say yes.',
+    description: `Add one time entry: a project, a date, how long, and what was done. Give minutes or a duration text. This adds a new entry; it never merges with an existing one. Check list_entries first if the day may already be logged. Pass the same key when retrying a call, so the time is logged once. ${logConfirmStep()}`,
     access: "write",
     input: z
       .object({
@@ -67,8 +67,7 @@ export const TIME_TOOLS: McpTool[] = [
   defineTool({
     name: "log_time_on_days",
     title: "Log the same time on several days",
-    description:
-      'Add the same entry (project, minutes, note) on up to 31 dates. Days that already have time for this project are skipped and reported unless skip_existing is false. Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask "Log these N entries? (y / edit)"; call again without preview only after they say yes.',
+    description: `Add the same entry (project, minutes, note) on up to 31 dates. Days that already have time for this project are skipped and reported unless skip_existing is false. ${logConfirmStep()}`,
     access: "write",
     input: z
       .object({
