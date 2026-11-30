@@ -2,6 +2,7 @@ import type { MailMessage } from "@/lib/mailer";
 
 import { formatDate } from "./dates";
 import { renderEmail } from "./email-template";
+import { oneClickUnsubscribeHeaders } from "./one-click-off";
 
 /**
  * The weekly "log your hours" email: sent once a week, on Friday afternoon in the person's own time
@@ -152,9 +153,6 @@ export function buildWeeklyReminder(input: {
     subject: total > 0 ? `Your week so far: ${hours(total)} logged` : "Friday check-in: time to log your hours?",
     text: mail.text,
     html: mail.html,
-    headers: {
-      "List-Unsubscribe": `<${input.oneClickUrl}>`,
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-    },
+    headers: oneClickUnsubscribeHeaders(input.oneClickUrl),
   };
 }
