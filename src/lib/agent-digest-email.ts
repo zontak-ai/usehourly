@@ -1,5 +1,6 @@
 import { renderEmail } from "./email-template";
 import type { MailMessage } from "./mailer";
+import { oneClickUnsubscribeHeaders } from "./one-click-off";
 
 /** Most entries listed in one evening email; the rest are a count line. */
 export const AGENT_DIGEST_MAX_ROWS = 50;
@@ -57,9 +58,6 @@ export function buildAgentDigest(input: {
     subject: `Your AI logged ${entries.length} ${entries.length === 1 ? "entry" : "entries"} today`,
     text: mail.text,
     html: mail.html,
-    headers: {
-      "List-Unsubscribe": `<${input.oneClickUrl}>`,
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-    },
+    headers: oneClickUnsubscribeHeaders(input.oneClickUrl),
   };
 }
