@@ -1,19 +1,24 @@
 import type { Page } from "@playwright/test";
 
-import { addDays } from "../src/lib/dates";
-import { expect, gotoClient, signUpByApi, startFreshAccount, test, today, trpc } from "./helpers";
+import { addDays, toISODate } from "../src/lib/dates";
+import { expect, gotoClient, signUpByApi, startFreshAccount, test, trpc } from "./helpers";
 
 // Clients as a split view with a bill bar (issue 238, design 3 variation B): the list groups the clients with time to
 // bill first, each with its amount; the chosen client's profile has three calm figures, tabs, and a bill bar pinned to
 // its foot with Make invoice while the client has time to bill. Each client has its own address; on a phone the list and
 // the profile are two screens.
 
-/** A local YYYY-MM-DD some days before today (the browser and the test run on the same machine). */
-const daysAgo = (n: number) => addDays(today(), -n);
+// The Time tab lists only the browser's current month and today() reads Node's real clock, so on the 1st every seeded
+// day fell in last month. This file fixes both the page clock and the seed days to the same mid-month day.
+const MID_MONTH = new Date(2026, 2, 18, 12, 0);
+const PINNED_TODAY = toISODate(MID_MONTH);
+
+/** A local YYYY-MM-DD some days before the pinned day. */
+const daysAgo = (n: number) => addDays(PINNED_TODAY, -n);
 /** "Oct 9", with the year when it is not this year (as the page writes it). */
 const short = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
-  const sameYear = y === new Date().getFullYear();
+  const sameYear = y === MID_MONTH.getFullYear();
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
@@ -61,6 +66,7 @@ test("the list puts clients to bill first, and the profile's bill bar says how m
 }) => {
   const ids = await seed(page);
   const phone = (page.viewportSize()?.width ?? 0) < 768;
+  await page.clock.install({ time: MID_MONTH });
   await page.goto("/dashboard/clients");
   await expect(page.getByText("3 clients · $622.50 not invoiced yet")).toBeVisible();
 
