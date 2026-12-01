@@ -22,11 +22,33 @@ export const VAT: Tax = { tax_name: "VAT", tax_rate: 2000, tax_number: "GB123456
 /** The invoice asked for in every case: Acme for October 2026. */
 export const input = { clientId: "c1", from: "2026-10-01", to: "2026-10-31", number: "INV-1", issueDate: "2026-11-01" };
 
+/** A stopped time entry as the invoice reads it. */
+export type Entry = {
+  id: string;
+  date: string;
+  minutes: number;
+  note: string;
+  started_at: null;
+  project_id: string;
+  project: { name: string; hourly_rate: number; billable: boolean };
+};
+
+/** 1:30 on Website at €100/h: the one entry `setup` uses unless given others. */
+export const WEBSITE_ENTRY: Entry = {
+  id: "e1",
+  date: "2026-10-02",
+  minutes: 90,
+  note: "homepage hero",
+  started_at: null,
+  project_id: "p1",
+  project: { name: "Website", hourly_rate: 10000, billable: true },
+};
+
 /**
  * One account (in euros) with 1:30 at €100/h for Acme, and the given tax settings. Returns the fake `prisma` (its
  * methods are spies) and a caller signed in as that account.
  */
-export function setup(tax: Tax = NO_TAX) {
+export function setup(tax: Tax = NO_TAX, entries: Entry[] = [WEBSITE_ENTRY]) {
   const prisma = {
     ...memoryNonBillableDays(),
     ...memoryRateLimit(),
@@ -35,17 +57,7 @@ export function setup(tax: Tax = NO_TAX) {
     },
     timeEntry: {
       ...markingMock(),
-      findMany: vi.fn(async () => [
-        {
-          id: "e1",
-          date: "2026-10-02",
-          minutes: 90,
-          note: "homepage hero",
-          started_at: null,
-          project_id: "p1",
-          project: { name: "Website", hourly_rate: 10000, billable: true },
-        },
-      ]),
+      findMany: vi.fn(async () => entries),
     },
     invoice: {
       findFirst: vi.fn(async () => null),
