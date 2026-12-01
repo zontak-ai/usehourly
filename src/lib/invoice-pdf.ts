@@ -1,10 +1,11 @@
 import { fromISODate } from "@/lib/dates";
 import { formatDecimalHours } from "@/lib/duration";
 import type { InvoiceSnapshot } from "@/lib/invoice";
+import { invoicePdfFoot } from "@/lib/invoice-pdf-foot";
 import { formatMoneyForPdf as formatMoney } from "@/lib/money";
 import { shortNote } from "@/lib/notes";
 import { describeRounding } from "@/lib/rounding";
-import { taxNumberLine, taxRowLabel } from "@/lib/tax";
+import { taxNumberLine } from "@/lib/tax";
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric" });
 const fmtDate = (iso: string) => dateFmt.format(fromISODate(iso));
@@ -192,22 +193,14 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
     });
   }
 
-  const footRows = s.tax ? 3 : 1;
+  const foot = invoicePdfFoot(s);
   autoTable(doc, {
     startY: y,
     margin: { left: MARGIN, right: MARGIN },
     head: [["Description", "Hours", "Rate", "Amount"]],
     body,
     // With a tax: Subtotal and the tax row above the Total (hours sit on the Total row either way).
-    foot: [
-      ...(s.tax
-        ? [
-            ["Subtotal", "", "", formatMoney(s.subtotalCents ?? 0, s.currency)],
-            [taxRowLabel(s.tax), "", "", formatMoney(s.tax.cents, s.currency)],
-          ]
-        : []),
-      ["Total", formatDecimalHours(s.totalMinutes), "", formatMoney(s.totalCents, s.currency)],
-    ],
+    foot: foot.rows,
     theme: "plain",
     styles: tableStyles,
     headStyles: head,
@@ -221,7 +214,7 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
       if (d.section === "head" && d.column.index > 0) d.cell.styles.halign = "right";
       if (d.section === "foot" && d.column.index > 0) d.cell.styles.halign = "right";
       // Subtotal and tax rows are plain; only the Total is bold.
-      if (d.section === "foot" && d.row.index < footRows - 1) {
+      if (d.section === "foot" && d.row.index < foot.plainRows) {
         d.cell.styles.fontStyle = "normal";
         d.cell.styles.fontSize = 10;
       }
