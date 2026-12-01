@@ -4,6 +4,29 @@ import { MAX_QUERY_DAYS, spanDays } from "@/lib/dates";
 
 import { dateSchema } from "./dates";
 
+/** The most credit and free-hours lines one invoice takes. */
+export const MAX_INVOICE_CREDITS = 10;
+
+const creditSchema = z
+  .object({
+    kind: z.enum(["credit", "freeHours"]),
+    projectId: z.string().min(1, "Choose the project this credit is for."),
+    reason: z.string().trim().max(120, "Keep the reason to 120 characters.").default(""),
+    minutes: z.number().int().min(1).max(60_000).optional(),
+    amountCents: z.number().int().min(1).max(100_000_000).optional(),
+  })
+  .superRefine((c, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (c.kind === "freeHours") {
+      if (c.minutes === undefined || c.amountCents !== undefined) fail("Give free hours as a number of hours.");
+      return;
+    }
+    if (!c.reason) fail("Say why the credit is given.");
+    if ((c.minutes === undefined) === (c.amountCents === undefined)) {
+      fail("Give the credit in hours or as an amount, not both.");
+    }
+  });
+
 /** What `preview` and `create` take: one schema, so the preview is always of the invoice Save would make. */
 export const invoiceInput = z
   .object({
@@ -20,6 +43,8 @@ export const invoiceInput = z
     includeInvoiced: z.boolean().default(false),
     /** Add the account's tax (Account > Invoices) on top of the lines; ignored when the account has none. */
     addTax: z.boolean().default(false),
+    /** Credits and free hours taken off before tax; each is priced at its project's rate on the server. */
+    credits: z.array(creditSchema).max(MAX_INVOICE_CREDITS).default([]),
   })
   .refine((v) => v.from <= v.to, { message: "The start date must be before the end date." })
   .refine((v) => spanDays(v.from, v.to) <= MAX_QUERY_DAYS, {

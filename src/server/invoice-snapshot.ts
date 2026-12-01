@@ -1,11 +1,12 @@
-import type { Client, PrismaClient } from "@prisma/client";
+import type { AuthUser, Client, PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 
 import { feature } from "@/lib/features";
 import { buildInvoice, type InvoiceSnapshot } from "@/lib/invoice";
+import { type InvoiceCredit, type InvoiceCreditInput, invoiceMoney, priceCredits } from "@/lib/invoice-credits";
 import { effectiveCurrency, formatMoney } from "@/lib/money";
 import { isRounding, type Rounding } from "@/lib/rounding";
-import { invoiceTax, taxNumberLabel } from "@/lib/tax";
+import { taxNumberLabel } from "@/lib/tax";
 
 import { nonBillableDates } from "./non-billable";
 
@@ -26,6 +27,7 @@ export type InvoiceRequest = {
   compactNotes: boolean;
   includeInvoiced: boolean;
   addTax: boolean;
+  credits: InvoiceCreditInput[];
 };
 
 /** The caller's own client for an invoice, or NOT_FOUND (another account's client is never found). */
@@ -81,6 +83,35 @@ export async function invoiceableEntries(
 }
 
 /**
+ * Prices the credits and works out the invoice's money: credits off first, tax on what is left. The tax rate comes
+ * from the account, never from the caller; while tax is switched off, asking for it gets an invoice without tax.
+ * Refuses an unknown project and credits larger than the invoice (until they can be kept as pending).
+ */
+function creditedMoney(opts: {
+  input: InvoiceRequest;
+  totals: ReturnType<typeof buildInvoice>;
+  user: Pick<AuthUser, "tax_name" | "tax_rate">;
+  currency: string;
+}) {
+  const { input, totals, user, currency } = opts;
+  let credits: InvoiceCredit[];
+  try {
+    credits = priceCredits(input.credits, totals.lines);
+  } catch (e) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: e instanceof Error ? e.message : "Check the credits." });
+  }
+  const tax = input.addTax && feature("invoiceTax") ? { name: user.tax_name, rate: user.tax_rate } : null;
+  const money = invoiceMoney({ servicesCents: totals.totalCents, credits, tax });
+  if (money.leftoverCents > 0) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `The credits are ${formatMoney(money.leftoverCents, currency)} more than this invoice. Lower them to at most ${formatMoney(totals.totalCents, currency)}.`,
+    });
+  }
+  return { credits, money };
+}
+
+/**
  * The one place an invoice is worked out (2026-11-06): the preview shows exactly what Save stores, because both call
  * this. It only reads; `logoHash` decides what happens to the logos (create stores them, the preview only hashes).
  * Refuses a period with nothing to bill, a $0 total and a snapshot too big to store, with the words people see.
@@ -113,13 +144,7 @@ export async function buildInvoiceSnapshot(
     });
   }
 
-  // The rate comes from the account, never from the caller: the browser only says whether to add it. While tax is
-  // switched off, a direct call asking for it gets an invoice without tax rather than a refusal.
-  const tax =
-    input.addTax && feature("invoiceTax")
-      ? invoiceTax(totals.totalCents, { name: user.tax_name, rate: user.tax_rate })
-      : null;
-  const totalCents = totals.totalCents + (tax?.cents ?? 0);
+  const { credits, money } = creditedMoney({ input, totals, user, currency });
   const taxNumber = user.tax_number ? { label: taxNumberLabel(user.tax_name), value: user.tax_number } : null;
 
   const sellerLogoHash = await logoHash(user.logo);
@@ -155,8 +180,10 @@ export async function buildInvoiceSnapshot(
     lines: totals.lines,
     detail: totals.detail,
     totalMinutes: totals.totalMinutes,
-    totalCents,
-    ...(tax ? { subtotalCents: totals.totalCents, tax } : {}),
+    totalCents: money.totalCents,
+    ...(credits.length ? { credits } : {}),
+    ...(money.tax || credits.length ? { subtotalCents: money.subtotalCents } : {}),
+    ...(money.tax ? { tax: money.tax } : {}),
     ...(isRounding(rounding) ? { rounding, loggedMinutes: totals.loggedMinutes } : {}),
   };
 
@@ -173,5 +200,5 @@ export async function buildInvoiceSnapshot(
     seller: { ...snapshot.seller, logo: user.logo },
     client: { ...snapshot.client, logo: client.logo },
   } as InvoiceSnapshot;
-  return { snapshot, snapshotText, withLogos, entries, totals, totalCents, currency };
+  return { snapshot, snapshotText, withLogos, entries, totals, totalCents: money.totalCents, currency };
 }
