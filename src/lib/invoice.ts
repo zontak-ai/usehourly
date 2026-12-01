@@ -1,3 +1,4 @@
+import type { InvoiceCredit } from "./invoice-credits";
 import { formatMoney } from "./money";
 import { billedMinutes, NO_ROUNDING, type Rounding } from "./rounding";
 import type { InvoiceTax } from "./tax";
@@ -140,10 +141,12 @@ export type InvoiceSnapshot = {
   lines: InvoiceLine[];
   detail: InvoiceDetailRow[];
   totalMinutes: number;
-  /** What the client pays: the lines' sum, plus `tax` when one was added. */
+  /** What the client pays: the lines' sum less any `credits`, plus `tax` when one was added. */
   totalCents: number;
-  /** The lines' sum before tax; present only when a tax was added (older invoices and untaxed ones have none). */
+  /** The lines' sum after credits, before tax; present only when a tax or a credit was added (older invoices have none). */
   subtotalCents?: number;
+  /** Credits and free hours taken off before tax, priced when the invoice was made; absent = none. */
+  credits?: InvoiceCredit[];
   /** The tax added on the subtotal (issue #71 step 4); absent = none. */
   tax?: InvoiceTax;
 };
@@ -160,6 +163,7 @@ export function buildSearchText(s: InvoiceSnapshot): string {
     s.notes,
     ...s.lines.map((l) => l.project),
     ...s.detail.map((d) => d.note),
+    ...(s.credits ?? []).map((c) => c.reason),
     s.issueDate,
     formatMoney(s.totalCents, s.currency),
   ]
