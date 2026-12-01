@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { AlertTriangle, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
 import { toast } from "sonner";
 
 import { ClientCurrency } from "@/components/currency-provider";
@@ -15,8 +15,7 @@ import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUnbilled } from "@/components/use-unbilled";
-import { addDays, isRealDate, MAX_QUERY_DAYS, spanDays, toISODate } from "@/lib/dates";
-import { formatDecimalHours, formatDuration } from "@/lib/duration";
+import { addDays, toISODate } from "@/lib/dates";
 import { feature } from "@/lib/features";
 import { buildInvoice, type InvoiceSnapshot } from "@/lib/invoice";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
@@ -24,104 +23,15 @@ import type { Rounding } from "@/lib/rounding";
 import { invoiceTax } from "@/lib/tax";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
-import { invoicePeriodStart, type Unbilled } from "@/lib/unbilled";
+import { invoicePeriodStart } from "@/lib/unbilled";
 
 import { InvoiceDetailsCard } from "./invoice-details-card";
-import { InvoiceNotices, InvoicePreviewCard, TaxChoice } from "./invoice-preview";
+import { AlreadyInvoiced, InvoiceNotices, MissingProfileNotice } from "./invoice-form-notices";
+import { InvoicePreviewCard, TaxChoice } from "./invoice-preview";
 import { InvoiceReview } from "./invoice-review";
+import { defaultClientId, periodFromParams } from "./new-invoice-start";
 import { type RunningChoice, RunningTimerDialog } from "./running-timer-dialog";
-
-function MissingProfileNotice({ ein, address }: { ein?: string | null; address?: string | null }) {
-  return (
-    <p className="flex items-start gap-2 rounded-lg border bg-muted/60 p-3 text-sm">
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-      <span>
-        Your {!ein ? "tax ID (EIN)" : ""}
-        {!ein && !address ? " and " : ""}
-        {!address ? "address" : ""} {!ein && !address ? "are" : "is"} missing and won't appear on the invoice.{" "}
-        <Link href="/dashboard/account" className="inline-block py-1 font-medium underline">
-          Add business details
-        </Link>
-      </span>
-    </p>
-  );
-}
-
-/**
- * The client the builder opens on: the one asked for in the address (`?client=`) when it exists, else the client with
- * the most unbilled money, else the first client.
- */
-function defaultClientId(clients: { id: string }[], unbilled: Unbilled[], wanted: string | null): string {
-  if (wanted && clients.some((c) => c.id === wanted)) return wanted;
-  let best = clients[0]?.id ?? "";
-  let most = 0;
-  for (const u of unbilled) {
-    if (u.cents > most && clients.some((c) => c.id === u.clientId)) {
-      best = u.clientId;
-      most = u.cents;
-    }
-  }
-  return best;
-}
-
-/** `?from=&to=` as a period an invoice may cover (real dates, in order, at most a year), else null. */
-function periodFromParams(from: string | null, to: string | null): { from: string; to: string } | null {
-  if (!from || !to || !isRealDate(from) || !isRealDate(to) || from > to) return null;
-  return spanDays(from, to) <= MAX_QUERY_DAYS ? { from, to } : null;
-}
-
-/** Time in the period already on an invoice: left out unless the person asks for it, and said so plainly. */
-function AlreadyInvoiced({
-  minutes,
-  include,
-  onInclude,
-}: {
-  minutes: number;
-  include: boolean;
-  onInclude: (v: boolean) => void;
-}) {
-  if (minutes <= 0) return null;
-  return (
-    <div className="grid gap-2 rounded-lg border bg-muted/60 p-3 text-sm">
-      <p className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-        <span>
-          {/* Decimal hours, like the preview just above (walkthrough 2026-10-25: "9.75 h" there and "14:30" here read as
-              two different amounts); h:mm in brackets for the screen's usual form. */}
-          {formatDecimalHours(minutes)} h ({formatDuration(minutes)}) of this client&rsquo;s time in this period is
-          already on an invoice.{" "}
-          {include ? "It is included again on this one." : "It is left out, so it is not billed twice."}
-        </span>
-      </p>
-      <label className="flex min-h-9 items-center gap-2 pl-6">
-        <input type="checkbox" checked={include} onChange={(e) => onInclude(e.target.checked)} className="size-4" />
-        Bill it again anyway
-      </label>
-    </div>
-  );
-}
-
-/**
- * The chosen client's entries for the period, asked for only once the period has settled. Before, the builder fetched
- * every client's entries for this month and then again for up to a year (megabytes on a busy account). It still reads
- * "loading" while the client or the period is being worked out, so the preview never flashes "no time".
- */
-function useClientEntries(o: {
-  from: string;
-  to: string;
-  clientId: string;
-  validRange: boolean;
-  periodSettled: boolean;
-  unbilledPending: boolean;
-}) {
-  const entries = trpc.entry.list.useQuery(
-    { from: o.from, to: o.to, clientId: o.clientId },
-    { enabled: o.validRange && !!o.clientId && o.periodSettled },
-  );
-  const entriesLoading =
-    entries.isLoading || (o.validRange && !!o.clientId && !o.periodSettled) || (!o.clientId && o.unbilledPending);
-  return { entries, entriesLoading };
-}
+import { useClientEntries } from "./use-client-entries";
 
 export function NewInvoiceView() {
   const router = useRouter();
