@@ -714,7 +714,7 @@ export async function openInvoice(page: Page, which: Locator | number = 0) {
 /** Opens a ··· menu by its button's name (for example "More actions for Acme Studio") and picks one item. */
 export async function menuAction(page: Page, button: string, item: string) {
   await page.getByRole("button", { name: button, exact: true }).click();
-  await page.getByRole("menuitem", { name: item }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 
 /**
