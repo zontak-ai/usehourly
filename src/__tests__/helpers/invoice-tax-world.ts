@@ -64,6 +64,11 @@ export function setup(tax: Tax = NO_TAX, entries: Entry[] = [WEBSITE_ENTRY]) {
       count: vi.fn(async () => 0),
       create: vi.fn(async (_a: { data: { snapshot: string; total_cents: number } }) => ({ id: "inv1" })),
     },
+    clientCredit: {
+      create: vi.fn(async (_a: { data: Record<string, unknown> }) => ({ id: "cc1" })),
+      updateMany: vi.fn(async () => ({ count: 0 })),
+      count: vi.fn(async () => 0),
+    },
     authUser: {
       findUnique: vi.fn(async () => ({
         id: "u1",

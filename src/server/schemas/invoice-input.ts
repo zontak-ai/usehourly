@@ -12,9 +12,13 @@ const creditSchema = z
     reason: z.string().trim().max(120, "Keep the reason to 120 characters.").default(""),
     minutes: z.number().int().min(1).max(60_000).optional(),
     amountCents: z.number().int().min(1).max(100_000_000).optional(),
+    pendingCreditId: z.string().min(1).optional(),
   })
   .superRefine((c, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (c.pendingCreditId && (c.kind !== "credit" || c.amountCents === undefined)) {
+      fail("A credit from earlier is an amount.");
+    }
     if (c.kind === "freeHours") {
       if (c.minutes === undefined || c.amountCents !== undefined) fail("Give free hours as a number of hours.");
       return;
@@ -42,7 +46,17 @@ export const invoiceInput = z
     /** Add the account's tax (Account > Invoices) on top of the lines; ignored when the account has none. */
     addTax: z.boolean().default(false),
     /** Credits and free hours taken off before tax; each is priced at its project's rate on the server. */
-    credits: z.array(creditSchema).max(MAX_INVOICE_CREDITS).default([]),
+    credits: z
+      .array(creditSchema)
+      .max(MAX_INVOICE_CREDITS)
+      .default([])
+      .refine(
+        (list) => {
+          const ids = list.flatMap((c) => (c.pendingCreditId ? [c.pendingCreditId] : []));
+          return new Set(ids).size === ids.length;
+        },
+        { message: "That credit from earlier is on the invoice twice." },
+      ),
   })
   .refine((v) => v.from <= v.to, { message: "The start date must be before the end date." })
   .refine((v) => spanDays(v.from, v.to) <= MAX_QUERY_DAYS, {

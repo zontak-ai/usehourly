@@ -13,6 +13,7 @@ import { ROW_FIGURE } from "@/lib/figures";
 import type { Unbilled } from "@/lib/unbilled";
 
 import { BillBar } from "./bill-bar";
+import { ClientCreditsCard } from "./client-credits-card";
 import { ClientDetailsForm } from "./client-details-form";
 import type { ClientRow, ProjectBudgets, ProjectTotals } from "./client-types";
 import { ProfileInvoices, ProfileTime } from "./profile-activity";
@@ -113,7 +114,12 @@ export function ClientProfile({
             )}
             {tab === "time" && <ProfileTime client={c} month={month} today={today} />}
             {tab === "invoices" && <ProfileInvoices client={c} count={invoiceCount} today={today} />}
-            {tab === "billing" && <ClientDetailsForm id={c.id} onDone={() => setTab("projects")} />}
+            {tab === "billing" && (
+              <>
+                <ClientDetailsForm id={c.id} onDone={() => setTab("projects")} />
+                <ClientCreditsCard clientId={c.id} />
+              </>
+            )}
           </div>
         </div>
 

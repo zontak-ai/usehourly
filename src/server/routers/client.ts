@@ -7,6 +7,7 @@ import { emailField } from "@/lib/email";
 import { CURRENCY_CODES, effectiveCurrency } from "@/lib/money";
 import { DEFAULT_CLIENT_COLOR } from "@/lib/palette";
 
+import { addClientCredit, pendingCredits, removeClientCredit } from "../client-credits";
 import { logoSchema } from "../logo-schema";
 import { accountQuota, insertWithinQuota, QuotaInsertDuplicate } from "../quota-insert";
 import { invoiceScheduleSchema } from "../schemas/invoice-schedule";
@@ -177,6 +178,28 @@ export const clientRouter = router({
         throw err;
       }
     }),
+
+  /** The credits kept on a client for its next invoice, oldest first. */
+  pendingCredits: protectedProcedure
+    .input(z.object({ clientId: z.string() }))
+    .query(({ ctx, input }) => pendingCredits(ctx.prisma, ctx.userId, input.clientId)),
+
+  /** Keeps a credit on a client; it is taken off the client's next invoice. */
+  addCredit: protectedProcedure
+    .input(
+      z.object({
+        clientId: z.string(),
+        amountCents: z.number().int().min(1).max(100_000_000),
+        reason: z.string().trim().min(1).max(120),
+      }),
+    )
+    .mutation(({ ctx, input }) => addClientCredit(ctx.prisma, ctx.userId, input)),
+
+  /** Drops a pending credit. A credit already used on an invoice stays. */
+  removeCredit: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    await removeClientCredit(ctx.prisma, ctx.userId, input.id);
+    return { ok: true };
+  }),
 
   archive: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const { count } = await ctx.prisma.client.updateMany({
