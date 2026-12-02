@@ -1,6 +1,9 @@
 import { amountCents, type InvoiceLine } from "./invoice";
 import { type InvoiceTax, invoiceTax, type TaxSetting } from "./tax";
 
+/** The most credit and free-hours lines one invoice takes. */
+export const MAX_INVOICE_CREDITS = 10;
+
 /** The reason printed on every free-hours line, whatever was sent. */
 export const FREE_HOURS_REASON = "Free hours, on us";
 

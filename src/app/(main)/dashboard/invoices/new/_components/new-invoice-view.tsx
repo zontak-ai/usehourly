@@ -15,16 +15,17 @@ import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUnbilled } from "@/components/use-unbilled";
-import { addDays, toISODate } from "@/lib/dates";
+import { toISODate } from "@/lib/dates";
 import { feature } from "@/lib/features";
 import { buildInvoice, type InvoiceSnapshot } from "@/lib/invoice";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
+import { buildInvoiceRequest } from "@/lib/invoice-request";
 import type { Rounding } from "@/lib/rounding";
-import { invoiceTax } from "@/lib/tax";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 import { invoicePeriodStart } from "@/lib/unbilled";
 
+import { InvoiceCreditsCard } from "./invoice-credits-card";
 import { InvoiceDetailsCard } from "./invoice-details-card";
 import { AlreadyInvoiced, InvoiceNotices, MissingProfileNotice } from "./invoice-form-notices";
 import { InvoicePreviewCard, TaxChoice } from "./invoice-preview";
@@ -32,6 +33,7 @@ import { InvoiceReview } from "./invoice-review";
 import { defaultClientId, periodFromParams } from "./new-invoice-start";
 import { type RunningChoice, RunningTimerDialog } from "./running-timer-dialog";
 import { useClientEntries } from "./use-client-entries";
+import { useInvoiceCredits } from "./use-invoice-credits";
 
 export function NewInvoiceView() {
   const router = useRouter();
@@ -132,7 +134,8 @@ export function NewInvoiceView() {
     .reduce((a, e) => a + e.minutes, 0);
   const taxSetting =
     feature("invoiceTax") && me.data?.tax_rate ? { name: me.data.tax_name, rate: me.data.tax_rate } : null;
-  const tax = addTax ? invoiceTax(totals.totalCents, taxSetting) : null;
+  const credits = useInvoiceCredits({ totals, tax: addTax ? taxSetting : null });
+  const { inputs, money } = credits;
   // A $0.00 invoice is never what anyone means: block it and say why.
   const nothingToBill = totals.lines.length > 0 && totals.totalCents === 0;
 
@@ -147,21 +150,8 @@ export function NewInvoiceView() {
 
   /** The invoice as the form describes it: what the preview shows and what Save makes. */
   function invoiceRequest() {
-    if (!client || !today) return null;
-    const days = Number.parseInt(netDays, 10);
-    return {
-      clientId: client.id,
-      from,
-      to,
-      number,
-      issueDate: today,
-      dueDate: Number.isFinite(days) && days >= 0 ? addDays(today, days) : null,
-      notes,
-      includeDetail,
-      compactNotes,
-      includeInvoiced,
-      addTax: !!taxSetting && addTax,
-    };
+    const form = { from, to, number, netDays, notes, includeDetail, compactNotes, includeInvoiced };
+    return buildInvoiceRequest({ client, today, form: { ...form, addTax: !!taxSetting && addTax }, credits: inputs });
   }
 
   /** Asks the server for the invoice Save would make (nothing is saved) and shows the review step; true once shown. */
@@ -256,28 +246,31 @@ export function NewInvoiceView() {
               hidden={review !== null}
               className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"
             >
-              <InvoiceDetailsCard
-                clients={clients.data ?? []}
-                today={today}
-                values={{ clientId, number, from, to, netDays, notes, includeDetail, compactNotes }}
-                onClientId={setClientId}
-                onNumber={(v) => {
-                  setNumber(v);
-                  setNumberTouched(true);
-                }}
-                onFrom={(v) => {
-                  setFrom(v);
-                  setRangeTouched(true);
-                }}
-                onTo={(v) => {
-                  setTo(v);
-                  setRangeTouched(true);
-                }}
-                onNetDays={setNetDays}
-                onNotes={setNotes}
-                onIncludeDetail={setIncludeDetail}
-                onCompactNotes={setCompactNotes}
-              />
+              <div className="flex flex-col gap-4">
+                <InvoiceDetailsCard
+                  clients={clients.data ?? []}
+                  today={today}
+                  values={{ clientId, number, from, to, netDays, notes, includeDetail, compactNotes }}
+                  onClientId={setClientId}
+                  onNumber={(v) => {
+                    setNumber(v);
+                    setNumberTouched(true);
+                  }}
+                  onFrom={(v) => {
+                    setFrom(v);
+                    setRangeTouched(true);
+                  }}
+                  onTo={(v) => {
+                    setTo(v);
+                    setRangeTouched(true);
+                  }}
+                  onNetDays={setNetDays}
+                  onNotes={setNotes}
+                  onIncludeDetail={setIncludeDetail}
+                  onCompactNotes={setCompactNotes}
+                />
+                <InvoiceCreditsCard credits={credits} lines={totals.lines} />
+              </div>
 
               {/* The paper preview and the main action stay in view while the form scrolls. */}
               <div className="flex flex-col gap-4 lg:sticky lg:top-32">
@@ -288,12 +281,18 @@ export function NewInvoiceView() {
                     error={entries.error?.message ?? null}
                     totals={totals}
                     clientName={client?.name}
-                    tax={tax}
+                    money={money}
+                    credits={credits.priced}
                   />
                   {taxSetting && <TaxChoice tax={taxSetting} add={addTax} onAdd={setAddTax} />}
 
                   <AlreadyInvoiced minutes={alreadyInvoiced} include={includeInvoiced} onInclude={setIncludeInvoiced} />
-                  <InvoiceNotices totals={totals} rounding={rounding} nothingToBill={nothingToBill} />
+                  <InvoiceNotices
+                    totals={totals}
+                    rounding={rounding}
+                    nothingToBill={nothingToBill}
+                    leftoverCents={money.leftoverCents}
+                  />
                 </ClientCurrency>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -312,6 +311,7 @@ export function NewInvoiceView() {
                       create.isPending ||
                       !validRange ||
                       nothingToBill ||
+                      credits.blocked ||
                       (totals.lines.length === 0 && !runningEntry)
                     }
                   />

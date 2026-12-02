@@ -1,9 +1,8 @@
 import { fromISODate } from "@/lib/dates";
 import { formatDecimalHours } from "@/lib/duration";
 import type { InvoiceSnapshot } from "@/lib/invoice";
+import { buildPdfBody } from "@/lib/invoice-pdf-body";
 import { invoicePdfFoot } from "@/lib/invoice-pdf-foot";
-import { formatMoneyForPdf as formatMoney } from "@/lib/money";
-import { shortNote } from "@/lib/notes";
 import { describeRounding } from "@/lib/rounding";
 import { taxNumberLine } from "@/lib/tax";
 
@@ -163,36 +162,7 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
     fontSize: 8,
   };
 
-  // One bold row per project (hours/rate/amount), then its distinct work descriptions — the
-  // time entries' notes — as muted sub-rows, so the invoice says what the work actually was.
-  type RowKind = { kind: "project" | "note"; last: boolean };
-  const kinds: RowKind[] = [];
-  const body: string[][] = [];
-  for (const l of s.lines) {
-    const seen = new Set<string>();
-    const notes: string[] = [];
-    for (const d of s.detail) {
-      const full = d.note.trim();
-      if (d.project !== l.project || !full) continue;
-      // Compact mode shortens first, so two notes that start alike collapse into one line.
-      const n = s.compactNotes ? shortNote(full) : full;
-      if (seen.has(n.toLowerCase())) continue;
-      seen.add(n.toLowerCase());
-      notes.push(n);
-    }
-    body.push([
-      l.project,
-      formatDecimalHours(l.minutes),
-      `${formatMoney(l.rateCents, s.currency)}/h`,
-      formatMoney(l.amountCents, s.currency),
-    ]);
-    kinds.push({ kind: "project", last: notes.length === 0 });
-    notes.forEach((n, k) => {
-      body.push([n, "", "", ""]);
-      kinds.push({ kind: "note", last: k === notes.length - 1 });
-    });
-  }
-
+  const { body, kinds } = buildPdfBody(s);
   const foot = invoicePdfFoot(s);
   autoTable(doc, {
     startY: y,
@@ -223,7 +193,7 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
         if (k?.kind === "project") {
           d.cell.styles.fontStyle = "bold";
           if (!k.last) d.cell.styles.cellPadding = { top: 7, bottom: 2, left: 6, right: 6 };
-        } else if (k) {
+        } else if (k?.kind === "note") {
           d.cell.styles.fontSize = 9;
           d.cell.styles.textColor = MUTED;
           d.cell.styles.cellPadding = { top: 2, bottom: k.last ? 7 : 2, left: 14, right: 6 };
