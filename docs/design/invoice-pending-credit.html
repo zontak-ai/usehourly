@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pending credit on a client: the Billing card, a "From earlier" credit row and the leftover note (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for credits part 3. Shown: 1. Clients > Billing: the new card "Credit for the next invoice" under Billing
+  details (with one credit waiting, and empty); 2. New invoice > Credits: a credit kept on the client as its own row,
+  with a "From earlier" tag, the amount and reason as text, the project picker (only with 2+ lines) and Remove;
+  3. the calm leftover note that replaces the red "Make it smaller" error: no alert role, Preview invoice stays on.
+  Same tokens as invoice-credits.html. Rows stack on a phone; every control is at least 36 px high.
+-->
+<style>
+  :root { --background:#eef2f7; --foreground:#1c2434; --card:#fff; --border:#dbe2ec; --muted:#eef1f5;
+    --muted-fg: color-mix(in oklab, var(--foreground) 62%, transparent); }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 16px; background:var(--background); color:var(--foreground);
+    font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; } .note { margin:0 0 24px; color:var(--muted-fg); max-width:72ch; }
+  h2.k { font:11px/1 ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; margin:28px 0 10px; color:var(--muted-fg); }
+  .frames { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  .screen { background:color-mix(in oklab,#000 8%,var(--background)); border-radius:12px; padding:16px; }
+  .desktop { width:560px; } .phone { width:412px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; display:grid; gap:12px; margin-bottom:12px; }
+  .card h3 { margin:0; font-size:16px; }
+  .row { border:1px solid var(--border); border-radius:8px; padding:12px; display:grid; gap:8px; }
+  .line { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .phone .line { flex-direction:column; align-items:stretch; }
+  .box { min-height:36px; border:1px solid var(--border); border-radius:6px; padding:6px 10px; background:#fff; font:inherit; }
+  .num { width:112px; font-family:ui-monospace,monospace; } .phone .num { width:100%; }
+  .grow { flex:1; min-width:160px; }
+  .btn { min-height:36px; border:1px solid var(--border); border-radius:8px; padding:6px 12px; background:#fff; }
+  .tag { border-radius:999px; background:var(--muted); color:var(--muted-fg); padding:2px 8px; font-size:12px; }
+  .amount { font:500 14px ui-monospace,monospace; }
+  .calm { margin:0; color:var(--muted-fg); }
+  .empty { margin:0; color:var(--muted-fg); }
+</style>
+</head>
+<body>
+<h1>A credit kept on a client</h1>
+<p class="note">A credit saved on a client (or left over when a credit was bigger than an invoice) is taken off the client's next invoice as its own line. Remove it on the draft and it stays on the client for the one after.</p>
+
+<h2 class="k">1. Clients &gt; Billing, under Billing details</h2>
+<div class="frames">
+  <div class="screen desktop"><div class="card"><h3>Credit for the next invoice</h3>
+    <div class="row"><div class="line"><span class="amount">$20.00</span><span class="grow">Late delivery</span><span class="btn">Remove</span></div></div>
+    <div class="line"><div><div>Amount</div><span class="box num">20</span></div>
+      <div class="grow"><div>Reason</div><span class="box" style="display:block">late delivery</span></div><span class="btn">Save credit</span></div></div></div>
+  <div class="screen phone"><div class="card"><h3>Credit for the next invoice</h3>
+    <p class="empty">No credit waiting. A credit you save here is taken off this client's next invoice.</p>
+    <div class="line"><div><div>Amount</div><span class="box num">20</span></div>
+      <div><div>Reason</div><span class="box" style="display:block">late delivery</span></div><span class="btn">Save credit</span></div></div></div>
+</div>
+
+<h2 class="k">2. New invoice &gt; Credits: a credit from earlier</h2>
+<div class="frames">
+  <div class="screen desktop"><div class="card"><h3>Credits</h3>
+    <div class="row"><div class="line"><span class="tag">From earlier</span><span class="amount">$20.00</span><span class="grow">Late delivery</span><span class="btn">Remove</span></div></div>
+    <div class="line"><span class="btn">+ Add a credit</span><span class="btn">+ Add free hours</span></div></div></div>
+  <div class="screen phone"><div class="card"><h3>Credits</h3>
+    <div class="row"><div class="line"><span class="tag">From earlier</span><span class="amount">$20.00</span><span>Late delivery</span>
+      <div class="line" style="flex-direction:row"><span>Project</span><span class="box">Website</span></div><span class="btn">Remove</span></div></div>
+    <div class="line"><span class="btn">+ Add a credit</span></div></div></div>
+</div>
+
+<h2 class="k">3. The leftover note (form step only; replaces the red error)</h2>
+<div class="frames"><div class="screen desktop">
+  <p class="calm">$380.00 of the credits is more than this invoice. It will be kept for Acme's next invoice.</p>
+  <p class="calm" style="margin-top:8px">Preview invoice stays on. The review step and the preview show only the $0.00 total and the credit lines.</p>
+</div></div>
+</body>
+</html>

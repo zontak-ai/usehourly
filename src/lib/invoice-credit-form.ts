@@ -11,6 +11,8 @@ export type CreditRow = {
   value: string;
   reason: string;
   projectId: string;
+  /** A credit kept on the client: its amount and reason are the stored ones, shown as text. */
+  pendingCreditId?: string;
 };
 
 const MAX_REASON = 120;
@@ -82,7 +84,7 @@ export function readCreditRows(opts: { rows: CreditRow[]; lines: InvoiceLine[] }
     if (!projectId) continue;
     const read = readRow(row, projectId);
     if ("error" in read) errors[row.id] = read.error;
-    else inputs.push(read.input);
+    else inputs.push(row.pendingCreditId ? { ...read.input, pendingCreditId: row.pendingCreditId } : read.input);
   }
   return { inputs, errors };
 }

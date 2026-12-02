@@ -134,7 +134,7 @@ export function NewInvoiceView() {
     .reduce((a, e) => a + e.minutes, 0);
   const taxSetting =
     feature("invoiceTax") && me.data?.tax_rate ? { name: me.data.tax_name, rate: me.data.tax_rate } : null;
-  const credits = useInvoiceCredits({ totals, tax: addTax ? taxSetting : null });
+  const credits = useInvoiceCredits({ totals, tax: addTax ? taxSetting : null, client });
   const { inputs, money } = credits;
   // A $0.00 invoice is never what anyone means: block it and say why.
   const nothingToBill = totals.lines.length > 0 && totals.totalCents === 0;
@@ -291,7 +291,7 @@ export function NewInvoiceView() {
                     totals={totals}
                     rounding={rounding}
                     nothingToBill={nothingToBill}
-                    leftoverCents={money.leftoverCents}
+                    leftover={{ cents: money.leftoverCents, clientName: client?.name }}
                   />
                 </ClientCurrency>
 
