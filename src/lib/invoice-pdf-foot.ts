@@ -9,12 +9,8 @@ import { taxRowLabel } from "@/lib/tax";
  */
 export function invoicePdfFoot(s: InvoiceSnapshot): { rows: string[][]; plainRows: number } {
   const rows = [
-    ...(s.tax
-      ? [
-          ["Subtotal", "", "", formatMoney(s.subtotalCents ?? 0, s.currency)],
-          [taxRowLabel(s.tax), "", "", formatMoney(s.tax.cents, s.currency)],
-        ]
-      : []),
+    ...(s.tax || s.credits?.length ? [["Subtotal", "", "", formatMoney(s.subtotalCents ?? 0, s.currency)]] : []),
+    ...(s.tax ? [[taxRowLabel(s.tax), "", "", formatMoney(s.tax.cents, s.currency)]] : []),
     ["Total", formatDecimalHours(s.totalMinutes), "", formatMoney(s.totalCents, s.currency)],
   ];
   return { rows, plainRows: rows.length - 1 };

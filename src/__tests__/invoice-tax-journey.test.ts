@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { InvoiceSnapshot } from "@/lib/invoice";
 import { buildInvoicePdf } from "@/lib/invoice-pdf";
 import { formatTaxRate, invoiceTax, parseTaxRate, taxCents, taxNumberLabel, taxRateInput } from "@/lib/tax";
 
+import { pdfSnapshot } from "./helpers/invoice-snapshot";
 import { createCaller, input, NO_TAX, setup, VAT } from "./helpers/invoice-tax-world";
 
 vi.mock("@/lib/features", async (orig) =>
@@ -118,23 +118,7 @@ describe("an invoice with tax", () => {
 });
 
 describe("the PDF", () => {
-  const snapshot = (over: Partial<InvoiceSnapshot> = {}): InvoiceSnapshot => ({
-    currency: "GBP",
-    seller: { name: "Jo", ein: null, address: null, email: "jo@example.com", logo: null },
-    client: { name: "Acme" },
-    number: "INV-1",
-    issueDate: "2026-11-01",
-    dueDate: null,
-    periodFrom: "2026-10-01",
-    periodTo: "2026-10-31",
-    notes: "",
-    includeDetail: false,
-    lines: [{ projectId: "p1", project: "Website", minutes: 90, rateCents: 10000, amountCents: 15000 }],
-    detail: [],
-    totalMinutes: 90,
-    totalCents: 15000,
-    ...over,
-  });
+  const snapshot = pdfSnapshot;
 
   it("prints the subtotal, the tax row, the total with tax and the seller's tax number", async () => {
     const pdf = (

@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 
-import { useMoney } from "@/components/currency-provider";
+import { useCurrency, useMoney } from "@/components/currency-provider";
+import { InvoiceCreditRows } from "@/components/invoice-credit-rows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDecimalHours } from "@/lib/duration";
 import type { buildInvoice } from "@/lib/invoice";
-import { formatTaxRate, type InvoiceTax, type TaxSetting, taxLabel, taxRowLabel } from "@/lib/tax";
+import type { InvoiceCredit, invoiceMoney } from "@/lib/invoice-credits";
+import { formatTaxRate, type TaxSetting, taxLabel, taxRowLabel } from "@/lib/tax";
 
 export type InvoiceTotals = ReturnType<typeof buildInvoice>;
 
@@ -16,19 +18,22 @@ export function InvoicePreviewCard({
   error,
   totals,
   clientName,
-  tax = null,
+  money: figures,
+  credits,
 }: {
   validRange: boolean;
   loading: boolean;
   error: string | null;
   totals: InvoiceTotals;
   clientName: string | undefined;
-  /** The tax the invoice will add on top of the lines (the same rule the server applies), or null. */
-  tax?: InvoiceTax | null;
+  /** The money after credits and tax (the same rule the server applies); the total is never below 0. */
+  money: ReturnType<typeof invoiceMoney>;
+  /** The credits as priced for this invoice, drawn after the project lines. */
+  credits: InvoiceCredit[];
 }) {
   const money = useMoney();
-  // The exact total at once: a money figure that rolls passes through wrong amounts (drawing audit, 2026-10-23).
-  const total = totals.totalCents + (tax?.cents ?? 0);
+  const currency = useCurrency();
+  const { tax } = figures;
   return (
     // A sheet of paper: it settles onto the page; its total is shown exact at once.
     <div className="overflow-hidden rounded-md border bg-card shadow-[var(--shadow-sheet)] motion-safe:animate-[settle_.7s_cubic-bezier(.2,.8,.2,1)]">
@@ -68,26 +73,29 @@ export function InvoicePreviewCard({
                 <td className="px-4 py-2 text-right font-medium font-mono tabular-nums">{money(l.amountCents)}</td>
               </tr>
             ))}
+            <InvoiceCreditRows credits={credits} currency={currency} columns={3} />
+            {(tax || credits.length > 0) && (
+              <tr className="border-b">
+                <td className="px-4 py-2">Subtotal</td>
+                <td />
+                <td className="px-4 py-2 text-right font-mono tabular-nums">{money(figures.subtotalCents)}</td>
+              </tr>
+            )}
             {tax && (
-              <>
-                <tr className="border-b">
-                  <td className="px-4 py-2">Subtotal</td>
-                  <td />
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">{money(totals.totalCents)}</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="px-4 py-2">{taxRowLabel(tax)}</td>
-                  <td />
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">{money(tax.cents)}</td>
-                </tr>
-              </>
+              <tr className="border-b">
+                <td className="px-4 py-2">{taxRowLabel(tax)}</td>
+                <td />
+                <td className="px-4 py-2 text-right font-mono tabular-nums">{money(tax.cents)}</td>
+              </tr>
             )}
             <tr className="bg-muted/40 font-semibold">
               <td className="px-4 py-3">Total</td>
               <td className="px-4 py-3 text-right font-mono tabular-nums">
                 {formatDecimalHours(totals.totalMinutes)} h
               </td>
-              <td className="px-4 py-3 text-right font-display font-extrabold text-xl tabular-nums">{money(total)}</td>
+              <td className="px-4 py-3 text-right font-display font-extrabold text-xl tabular-nums">
+                {money(figures.totalCents)}
+              </td>
             </tr>
           </tbody>
         </table>
