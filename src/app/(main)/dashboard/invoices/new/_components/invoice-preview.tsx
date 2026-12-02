@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { useMoney } from "@/components/currency-provider";
+import { useCurrency, useMoney } from "@/components/currency-provider";
 import { InvoiceCreditRows } from "@/components/invoice-credit-rows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDecimalHours } from "@/lib/duration";
@@ -32,6 +32,7 @@ export function InvoicePreviewCard({
   credits: InvoiceCredit[];
 }) {
   const money = useMoney();
+  const currency = useCurrency();
   const { tax } = figures;
   return (
     // A sheet of paper: it settles onto the page; its total is shown exact at once.
@@ -72,7 +73,7 @@ export function InvoicePreviewCard({
                 <td className="px-4 py-2 text-right font-medium font-mono tabular-nums">{money(l.amountCents)}</td>
               </tr>
             ))}
-            <InvoiceCreditRows credits={credits} columns={3} />
+            <InvoiceCreditRows credits={credits} currency={currency} columns={3} />
             {(tax || credits.length > 0) && (
               <tr className="border-b">
                 <td className="px-4 py-2">Subtotal</td>

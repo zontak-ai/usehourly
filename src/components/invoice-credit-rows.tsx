@@ -1,4 +1,3 @@
-import { useMoney } from "@/components/currency-provider";
 import { formatDecimalHours } from "@/lib/duration";
 import { creditRowsOf } from "@/lib/invoice-credit-rows";
 import type { InvoiceCredit } from "@/lib/invoice-credits";
@@ -7,8 +6,8 @@ import { formatMoney } from "@/lib/money";
 /**
  * The credit and free-hours rows of an invoice table, after the project lines. Amounts are negative ("−$40.00"); hours
  * and rate are blank for a money credit. `columns` is 4 for the invoice page (Project, Hours, Rate, Amount) and 3 for
- * the form's preview (name, "h × rate", amount). With a `currency` the amounts are written in it (a saved invoice's);
- * without one, in the page's current currency. The reason is the freelancer's own text: drawn as text only.
+ * the form's preview (name, "h × rate", amount). The amounts are written in `currency`. This file is
+ * not a client module: the shared invoice page draws it on the server, so it must not call a hook. The reason is the freelancer's own text: drawn as text only.
  */
 export function InvoiceCreditRows({
   credits,
@@ -16,13 +15,13 @@ export function InvoiceCreditRows({
   columns = 4,
 }: {
   credits: InvoiceCredit[] | undefined;
-  currency?: string;
+  /** Required, so no caller leans on the page's currency; an old invoice without one reads as the default. */
+  currency: string | undefined;
   columns?: 3 | 4;
 }) {
-  const inPage = useMoney();
   const rows = creditRowsOf(credits);
-  const show = (cents: number) => `−${currency ? formatMoney(-cents, currency) : inPage(-cents)}`;
-  const rate = (cents: number) => (currency ? formatMoney(cents, currency) : inPage(cents));
+  const show = (cents: number) => `−${formatMoney(-cents, currency)}`;
+  const rate = (cents: number) => formatMoney(cents, currency);
   const cell = columns === 4 ? "px-3 py-2" : "px-4 py-2";
   return (
     <>
