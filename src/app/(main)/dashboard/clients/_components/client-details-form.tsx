@@ -18,10 +18,11 @@ import { toISODate } from "@/lib/dates";
 import { feature } from "@/lib/features";
 import { type InvoiceEvery, isInvoiceEvery, scheduleHint, scheduleOf } from "@/lib/invoice-schedule";
 import { fileToLogo } from "@/lib/logo";
-import { CURRENCIES, type CurrencyCode, currencySymbol, isCurrency } from "@/lib/money";
+import { CURRENCIES, type CurrencyCode, currencySymbol, isCurrency, rateCents } from "@/lib/money";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
+import { ListRateField } from "./list-rate-field";
 import { RoundingFields } from "./rounding-fields";
 
 /**
@@ -149,6 +150,8 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
         // The "To" address when you send an invoice from your own mail app (issue 227).
         email: String(fd.get("email") ?? "").trim(),
         schedule: scheduleFrom(fd),
+        // A blank or zero box becomes null: the rate is removed (the router refuses 0).
+        listRate: rateCents(fd.get("listRate")) || null,
         // A locked (or hidden) select sends nothing: leave the currency as it is.
         ...(fd.has("currency") ? { currency: currencyChoice(fd.get("currency")) } : {}),
         // Hidden rounding fields send nothing: the stored rule stays as it is.
@@ -252,6 +255,7 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
               autoComplete="off"
             />
           </div>
+          <ListRateField value={c.list_rate} currency={c.currency} />
           <ScheduleField every={c.invoice_every} anchor={c.invoice_anchor} />
           {withCurrency && <CurrencyField value={c.currency} locked={c.currency_locked} />}
           {withRounding && <RoundingFields step={c.round_step} mode={c.round_mode} min={c.round_min} />}

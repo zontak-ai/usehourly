@@ -185,6 +185,7 @@ export async function buildInvoiceSnapshot(
     ...(money.tax || credits.length ? { subtotalCents: money.subtotalCents } : {}),
     ...(money.tax ? { tax: money.tax } : {}),
     ...(isRounding(rounding) ? { rounding, loggedMinutes: totals.loggedMinutes } : {}),
+    ...(client.list_rate ? { listRateCents: client.list_rate } : {}),
   };
 
   const snapshotText = JSON.stringify(snapshot);
