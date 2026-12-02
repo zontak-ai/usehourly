@@ -69,6 +69,7 @@ model AuthUser {
   timesheet_shares TimesheetShare[]
   invoice_links InvoiceLink[]
   invoice_emails InvoiceEmail[]
+  credits ClientCredit[]
 
   @@index([is_demo, created_at])
   @@map("auth_users")
@@ -94,6 +95,7 @@ model Client {
   invoice_every  String?
   // The first day of the first two-week period (YYYY-MM-DD); only used with "2weeks".
   invoice_anchor String?
+  list_rate  Int? // cents; the client's usual hourly rate, null = none
   archived   Boolean  @default(false)
   created_at DateTime @default(now())
 
@@ -102,6 +104,7 @@ model Client {
   team_grants TeamMemberClient[]
   invoices Invoice[]
   expenses Expense[]
+  credits  ClientCredit[]
 
   @@unique([user_id, name])
   @@map("clients")
@@ -505,4 +508,23 @@ model TeamMemberClient {
 
   @@id([team_member_id, client_id])
   @@map("team_member_clients")
+}
+
+/// A credit kept on a client for its next invoice. Pending while used_invoice_id is null. The two invoice ids have no
+/// relation on purpose: deleting an invoice leaves them as they are.
+model ClientCredit {
+  id              String   @id @default(uuid())
+  user_id         String
+  client_id       String
+  amount_cents    Int
+  reason          String
+  used_invoice_id String?
+  from_invoice_id String?
+  created_at      DateTime @default(now())
+
+  user   AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  client Client   @relation(fields: [client_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, client_id, used_invoice_id])
+  @@map("client_credits")
 }

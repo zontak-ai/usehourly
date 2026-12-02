@@ -4,6 +4,9 @@ import { type InvoiceTax, invoiceTax, type TaxSetting } from "./tax";
 /** The most credit and free-hours lines one invoice takes. */
 export const MAX_INVOICE_CREDITS = 10;
 
+/** The most credits one client can hold, waiting for its next invoice. */
+export const MAX_PENDING_CREDITS = 10;
+
 /** The reason printed on every free-hours line, whatever was sent. */
 export const FREE_HOURS_REASON = "Free hours, on us";
 
@@ -14,6 +17,8 @@ export type InvoiceCreditInput = {
   reason: string;
   minutes?: number;
   amountCents?: number;
+  /** A credit kept on the client: the server takes its amount and reason from the stored row. */
+  pendingCreditId?: string;
 };
 
 /** A credit priced and frozen on the invoice; `amountCents` is positive and means money taken off. */

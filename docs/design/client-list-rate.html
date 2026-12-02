@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Usual rate per client (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for R-1030. The Billing details panel (src/app/(main)/dashboard/clients/_components/client-details-form.tsx)
+  with the new "Usual rate per hour (optional)" box under "Email for invoices", shown filled and empty. The client's
+  currency symbol sits before the box; the hint sits under it. Same label, input and hint styling as the other fields.
+-->
+<style>
+  :root { --background: #eef2f7; --foreground: #1c2434; --card: #ffffff; --border: #dbe2ec; --muted-fg: #586377; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: var(--background); color: var(--foreground);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { margin: 0 0 24px; max-width: 75ch; color: var(--muted-fg); }
+  .label { font: 11px/1 ui-monospace, monospace; color: var(--muted-fg); margin-bottom: 6px; }
+  .frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .panel { width: 420px; max-width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .panel h3 { margin: 0; font-size: 16px; }
+  .field { display: grid; gap: 6px; }
+  .field label { font-weight: 500; font-size: 14px; }
+  .box { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: #fff; min-height: 38px; font: inherit; }
+  .rate { display: flex; align-items: center; gap: 8px; }
+  .rate .box { width: 160px; }
+  .sym { color: rgba(28, 36, 52, .7); }
+  .hint { font-size: 12px; color: rgba(28, 36, 52, .6); margin: 0; }
+  .save { align-self: flex-end; background: #2563c9; color: #fff; border-radius: 8px; padding: 8px 16px; }
+</style>
+</head>
+<body>
+<h1>Usual rate per hour on Billing details</h1>
+<p class="note">A new box under "Email for invoices". Empty means this client pays your usual rate. Nothing else on the panel changes.</p>
+<div class="frames">
+  <div>
+    <div class="label">Filled</div>
+    <div class="panel">
+      <h3>Billing details</h3>
+      <div class="field"><label for="email-a">Email for invoices</label><input class="box" id="email-a" value="accounts@acme.com" readonly></div>
+      <div class="field">
+        <label for="rate-a">Usual rate per hour (optional)</label>
+        <div class="rate"><span class="sym">$</span><input class="box" id="rate-a" type="number" value="150" readonly></div>
+        <p class="hint">What you normally charge. Leave empty if this client pays your usual rate.</p>
+      </div>
+      <div class="save">Save</div>
+    </div>
+  </div>
+  <div>
+    <div class="label">Empty</div>
+    <div class="panel">
+      <h3>Billing details</h3>
+      <div class="field"><label for="email-b">Email for invoices</label><input class="box" id="email-b" value="accounts@acme.com" readonly></div>
+      <div class="field">
+        <label for="rate-b">Usual rate per hour (optional)</label>
+        <div class="rate"><span class="sym">$</span><input class="box" id="rate-b" type="number" readonly></div>
+        <p class="hint">What you normally charge. Leave empty if this client pays your usual rate.</p>
+      </div>
+      <div class="save">Save</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

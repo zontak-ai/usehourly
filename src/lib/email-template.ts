@@ -15,6 +15,8 @@ export type EmailBlock =
   | { figures: EmailFigure[] }
   /** A table with a header, rows and an optional bold total row; `textCols` leading columns are text, the rest numbers. */
   | { table: EmailTable }
+  /** Rates billed under the client's usual rate: the usual one struck through in HTML, said in words in text. */
+  | { struckRates: { label: string; rate: string; usual: string }[] }
   | { button: { label: string; url: string } };
 
 export type EmailFigure = { label: string; value: string; hint?: string };
@@ -137,6 +139,12 @@ function blockHtml(block: EmailBlock): string {
   if ("small" in block) {
     return `<p class="muted" style="margin:-8px 0 16px;font-size:13px;color:${C.muted};">${escapeHtml(block.small)}</p>`;
   }
+  if ("struckRates" in block) {
+    const lines = block.struckRates
+      .map((r) => `${escapeHtml(r.label)}: <s>${escapeHtml(r.usual)}</s> ${escapeHtml(r.rate)}`)
+      .join("<br>");
+    return `<p class="fg" style="margin:0 0 16px;color:${C.ink};">${lines}</p>`;
+  }
   if ("figures" in block) return figuresHtml(block.figures);
   if ("table" in block) return tableHtml(block.table);
   if ("rows" in block) {
@@ -176,6 +184,9 @@ function tableText(t: EmailTable): string {
 function blockText(block: EmailBlock): string {
   if (typeof block === "string") return block;
   if ("small" in block) return block.small;
+  if ("struckRates" in block) {
+    return block.struckRates.map((r) => `${r.label}: ${r.rate} (usual rate ${r.usual})`).join("\n");
+  }
   if ("figures" in block) {
     return block.figures.map((f) => `  ${f.label.padEnd(15)} ${f.value}${f.hint ? `  (${f.hint})` : ""}`).join("\n");
   }

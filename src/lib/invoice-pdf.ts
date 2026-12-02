@@ -2,6 +2,7 @@ import { fromISODate } from "@/lib/dates";
 import { formatDecimalHours } from "@/lib/duration";
 import type { InvoiceSnapshot } from "@/lib/invoice";
 import { buildPdfBody } from "@/lib/invoice-pdf-body";
+import { drawHowToPay, drawSavingsLine, strikeRateCell } from "@/lib/invoice-pdf-closing";
 import { invoicePdfFoot } from "@/lib/invoice-pdf-foot";
 import { drawRoundingNote } from "@/lib/invoice-pdf-rounding";
 import { INK, MARGIN, MUTED, PDF_HEAD_STYLES, PDF_TABLE_STYLES, RULE } from "@/lib/invoice-pdf-style";
@@ -173,6 +174,7 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
         const k = kinds[d.row.index];
         if (k?.kind === "project") {
           d.cell.styles.fontStyle = "bold";
+          if (k.struck && d.column.index === 2) d.cell.styles.textColor = MUTED;
           if (!k.last) d.cell.styles.cellPadding = { top: 7, bottom: 2, left: 6, right: 6 };
         } else if (k?.kind === "note") {
           d.cell.styles.fontSize = 9;
@@ -182,6 +184,7 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
       }
     },
     didDrawCell: (d) => {
+      if (d.section === "body" && d.column.index === 2 && kinds[d.row.index]?.struck) strikeRateCell(doc, d.cell);
       // Rule under each project group (not between a project and its notes).
       const closes = d.section === "body" ? kinds[d.row.index]?.last : false;
       if (closes || (d.section === "foot" && d.row.index === 0)) {
@@ -195,25 +198,9 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
   // biome-ignore lint/suspicious/noExplicitAny: jspdf-autotable stores the last table position on the doc
   y = ((doc as any).lastAutoTable?.finalY ?? y) + 24;
 
-  // ── How to pay ──────────────────────────────────────────────────────────
-  if (s.seller.paymentInstructions?.trim()) {
-    const payLines = (doc.splitTextToSize(s.seller.paymentInstructions, pageW - MARGIN * 2) as string[]).slice(0, 12);
-    if (y > 700 - payLines.length * 13) {
-      doc.addPage();
-      y = MARGIN;
-    }
-    doc
-      .setFont("helvetica", "bold")
-      .setFontSize(8)
-      .setTextColor(...MUTED)
-      .text("HOW TO PAY", MARGIN, y);
-    doc
-      .setFont("helvetica", "normal")
-      .setFontSize(10)
-      .setTextColor(...INK);
-    doc.text(payLines, MARGIN, y + 14);
-    y += 14 + payLines.length * 13 + 16;
-  }
+  // ── Savings thank-you, then how to pay ──────────────────────────────────
+  y = drawSavingsLine(doc, { s, y });
+  y = drawHowToPay(doc, { s, y });
 
   // ── Rounding rule (only when one was applied) ───────────────────────────
   y = drawRoundingNote({ doc, snapshot: s, y });

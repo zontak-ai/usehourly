@@ -8,6 +8,7 @@ import {
   INVOICE_EMAILS_PER_RECIPIENT_PER_DAY,
   senderBlocker,
 } from "@/lib/invoice-mail";
+import { invoiceSavingsCents, struckRates } from "@/lib/invoice-savings";
 import { logError } from "@/lib/log";
 import { invoiceEmailMessage, type Mailer } from "@/lib/mailer";
 import { describeWait, hitRateLimit } from "@/lib/rate-limit";
@@ -142,10 +143,15 @@ export async function deliverInvoiceEmail(i: DeliverInput): Promise<{ to: string
 
   let sellerName = "";
   let currency: string | undefined;
+  let rates: ReturnType<typeof struckRates> = [];
+  let savingsLabel: string | undefined;
   try {
     const snapshot = JSON.parse(invoice.snapshot) as InvoiceSnapshot;
     sellerName = snapshot.seller.name;
     currency = snapshot.currency; // the amounts' own currency, frozen with the invoice
+    const saved = invoiceSavingsCents(snapshot);
+    rates = struckRates(snapshot);
+    savingsLabel = saved === undefined ? undefined : formatMoney(saved, currency);
   } catch {
     // an unreadable copy still sends, under a plain name
   }
@@ -162,6 +168,8 @@ export async function deliverInvoiceEmail(i: DeliverInput): Promise<{ to: string
     link: `${i.appUrl}/invoice/${link.token}`,
     stopUrl: `${i.appUrl}/stop-emails?${query}`,
     oneClickUrl: `${i.appUrl}/api/stop-emails?${query}`,
+    struckRates: rates,
+    savingsLabel,
   });
   try {
     await mailer.send(message);

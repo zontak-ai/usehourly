@@ -40,6 +40,12 @@ describe("readCreditRows", () => {
     ]);
   });
 
+  it("passes the id of a credit kept on the client into the input", () => {
+    expect(read(row({ value: "20.00", reason: "Late delivery", pendingCreditId: "cc1" })).inputs).toEqual([
+      { kind: "credit", projectId: "p1", reason: "Late delivery", amountCents: 2000, pendingCreditId: "cc1" },
+    ]);
+  });
+
   it("reads hours as 1,5 and 1:30 alike", () => {
     for (const value of ["1,5", "1:30", "90m", "1.5"]) {
       expect(read(row({ unit: "hours", value })).inputs[0]?.minutes).toBe(90);

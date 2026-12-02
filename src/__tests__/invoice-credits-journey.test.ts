@@ -108,23 +108,30 @@ describe("an invoice with credits", () => {
 });
 
 describe("credits that are refused", () => {
-  it("refuses credits larger than the invoice on preview and create, and writes nothing", async () => {
+  it("saves a credit larger than the invoice at 0.00 and keeps the leftover", async () => {
     const { prisma, caller } = setup(NO_TAX);
     const big = {
       ...input,
       credits: [{ kind: "credit" as const, projectId: "p1", reason: "oops", amountCents: 20000 }],
     };
-    const message = /^The credits are .*50\.00.* more than this invoice\. Lower them to at most .*150\.00/;
-    await expect(caller.invoice.preview(big)).rejects.toMatchObject({
-      code: "BAD_REQUEST",
-      message: expect.stringMatching(message),
-    });
-    await expect(caller.invoice.create(big)).rejects.toMatchObject({
-      code: "BAD_REQUEST",
-      message: expect.stringMatching(message),
-    });
+    const previewed = await caller.invoice.preview(big);
+    expect(previewed.snapshot.totalCents).toBe(0);
     expect(prisma.invoice.create).not.toHaveBeenCalled();
-    expect(prisma.timeEntry.updateMany).not.toHaveBeenCalled();
+    expect(prisma.clientCredit.create).not.toHaveBeenCalled();
+
+    const made = await caller.invoice.create(big);
+    expect(made.snapshot.totalCents).toBe(0);
+    expect(prisma.invoice.create.mock.calls[0][0].data.total_cents).toBe(0);
+    expect(prisma.clientCredit.create).toHaveBeenCalledTimes(1);
+    expect(prisma.clientCredit.create).toHaveBeenCalledWith({
+      data: {
+        user_id: "u1",
+        client_id: "c1",
+        amount_cents: 5000,
+        reason: "Left over from invoice INV-1",
+        from_invoice_id: "inv1",
+      },
+    });
   });
 
   it.each([

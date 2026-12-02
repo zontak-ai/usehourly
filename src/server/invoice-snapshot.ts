@@ -8,6 +8,7 @@ import { effectiveCurrency, formatMoney } from "@/lib/money";
 import { isRounding, type Rounding } from "@/lib/rounding";
 import { taxNumberLabel } from "@/lib/tax";
 
+import { resolvePendingCredits } from "./client-credits";
 import { nonBillableDates } from "./non-billable";
 
 const MAX_SNAPSHOT_CHARS = 200_000; // D1 rows top out at 2 MB; keep well under
@@ -85,30 +86,28 @@ export async function invoiceableEntries(
 /**
  * Prices the credits and works out the invoice's money: credits off first, tax on what is left. The tax rate comes
  * from the account, never from the caller; while tax is switched off, asking for it gets an invoice without tax.
- * Refuses an unknown project and credits larger than the invoice (until they can be kept as pending).
+ * Credits kept on the client come from the stored rows, never from the caller. Refuses an unknown project and a credit
+ * from earlier that is used or gone. What the credits take beyond the invoice is `leftoverCents`: the total stops at
+ * zero and the caller keeps the rest as a pending credit. Reads only.
  */
-function creditedMoney(opts: {
+async function creditedMoney(opts: {
+  db: Db;
+  userId: string;
   input: InvoiceRequest;
   totals: ReturnType<typeof buildInvoice>;
   user: Pick<AuthUser, "tax_name" | "tax_rate">;
-  currency: string;
 }) {
-  const { input, totals, user, currency } = opts;
+  const { db, userId, input, totals, user } = opts;
+  const resolved = await resolvePendingCredits(db, userId, { clientId: input.clientId, credits: input.credits });
   let credits: InvoiceCredit[];
   try {
-    credits = priceCredits(input.credits, totals.lines);
+    credits = priceCredits(resolved.credits, totals.lines);
   } catch (e) {
     throw new TRPCError({ code: "BAD_REQUEST", message: e instanceof Error ? e.message : "Check the credits." });
   }
   const tax = input.addTax && feature("invoiceTax") ? { name: user.tax_name, rate: user.tax_rate } : null;
   const money = invoiceMoney({ servicesCents: totals.totalCents, credits, tax });
-  if (money.leftoverCents > 0) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: `The credits are ${formatMoney(money.leftoverCents, currency)} more than this invoice. Lower them to at most ${formatMoney(totals.totalCents, currency)}.`,
-    });
-  }
-  return { credits, money };
+  return { credits, money, usedCreditIds: resolved.usedIds };
 }
 
 /**
@@ -144,7 +143,7 @@ export async function buildInvoiceSnapshot(
     });
   }
 
-  const { credits, money } = creditedMoney({ input, totals, user, currency });
+  const { credits, money, usedCreditIds } = await creditedMoney({ db, userId, input, totals, user });
   const taxNumber = user.tax_number ? { label: taxNumberLabel(user.tax_name), value: user.tax_number } : null;
 
   const sellerLogoHash = await logoHash(user.logo);
@@ -185,6 +184,7 @@ export async function buildInvoiceSnapshot(
     ...(money.tax || credits.length ? { subtotalCents: money.subtotalCents } : {}),
     ...(money.tax ? { tax: money.tax } : {}),
     ...(isRounding(rounding) ? { rounding, loggedMinutes: totals.loggedMinutes } : {}),
+    ...(client.list_rate ? { listRateCents: client.list_rate } : {}),
   };
 
   const snapshotText = JSON.stringify(snapshot);
@@ -200,5 +200,6 @@ export async function buildInvoiceSnapshot(
     seller: { ...snapshot.seller, logo: user.logo },
     client: { ...snapshot.client, logo: client.logo },
   } as InvoiceSnapshot;
-  return { snapshot, snapshotText, withLogos, entries, totals, totalCents: money.totalCents, currency };
+  const { totalCents, leftoverCents } = money;
+  return { snapshot, snapshotText, withLogos, entries, totals, totalCents, currency, usedCreditIds, leftoverCents };
 }

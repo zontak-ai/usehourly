@@ -10,6 +10,7 @@ import { assertWithinQuota } from "@/lib/quotas";
 import { sha256Hex } from "@/lib/sha256";
 import { nextInvoiceNumber } from "@/lib/unbilled";
 
+import { settleCreditsOrUndo } from "../client-credits";
 import { countInvoicesByClient, sumInvoiceMatches } from "../invoice-counts";
 import { assertInvoiceCreateAllowed } from "../invoice-create-limit";
 import {
@@ -179,13 +180,10 @@ export const invoiceRouter = router({
     await assertNumberFree(ctx.prisma, ctx.userId, input.number);
     await assertInvoiceCreateAllowed(ctx);
 
-    const { snapshot, snapshotText, withLogos, entries, totals, totalCents, currency } = await buildInvoiceSnapshot(
-      ctx.prisma,
-      ctx.userId,
-      client,
-      input,
-      (logo) => storeInvoiceLogo(ctx.prisma, ctx.userId, logo),
+    const built = await buildInvoiceSnapshot(ctx.prisma, ctx.userId, client, input, (logo) =>
+      storeInvoiceLogo(ctx.prisma, ctx.userId, logo),
     );
+    const { snapshot, snapshotText, withLogos, entries, totals, totalCents, currency } = built;
 
     // Two saves of the same number at once (double click, two tabs) both pass the check above; the unique index
     // [user_id, number] stops the second one here. Only that clash says "already used": other failures stay as they are.
@@ -238,6 +236,13 @@ export const invoiceRouter = router({
         message: "Some of this time was just put on another invoice. Check the period and try again.",
       });
     }
+    await settleCreditsOrUndo(ctx.prisma, ctx.userId, {
+      invoiceId: created.id,
+      invoiceNumber: input.number,
+      clientId: client.id,
+      usedIds: built.usedCreditIds,
+      leftoverCents: built.leftoverCents,
+    });
     // The caller gets the logos back inline so it can draw the PDF at once.
     return { id: created.id, snapshot: withLogos };
   }),

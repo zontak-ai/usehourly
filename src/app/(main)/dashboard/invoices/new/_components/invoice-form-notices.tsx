@@ -72,13 +72,13 @@ export function InvoiceNotices({
   totals,
   rounding,
   nothingToBill,
-  leftoverCents = 0,
+  leftover = { cents: 0 },
 }: {
   totals: InvoiceTotals;
   rounding: Rounding;
   nothingToBill: boolean;
-  /** The part of the credits that is more than the invoice (0 when they all fit); the server refuses it too. */
-  leftoverCents?: number;
+  /** The part of the credits that is more than the invoice (0 when they all fit); it is kept for the client's next invoice. */
+  leftover?: { cents: number; clientName?: string };
 }) {
   const money = useMoney();
   return (
@@ -127,9 +127,10 @@ export function InvoiceNotices({
         </ul>
       )}
 
-      {leftoverCents > 0 && (
-        <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
-          This credit is {money(leftoverCents)} more than the invoice. Make it smaller to continue.
+      {leftover.cents > 0 && (
+        <p className="text-muted-foreground text-sm">
+          {money(leftover.cents)} of the credits is more than this invoice. It will be kept for{" "}
+          {leftover.clientName ? `${leftover.clientName}'s` : "this client's"} next invoice.
         </p>
       )}
 
