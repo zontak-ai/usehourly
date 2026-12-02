@@ -6,7 +6,7 @@ import { OUTPUT_SCHEMAS } from "@/server/mcp/output-schemas";
 import { appRouter } from "@/server/routers/_app";
 import { createCallerFactory } from "@/server/trpc";
 
-import { APP, acme, entryRow, outputChecked, setup, week, withWeek } from "./helpers/mcp-world";
+import { APP, acme, CHECKED_ELSEWHERE, entryRow, outputChecked, setup, week, withWeek } from "./helpers/mcp-world";
 
 /**
  * A person connects an AI assistant to UseHourly: makes a token in the app, the assistant
@@ -995,7 +995,7 @@ describe("timesheets", () => {
 
 describe("every tool's output is checked", () => {
   it("has seen a successful result from each tool, and each one matched its outputSchema", () => {
-    const missing = Object.keys(OUTPUT_SCHEMAS).filter((n) => !outputChecked.has(n));
+    const missing = Object.keys(OUTPUT_SCHEMAS).filter((n) => !outputChecked.has(n) && !CHECKED_ELSEWHERE.has(n));
     expect(missing).toEqual([]);
   });
 });

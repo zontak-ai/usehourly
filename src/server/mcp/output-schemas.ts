@@ -3,6 +3,7 @@ import { z } from "zod";
 import { feature } from "@/lib/features";
 
 import { entry, obj } from "./output-schema-parts";
+import { INVOICE_OUTPUT_SCHEMAS, invoiceLine } from "./output-schemas-invoice";
 import { TIME_OUTPUT_SCHEMAS } from "./output-schemas-time";
 
 /**
@@ -21,14 +22,6 @@ const project = obj({
   hourly_rate: z.number().describe("Dollars per hour"),
   hourly_rate_cents: z.number(),
   billable: z.boolean(),
-});
-
-const invoiceLine = obj({
-  projectId: z.string(),
-  project: z.string(),
-  minutes: z.number(),
-  rateCents: z.number(),
-  amountCents: z.number(),
 });
 
 const bucket = { minutes: z.number(), billableMinutes: z.number(), earnedCents: z.number() };
@@ -282,18 +275,5 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
   unarchive_project: obj({ ok: z.literal(true), restored: z.string().describe('"Client / Project"') }),
 
   // ---- invoices
-  create_invoice: obj({
-    id: z.string(),
-    number: z.string(),
-    client: z.string(),
-    period: z.string().describe('"YYYY-MM-DD to YYYY-MM-DD"'),
-    hours: z.number(),
-    total: z.number().describe("Dollars"),
-    lines: z.array(invoiceLine).describe("One line per project"),
-  }),
-  mark_invoice_paid: obj({
-    ok: z.literal(true),
-    paidDate: z.string().nullable().describe("The paid date, or null when marked unpaid"),
-  }),
-  delete_invoice: ok,
+  ...INVOICE_OUTPUT_SCHEMAS,
 };

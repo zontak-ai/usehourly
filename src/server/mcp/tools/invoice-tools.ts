@@ -3,6 +3,8 @@ import { z } from "zod";
 import { defineTool, type McpTool } from "./core";
 import { hours, round2 } from "./format";
 import { clientRef, date, invoiceRef } from "./inputs";
+import { mcpInvoiceCredits, toInvoiceCredits } from "./invoice-credit-input";
+import { describeInvoiceMoney } from "./invoice-money-reply";
 import { findInvoiceId, shapeInvoiceSummary, stripLogos } from "./invoice-shape";
 import { resolveClient } from "./lookup";
 
@@ -129,7 +131,7 @@ export const INVOICE_WRITE_TOOLS: McpTool[] = [
     name: "create_invoice",
     title: "Create an invoice",
     description:
-      "Issue an invoice for a client from billable time between two dates. Totals are computed on the server from the logged entries (one line per project). Time already on another invoice is left out, so the same hours are never billed twice. The number defaults to the next free INV-<year>-NNN. This creates a permanent record; confirm the client, period and dates with the user first.",
+      "Issue an invoice for a client from billable time between two dates. Totals are computed on the server from the logged entries (one line per project). Time already on another invoice is left out, so the same hours are never billed twice. The number defaults to the next free INV-<year>-NNN. Credits and free hours come off at the project's rate before tax; add_tax adds the account's tax. A credit bigger than the invoice leaves the rest on the client for next time. A client's kept credits are used only when passed as pending_credit_id. This creates a permanent record; confirm the client, period and dates with the user first.",
     access: "write",
     input: z
       .object({
@@ -148,6 +150,11 @@ export const INVOICE_WRITE_TOOLS: McpTool[] = [
         notes: z.string().trim().max(1000).default("").describe("Notes printed on the invoice (max 1,000 characters)"),
         include_detail: z.boolean().default(true).describe("Print each entry under the lines"),
         compact_notes: z.boolean().default(false).describe("Shorten entry descriptions to about 100 characters"),
+        credits: mcpInvoiceCredits,
+        add_tax: z
+          .boolean()
+          .default(false)
+          .describe("Add the account's tax on top (ignored when the account has none)"),
       })
       .refine((v) => v.from <= v.to, { message: "from must be on or before to." }),
     run: async (c, a) => {
@@ -163,6 +170,8 @@ export const INVOICE_WRITE_TOOLS: McpTool[] = [
         notes: a.notes,
         includeDetail: a.include_detail,
         compactNotes: a.compact_notes,
+        credits: await toInvoiceCredits(c, a.credits),
+        addTax: a.add_tax,
       });
       const s = created.snapshot;
       return {
@@ -173,6 +182,7 @@ export const INVOICE_WRITE_TOOLS: McpTool[] = [
         hours: hours(s.totalMinutes),
         total: round2(s.totalCents / 100),
         lines: s.lines,
+        ...describeInvoiceMoney(s),
       };
     },
   }),

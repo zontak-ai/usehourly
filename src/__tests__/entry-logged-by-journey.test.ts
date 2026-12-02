@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { handleMcpHttp } from "@/server/mcp/http";
-
 import { sqliteWorld } from "./billed-world";
+import { callToolOverHttp } from "./helpers/mcp-http-call";
 
 /**
  * An entry remembers whether it was logged in the app (logged_by null) or through a named access token. The real
  * procedures, the real MCP endpoint and the real Prisma client run over a migrated SQLite standing in for D1.
  */
 
-const APP = "https://usehourly.app";
 const DAY = "2026-10-09";
 
 function world() {
@@ -25,24 +23,7 @@ function world() {
     ).map((r) => r.logged_by);
   const makeToken = async (userId: string, name: string) => {
     const t = await as(userId).account.createApiToken({ name, access: "write", expires: "never" });
-    const call = async (tool: string, args: Record<string, unknown>) => {
-      const res = await handleMcpHttp(
-        new Request(`${APP}/api/mcp`, {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${t.token}` },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            id: 1,
-            method: "tools/call",
-            params: { name: tool, arguments: args },
-          }),
-        }),
-        prisma,
-        APP,
-      );
-      const body = (await res.json()) as { result: { isError?: boolean; structuredContent: Record<string, unknown> } };
-      return body.result;
-    };
+    const call = (tool: string, args: Record<string, unknown>) => callToolOverHttp(prisma, t.token, { tool, args });
     return { id: t.id, call };
   };
   return { db, as, stored, loggedBy, makeToken };
