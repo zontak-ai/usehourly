@@ -94,6 +94,7 @@ model Client {
   invoice_every  String?
   // The first day of the first two-week period (YYYY-MM-DD); only used with "2weeks".
   invoice_anchor String?
+  list_rate  Int? // cents; the client's usual hourly rate, null = none
   archived   Boolean  @default(false)
   created_at DateTime @default(now())
 

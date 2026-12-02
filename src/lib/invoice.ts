@@ -149,6 +149,8 @@ export type InvoiceSnapshot = {
   credits?: InvoiceCredit[];
   /** The tax added on the subtotal (issue #71 step 4); absent = none. */
   tax?: InvoiceTax;
+  /** The client's usual hourly rate when the invoice was made, in the invoice currency; absent = none set (older invoices have none). */
+  listRateCents?: number;
 };
 
 // Money formatting lives in lib/money.ts (one currency per account); re-exported so invoice code reads as before.

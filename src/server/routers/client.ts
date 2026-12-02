@@ -93,6 +93,7 @@ export const clientRouter = router({
         currency: true,
         invoice_every: true,
         invoice_anchor: true,
+        list_rate: true,
       },
     });
     if (!c) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
@@ -117,6 +118,8 @@ export const clientRouter = router({
         currency: z.enum(CURRENCY_CODES).nullable().optional(),
         // How often this client is invoiced (issue 100). Left out = unchanged; every: null = when I choose.
         schedule: invoiceScheduleSchema.optional(),
+        // The usual hourly rate in cents. Left out = unchanged; null = removed.
+        listRate: z.number().int().min(1).max(10_000_00).nullable().optional(),
         logo: logoSchema,
       }),
     )
@@ -146,6 +149,7 @@ export const clientRouter = router({
           ...(input.rounding
             ? { round_step: input.rounding.step, round_mode: input.rounding.mode, round_min: input.rounding.min }
             : {}),
+          ...(input.listRate === undefined ? {} : { list_rate: input.listRate }),
           logo: input.logo,
         },
         select: { id: true },
