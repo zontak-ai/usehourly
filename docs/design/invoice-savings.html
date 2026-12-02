@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invoice savings: struck usual rate and a savings line on the PDF and the invoice email (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for credits part 2 (R-1031). Shown: 1. the PDF table, where a project billed under the client's usual rate has
+  the usual rate muted and struck above the billed rate in the Rate column, and the savings line directly under the
+  totals, before HOW TO PAY; 2. the sent invoice email in HTML (usual rate in <s>); 3. the same email in plain text.
+  Worked example: Design, 10 h at $80/h, usual rate $100/h, a $50.00 credit and 2 h free hours: X = $410.00.
+  Wording is the owner's: warm and short, a thank-you. Shown only with a higher usual rate, a credit or free hours.
+-->
+<style>
+  :root { --background:#eef2f7; --foreground:#1c2434; --card:#fff; --border:#dbe2ec; --muted-fg:#586377; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 16px; background:var(--background); color:var(--foreground);
+    font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; } .note { margin:0 0 24px; color:var(--muted-fg); max-width:72ch; }
+  h2.k { font:11px/1 ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; margin:28px 0 10px; color:var(--muted-fg); }
+  .page { width:560px; background:#fff; border:1px solid var(--border); padding:32px 48px; font-family:Helvetica,Arial,sans-serif; color:#18181b; }
+  .page table { width:100%; border-collapse:collapse; font-size:13px; }
+  .page th { background:#f4f4f5; color:#71717a; font-size:10px; text-align:right; padding:7px 6px; } .page th:first-child { text-align:left; }
+  .page td { padding:7px 6px; text-align:right; border-bottom:1px solid #e4e4e7; } .page td:first-child { text-align:left; font-weight:700; }
+  .page td.rate { font-weight:700; } .page td.rate s { color:#71717a; font-weight:400; display:block; }
+  .page tr.credit td { font-weight:400; } .page tr.total td { font-weight:700; font-size:14px; border-bottom:0; }
+  .saves { margin:18px 0 0; font-size:13px; }
+  .pay { margin-top:22px; font-size:10px; color:#71717a; font-weight:700; letter-spacing:.05em; } .pay p { margin:4px 0 0; font-weight:400; font-size:13px; color:#18181b; letter-spacing:0; }
+  .mail { width:560px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:28px; font-size:16px; line-height:1.55; }
+  .mail p { margin:0 0 16px; } .mail .h { font-size:18px; font-weight:700; }
+  .mail .btn { display:inline-block; background:#2563c9; color:#fff; font-weight:700; padding:12px 20px; border-radius:10px; }
+  pre { width:560px; background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px; font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Invoice savings (credits 2/4)</h1>
+<p class="note">The client sees the value they get, said as a thank-you. One line, only when there is a higher usual rate, a credit or free hours. A reminder never shows either the struck rate or the line.</p>
+
+<h2 class="k">1. The PDF</h2>
+<div class="page">
+  <table>
+    <tr><th>Description</th><th>Hours</th><th>Rate</th><th>Amount</th></tr>
+    <tr><td>Design</td><td>10.0</td><td class="rate"><s>$100.00/h</s>$80.00/h</td><td>$800.00</td></tr>
+    <tr class="credit"><td>counted too high</td><td></td><td></td><td>-$50.00</td></tr>
+    <tr class="credit"><td>Free hours, on us</td><td>2.0</td><td>$80.00/h</td><td>-$160.00</td></tr>
+    <tr class="total"><td>Total</td><td>10.0</td><td></td><td>$590.00</td></tr>
+  </table>
+  <p class="saves">Your rate saves you $410.00 on this invoice.</p>
+  <div class="pay">HOW TO PAY<p>Bank transfer to IBAN 123</p></div>
+</div>
+
+<h2 class="k">2. The sent invoice email (HTML)</h2>
+<div class="mail">
+  <p>Hi,</p>
+  <p>Ada Makes Sites sent you an invoice:</p>
+  <p class="h">INV-2026-001 · $590.00 · due Nov 13, 2026</p>
+  <p>Design: <s>$100.00/h</s> $80.00/h</p>
+  <p>Your rate saves you $410.00 on this invoice.</p>
+  <p><span class="btn">View the invoice</span></p>
+</div>
+
+<h2 class="k">3. The sent invoice email (plain text)</h2>
+<pre>Hi,
+
+Ada Makes Sites sent you an invoice:
+
+INV-2026-001 · $590.00 · due Nov 13, 2026
+
+Design: $80.00/h (usual rate $100.00/h)
+
+Your rate saves you $410.00 on this invoice.
+
+https://usehourly.app/invoice/…</pre>
+</body>
+</html>
