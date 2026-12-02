@@ -17,6 +17,9 @@ import { memoryRateLimit } from "./memory-rate-limit";
 
 /** Tools whose successful result has been checked against its outputSchema (see `call` in setup), per test file. */
 export const outputChecked = new Set<string>();
+
+/** Tools whose output is checked in their own journey test (it needs a database world this one does not have). */
+export const CHECKED_ELSEWHERE = new Set(["add_client_credit"]);
 const URL_MCP = "https://usehourly.app/api/mcp";
 /** The app's own origin. */
 export const APP = "https://usehourly.app";

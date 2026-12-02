@@ -4,6 +4,7 @@ import { feature } from "@/lib/features";
 
 import { CLIENT_PROJECT_TOOLS } from "./tools/client-project-tools";
 import type { Caller, McpTool, ToolContext } from "./tools/core";
+import { CLIENT_CREDIT_TOOLS } from "./tools/credit-tools";
 import { INVOICE_READ_TOOLS, INVOICE_WRITE_TOOLS } from "./tools/invoice-tools";
 import { listProjects } from "./tools/lookup";
 import { READ_TOOLS } from "./tools/read-tools";
@@ -33,6 +34,7 @@ export const TOOLS: McpTool[] = [
   ...TIMESHEET_READ_TOOLS,
   ...TIME_TOOLS,
   ...CLIENT_PROJECT_TOOLS,
+  ...CLIENT_CREDIT_TOOLS,
   ...INVOICE_WRITE_TOOLS,
   // Hidden features are not offered; the procedure behind it refuses too (featureProcedure).
   ...(feature("signOff") ? TIMESHEET_WRITE_TOOLS : []),

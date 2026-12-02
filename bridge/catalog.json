@@ -2801,9 +2801,64 @@
       }
     },
     {
+      "name": "add_client_credit",
+      "title": "Keep a credit for a client's next invoice",
+      "description": "Keep a credit on a client, to take off a later invoice. It is used only when create_invoice is given its id as pending_credit_id. A client holds up to 10 unused credits.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Client id or exact client name"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000,
+            "description": "The credit in the client's currency, e.g. 25 or 12.5 (more than 0, up to 1,000,000)"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Why the credit is given (1 to 120 characters)"
+          }
+        },
+        "required": ["client", "amount", "reason"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Dollars"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "client", "amount", "reason"],
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Keep a credit for a client's next invoice",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "create_invoice",
       "title": "Create an invoice",
-      "description": "Issue an invoice for a client from billable time between two dates. Totals are computed on the server from the logged entries (one line per project). Time already on another invoice is left out, so the same hours are never billed twice. The number defaults to the next free INV-<year>-NNN. This creates a permanent record; confirm the client, period and dates with the user first.",
+      "description": "Issue an invoice for a client from billable time between two dates. Totals are computed on the server from the logged entries (one line per project). Time already on another invoice is left out, so the same hours are never billed twice. The number defaults to the next free INV-<year>-NNN. Credits and free hours come off at the project's rate before tax; add_tax adds the account's tax. A credit bigger than the invoice leaves the rest on the client for next time. A client's kept credits are used only when passed as pending_credit_id. This creates a permanent record; confirm the client, period and dates with the user first.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2861,6 +2916,55 @@
             "default": false,
             "description": "Shorten entry descriptions to about 100 characters",
             "type": "boolean"
+          },
+          "credits": {
+            "default": [],
+            "description": "Credits and free hours taken off before tax (up to 10)",
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["credit", "free_hours"],
+                  "description": "credit: money or time taken off; free_hours: time given free (always printed as free hours)"
+                },
+                "project": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The project the credit is for; it must be a line on this invoice"
+                },
+                "reason": {
+                  "description": "Why the credit is given (needed for a credit, max 120 characters)",
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "minutes": {
+                  "description": "Whole minutes, priced at the project's rate",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60000
+                },
+                "amount": {
+                  "description": "A credit as money, in the client's currency (credit only; not together with minutes)",
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000000
+                },
+                "pending_credit_id": {
+                  "description": "Use a credit kept on the client (an id add_client_credit returned); its own amount and reason apply",
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["kind", "project"]
+            }
+          },
+          "add_tax": {
+            "default": false,
+            "description": "Add the account's tax on top (ignored when the account has none)",
+            "type": "boolean"
           }
         },
         "required": ["client", "from", "to", "issue_date"]
@@ -2913,9 +3017,72 @@
               "additionalProperties": {}
             },
             "description": "One line per project"
+          },
+          "subtotal": {
+            "description": "Dollars after credits, before tax; null when no credit or tax was added",
+            "type": ["number", "null"]
+          },
+          "tax": {
+            "description": "The tax added, or null for none",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "rate": {
+                    "type": "number",
+                    "description": "Basis points: 2000 is 20%"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Dollars"
+                  }
+                },
+                "required": ["name", "rate", "amount"],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["credit", "freeHours"]
+                },
+                "project_id": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": "number",
+                  "description": "0 for a credit given as an amount"
+                },
+                "rate": {
+                  "type": "number",
+                  "description": "Dollars per hour: the project's rate on the invoice"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "Dollars taken off"
+                }
+              },
+              "required": ["kind", "project_id", "reason", "minutes", "rate", "amount"],
+              "additionalProperties": {}
+            },
+            "description": "Credits and free hours taken off before tax; empty for none"
           }
         },
-        "required": ["id", "number", "client", "period", "hours", "total", "lines"],
+        "required": ["id", "number", "client", "period", "hours", "total", "lines", "subtotal", "tax", "credits"],
         "additionalProperties": {}
       },
       "annotations": {
