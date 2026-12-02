@@ -1,0 +1,52 @@
+import { useMoney } from "@/components/currency-provider";
+import { formatDecimalHours } from "@/lib/duration";
+import { creditRowsOf } from "@/lib/invoice-credit-rows";
+import type { InvoiceCredit } from "@/lib/invoice-credits";
+import { formatMoney } from "@/lib/money";
+
+/**
+ * The credit and free-hours rows of an invoice table, after the project lines. Amounts are negative ("−$40.00"); hours
+ * and rate are blank for a money credit. `columns` is 4 for the invoice page (Project, Hours, Rate, Amount) and 3 for
+ * the form's preview (name, "h × rate", amount). With a `currency` the amounts are written in it (a saved invoice's);
+ * without one, in the page's current currency. The reason is the freelancer's own text: drawn as text only.
+ */
+export function InvoiceCreditRows({
+  credits,
+  currency,
+  columns = 4,
+}: {
+  credits: InvoiceCredit[] | undefined;
+  currency?: string;
+  columns?: 3 | 4;
+}) {
+  const inPage = useMoney();
+  const rows = creditRowsOf(credits);
+  const show = (cents: number) => `−${currency ? formatMoney(-cents, currency) : inPage(-cents)}`;
+  const rate = (cents: number) => (currency ? formatMoney(cents, currency) : inPage(cents));
+  const cell = columns === 4 ? "px-3 py-2" : "px-4 py-2";
+  return (
+    <>
+      {rows.map((r, i) => {
+        const hours = r.minutes > 0 ? formatDecimalHours(r.minutes) : "";
+        return (
+          // The rows have no id of their own; they never reorder on a page.
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list drawn from a frozen invoice
+          <tr key={i} className="border-b last:border-0">
+            <td className={`${cell} font-medium`}>{r.label}</td>
+            {columns === 4 ? (
+              <>
+                <td className={`${cell} text-right`}>{hours}</td>
+                <td className={`${cell} text-right`}>{hours && `${rate(r.rateCents)}/h`}</td>
+              </>
+            ) : (
+              <td className={`${cell} text-right font-mono text-muted-foreground`}>
+                {hours && `${hours} h × ${rate(r.rateCents)}`}
+              </td>
+            )}
+            <td className={`${cell} text-right font-medium font-mono`}>{show(r.amountCents)}</td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}

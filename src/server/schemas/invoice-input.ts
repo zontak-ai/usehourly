@@ -1,11 +1,9 @@
 import { z } from "zod";
 
 import { MAX_QUERY_DAYS, spanDays } from "@/lib/dates";
+import { MAX_INVOICE_CREDITS } from "@/lib/invoice-credits";
 
 import { dateSchema } from "./dates";
-
-/** The most credit and free-hours lines one invoice takes. */
-export const MAX_INVOICE_CREDITS = 10;
 
 const creditSchema = z
   .object({

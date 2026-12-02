@@ -72,10 +72,13 @@ export function InvoiceNotices({
   totals,
   rounding,
   nothingToBill,
+  leftoverCents = 0,
 }: {
   totals: InvoiceTotals;
   rounding: Rounding;
   nothingToBill: boolean;
+  /** The part of the credits that is more than the invoice (0 when they all fit); the server refuses it too. */
+  leftoverCents?: number;
 }) {
   const money = useMoney();
   return (
@@ -122,6 +125,12 @@ export function InvoiceNotices({
             <li>{formatDecimalHours(totals.skippedMinutes)} h on non-billable projects is left off.</li>
           )}
         </ul>
+      )}
+
+      {leftoverCents > 0 && (
+        <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
+          This credit is {money(leftoverCents)} more than the invoice. Make it smaller to continue.
+        </p>
       )}
 
       {nothingToBill && (

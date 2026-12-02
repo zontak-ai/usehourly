@@ -23,6 +23,11 @@ const CLIENT_FILES = [
   "google-calendar.ts",
   "sign-out.ts",
   "export-csv.ts",
+  "invoice-credits.ts",
+  "invoice-credit-form.ts",
+  "invoice-credit-rows.ts",
+  "invoice-request.ts",
+  "invoice-pdf-body.ts",
   ...readdirSync(join(LIB, "local-sync"))
     .filter((f) => f.endsWith(".ts"))
     .map((f) => `local-sync/${f}`),

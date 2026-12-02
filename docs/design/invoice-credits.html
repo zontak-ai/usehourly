@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invoice credits: credit lines and free hours on New invoice, the preview, the invoice and the PDF (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for credits part 1 (R-1006). Money rules (R-1005): credits and free hours come off BEFORE tax; the total never
+  goes below $0. Shown: 1. the Credits block on New invoice, desktop and phone, with one project (no Project select)
+  and with two (a Project select per row, defaulting to the project with the most minutes); 2. the preview card;
+  3. the invoice in the app; 4. the PDF table, with and without tax. Same tokens as invoice-running-timer.html.
+  Rows stack on a phone; every control is at least 36 px high. A row's error sits under it. Only one free-hours row;
+  "+ Add free hours" is hidden while it exists. Amounts are written "−$20.00".
+-->
+<style>
+  :root { --background:#eef2f7; --foreground:#1c2434; --card:#fff; --border:#dbe2ec; --muted:#eef1f5;
+    --band-2: color-mix(in oklab, var(--foreground) 4%, var(--card));
+    --muted-fg: color-mix(in oklab, var(--foreground) 62%, transparent); --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 16px; background:var(--background); color:var(--foreground);
+    font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; } .note { margin:0 0 24px; color:var(--muted-fg); max-width:72ch; }
+  h2.k { font:11px/1 ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; margin:28px 0 10px; color:var(--muted-fg); }
+  .frames { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  .screen { background:color-mix(in oklab,#000 8%,var(--background)); border-radius:12px; padding:16px; }
+  .desktop { width:560px; } .phone { width:412px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; display:grid; gap:12px; margin-bottom:12px; }
+  .card h3 { margin:0; font-size:16px; }
+  .row { border:1px solid var(--border); border-radius:8px; padding:12px; display:grid; gap:8px; }
+  .line { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .phone .line { flex-direction:column; align-items:stretch; }
+  .box { min-height:36px; border:1px solid var(--border); border-radius:6px; padding:6px 10px; background:#fff; font:inherit; }
+  .num { width:112px; font-family:ui-monospace,monospace; } .phone .num { width:100%; }
+  .grow { flex:1; min-width:160px; }
+  .chip { min-height:36px; border-radius:999px; border:1px solid var(--border); padding:6px 12px; background:var(--muted); }
+  .chip.on { background:var(--foreground); color:#fff; font-weight:600; }
+  .btn { min-height:36px; border:1px solid var(--border); border-radius:8px; padding:6px 12px; background:#fff; }
+  .err { color:var(--bad); margin:0; }
+  table { width:100%; border-collapse:collapse; background:var(--card); } td, th { padding:8px 12px; text-align:left; border-bottom:1px solid var(--border); }
+  td.r, th.r { text-align:right; font-variant-numeric:tabular-nums; } tr.total td { font-weight:700; background:var(--muted); }
+  .paper { border:1px solid var(--border); border-radius:6px; overflow:hidden; background:var(--card); }
+  .paper h3 { margin:0; padding:12px 16px; background:var(--band-2); border-bottom:1px solid var(--border); font-size:16px; }
+  .pdf { background:#fff; border:1px solid #ccc; width:560px; padding:24px; font-family:Helvetica,Arial,sans-serif; font-size:12px; }
+  .pdf th { background:#f4f4f5; color:#71717a; font-size:10px; } .pdf td { border:0; border-bottom:1px solid #e4e4e7; }
+  .pdf tr.sum td { border:0; } .pdf tr.total td { background:none; font-weight:700; font-size:13px; }
+</style>
+</head>
+<body>
+<h1>Credits on New invoice</h1>
+<p class="note">A credit (an amount or hours, with a plain reason) or "Free hours, on us" takes money off one project line, before tax. The total never goes below $0.</p>
+
+<h2 class="k">1. Credits block, one project (no Project select)</h2>
+<div class="frames">
+  <div class="screen desktop"><div class="card"><h3>Credits</h3>
+    <div class="row"><div class="line"><span class="chip on">Amount</span><span class="chip">Hours</span>
+      <span class="box num">20</span><span class="box grow">counted too high on one day</span><span class="btn">Remove</span></div></div>
+    <div class="row"><div class="line"><span class="box num">0.5</span> h <strong class="grow">Free hours, on us</strong><span class="btn">Remove</span></div></div>
+    <div class="line"><span class="btn">+ Add a credit</span></div></div></div>
+  <div class="screen phone"><div class="card"><h3>Credits</h3>
+    <div class="row"><div class="line"><div class="line" style="flex-direction:row"><span class="chip on">Amount</span><span class="chip">Hours</span></div>
+      <span class="box num">20</span><span class="box">counted too high on one day</span><span class="btn">Remove</span></div></div>
+    <div class="row"><div class="line"><span class="box num">0.5</span><strong>Free hours, on us</strong><span class="btn">Remove</span></div></div>
+    <div class="line"><span class="btn">+ Add a credit</span></div></div></div>
+</div>
+
+<h2 class="k">1b. Two projects: a Project select on each row; an error under a row</h2>
+<div class="frames">
+  <div class="screen desktop"><div class="card"><h3>Credits</h3>
+    <div class="row"><div class="line"><span class="chip">Amount</span><span class="chip on">Hours</span>
+      <span class="box num">1:30</span><span class="box grow"></span><span class="btn">Remove</span></div>
+      <div class="line">Project <span class="box">Website (most hours)</span></div>
+      <p class="err">Say why the credit is given</p></div>
+    <div class="line"><span class="btn">+ Add a credit</span><span class="btn">+ Add free hours</span></div></div></div>
+</div>
+
+<h2 class="k">2. Preview card (right column)</h2>
+<div class="frames"><div class="screen desktop"><div class="paper"><h3>Preview</h3>
+  <table><tr><td>General</td><td class="r">2 h × $60.00</td><td class="r">$120.00</td></tr>
+  <tr><td>counted too high on one day</td><td></td><td class="r">−$20.00</td></tr>
+  <tr><td>Free hours, on us</td><td class="r">0.5 h × $60.00</td><td class="r">−$30.00</td></tr>
+  <tr><td>Subtotal</td><td></td><td class="r">$70.00</td></tr>
+  <tr class="total"><td>Total</td><td class="r">2 h</td><td class="r">$70.00</td></tr></table></div>
+  <p class="err" style="margin-top:8px">This credit is $380.00 more than the invoice. Make it smaller to continue. (Preview invoice is off)</p></div></div>
+
+<h2 class="k">3. The invoice in the app (review step, list, invoice page)</h2>
+<div class="frames"><div class="screen desktop"><table>
+  <tr><th>Project</th><th class="r">Hours</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+  <tr><td>General</td><td class="r">2</td><td class="r">$60.00/h</td><td class="r">$120.00</td></tr>
+  <tr><td>counted too high on one day</td><td></td><td></td><td class="r">−$20.00</td></tr>
+  <tr><td>Free hours, on us</td><td class="r">0.5</td><td class="r">$60.00/h</td><td class="r">−$30.00</td></tr>
+  <tr><td colspan="3">Subtotal</td><td class="r">$70.00</td></tr>
+  <tr class="total"><td>Total</td><td class="r">2</td><td></td><td class="r">$70.00</td></tr></table></div></div>
+
+<h2 class="k">4. The PDF table: without tax, and with a 20% tax (tax on what is left after the credits)</h2>
+<div class="frames">
+  <div class="pdf"><table>
+    <tr><th>Description</th><th class="r">Hours</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+    <tr><td><strong>General</strong></td><td class="r">2</td><td class="r">$60.00/h</td><td class="r">$120.00</td></tr>
+    <tr><td>counted too high on one day</td><td></td><td></td><td class="r">-$20.00</td></tr>
+    <tr><td>Free hours, on us</td><td class="r">0.5</td><td class="r">$60.00/h</td><td class="r">-$30.00</td></tr>
+    <tr class="sum"><td>Subtotal</td><td></td><td></td><td class="r">$70.00</td></tr>
+    <tr class="total"><td>Total</td><td class="r">2</td><td></td><td class="r">$70.00</td></tr></table></div>
+  <div class="pdf"><table>
+    <tr><th>Description</th><th class="r">Hours</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+    <tr><td><strong>General</strong></td><td class="r">2</td><td class="r">$60.00/h</td><td class="r">$120.00</td></tr>
+    <tr><td>counted too high on one day</td><td></td><td></td><td class="r">-$20.00</td></tr>
+    <tr class="sum"><td>Subtotal</td><td></td><td></td><td class="r">$100.00</td></tr>
+    <tr class="sum"><td>VAT (20%)</td><td></td><td></td><td class="r">$20.00</td></tr>
+    <tr class="total"><td>Total</td><td class="r">2</td><td></td><td class="r">$120.00</td></tr></table></div>
+</div>
+</body>
+</html>

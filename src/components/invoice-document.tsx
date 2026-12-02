@@ -1,3 +1,4 @@
+import { InvoiceCreditRows } from "@/components/invoice-credit-rows";
 import { InvoiceDocActions } from "@/components/invoice-doc-actions";
 import { InvoiceOverdueNote } from "@/components/invoice-overdue-note";
 import { formatDate } from "@/lib/dates";
@@ -105,9 +106,10 @@ export function InvoiceDocument({
                 <td className="px-3 py-2 text-right">{formatMoney(l.amountCents, s.currency)}</td>
               </tr>
             ))}
+            <InvoiceCreditRows credits={s.credits} currency={s.currency} />
           </tbody>
           <tfoot>
-            {s.tax && (
+            {(s.tax || (s.credits?.length ?? 0) > 0) && (
               <>
                 <tr>
                   <td className="px-3 pt-3" colSpan={3}>
@@ -115,12 +117,14 @@ export function InvoiceDocument({
                   </td>
                   <td className="px-3 pt-3 text-right">{formatMoney(s.subtotalCents ?? 0, s.currency)}</td>
                 </tr>
-                <tr>
-                  <td className="px-3 pt-1" colSpan={3}>
-                    {taxRowLabel(s.tax)}
-                  </td>
-                  <td className="px-3 pt-1 text-right">{formatMoney(s.tax.cents, s.currency)}</td>
-                </tr>
+                {s.tax && (
+                  <tr>
+                    <td className="px-3 pt-1" colSpan={3}>
+                      {taxRowLabel(s.tax)}
+                    </td>
+                    <td className="px-3 pt-1 text-right">{formatMoney(s.tax.cents, s.currency)}</td>
+                  </tr>
+                )}
               </>
             )}
             <tr className="font-semibold">
