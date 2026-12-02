@@ -1,4 +1,5 @@
 import { renderEmail } from "./email-template";
+import { savingsLine } from "./invoice-savings";
 import { oneClickUnsubscribeHeaders } from "./one-click-off";
 
 export type MailMessage = {
@@ -177,6 +178,9 @@ export function invoiceEmailMessage(
     link: string;
     stopUrl: string;
     oneClickUrl: string;
+    /** Rates under the client's usual rate, and the formatted savings; an invoice shows them, a reminder never. */
+    struckRates?: { label: string; rate: string; usual: string }[];
+    savingsLabel?: string;
   },
 ): MailMessage {
   const seller = oneLine(d.sellerName, 80) || "Your contact";
@@ -191,6 +195,8 @@ export function invoiceEmailMessage(
         ? `This is a friendly reminder that an invoice from ${seller} is past its due date and isn't marked as paid yet:`
         : `${seller} sent you an invoice:`,
       { heading: summary },
+      ...(reminder || !d.struckRates?.length ? [] : [{ struckRates: d.struckRates }]),
+      ...(reminder || !d.savingsLabel ? [] : [savingsLine(d.savingsLabel)]),
       ...(d.note ? [`A note from ${seller}:`, { quote: d.note.slice(0, 1000) }] : []),
       { button: { label: reminder ? "View the invoice and how to pay" : "View the invoice", url: d.link } },
       reminder

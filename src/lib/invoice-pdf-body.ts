@@ -1,11 +1,12 @@
 import { formatDecimalHours } from "@/lib/duration";
 import type { InvoiceSnapshot } from "@/lib/invoice";
 import { creditRowsOf } from "@/lib/invoice-credit-rows";
+import { isStruckLine } from "@/lib/invoice-savings";
 import { formatMoneyForPdf as formatMoney } from "@/lib/money";
 import { shortNote } from "@/lib/notes";
 
 /** How a body row of the PDF table is drawn: a bold project, a muted note under it, or a plain credit. */
-export type RowKind = { kind: "project" | "note" | "credit"; last: boolean };
+export type RowKind = { kind: "project" | "note" | "credit"; last: boolean; struck?: true };
 
 /**
  * The body of the PDF's table. One bold row per project (hours/rate/amount), then its distinct work descriptions (the
@@ -27,13 +28,15 @@ export function buildPdfBody(s: InvoiceSnapshot): { body: string[][]; kinds: Row
       seen.add(n.toLowerCase());
       notes.push(n);
     }
+    const struck = isStruckLine(s, l);
+    const rate = `${formatMoney(l.rateCents, s.currency)}/h`;
     body.push([
       l.project,
       formatDecimalHours(l.minutes),
-      `${formatMoney(l.rateCents, s.currency)}/h`,
+      struck ? `${formatMoney(s.listRateCents ?? 0, s.currency)}/h\n${rate}` : rate,
       formatMoney(l.amountCents, s.currency),
     ]);
-    kinds.push({ kind: "project", last: notes.length === 0 });
+    kinds.push({ kind: "project", last: notes.length === 0, ...(struck ? { struck: true as const } : {}) });
     notes.forEach((n, k) => {
       body.push([n, "", "", ""]);
       kinds.push({ kind: "note", last: k === notes.length - 1 });

@@ -1,6 +1,8 @@
 import type { Locator, Page, Request } from "@playwright/test";
 
+import { setUsualRate } from "./client-rate-steps";
 import { expect, makeInvoice, openInvoice, seedFirstDay, seen, test } from "./helpers";
+import { readFile } from "node:fs/promises";
 
 /**
  * Credits on the New invoice screen (credits 1/4, screens): a credit line and a "Free hours, on us" line come off the
@@ -73,6 +75,23 @@ test("a credit and free hours come off the invoice, show on every screen and are
   await expect(row(detail, REASON)).toContainText(`${MINUS}$20.00`);
   await expect(row(detail, "Free hours, on us")).toContainText(`${MINUS}$30.00`);
   await expect(total(detail)).toContainText("$70.00");
+});
+
+test("a usual rate above the billed rate shows struck on the PDF with the exact savings line", async ({ page }) => {
+  await seedFirstDay(page, { rate: 6000, minutes: [120] });
+  await setUsualRate(page, "Acme Studio", "80");
+  await page.goto("/dashboard/invoices/new");
+  await expect(seen(page, "$120.00")).toBeVisible();
+  await addCredit(page, "20");
+  await page.getByRole("button", { name: "+ Add free hours" }).click();
+  await page.getByLabel("Free hours", { exact: true }).fill("0.5");
+
+  const download = await makeInvoice(page);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+  const path = await download.path();
+  const bytes = (await readFile(path)).toString("latin1");
+  expect(bytes).toContain("$80.00/h");
+  expect(bytes).toContain("Your rate saves you $90.00 on this invoice.");
 });
 
 test("removing the credit brings the total back", async ({ page }) => {
