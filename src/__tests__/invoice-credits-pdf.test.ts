@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildInvoicePdf } from "@/lib/invoice-pdf";
+import { describeRounding } from "@/lib/rounding";
 
 import { pdfSnapshot } from "./helpers/invoice-snapshot";
 
@@ -59,6 +60,13 @@ describe("the PDF of an invoice with credits", () => {
     expect(pdf).toContain("-£20.00");
     expect(pdf).toContain("£130.00");
     expect(pdf).not.toContain("VAT");
+  });
+
+  it("prints the rounding rule and the logged time under the table", async () => {
+    const rounding = { step: 15, mode: "up" as const, min: 0 };
+    const pdf = (await buildInvoicePdf(pdfSnapshot({ rounding, loggedMinutes: 90 }))).output();
+    expect(pdf).toContain(describeRounding(rounding));
+    expect(pdf).toContain("Logged: 1.50 h.");
   });
 
   it("prints an invoice with no credits exactly as before", async () => {

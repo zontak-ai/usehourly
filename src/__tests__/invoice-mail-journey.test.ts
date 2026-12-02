@@ -6,256 +6,22 @@ import { stopEmailToken, verifyStopEmailToken } from "@/lib/reminder-token";
 import { sha256Hex } from "@/lib/sha256";
 import { suppressEmails } from "@/server/invoice-mail";
 import { runInvoiceReminders } from "@/server/invoice-reminders";
-import { appRouter } from "@/server/routers/_app";
-import { createCallerFactory } from "@/server/trpc";
 
-import { memoryRateLimit } from "./helpers/memory-rate-limit";
+import {
+  APP,
+  type Inv,
+  type InvoiceMailWorld,
+  invoiceMailWorld,
+  OLD,
+  SECRET,
+  VERIFIED,
+} from "./helpers/invoice-mail-world";
 
 const prismaMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prisma", () => ({ getPrisma: prismaMock }));
 vi.mock("@/lib/features", async (orig) =>
   (await import("./helpers/feature-switch")).withFeatures(orig, ["invoiceEmail"]),
 );
-
-const createCaller = createCallerFactory(appRouter);
-const SECRET = "test-secret-for-signing";
-const APP = "https://usehourly.app";
-const OLD = new Date("2020-01-01T00:00:00Z");
-const VERIFIED = new Date("2020-01-02T00:00:00Z");
-
-type Owner = {
-  id: string;
-  email: string;
-  email_verified_at: Date | null;
-  email_bounced_at: Date | null;
-  is_demo: boolean;
-  created_at: Date;
-};
-type Inv = {
-  id: string;
-  user_id: string;
-  number: string;
-  client_id: string | null;
-  due_date: string | null;
-  paid_date: string | null;
-  total_cents: number;
-  snapshot: string;
-  remind_overdue: boolean;
-  reminders_sent: number;
-};
-
-function world() {
-  const owners: Record<string, Owner> = {
-    u1: {
-      id: "u1",
-      email: "ada@example.com",
-      email_verified_at: VERIFIED,
-      email_bounced_at: null,
-      is_demo: false,
-      created_at: OLD,
-    },
-    u2: {
-      id: "u2",
-      email: "bob@example.com",
-      email_verified_at: VERIFIED,
-      email_bounced_at: null,
-      is_demo: false,
-      created_at: OLD,
-    },
-    unverified: {
-      id: "unverified",
-      email: "n@example.com",
-      email_verified_at: null,
-      email_bounced_at: null,
-      is_demo: false,
-      created_at: OLD,
-    },
-    fresh: {
-      id: "fresh",
-      email: "f@example.com",
-      email_verified_at: VERIFIED,
-      email_bounced_at: null,
-      is_demo: false,
-      created_at: new Date(),
-    },
-    demo: {
-      id: "demo",
-      email: "d@demo.invalid",
-      email_verified_at: null,
-      email_bounced_at: null,
-      is_demo: true,
-      created_at: OLD,
-    },
-    bounced: {
-      id: "bounced",
-      email: "b@example.com",
-      email_verified_at: VERIFIED,
-      email_bounced_at: new Date(),
-      is_demo: false,
-      created_at: OLD,
-    },
-  };
-  const snapshot = (name: string) => JSON.stringify({ seller: { name } });
-  const inv = (id: string, user_id: string, client_id: string | null, extra: Partial<Inv> = {}): Inv => ({
-    id,
-    user_id,
-    number: `INV-2026-${id}`,
-    client_id,
-    due_date: "2026-10-10",
-    paid_date: null,
-    total_cents: 54_000,
-    snapshot: snapshot(owners[user_id]?.id === "u1" ? "Ada Makes Sites" : "Someone Else"),
-    remind_overdue: false,
-    reminders_sent: 0,
-    ...extra,
-  });
-  const invoices: Inv[] = [
-    inv("a", "u1", "c1"),
-    inv("b", "u1", "c2"), // client without an email address
-    inv("c", "u2", "c3"), // another account's invoice
-    inv("d", "u1", "c1", { due_date: null }), // no due date
-    inv("e", "unverified", "c4"),
-    inv("f", "fresh", "c5"),
-    inv("g", "demo", "c6"),
-    inv("h", "bounced", "c7"),
-  ];
-  const clients = [
-    { id: "c1", user_id: "u1", name: "Acme", email: "AP@Acme.com" },
-    { id: "c2", user_id: "u1", name: "NoMail Co", email: null },
-    { id: "c3", user_id: "u2", name: "Acme again", email: "ap@acme.com" }, // the same address, another sender
-    { id: "c4", user_id: "unverified", name: "X", email: "x@x.co" },
-    { id: "c5", user_id: "fresh", name: "X", email: "x2@x.co" },
-    { id: "c6", user_id: "demo", name: "X", email: "x3@x.co" },
-    { id: "c7", user_id: "bounced", name: "X", email: "x4@x.co" },
-  ];
-  const suppressed = new Map<string, string>();
-  const links: {
-    id: string;
-    user_id: string;
-    invoice_id: string;
-    token_hash: string;
-    expires_at: number;
-    revoked_at: number | null;
-  }[] = [];
-  const emails: { user_id: string; invoice_id: string; to_email: string; kind: string; created_at: Date }[] = [];
-  const limiter = memoryRateLimit();
-  let n = 0;
-  const sent: {
-    to: string;
-    subject: string;
-    text: string;
-    html?: string;
-    fromName?: string;
-    replyTo?: string;
-    headers?: Record<string, string>;
-  }[] = [];
-  const flags = { mailerOn: true, failing: false };
-  /** Owners' stored IANA time zones (most owners have none). */
-  const timezones: Record<string, string | null> = {};
-  const matches = (row: Record<string, unknown>, where: Record<string, unknown>) =>
-    Object.entries(where).every(([k, v]) => {
-      const val = row[k];
-      if (v && typeof v === "object" && "gt" in v) return (val as number) > (v as { gt: number }).gt;
-      if (v && typeof v === "object" && "lt" in v)
-        return typeof val === "string" ? val < (v as { lt: string }).lt : false;
-      return val === v;
-    });
-  const prisma = {
-    rateLimit: limiter.rateLimit,
-    authUser: {
-      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => owners[where.id] ?? null),
-      findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-        where.id.in.filter((id) => owners[id]).map((id) => ({ id, timezone: timezones[id] ?? null })),
-      ),
-    },
-    invoice: {
-      findFirst: vi.fn(
-        async ({ where }: { where: { id: string; user_id: string } }) =>
-          invoices.find((i) => i.id === where.id && i.user_id === where.user_id) ?? null,
-      ),
-      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
-        invoices.filter((i) => {
-          const w = where as {
-            remind_overdue: boolean;
-            paid_date: null;
-            due_date: { lt: string };
-            reminders_sent: { lt: number };
-          };
-          return (
-            i.remind_overdue === w.remind_overdue &&
-            i.paid_date === w.paid_date &&
-            i.due_date !== null &&
-            i.due_date < w.due_date.lt &&
-            i.reminders_sent < w.reminders_sent.lt
-          );
-        }),
-      ),
-      updateMany: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Partial<Inv> }) => {
-        const hit = invoices.filter((i) => matches(i as unknown as Record<string, unknown>, where));
-        for (const i of hit) Object.assign(i, data);
-        return { count: hit.length };
-      }),
-    },
-    client: {
-      findFirst: vi.fn(
-        async ({ where }: { where: { id: string; user_id: string } }) =>
-          clients.find((c) => c.id === where.id && c.user_id === where.user_id) ?? null,
-      ),
-    },
-    emailSuppression: {
-      findUnique: vi.fn(async ({ where }: { where: { email: string } }) =>
-        suppressed.has(where.email) ? { email: where.email } : null,
-      ),
-      upsert: vi.fn(
-        async ({ where, create }: { where: { email: string }; create: { email: string; reason: string } }) => {
-          if (!suppressed.has(where.email)) suppressed.set(where.email, create.reason);
-        },
-      ),
-    },
-    invoiceLink: {
-      count: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => links.filter((l) => matches(l as never, where)).length,
-      ),
-      create: vi.fn(
-        async ({ data }: { data: { user_id: string; invoice_id: string; token_hash: string; expires_at: number } }) => {
-          const row = { id: `l${++n}`, revoked_at: null, ...data };
-          links.push(row);
-          return { id: row.id };
-        },
-      ),
-      updateMany: vi.fn(async ({ where, data }: { where: { id: string }; data: { revoked_at: number } }) => {
-        const hit = links.filter((l) => l.id === where.id);
-        for (const l of hit) l.revoked_at = data.revoked_at;
-        return { count: hit.length };
-      }),
-    },
-    invoiceEmail: {
-      create: vi.fn(async ({ data }: { data: (typeof emails)[number] }) => {
-        emails.push({ ...data, created_at: new Date() });
-      }),
-      findMany: vi.fn(async ({ where }: { where: { user_id: string; invoice_id: string } }) =>
-        emails.filter((e) => e.user_id === where.user_id && e.invoice_id === where.invoice_id).reverse(),
-      ),
-    },
-  };
-  const mailer = () =>
-    flags.mailerOn
-      ? {
-          send: async (m: (typeof sent)[number]) => {
-            if (flags.failing) throw new Error("raw provider error: key re_secret123 rejected");
-            sent.push(m);
-          },
-        }
-      : null;
-  const as = (id: string | null) =>
-    createCaller({
-      session: id ? ({ user: { id }, expires: "" } as never) : null,
-      prisma: prisma as never,
-      mailer: mailer(),
-      baseUrl: APP,
-    } as never);
-  return { owners, invoices, clients, suppressed, links, emails, sent, flags, timezones, limiter, prisma, mailer, as };
-}
 
 beforeEach(() => {
   vi.stubEnv("AUTH_SECRET", SECRET);
@@ -353,7 +119,7 @@ describe("the message a client gets", () => {
 
 describe("emailing an invoice", () => {
   it("sends one message to the client's address with a fresh private link, and records it", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     const out = await w.as("u1").invoiceMail.send({ invoiceId: "a", note: "Thanks for a great month" });
     expect(out.to).toBe("ap@acme.com"); // the address is normalised
     expect(w.sent).toHaveLength(1);
@@ -380,7 +146,7 @@ describe("emailing an invoice", () => {
     try {
       for (const zone of ["America/Los_Angeles", "Pacific/Kiritimati"]) {
         process.env.TZ = zone;
-        const w = world();
+        const w = invoiceMailWorld();
         Object.assign(w.invoices.find((i) => i.id === "a") as Inv, { due_date: "2026-11-13" });
         await w.as("u1").invoiceMail.send({ invoiceId: "a" });
         expect(w.sent[0].text, zone).toContain("due Nov 13, 2026");
@@ -398,7 +164,7 @@ describe("emailing an invoice", () => {
       ["demo", "g"],
       ["bounced", "h"],
     ] as const) {
-      const w = world();
+      const w = invoiceMailWorld();
       await expect(w.as(id).invoiceMail.send({ invoiceId })).rejects.toMatchObject({ code: "FORBIDDEN" });
       expect(w.sent, id).toHaveLength(0);
       expect(w.links, id).toHaveLength(0);
@@ -407,7 +173,7 @@ describe("emailing an invoice", () => {
   });
 
   it("does nothing when email isn't set up, and tells the panel why", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     w.flags.mailerOn = false;
     await expect(w.as("u1").invoiceMail.send({ invoiceId: "a" })).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
@@ -417,14 +183,14 @@ describe("emailing an invoice", () => {
   });
 
   it("asks for a client address when there is none", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     await expect(w.as("u1").invoiceMail.send({ invoiceId: "b" })).rejects.toThrow(/Add an email address for NoMail Co/);
     expect(w.sent).toHaveLength(0);
     expect(w.links).toHaveLength(0);
   });
 
   it("never emails an address that asked to stop or bounced, whoever is sending", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     await suppressEmails(w.prisma as never, ["  AP@acme.COM "], "asked-to-stop");
     await expect(w.as("u1").invoiceMail.send({ invoiceId: "a" })).rejects.toThrow(/asked not to get emails/);
     await expect(w.as("u2").invoiceMail.send({ invoiceId: "c" })).rejects.toThrow(/asked not to get emails/);
@@ -435,13 +201,13 @@ describe("emailing an invoice", () => {
   });
 
   it("will not send another account's invoice", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     await expect(w.as("u1").invoiceMail.send({ invoiceId: "c" })).rejects.toThrow(/not found/i);
     expect(w.sent).toHaveLength(0);
   });
 
   it("limits one address to three emails a day across every sender", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     for (let i = 0; i < 2; i++) await w.as("u1").invoiceMail.send({ invoiceId: "a" });
     await w.as("u2").invoiceMail.send({ invoiceId: "c" }); // the same address, a different sender: the third
     await expect(w.as("u1").invoiceMail.send({ invoiceId: "a" })).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
@@ -449,7 +215,7 @@ describe("emailing an invoice", () => {
   });
 
   it("limits an account to 20 a day", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     w.limiter.rows.set("invmail:u:u1", {
       key: "invmail:u:u1",
       count: 20,
@@ -461,7 +227,7 @@ describe("emailing an invoice", () => {
   });
 
   it("turns the link back off and shows no raw error when the email service fails", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     w.flags.failing = true;
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const err = await w
@@ -477,7 +243,7 @@ describe("emailing an invoice", () => {
   });
 
   it("turns reminders on only for an invoice with a due date, and refuses before sending anything", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     await expect(w.as("u1").invoiceMail.send({ invoiceId: "d", remindOverdue: true })).rejects.toThrow(/due date/);
     expect(w.sent).toHaveLength(0);
     await w.as("u1").invoiceMail.send({ invoiceId: "a", remindOverdue: true });
@@ -490,7 +256,7 @@ describe("emailing an invoice", () => {
   });
 
   it("rejects a note over 1,000 characters and strangers", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     await expect(w.as("u1").invoiceMail.send({ invoiceId: "a", note: "n".repeat(1001) })).rejects.toThrow();
     await expect(w.as(null).invoiceMail.send({ invoiceId: "a" })).rejects.toThrow();
     expect(w.sent).toHaveLength(0);
@@ -498,7 +264,7 @@ describe("emailing an invoice", () => {
 });
 
 describe("overdue reminders", () => {
-  const run = (w: ReturnType<typeof world>, today: string) =>
+  const run = (w: InvoiceMailWorld, today: string) =>
     runInvoiceReminders({
       prisma: w.prisma as never,
       mailer: w.mailer(),
@@ -506,12 +272,12 @@ describe("overdue reminders", () => {
       secret: SECRET,
       now: new Date(`${today}T12:00:00Z`),
     });
-  const optIn = (w: ReturnType<typeof world>, extra: Partial<Inv> = {}) => {
+  const optIn = (w: InvoiceMailWorld, extra: Partial<Inv> = {}) => {
     Object.assign(w.invoices.find((i) => i.id === "a") as Inv, { remind_overdue: true, ...extra });
   };
 
   it("sends the first a day late and the second a week late, and then stops", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     optIn(w);
     expect(await run(w, "2026-10-10")).toMatchObject({ sent: 0 }); // due today
     expect(await run(w, "2026-10-11")).toMatchObject({ sent: 1 });
@@ -527,7 +293,7 @@ describe("overdue reminders", () => {
   });
 
   describe("uses the owner's own date when a timezone is stored (issue 452)", () => {
-    const at = (w: ReturnType<typeof world>, iso: string) =>
+    const at = (w: InvoiceMailWorld, iso: string) =>
       runInvoiceReminders({
         prisma: w.prisma as never,
         mailer: w.mailer(),
@@ -537,7 +303,7 @@ describe("overdue reminders", () => {
       });
 
     it("New York: not on the evening of the due date, but just after local midnight", async () => {
-      const w = world();
+      const w = invoiceMailWorld();
       w.timezones.u1 = "America/New_York";
       optIn(w);
       expect(await at(w, "2026-10-11T00:00:00Z")).toMatchObject({ sent: 0 }); // 20:00 on 10-10 in New York
@@ -545,14 +311,14 @@ describe("overdue reminders", () => {
     });
 
     it("Tokyo: already the next day there while UTC is still on the due date", async () => {
-      const w = world();
+      const w = invoiceMailWorld();
       w.timezones.u1 = "Asia/Tokyo";
       optIn(w);
       expect(await at(w, "2026-10-10T16:00:00Z")).toMatchObject({ sent: 1 }); // 01:00 on 10-11 in Tokyo
     });
 
     it.each([null, "Not/AZone"])("timezone %s keeps the UTC date", async (tz) => {
-      const w = world();
+      const w = invoiceMailWorld();
       w.timezones.u1 = tz;
       optIn(w);
       expect(await at(w, "2026-10-11T00:00:00Z")).toMatchObject({ sent: 1 });
@@ -560,7 +326,7 @@ describe("overdue reminders", () => {
   });
 
   it("never reminds about a paid invoice, an invoice that did not opt in, or one with no due date", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     optIn(w, { paid_date: "2026-10-12" });
     Object.assign(w.invoices.find((i) => i.id === "d") as Inv, { remind_overdue: true });
     expect(await run(w, "2026-10-20")).toMatchObject({ considered: 0, sent: 0 });
@@ -570,7 +336,7 @@ describe("overdue reminders", () => {
   });
 
   it("lets only one of two overlapping runs send a given reminder", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     optIn(w);
     // both runs read the list before either claims, so only the conditional claim can stop the second
     const realFind = w.prisma.invoice.findMany.getMockImplementation() as (a: never) => Promise<Inv[]>;
@@ -591,7 +357,7 @@ describe("overdue reminders", () => {
   });
 
   it("gives the claim back when the email service fails, so the next hour tries again", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     optIn(w);
     w.flags.failing = true;
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -604,7 +370,7 @@ describe("overdue reminders", () => {
   });
 
   it("retries after a daily limit, but gives up on a client who opted out", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     optIn(w);
     w.limiter.rows.set(`invmail:r:${await sha256Hex("ap@acme.com")}`, {
       key: `invmail:r:${await sha256Hex("ap@acme.com")}`,
@@ -621,7 +387,7 @@ describe("overdue reminders", () => {
   });
 
   it("does nothing at all when email isn't set up", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     optIn(w);
     w.flags.mailerOn = false;
     expect(await run(w, "2026-10-20")).toEqual({ considered: 0, sent: 0, skipped: 0, retry: 0 });
@@ -640,7 +406,7 @@ describe("the stop link", () => {
   });
 
   it("stops an address only on POST with a valid signature", async () => {
-    const w = world();
+    const w = invoiceMailWorld();
     prismaMock.mockResolvedValue(w.prisma);
     const { POST, GET } = await import("@/app/api/stop-emails/route");
     const t = await stopEmailToken(SECRET, "ap@acme.com");

@@ -3,16 +3,12 @@ import { formatDecimalHours } from "@/lib/duration";
 import type { InvoiceSnapshot } from "@/lib/invoice";
 import { buildPdfBody } from "@/lib/invoice-pdf-body";
 import { invoicePdfFoot } from "@/lib/invoice-pdf-foot";
-import { describeRounding } from "@/lib/rounding";
+import { drawRoundingNote } from "@/lib/invoice-pdf-rounding";
+import { INK, MARGIN, MUTED, PDF_HEAD_STYLES, PDF_TABLE_STYLES, RULE } from "@/lib/invoice-pdf-style";
 import { taxNumberLine } from "@/lib/tax";
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric" });
 const fmtDate = (iso: string) => dateFmt.format(fromISODate(iso));
-
-const MARGIN = 48;
-const INK: [number, number, number] = [24, 24, 27];
-const MUTED: [number, number, number] = [113, 113, 122];
-const RULE: [number, number, number] = [228, 228, 231];
 
 /**
  * Render an invoice snapshot to a PDF (US Letter). Runs in the browser; jsPDF is imported on
@@ -147,21 +143,6 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
   y = fy + 20;
 
   // ── Line items ──────────────────────────────────────────────────────────
-  const tableStyles = {
-    font: "helvetica",
-    fontSize: 10,
-    cellPadding: { top: 7, bottom: 7, left: 6, right: 6 },
-    textColor: INK,
-    lineColor: RULE,
-    lineWidth: 0,
-  } as const;
-  const head = {
-    fillColor: [244, 244, 245] as [number, number, number],
-    textColor: MUTED,
-    fontStyle: "bold" as const,
-    fontSize: 8,
-  };
-
   const { body, kinds } = buildPdfBody(s);
   const foot = invoicePdfFoot(s);
   autoTable(doc, {
@@ -172,8 +153,8 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
     // With a tax: Subtotal and the tax row above the Total (hours sit on the Total row either way).
     foot: foot.rows,
     theme: "plain",
-    styles: tableStyles,
-    headStyles: head,
+    styles: PDF_TABLE_STYLES,
+    headStyles: PDF_HEAD_STYLES,
     footStyles: { fontStyle: "bold", fontSize: 11, textColor: INK },
     columnStyles: {
       1: { halign: "right", cellWidth: 70 },
@@ -235,22 +216,7 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
   }
 
   // ── Rounding rule (only when one was applied) ───────────────────────────
-  if (s.rounding) {
-    if (y > 700) {
-      doc.addPage();
-      y = MARGIN;
-    }
-    const said = `${describeRounding(s.rounding)}${
-      s.loggedMinutes === undefined ? "" : ` Logged: ${formatDecimalHours(s.loggedMinutes)} h.`
-    }`;
-    doc
-      .setFont("helvetica", "italic")
-      .setFontSize(9)
-      .setTextColor(...MUTED);
-    const sayLines = doc.splitTextToSize(said, pageW - MARGIN * 2) as string[];
-    doc.text(sayLines, MARGIN, y);
-    y += sayLines.length * 12 + 12;
-  }
+  y = drawRoundingNote({ doc, snapshot: s, y });
 
   // ── Notes / payment terms ───────────────────────────────────────────────
   if (s.notes) {
@@ -296,8 +262,8 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
         formatDecimalHours(d.minutes),
       ]),
       theme: "plain",
-      styles: { ...tableStyles, fontSize: 9, cellPadding: { top: 4, bottom: 4, left: 6, right: 6 } },
-      headStyles: head,
+      styles: { ...PDF_TABLE_STYLES, fontSize: 9, cellPadding: { top: 4, bottom: 4, left: 6, right: 6 } },
+      headStyles: PDF_HEAD_STYLES,
       columnStyles: { 0: { cellWidth: 80 }, 1: { cellWidth: 120 }, 3: { halign: "right", cellWidth: 50 } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 3) d.cell.styles.halign = "right";
