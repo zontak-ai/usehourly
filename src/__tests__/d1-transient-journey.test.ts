@@ -58,13 +58,27 @@ describe("a short-lived D1 error on a read (incident c6e22d9fe8d78087)", () => {
     expect(retries[0].message).toContain("Network connection lost");
   });
 
-  it("gives up after 2 retries, and the error line keeps the D1 text", async () => {
+  it("outlasts a read that fails 3 times, and the person gets their account", async () => {
     const { prisma, run, sent, failNext } = await signedIn();
     failNext(LOST, 3);
+    const user = await run(() => prisma.authUser.findUnique({ where: { id: "u1" } }));
+    expect(user?.email).toBe("a@x.invalid");
+    expect(userReads(sent)).toBe(4);
+    expect(lines("d1_retry").map((l) => l.attempt)).toEqual([1, 2, 3]);
+    expect(lines("d1_read_failed").length).toBe(0);
+  });
+
+  it("gives up after 3 retries, and the error line keeps the D1 text", async () => {
+    const { prisma, run, sent, failNext } = await signedIn();
+    failNext(LOST, 4);
     const err = await run(() => prisma.authUser.findUnique({ where: { id: "u1" } })).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Error);
-    expect(userReads(sent)).toBe(3);
-    expect(lines("d1_retry").map((l) => l.attempt)).toEqual([1, 2]);
+    expect(userReads(sent)).toBe(4);
+    expect(lines("d1_retry").map((l) => l.attempt)).toEqual([1, 2, 3]);
+    const failed = lines("d1_read_failed");
+    expect(failed.length).toBe(1);
+    expect(failed[0]).toMatchObject({ level: "error", attempts: 4 });
+    expect(failed[0].message).toContain("Network connection lost");
     logError("trpc_internal_error", err);
     const [line] = lines("trpc_internal_error");
     // the shape recorded above: Prisma puts the D1 text in the error's own message
@@ -93,6 +107,7 @@ describe("a short-lived D1 error on a read (incident c6e22d9fe8d78087)", () => {
       await expect(wrapped.prepare(sql).bind().run()).rejects.toThrow("Network connection lost");
       expect(sent.length).toBe(1);
     }
+    expect(lines("d1_retry").length).toBe(0);
   });
 
   it("never retries a write that reads back rows (INSERT ... RETURNING through raw())", async () => {
@@ -103,6 +118,7 @@ describe("a short-lived D1 error on a read (incident c6e22d9fe8d78087)", () => {
       "INSERT INTO auth_users (id, name, email, password_hash, created_at) VALUES ('u3','D','d@x.invalid','x', 0) RETURNING id";
     await expect(wrapped.prepare(sql).bind().raw({ columnNames: true })).rejects.toThrow("Network connection lost");
     expect(sent.length).toBe(1);
+    expect(lines("d1_retry").length).toBe(0);
   });
 
   it("does not retry an error that is not short-lived", async () => {
@@ -128,15 +144,15 @@ describe("a short-lived D1 error on a read (incident c6e22d9fe8d78087)", () => {
     expect(lines("d1_read_failed").length).toBe(0);
   });
 
-  it("gives up after 3 tries and logs d1_read_failed with the real D1 text", async () => {
+  it("gives up after 4 tries and logs d1_read_failed with the real D1 text", async () => {
     const { prisma, run, sent, failNext } = await signedIn();
-    failNext(COMMIT_TOKEN, 3);
+    failNext(COMMIT_TOKEN, 4);
     const err = await run(() => prisma.authUser.findUnique({ where: { id: "u1" } })).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Error);
-    expect(userReads(sent)).toBe(3);
+    expect(userReads(sent)).toBe(4);
     const failed = lines("d1_read_failed");
     expect(failed.length).toBe(1);
-    expect(failed[0]).toMatchObject({ level: "error", attempts: 3 });
+    expect(failed[0]).toMatchObject({ level: "error", attempts: 4 });
     expect(failed[0].message).toContain("Failed to get session commit token");
   });
 
