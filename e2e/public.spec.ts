@@ -40,8 +40,39 @@ test.describe("public pages", () => {
     const items = await uses.getByRole("listitem").allInnerTexts();
     const voiceAt = items.findIndex((text) => text.startsWith("Voice entry"));
     expect(items[voiceAt - 1]).toContain("calendar");
-    expect(items[voiceAt + 1]).toMatch(/^We may email you about your account/);
-    await expect(page.getByText("Last updated November 2026")).toBeVisible();
+    expect(items[voiceAt + 1]).toMatch(/^If you ask a question on the Help page/);
+    await expect(page.getByText("Last updated December 2026")).toBeVisible();
+  });
+
+  test("the privacy page says what happens to client email addresses, Help questions and the stop list", async ({
+    page,
+  }) => {
+    await page.goto("/privacy");
+    const listAfter = (heading: string) =>
+      page.getByRole("heading", { name: heading }).locator("xpath=following-sibling::ul[1]");
+    const stored = listAfter("What we store");
+    await expect(
+      stored.getByRole("listitem").filter({ hasText: "a client's email address, if you add one" }),
+    ).toHaveCount(1);
+    await expect(
+      stored.getByRole("listitem").filter({ hasText: "we keep a record of the address it went to and when" }),
+    ).toHaveCount(1);
+
+    const uses = listAfter("What we do with it");
+    const items = await uses.getByRole("listitem").allInnerTexts();
+    const helpAt = items.findIndex((text) => text.startsWith("If you ask a question on the Help page"));
+    expect(helpAt).toBeGreaterThan(-1);
+    expect(items[helpAt]).toContain("it is emailed to our support address");
+    expect(items[helpAt]).toContain("the email stays in our support inbox after you delete your account");
+    expect(items[helpAt + 1]).toMatch(/^We may email you about your account/);
+
+    const choices = listAfter("Your choices");
+    const stop = choices
+      .getByRole("listitem")
+      .filter({ hasText: "we put it on a stop list so we never email it again" });
+    await expect(stop).toContainText("it is kept even after an account is deleted");
+    await expect(page.getByText("we stop sending reminders to it")).toHaveCount(0);
+    await expect(page.getByText("Last updated December 2026")).toBeVisible();
   });
 
   test("the privacy and terms pages link to the support address", async ({ page }) => {
