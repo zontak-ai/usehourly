@@ -2,9 +2,9 @@
 
 import { Plus, X } from "lucide-react";
 
+import { SetupForm } from "@/components/setup-form";
 import { Button } from "@/components/ui/button";
 
-import { SetupForm } from "../../today/_components/setup-form";
 import type { ClientRow, ProjectBudgets, ProjectTotals } from "./client-types";
 import { PROJECT_COLS, ProjectEditCard, ProjectLine } from "./project-row";
 import type { ProjectEditing } from "./use-project-editing";

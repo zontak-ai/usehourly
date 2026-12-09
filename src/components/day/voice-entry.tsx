@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Mic, Plus, TriangleAlert } from "lucide-react";
 
+import { SetupForm } from "@/components/setup-form";
 import { Button } from "@/components/ui/button";
 import { type SpeechRecognitionState, useSpeechRecognition } from "@/components/use-speech-recognition";
 import { browserStorage, readLastProject } from "@/lib/picked-project";
@@ -15,8 +16,6 @@ import {
   VOICE_NO_TIME,
   type VoiceClient,
 } from "@/lib/voice-entry";
-
-import { SetupForm } from "./setup-form";
 
 /** What a spoken sentence (or Clear) puts in the Log time card: the time, the project when one was matched, the note. */
 export type VoiceFill = { minutes?: number; projectId?: string; note: string };
