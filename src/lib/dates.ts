@@ -64,6 +64,11 @@ export function monthBounds(s: string): { from: string; to: string } {
   };
 }
 
+/** The month's calendar grid: the Monday on or before the 1st to the Sunday on or after the last day. */
+export function monthGridBounds(first: string): { from: string; to: string } {
+  return { from: startOfWeek(first), to: addDays(startOfWeek(monthBounds(first).to), 6) };
+}
+
 export function addDays(s: string, n: number): string {
   const d = fromISODate(s);
   d.setDate(d.getDate() + n);

@@ -5,6 +5,7 @@ import {
   loadNotNow,
   minutesByDate,
   missedDays,
+  missedDaysBetween,
   monthWeeks,
   NOT_NOW_KEY,
   nudgeDay,
@@ -14,6 +15,27 @@ import {
 // 2026-10-23 is a Friday; the week before runs Fri Oct 16 to Thu Oct 22 (Oct 17-18 are the weekend).
 const TODAY = "2026-10-23";
 const e = (date: string, minutes = 60) => ({ date, minutes });
+
+describe("Month's missed days: weekdays in a span with no time", () => {
+  const span = { from: "2026-02-23", today: "2026-03-18" };
+
+  it("returns the past weekdays after the first logged day, never weekends or today onward", () => {
+    const days = missedDaysBetween([e("2026-02-27", 90), e("2026-03-01", 120)], span);
+    expect(days[0]).toBe("2026-03-02");
+    expect(days.at(-1)).toBe("2026-03-17");
+    expect(days).toHaveLength(12);
+    expect(days).not.toContain("2026-03-07");
+    expect(days).not.toContain("2026-03-08");
+    expect(days.every((d) => d < "2026-03-18")).toBe(true);
+  });
+
+  it("leaves out non-billable days, and an empty list has none", () => {
+    const days = missedDaysBetween([e("2026-02-27")], span, new Set(["2026-03-03"]));
+    expect(days).not.toContain("2026-03-03");
+    expect(days).toContain("2026-03-02");
+    expect(missedDaysBetween([], span)).toEqual([]);
+  });
+});
 
 describe("Today's missed days: recent weekdays with no time", () => {
   it("a freelancer who logged Friday and Monday, then forgot Tuesday to Thursday, is shown those three days", () => {

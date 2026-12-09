@@ -15,17 +15,26 @@ const isWeekday = (d: string) => {
   return day !== 0 && day !== 6;
 };
 
-/**
- * The weekdays in the last week (before today) with no time logged, oldest first. Only days AFTER the first day with
- * time in that window count, so a new account, or someone back from a break, is not told off for days before they
- * started. Days marked non-billable are never missed.
- */
+/** The weekdays in the last week (before today) with no time logged, oldest first: Today's line and chips. */
 export function missedDays(
   entries: readonly { date: string; minutes: number }[],
   today: string,
   nonBillable: ReadonlySet<string> = new Set(),
 ): string[] {
-  const from = addDays(today, -MISSED_LOOKBACK_DAYS);
+  return missedDaysBetween(entries, { from: addDays(today, -MISSED_LOOKBACK_DAYS), today }, nonBillable);
+}
+
+/**
+ * The weekdays from `span.from` up to (not including) `span.today` with no time logged, oldest first. Only days AFTER
+ * the first day with time in that span count, so a new account, or someone back from a break, is not told off for days
+ * before they started. Days marked non-billable are never missed.
+ */
+export function missedDaysBetween(
+  entries: readonly { date: string; minutes: number }[],
+  span: { from: string; today: string },
+  nonBillable: ReadonlySet<string> = new Set(),
+): string[] {
+  const { from, today } = span;
   const logged = new Set(entries.filter((e) => e.minutes > 0 && e.date >= from && e.date < today).map((e) => e.date));
   const first = [...logged].sort()[0];
   if (!first) return [];

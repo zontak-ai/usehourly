@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Month: week totals and missed days (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for issue 674 (part of 672). March 2026, today = Wed Mar 18. The "Week" column counts the whole Mon-Sun week:
+  the first row includes Fri Feb 27 (1:30) and Sun Mar 1 (2:00) = 3:30. A past working day with no hours (after the first
+  logged day) has a faint dashed frame and "no hours" in its name. Weekends, today, future days and other months' days
+  have no frame. Cells of other months show no hours. Built in src/app/(main)/dashboard/month/_components/month-calendar.tsx.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: #eef2f7; color: #1c2434; font: 14px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 16px; }
+  .cal { width: 460px; max-width: 100%; border: 1px solid #dbe2ec; border-radius: 16px; background: #fff; overflow: hidden; }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 3.25rem; }
+  .head { padding: 8px 2px; text-align: center; font: 11px ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid #dbe2ec; color: #3b475c; }
+  .head.we { color: #586377; }
+  .head.wk, .wk { background: #e3e9f1; }
+  .cell { position: relative; min-height: 48px; padding: 4px; border-right: 1px solid #dbe2ec; border-bottom: 1px solid #dbe2ec; display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; }
+  .cell.other { background: rgba(28,36,52,.04); color: #7b8598; }
+  .cell.we { background: rgba(28,36,52,.025); }
+  .cell .h { text-align: right; font: 600 12px ui-monospace, monospace; }
+  .cell.gap::after { content: ""; position: absolute; inset: 4px; border: 1px dashed rgba(28,36,52,.2); border-radius: 6px; }
+  .today .n { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: #d98a00; color: #fff; align-items: center; justify-content: center; font-weight: 600; }
+  .wk { border-bottom: 1px solid #dbe2ec; padding: 4px; display: flex; align-items: flex-end; justify-content: flex-end; font: 600 12px ui-monospace, monospace; }
+  .note { margin-top: 12px; color: #586377; font-size: 12px; max-width: 460px; }
+</style>
+</head>
+<body>
+<h1>Month: week totals count Mon-Sun, missed working days are dashed (March 2026, today = Mar 18)</h1>
+<div class="cal"><div class="grid">
+  <div class="head">Mon</div><div class="head">Tue</div><div class="head">Wed</div><div class="head">Thu</div><div class="head">Fri</div><div class="head we">Sat</div><div class="head we">Sun</div><div class="head wk">Week</div>
+
+  <div class="cell other"><span>23</span></div><div class="cell other"><span>24</span></div><div class="cell other"><span>25</span></div><div class="cell other"><span>26</span></div><div class="cell other"><span>27</span></div><div class="cell other we"><span>28</span></div><div class="cell"><span>1</span><span class="h">2:00</span></div>
+  <div class="wk">3:30</div>
+
+  <div class="cell gap"><span>2</span></div><div class="cell gap"><span>3</span></div><div class="cell gap"><span>4</span></div><div class="cell gap"><span>5</span></div><div class="cell gap"><span>6</span></div><div class="cell we"><span>7</span></div><div class="cell we"><span>8</span></div>
+  <div class="wk"></div>
+
+  <div class="cell gap"><span>9</span></div><div class="cell gap"><span>10</span></div><div class="cell gap"><span>11</span></div><div class="cell gap"><span>12</span></div><div class="cell gap"><span>13</span></div><div class="cell we"><span>14</span></div><div class="cell we"><span>15</span></div>
+  <div class="wk"></div>
+
+  <div class="cell gap"><span>16</span></div><div class="cell gap"><span>17</span></div><div class="cell today"><span class="n">18</span></div><div class="cell"><span>19</span></div><div class="cell"><span>20</span></div><div class="cell we"><span>21</span></div><div class="cell we"><span>22</span></div>
+  <div class="wk"></div>
+
+  <div class="cell"><span>23</span></div><div class="cell"><span>24</span></div><div class="cell"><span>25</span></div><div class="cell"><span>26</span></div><div class="cell"><span>27</span></div><div class="cell we"><span>28</span></div><div class="cell we"><span>29</span></div>
+  <div class="wk"></div>
+
+  <div class="cell"><span>30</span></div><div class="cell"><span>31</span></div><div class="cell other"><span>1</span></div><div class="cell other"><span>2</span></div><div class="cell other"><span>3</span></div><div class="cell other we"><span>4</span></div><div class="cell other we"><span>5</span></div>
+  <div class="wk"></div>
+</div></div>
+<p class="note">First row: Feb 27 (1:30) and Mar 1 (2:00) make the week 3:30, though Feb days show no hours in their cells. A dashed cell is named, for example, "2026-03-03: 0:00, no hours".</p>
+</body>
+</html>
