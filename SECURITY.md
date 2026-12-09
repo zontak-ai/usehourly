@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem. Email **admin@zontakllc.com** with:
+Please do not open a public issue for a security problem. Email **denis@zontak.ai** with:
 
 - what you found and where,
 - steps to reproduce it,

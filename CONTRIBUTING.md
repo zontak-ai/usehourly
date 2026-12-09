@@ -1,12 +1,14 @@
 # Contributing to UseHourly
 
-Thanks for your interest. Bug reports and small, focused pull requests are welcome.
+Thanks for your interest. **We don't take pull requests, but issues are welcome.** UseHourly is a small project kept by one workshop, so we can't review outside code. If you found a bug or have an idea, please open an issue; a pull request we did not ask for is closed with a link to this line.
+
+The notes below are how we work on it ourselves.
 
 ## Set up
 
 See the "Run it locally" section of the [README](README.md): `npm install`, `npm run d1:migrate:local`, `npm run dev`.
 
-## Before you open a pull request
+## Before a change is merged
 
 ```bash
 npm run ci           # Biome (lint and format), tsc, then all tests with the coverage floor: exactly what CI runs
@@ -34,4 +36,4 @@ for how we treat each other.
 
 ## Reporting a security problem
 
-Please do not open a public issue. Email **admin@zontakllc.com** with the details.
+Please do not open a public issue. Email **denis@zontak.ai** with the details.
