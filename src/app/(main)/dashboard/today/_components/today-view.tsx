@@ -7,13 +7,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
 import { CalendarSuggestions } from "@/components/calendar-suggestions";
+import { DayCard } from "@/components/day/day-card";
+import { DayLog } from "@/components/day/day-log";
 import { EntryList } from "@/components/entry-list";
 import { MergeEntriesBar } from "@/components/merge-entries-bar";
 import { Notice } from "@/components/notice";
 import { PageShell } from "@/components/page-shell";
 import { useProjectLogos } from "@/components/project-logo";
-import { type TimerContext, TimerControls, TimerStartLine, useTodayTimer } from "@/components/timer-control";
-import { TimerPanel } from "@/components/timer-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSavedCalendar } from "@/components/use-calendar";
 import { useRunningMinutes } from "@/components/use-running-minutes";
@@ -21,16 +21,13 @@ import { addDays, DATE_RE, fromISODate, monthBounds, startOfWeek } from "@/lib/d
 import { MISSED_LOOKBACK_DAYS, missedDays } from "@/lib/day-nav";
 import { feature } from "@/lib/features";
 import { trpc } from "@/lib/trpc";
-import { useOnline } from "@/lib/use-offline";
 import { useToday } from "@/lib/use-today";
 
-import { DayCard } from "./day-card";
 import { FirstClientLine } from "./first-client-line";
 import { type FirstClient, FirstRun } from "./first-run";
 import { ImportHint } from "./import-hint";
 import { MissedDays } from "./missed-days";
 import { NoteReminder } from "./note-reminder";
-import { QuickAdd } from "./quick-add";
 import { TodayLayout } from "./today-layout";
 
 const shortDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -47,16 +44,7 @@ export function TodayView() {
   const weekStart = date ? startOfWeek(date) : null;
 
   const clients = trpc.clients.list.useQuery();
-  const online = useOnline();
-  // What the timer would start for: the project and description picked in the add form below.
-  const [timerContext, setTimerContext] = useState<TimerContext>({
-    projectId: "",
-    projectName: "",
-    note: "",
-    typedMinutes: null,
-  });
   const [firstClient, setFirstClient] = useState<FirstClient | null>(null);
-  const todayTimer = useTodayTimer({ ...timerContext, date: date ?? "" });
   const running = trpc.entry.running.useQuery();
   // Whether the account has any entry yet, for the import hint (started here, in the first render: still one request).
   const hasAny = trpc.entry.hasAny.useQuery(undefined, { enabled: feature("importTime") });
@@ -156,18 +144,14 @@ export function TodayView() {
               }
             />
           }
-          // On another day a running timer shows as its own bar with Stop.
-          timerBar={date === today ? null : <TimerPanel />}
           form={
-            <QuickAdd
+            <DayLog
               date={date}
-              showDate={false}
-              dayMinutes={sum(dayEntries)}
-              onTimerContext={setTimerContext}
-              welcome={welcome && <FirstClientLine made={welcome} onDismiss={() => setFirstClient(null)} />}
-              // One project picker on Today (issue 218): the timer runs inside the Log time card, on today only.
-              timerTop={date === today ? <TimerControls timer={todayTimer} /> : null}
-              timerFoot={date === today ? <TimerStartLine timer={todayTimer} online={online} /> : null}
+              today={today}
+              options={{
+                dayMinutes: sum(dayEntries),
+                welcome: welcome && <FirstClientLine made={welcome} onDismiss={() => setFirstClient(null)} />,
+              }}
             />
           }
           calendarTop={
