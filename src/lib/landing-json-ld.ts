@@ -8,7 +8,7 @@ export const LANDING_JSON_LD = {
   name: "UseHourly",
   url: "https://usehourly.app",
   description:
-    "Intuitive time tracking. Free. Type 1.5, press Enter, done. Timesheets, invoices and a tax summary from your hours, and a built-in MCP server so Claude, ChatGPT, Cursor and others can log time for you.",
+    "Simple for you. Run by your AI. Free. Type 1.5 and press Enter, or tell your AI assistant what you did. Timesheets, invoices and a tax summary from your hours, and a built-in MCP server so Claude, ChatGPT, Cursor and others can log time for you.",
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
