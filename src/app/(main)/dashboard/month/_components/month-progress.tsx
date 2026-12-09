@@ -32,7 +32,7 @@ export function MonthProgress(props: {
         aria-valuemax={100}
         aria-valuenow={Math.min(100, percent)}
         aria-valuetext={words + paceWords}
-        className="relative h-1.5 w-full rounded-full bg-foreground/10 sm:h-2"
+        className="relative h-[6px] w-full rounded-full bg-foreground/10 sm:h-[8px]"
       >
         <div
           className="h-full rounded-full transition-[width] duration-500"
