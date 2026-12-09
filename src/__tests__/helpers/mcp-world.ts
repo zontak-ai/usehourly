@@ -140,6 +140,10 @@ export function setup(over: Partial<TokenRow> = {}) {
       updateMany: vi.fn(async () => ({ count: 1 })),
       update: vi.fn(),
     },
+    clientCredit: {
+      updateMany: vi.fn(async () => ({ count: 0 })),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
     timesheetShare: {
       count: vi.fn(async () => 0),
       create: vi.fn(async (_a: { data: Record<string, unknown> }) => ({ id: "s1" })),

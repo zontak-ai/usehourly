@@ -859,6 +859,9 @@ describe("an assistant tracks a day of work", () => {
     const invoiceId = "5b0d6b5e-5b0e-4f4e-8a40-0d3c2b1a9f10";
     expect((await s.call("delete_invoice", { invoice: invoiceId })).data).toEqual({ ok: true });
     expect(s.prisma.invoice.deleteMany).toHaveBeenCalledWith({ where: { id: invoiceId, user_id: "u1" } });
+    expect(s.prisma.clientCredit.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { used_invoice_id: invoiceId, user_id: "u1" } }),
+    );
   });
 
   it("never shows raw database errors", async () => {

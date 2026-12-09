@@ -10,7 +10,7 @@ import { assertWithinQuota } from "@/lib/quotas";
 import { sha256Hex } from "@/lib/sha256";
 import { nextInvoiceNumber } from "@/lib/unbilled";
 
-import { settleCreditsOrUndo } from "../client-credits";
+import { settleCreditsOrUndo, undoClientCredits } from "../client-credits";
 import { countInvoicesByClient, sumInvoiceMatches } from "../invoice-counts";
 import { assertInvoiceCreateAllowed } from "../invoice-create-limit";
 import {
@@ -266,6 +266,7 @@ export const invoiceRouter = router({
     });
     const { count } = await ctx.prisma.invoice.deleteMany({ where: { id: input.id, user_id: ctx.userId } });
     if (count === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+    await undoClientCredits(ctx.prisma, ctx.userId, input.id);
     if (row) {
       try {
         await releaseUnusedInvoiceLogos(

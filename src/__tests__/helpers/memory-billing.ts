@@ -275,6 +275,10 @@ export function memoryBillingDb() {
         return { count: before - keep.length };
       }),
     },
+    clientCredit: {
+      updateMany: vi.fn(async () => ({ count: 0 })),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
     authUser: {
       findUnique: vi.fn(async () => ({
         id: "u1",
