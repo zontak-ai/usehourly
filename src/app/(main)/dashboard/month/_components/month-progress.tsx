@@ -1,0 +1,51 @@
+import { formatHoursWords } from "@/lib/month-goal";
+import { PALETTE } from "@/lib/palette";
+
+/**
+ * The month's hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin accent bar. A faint tick marks
+ * where today's pace would put the bar (only in the month that is under way). The words always say what the bar shows.
+ */
+export function MonthProgress(props: {
+  totalMinutes: number;
+  goal: { goalMinutes: number; paceFraction: number | undefined } | undefined;
+  failed: boolean;
+}) {
+  const { totalMinutes, goal, failed } = props;
+  if (failed) return <p className="text-destructive text-sm">Couldn't work out this month's goal.</p>;
+  if (!goal) return null;
+  const percent = Math.round((totalMinutes / goal.goalMinutes) * 100);
+  const words = `${formatHoursWords(totalMinutes)} of ${formatHoursWords(goal.goalMinutes)} · ${percent}%`;
+  const pace = goal.paceFraction;
+  const paceWords =
+    pace === undefined ? "" : ` · today's pace: ${formatHoursWords(Math.round(goal.goalMinutes * pace))}`;
+  return (
+    <div className="flex flex-col gap-1.5 px-1">
+      <p className="text-foreground/75 text-sm tabular-nums">
+        <strong className="font-semibold text-foreground">{formatHoursWords(totalMinutes)}</strong> of{" "}
+        {formatHoursWords(goal.goalMinutes)} · {percent}%
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Hours this month"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.min(100, percent)}
+        aria-valuetext={words + paceWords}
+        className="relative h-1.5 w-full rounded-full bg-foreground/10 sm:h-2"
+      >
+        <div
+          className="h-full rounded-full transition-[width] duration-500"
+          style={{ width: `${Math.min(100, percent)}%`, background: PALETTE.accent }}
+        />
+        {pace !== undefined && (
+          <span
+            data-testid="month-pace-tick"
+            aria-hidden
+            className="absolute -inset-y-0.5 w-0.5 bg-foreground/40"
+            style={{ left: `calc(${pace * 100}% - 1px)` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

@@ -26,10 +26,12 @@ import { useToday } from "@/lib/use-today";
 import { EntryGrip } from "./entry-grip";
 import { MonthCalendar } from "./month-calendar";
 import { MonthFacts } from "./month-facts";
+import { MonthProgress } from "./month-progress";
 import { MonthToolbar } from "./month-toolbar";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
 import { useEntryDrag } from "./use-entry-drag";
+import { useMonthGoal } from "./use-month-goal";
 
 const monthTitle = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
 const longDayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
@@ -82,6 +84,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   useProjectLogos(); // the project logos start with the first batch, not after the entries arrive
   const entries = trpc.entry.list.useQuery({ from: first ?? "", to: last }, { enabled: !!first });
   const nonBillableDays = trpc.entry.nonBillableDays.useQuery({ from: first ?? "", to: last }, { enabled: !!first });
+  const monthGoal = useMonthGoal({ first, last, today });
   const nonBillable = useMemo(() => new Set(nonBillableDays.data ?? []), [nonBillableDays.data]);
   const shown = useMemo(
     () => (entries.data ?? []).filter((e) => !projectId || e.project_id === projectId),
@@ -215,6 +218,11 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                         </Button>
                       )}
                     </div>
+                    <MonthProgress
+                      totalMinutes={(entries.data ?? []).reduce((sum, e) => sum + e.minutes, 0)}
+                      goal={monthGoal.goal}
+                      failed={!!monthGoal.error}
+                    />
                     <MonthCalendar
                       weeks={weeks}
                       today={today}

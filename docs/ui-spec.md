@@ -24,8 +24,8 @@ Look at the real thing first: the pages are the reference, this file is the expl
 
 | Colour | Where | Means |
 |---|---|---|
-| **Amber** `PALETTE.accent` | the one solid button (Log time, New client...), today (week bar, Month day, Today pill), the open Account tab, the latest month on the Year chart, focus | "act here" or "now" |
-| **Brand blend** (amber, coral, pink, violet) `PALETTE.brandBlend` | the goal meters, the time field's halo after a quick-time chip (30 min amber, 1 hour coral, 2 hours violet), Week's "This week" line, the Month "This month" bar, the home page | time and progress |
+| **Amber** `PALETTE.accent` | the one solid button (Log time, New client...), today (week bar, Month day, Today pill), the open Account tab, the latest month on the Year chart, the Month hours bar (an accent-blue bar with a faint pace tick where today's usual pace would put it; the words above it always repeat what the bar shows), focus | "act here" or "now" |
+| **Brand blend** (amber, coral, pink, violet) `PALETTE.brandBlend` | the goal meters, the time field's halo after a quick-time chip (30 min amber, 1 hour coral, 2 hours violet), Week's "This week" line, the Month "This month" bar (the Month hours bar is accent blue, not the blend), the home page | time and progress |
 | **Teal** `PALETTE.money.paid` | Invoices: paid ring, bar, Paid pill | money received |
 | **Ocean blue** `PALETTE.money.waiting` (violet until 2026-10-24; no purple anywhere now) | Invoices: waiting part of the bar, Unpaid pill | money expected |
 | **Coral** `PALETTE.money.late` | Invoices: late, the overdue row stripe | money overdue |
