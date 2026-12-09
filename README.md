@@ -142,3 +142,5 @@ _Be the first: [sponsor UseHourly on GitHub](https://github.com/sponsors/zontak-
 Built on the excellent [next-shadcn-admin-dashboard](https://github.com/arhamkhnz/next-shadcn-admin-dashboard) template by Mohammed Arham Khan.
 
 Released under the [MIT License](LICENSE). The code is open; the name "UseHourly" and its logo are not part of the license.
+
+We don't take pull requests, but issues are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
