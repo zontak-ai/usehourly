@@ -218,11 +218,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                         </Button>
                       )}
                     </div>
-                    <MonthProgress
-                      totalMinutes={(entries.data ?? []).reduce((sum, e) => sum + e.minutes, 0)}
-                      goal={monthGoal.goal}
-                      failed={!!monthGoal.error}
-                    />
+                    <MonthProgress entries={entries.data} goal={monthGoal.goal} failed={!!monthGoal.error} />
                     <MonthCalendar
                       weeks={weeks}
                       today={today}

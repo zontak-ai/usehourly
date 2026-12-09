@@ -6,13 +6,14 @@ import { PALETTE } from "@/lib/palette";
  * where today's pace would put the bar (only in the month that is under way). The words always say what the bar shows.
  */
 export function MonthProgress(props: {
-  totalMinutes: number;
+  entries: { minutes: number }[] | undefined;
   goal: { goalMinutes: number; paceFraction: number | undefined } | undefined;
   failed: boolean;
 }) {
-  const { totalMinutes, goal, failed } = props;
+  const { entries, goal, failed } = props;
   if (failed) return <p className="text-destructive text-sm">Couldn't work out this month's goal.</p>;
-  if (!goal) return null;
+  if (!goal || !entries) return null;
+  const totalMinutes = entries.reduce((sum, e) => sum + e.minutes, 0);
   const percent = Math.round((totalMinutes / goal.goalMinutes) * 100);
   const words = `${formatHoursWords(totalMinutes)} of ${formatHoursWords(goal.goalMinutes)} · ${percent}%`;
   const pace = goal.paceFraction;
