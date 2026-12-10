@@ -28,7 +28,7 @@ test("entries added, edited and deleted offline reach the server once the connec
   await expect(page.locator("html")).toHaveAttribute("data-local-first", "ready", { timeout: 20_000 });
   await expect(page.getByText("Everything is sent.")).toBeVisible({ timeout: 20_000 });
 
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await expect(page.getByLabel("Time to add")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-local-first", "ready"); // the copy is open and answering
   // Clients and projects are not kept on the device yet, so they must have loaded before the connection goes.

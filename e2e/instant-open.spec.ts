@@ -7,7 +7,7 @@ import { expect, startFreshAccount, test } from "./helpers";
  */
 test("reopening a page shows the last data immediately, while fresh data is still loading", async ({ page }) => {
   await startFreshAccount(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await page.getByPlaceholder(/Time:/).fill("2h");
   await page.getByLabel("Description").fill("Instant open check");
   await page.getByRole("button", { name: /Log time/ }).click();

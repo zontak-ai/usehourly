@@ -1,7 +1,7 @@
-import { addEntryOnAnotherDay, entryAction, expect, openAllEntries, startFreshAccount, test } from "./helpers";
+import { dayEntries, entryAction, expect, monthCell, openAllEntries, startFreshAccount, test, today } from "./helpers";
 
-/** Deleting time always asks first and says which entry it is, from the "All entries" list and from an entry on Today. */
-test("an entry is deleted only after confirming, from the list and from Today", async ({ page }) => {
+/** Deleting time always asks first and says which entry it is, from the Whole month list and from an entry of the open day. */
+test("an entry is deleted only after confirming, from the list and from the day", async ({ page }) => {
   await startFreshAccount(page);
   const add = async (time: string, note: string) => {
     await page.getByLabel("Time to add").fill(time);
@@ -15,14 +15,13 @@ test("an entry is deleted only after confirming, from the list and from Today", 
   await add("0:45", "delete me on Today");
 
   await test.step("from All entries: cancelling keeps it, confirming removes it", async () => {
-    await addEntryOnAnotherDay(page); // Week's list shows only when the week has time on two days
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     await expect(page.getByText("delete me from the list").first()).toBeVisible();
     await openAllEntries(page);
-    const list = page.getByRole("region", { name: /^All entries this (week|month)$/ });
+    const list = page.getByRole("region", { name: "All entries this month" });
     // .last(): the day's group is a list item too; the entry's own card is the innermost match.
     const card = list.getByRole("listitem").filter({ hasText: "delete me from the list" }).last();
-    await entryAction(card, "Delete"); // the red Delete at the foot of the entry's edit form, like on Today
+    await entryAction(card, "Delete"); // the red Delete at the foot of the entry's edit form, like in the day
     // the question opens inside the entry's own card (not a pop-up) and names the entry
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const ask = card.getByRole("region", { name: "Delete this entry?" });
@@ -43,10 +42,10 @@ test("an entry is deleted only after confirming, from the list and from Today", 
     await expect(page.getByText("keep me").first()).toBeVisible();
   });
 
-  await test.step("on Today the entry's own delete button asks too", async () => {
-    await page.goto("/dashboard/today");
+  await test.step("in the open day the entry's own delete button asks too", async () => {
+    await page.goto("/dashboard/month");
     await expect(page.getByText("delete me on Today").first()).toBeVisible();
-    const row = page.getByRole("listitem").filter({ hasText: "delete me on Today" });
+    const row = dayEntries(page).filter({ hasText: "delete me on Today" });
     await entryAction(row, "Delete");
     const ask = row.getByRole("region", { name: "Delete this entry?" });
     await expect(ask).toContainText("delete me on Today");
@@ -56,37 +55,29 @@ test("an entry is deleted only after confirming, from the list and from Today", 
   });
 });
 
-test("the Week page's day buttons show the time of a day with time, and nothing on an empty day", async ({ page }) => {
+test("Month's day cell shows the time of a day with time, and no time on an empty day", async ({ page }) => {
   await startFreshAccount(page);
-  await page.goto("/dashboard/week");
-  const days = page.getByRole("navigation", { name: "This week" }).getByRole("button");
-  await expect(days).toHaveCount(7);
-  const withTime = page.locator('nav[aria-label="This week"] button:not([aria-label*="nothing logged"])');
-  await expect(withTime).toHaveCount(0); // a new account has no time anywhere
-  await expect(page.getByRole("region", { name: "All entries this week" })).toHaveCount(0); // no empty list
+  const cell = monthCell(page, today());
+  await expect(cell).toHaveAccessibleName(new RegExp(`^${today()}: 0:00`)); // a new account has no time anywhere
+  await expect(cell).toHaveAttribute("aria-current", "date");
   await page.getByLabel("Time to add").fill("1");
   await page.getByRole("button", { name: /Log time/ }).click();
-  await expect(withTime).toHaveCount(1); // one day has time
-  await expect(withTime).toHaveAccessibleName(/, 1:00$/);
-  await expect(withTime).toHaveAttribute("aria-current", "date"); // it is the day being shown
-  // The day panel already shows that one day, so the week's list stays hidden.
-  await expect(page.getByRole("region", { name: "All entries this week" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^All \d+ entries this week$/ })).toHaveCount(0);
+  await expect(cell).toHaveAccessibleName(new RegExp(`^${today()}: 1:00, `)); // the day now has time
+  await expect(cell).toHaveAttribute("aria-pressed", "true"); // and it is the day being shown
 });
 
-test("the Week page keeps the day you picked in the address, so a refresh comes back to it", async ({ page }) => {
+test("Month keeps the day you picked in the address, so a refresh comes back to it", async ({ page }) => {
   await startFreshAccount(page);
-  await page.goto("/dashboard/week?date=2026-09-09");
-  const day = (name: RegExp) => page.getByRole("navigation", { name: "This week" }).getByRole("button", { name });
-  await expect(day(/Wednesday, September 9/)).toHaveAttribute("aria-current", "date");
-  await day(/Friday, September 11/).click();
+  await page.goto("/dashboard/month?date=2026-09-09");
+  await expect(monthCell(page, "2026-09-09")).toHaveAttribute("aria-pressed", "true");
+  await monthCell(page, "2026-09-11").click();
   await expect(page).toHaveURL(/date=2026-09-11/);
   await page.reload();
-  await expect(day(/Friday, September 11/)).toHaveAttribute("aria-current", "date");
-  await page.getByRole("button", { name: "Next week" }).click();
-  await expect(page).toHaveURL(/date=2026-09-14/); // the Monday of the week now showing
+  await expect(monthCell(page, "2026-09-11")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(page).toHaveURL(/month=2026-10/);
   await page.reload();
-  await expect(day(/Monday, September 14/)).toBeVisible();
+  await expect(monthCell(page, "2026-10-15")).toBeVisible();
 });
 
 test("a day's total says it is the total, and the day has a labelled Edit day button apart from the entry buttons", async ({
@@ -97,18 +88,15 @@ test("a day's total says it is the total, and the day has a labelled Edit day bu
   await page.getByLabel("Description").fill("labelled total");
   await page.getByRole("button", { name: /Log time/ }).click();
   await expect(page.getByText("labelled total")).toBeVisible();
-  await addEntryOnAnotherDay(page);
-  await page.goto("/dashboard/week");
   await openAllEntries(page);
-  const list = page.getByRole("region", { name: /^All entries this (week|month)$/ });
+  const list = page.getByRole("region", { name: "All entries this month" });
   const day = list.getByRole("region").filter({ hasText: "labelled total" });
   await expect(day.getByText("Total", { exact: true })).toBeVisible();
   await expect(day.getByRole("button", { name: /^Edit .*\d/ })).toContainText("Edit day"); // words on the day's button
   await expect(day.getByRole("button", { name: "Edit", exact: true })).toHaveCount(1); // the entry's own pencil is icon-only
-  await expect(page.getByRole("heading", { name: "By project · 2:00" })).toBeVisible(); // the week's time by project, in h:mm
 });
 
-test("Edit day on the Week page opens that day's entries for editing, and saving changes the time", async ({
+test("Edit day in the Whole month list opens that day's entries for editing, and saving changes the time", async ({
   page,
 }) => {
   await startFreshAccount(page);
@@ -116,10 +104,8 @@ test("Edit day on the Week page opens that day's entries for editing, and saving
   await page.getByLabel("Description").fill("edit me from the day button");
   await page.getByRole("button", { name: /Log time/ }).click();
   await expect(page.getByText("edit me from the day button")).toBeVisible();
-  await addEntryOnAnotherDay(page);
-  await page.goto("/dashboard/week");
   await openAllEntries(page);
-  const list = page.getByRole("region", { name: /^All entries this (week|month)$/ });
+  const list = page.getByRole("region", { name: "All entries this month" });
   const day = list.getByRole("region").filter({ hasText: "edit me from the day button" });
   await day.getByRole("button", { name: /^Edit .*\d/ }).click(); // "Edit day"
   await expect(day.getByRole("button", { name: "Save" })).toBeVisible(); // the entry is now a form

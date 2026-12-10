@@ -115,7 +115,7 @@ test("a setting found by search opens its section, also from the Account page it
   await expect(heading(page, "API tokens & AI")).toBeHidden();
 
   // from another page too
-  await page.goto("/dashboard/week");
+  await page.goto("/dashboard/month");
   await page.locator("header").getByRole("button", { name: "Search", exact: true }).click();
   await box.fill("export");
   await page.keyboard.press("Enter");

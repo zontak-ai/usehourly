@@ -110,7 +110,7 @@ test("the app links to Help from the account menu and the side menu, and no ? bu
 
   await test.step("Help keeps the app's navigation for a signed-in person, with nothing personal in it", async () => {
     const tabs = page.getByRole("navigation", { name: "Main pages" });
-    await expect(tabs.getByRole("link", { name: "Today" })).toHaveAttribute("href", "/dashboard/today");
+    await expect(tabs.getByRole("link", { name: "Month" })).toHaveAttribute("href", "/dashboard/month");
     await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
     await expect(tabs.getByRole("button", { name: "More" })).toHaveCount(0); // every page is a tab now (issue 217)
     await expect(page.getByRole("button", { name: /^Account menu for/ })).toHaveCount(0);
@@ -126,7 +126,7 @@ test("the app links to Help from the account menu and the side menu, and no ? bu
   });
 
   await test.step("the Export menu no longer sends people to read about it", async () => {
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
     await expect(page.getByRole("menuitem", { name: "Which one do I use?" })).toHaveCount(0);
     await page.keyboard.press("Escape");

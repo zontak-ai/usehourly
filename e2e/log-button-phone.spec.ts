@@ -1,21 +1,23 @@
 import { expect, test } from "@playwright/test";
 
 import { TYPED_NOT_POSITIVE } from "../src/lib/typed-duration";
-import { startDemo } from "./helpers";
+import { dayPanel, startDemo } from "./helpers";
 
-// On a phone the sample's four project pills pushed Log time under the bottom menu at load (2026-10-25). The button now
-// sits right under the quick times: in view at load, and covering nothing (a floating button hid the project pills).
-test("on a phone Today's Log time button is in view at load, under the quick times, and hides no project", async ({
+// On a phone the sample's four project pills pushed Log time under the bottom menu (2026-10-25). The button now sits
+// right under the quick times: clear of the menu once the day is in view, and covering nothing (a floating button hid
+// the project pills).
+test("on a phone the day's Log time button is clear of the menu, under the quick times, and hides no project", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "phone", "a phone check");
   await startDemo(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   const log = page.getByRole("button", { name: /^Log time/ });
-  const menu = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Week" }) });
+  const menu = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Month" }) });
   await expect(log).toBeVisible();
+  await log.evaluate((el) => el.scrollIntoView({ block: "center" })); // on Month the calendar comes first
 
-  // nothing scrolled: the button ends above the menu, and a tap on its middle lands on it (not on the menu)
+  // the button ends above the menu, and a tap on its middle lands on it (not on the menu)
   const button = await log.boundingBox();
   const bar = await menu.last().boundingBox();
   expect(button && bar, "both are on screen").toBeTruthy();
@@ -55,8 +57,8 @@ test("on a phone Today's Log time button is in view at load, under the quick tim
 test("on a phone the time box previews = 2:00 for a bare 2 and asks for more than 0", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "a phone check");
   await startDemo(page);
-  await page.goto("/dashboard/today");
-  const card = page.getByRole("region", { name: /^Log time/ });
+  await page.goto("/dashboard/month");
+  const card = dayPanel(page);
   const time = card.getByLabel("Time to add");
   await time.fill("2");
   await expect(card.getByText(/^= 2:00 · Day total /)).toBeVisible();

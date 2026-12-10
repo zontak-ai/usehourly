@@ -133,7 +133,7 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
 
   await test.step("mark today non-billable (on the Week day card): it stays on screen, flagged, and the year summary leaves it out", async () => {
     if (!FEATURES.nonBillableDays) return; // hidden in this release (src/lib/features.ts)
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     await page.getByRole("button", { name: "Mark day non-billable" }).click();
     const marked = page.getByRole("button", { name: /Non-billable day/ });
     await expect(marked).toHaveAttribute("aria-pressed", "true");
@@ -149,7 +149,7 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
     await expect(page.locator("body")).not.toContainText("3.00 h");
     await shot("non-billable-year-summary");
 
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     await page.getByRole("button", { name: /Non-billable day/ }).click(); // undo
     await expect(page.getByRole("button", { name: "Mark day non-billable" })).toBeVisible();
     await page.goto("/dashboard/report");

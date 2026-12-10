@@ -62,7 +62,7 @@ test.describe("on a fresh account", () => {
     const note = "Range zip check";
     await trpc(page, "entry.create", { projectId: project.id, date: "2026-09-08", minutes: 45, note });
 
-    await page.goto("/dashboard/week?date=2026-09-08");
+    await page.goto("/dashboard/month?date=2026-09-08");
     await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
     await page.getByRole("menuitem", { name: "Export a date range…" }).click();
     const panel = page.getByRole("region", { name: "Export a date range" });
@@ -81,7 +81,7 @@ test.describe("with no service worker", () => {
   test("Week: a panel whose code fails to load says so on every open, then opens once the network is back", async ({
     page,
   }) => {
-    await page.goto("/dashboard/week?date=2026-09-08");
+    await page.goto("/dashboard/month?date=2026-09-08");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // The h1 comes with the server's HTML, before the page's own scripts: on a slow CI machine failing chunks from there
     // also failed the toolbar's code, so the Export menu never answered. Wait until every page script has arrived.

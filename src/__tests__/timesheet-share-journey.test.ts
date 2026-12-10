@@ -212,7 +212,7 @@ describe("the owner is told when a client approves", () => {
     expect(w.sent[0].subject).toBe("Kirk Smith approved your timesheet");
     expect(w.sent[0].text).toContain("All clients");
     expect(w.sent[0].text).toContain("All good, thanks");
-    expect(w.sent[0].text).toContain("https://usehourly.app/dashboard/week");
+    expect(w.sent[0].text).toContain("https://usehourly.app/dashboard/month");
     expect(w.sent[0].text).not.toContain(token); // the private link itself is never in the email
     // a second attempt is refused and sends nothing more
     await expect(anon().timesheetShare.approve({ token, name: "Kirk Smith" })).rejects.toThrow();

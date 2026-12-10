@@ -19,7 +19,7 @@ export async function GET() {
       where: { id: session.user.id },
       select: { token_version: true },
     });
-    if (sessionStillValid(session.user.tv, row?.token_version)) redirect("/dashboard/today");
+    if (sessionStillValid(session.user.tv, row?.token_version)) redirect("/dashboard/month");
   }
   await signOut({ redirectTo: "/auth/v2/login" });
 }

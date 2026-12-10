@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   lastWorkday,
   loadNotNow,
-  minutesByDate,
   missedDays,
   missedDaysBetween,
-  monthWeeks,
   NOT_NOW_KEY,
   nudgeDay,
   saveNotNow,
@@ -37,7 +35,7 @@ describe("Month's missed days: weekdays in a span with no time", () => {
   });
 });
 
-describe("Today's missed days: recent weekdays with no time", () => {
+describe("the day panel's missed days: recent weekdays with no time", () => {
   it("a freelancer who logged Friday and Monday, then forgot Tuesday to Thursday, is shown those three days", () => {
     expect(missedDays([e("2026-10-16"), e("2026-10-19")], TODAY)).toEqual(["2026-10-20", "2026-10-21", "2026-10-22"]);
   });
@@ -61,30 +59,7 @@ describe("Today's missed days: recent weekdays with no time", () => {
   });
 });
 
-describe("the day calendar's month grid", () => {
-  it("October 2026 starts on a Thursday: five Monday-first weeks, from Sep 28 to Nov 1", () => {
-    const weeks = monthWeeks("2026-10-23");
-    expect(weeks).toHaveLength(5);
-    expect(weeks[0][0]).toBe("2026-09-28");
-    expect(weeks[0][3]).toBe("2026-10-01");
-    expect(weeks.at(-1)?.[6]).toBe("2026-11-01");
-    expect(weeks.every((w) => w.length === 7)).toBe(true);
-  });
-
-  it("a month that starts on a Monday begins on its first; a long one runs to six weeks", () => {
-    expect(monthWeeks("2026-06-15")[0][0]).toBe("2026-06-01");
-    expect(monthWeeks("2026-08-01")).toHaveLength(6); // Aug 1, 2026 is a Saturday, Aug 31 a Monday
-  });
-
-  it("adds up a day's minutes across entries", () => {
-    const m = minutesByDate([e("2026-10-20", 30), e("2026-10-20", 45), e("2026-10-21", 10)]);
-    expect(m.get("2026-10-20")).toBe(75);
-    expect(m.get("2026-10-21")).toBe(10);
-    expect(m.get("2026-10-22")).toBeUndefined();
-  });
-});
-
-describe("the missed-day line on Today (issue 99): one calm nudge for the last working day, in the app only", () => {
+describe("the missed-day line in Month's day panel (issue 99): one calm nudge for the last working day, in the app only", () => {
   const storage = () => {
     const data = new Map<string, string>();
     return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };

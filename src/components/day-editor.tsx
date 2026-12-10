@@ -112,19 +112,9 @@ export function DayEditorPanel({
       {rows.length > 0 && (
         <>
           <ul className="divide-y border-y">
-            {rows.map((e) =>
-              entryGrip ? (
-                // The row keeps its own list item; the handle sits beside it.
-                <li key={e.id} className="flex items-stretch">
-                  {entryGrip(e)}
-                  <ul className="min-w-0 flex-1">
-                    <EntryRow entry={e} bare />
-                  </ul>
-                </li>
-              ) : (
-                <EntryRow key={e.id} entry={e} bare />
-              ),
-            )}
+            {rows.map((e) => (
+              <EntryRow key={e.id} entry={e} bare grip={entryGrip?.(e)} />
+            ))}
           </ul>
           {feature("merge") && <MergeEntriesBar entries={rows} />}
         </>

@@ -291,10 +291,10 @@ async function person(browser, account, step, stopAt) {
   let invoiced = false;
   let round = 0;
   const actions = [
-    ["Today", "Today", open("/dashboard/today", "Today")],
+    ["Month", "Month", open("/dashboard/month", /20\d\d/)],
     [
       "Log time",
-      "Today",
+      "Month",
       async () => {
         await page.getByLabel("Time to add").fill("0:15");
         await page.getByLabel("Description").fill("perf check");
@@ -304,7 +304,7 @@ async function person(browser, account, step, stopAt) {
         ]);
       },
     ],
-    ["Another day", "Today", () => page.getByRole("button", { name: /^Previous day/ }).click()],
+    ["Another day", "Month", () => page.getByRole("button", { name: /^Previous day/ }).click()],
     [
       "Search",
       "Search",
@@ -318,10 +318,9 @@ async function person(browser, account, step, stopAt) {
         await page.keyboard.press("Escape");
       },
     ],
-    ["Week", "Week", open("/dashboard/week", "Weekly timesheet")],
     [
       "Export",
-      "Week",
+      "Month",
       async () => {
         await page.getByRole("button", { name: /^Export/ }).click();
         const [download] = await Promise.all([
@@ -331,7 +330,6 @@ async function person(browser, account, step, stopAt) {
         await download.delete();
       },
     ],
-    ["Month", "Month", open("/dashboard/month", /20\d\d/)],
     ["Invoices", "Invoices", open("/dashboard/invoices", "Invoices")],
     ["Clients", "Clients", open("/dashboard/clients", "Clients")],
     ["Year summary", "Year summary", open("/dashboard/report", /Year summary|20\d\d/)],
@@ -353,7 +351,7 @@ async function person(browser, account, step, stopAt) {
     for (const [action, name, fn] of actions) {
       if (Date.now() >= stopAt) break;
       const ok = await measure(action, name, fn);
-      if (!ok) await page.goto(`${base}/dashboard/today`).catch(() => null); // start the round again from Today
+      if (!ok) await page.goto(`${base}/dashboard/month`).catch(() => null); // start the round again from Month
       await think();
     }
     if (!invoiced && account.profile !== "light" && Date.now() < stopAt) {

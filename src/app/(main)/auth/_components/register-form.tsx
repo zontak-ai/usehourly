@@ -83,7 +83,7 @@ export function RegisterForm() {
         router.replace("/auth/v2/login");
         return;
       }
-      router.replace("/dashboard/today");
+      router.replace("/dashboard/month");
       router.refresh();
     } catch (err) {
       toastError(err, "Couldn't create your account.");

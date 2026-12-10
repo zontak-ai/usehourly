@@ -41,25 +41,23 @@ test("Month's day panel is simple: three time chips, a calm disabled Log time, o
   });
 });
 
-// The calendar suggestions live on the Today page only so far; this part moves (or goes) with Today in issue 676.
-test("Today's calendar card sits below the add form", async ({ page }) => {
+// The calendar suggestions sit in Month's day panel, under the day's card (issue 676).
+test("Month's calendar card sits below the add form", async ({ page }) => {
   await startFreshAccount(page);
   const card = page.getByRole("region", { name: "From your calendar" });
-  const addCard = page.getByRole("heading", { name: "Log time" });
+  const addCard = dayPanel(page).getByRole("button", { name: /^Log time/ });
 
   if (!FEATURES.calendar) {
-    // The calendar import is hidden in this release (src/lib/features.ts): Today offers none.
+    // The calendar import is hidden in this release (src/lib/features.ts): Month offers none.
     await expect(card).toHaveCount(0);
     await expect(page.getByText("Turn meetings into time entries")).toHaveCount(0);
     return;
   }
 
-  await test.step("not connected, the calendar card sits below the day's entries", async () => {
-    const entries = page.getByRole("region", { name: /^All entries this|Today's entries/i }).first();
+  await test.step("not connected, the calendar card sits below the day's add form", async () => {
     const calendarY = (await card.boundingBox())?.y ?? 0;
     const addY = (await addCard.boundingBox())?.y ?? 0;
-    expect(calendarY).toBeGreaterThan(addY + 200);
-    expect(await entries.count()).toBeGreaterThanOrEqual(0);
+    expect(calendarY).toBeGreaterThan(addY);
   });
 
   await test.step("once a calendar is connected its card sits right under the add form, before the long day list", async () => {

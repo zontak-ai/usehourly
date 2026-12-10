@@ -43,30 +43,20 @@ test("navigation is along the top by default; the side menu is a choice, stays o
     await expect(page.locator("html")).toHaveAttribute("data-nav-position", "left");
     await expect(side).toBeVisible();
     await expect(top).toBeHidden();
-    for (const name of [
-      "Today",
-      "Week",
-      "Month",
-      "Invoices",
-      "Clients",
-      "Year summary (taxes)",
-      "Team",
-      "Account",
-      "Guide",
-    ]) {
+    for (const name of ["Month", "Invoices", "Clients", "Year summary (taxes)", "Team", "Account", "Guide"]) {
       await expect(side.getByRole("link", { name })).toBeVisible();
     }
     // the groups are only spaced apart: no small headings above them
     for (const heading of ["Track", "Bill", "Manage", "Settings"])
       await expect(side.getByText(heading, { exact: true })).toHaveCount(0);
-    await expect(side.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    await expect(side.getByRole("link", { name: "Month" })).toHaveAttribute("aria-current", "page");
   });
 
   await test.step("a link in the side menu goes to its page and becomes the current one", async () => {
-    await side.getByRole("link", { name: "Week" }).click();
-    await expect(page).toHaveURL(/dashboard\/week/);
-    await expect(side.getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
-    await expect(side.getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current", "page");
+    await side.getByRole("link", { name: "Invoices" }).click();
+    await expect(page).toHaveURL(/dashboard\/invoices/);
+    await expect(side.getByRole("link", { name: "Invoices" })).toHaveAttribute("aria-current", "page");
+    await expect(side.getByRole("link", { name: "Month" })).not.toHaveAttribute("aria-current", "page");
   });
 
   await test.step("the menu is always open: there is no collapse button and no way to fold it to icons", async () => {

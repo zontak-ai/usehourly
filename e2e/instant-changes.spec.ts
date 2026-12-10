@@ -15,7 +15,7 @@ async function addEntry(page: Page, time: string, note: string) {
 
 test("a new entry is in the list and the form is clear before the server has answered", async ({ page }) => {
   await startFreshAccount(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await hold(page, "entry.create", SLOW);
   const typedAt = Date.now();
   await addEntry(page, "90m", "Added instantly");
@@ -40,7 +40,7 @@ test("a new entry is in the list and the form is clear before the server has ans
 
 test("when the server refuses a new entry, it disappears and what was typed comes back", async ({ page }) => {
   await startFreshAccount(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await refuse(page, "entry.create", "Refused on purpose.");
   await addEntry(page, "2h", "Will be refused");
   await expect(page.getByText("Refused on purpose.")).toBeVisible();
@@ -51,7 +51,7 @@ test("when the server refuses a new entry, it disappears and what was typed come
 
 test("deleting an entry removes it at once, and an edit shows its new time at once", async ({ page }) => {
   await startFreshAccount(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await addEntry(page, "1h", "Edit then delete me");
   const card = await openEntryEdit(page); // waits until the server has confirmed it
   await expect(card.getByRole("button", { name: "Delete", exact: true })).toBeEnabled();

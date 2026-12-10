@@ -92,7 +92,7 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
     await shot("budget-on-clients");
     await audit("clients with a budget");
 
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page.getByText(over)).toBeVisible();
     await shot("budget-over");
     await audit("today, over budget");
@@ -123,7 +123,7 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
 
   await test.step("each page is named like its menu entry", async () => {
     if (isPhone) return; // the phone menu is a drawer; the names are checked on desktop
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     const pages: [menu: string, heading: RegExp, title: RegExp][] = [
       ["Invoices", /^Invoices$/, /^Invoices/],
       ["Clients", /^Clients$/, /^Clients/],

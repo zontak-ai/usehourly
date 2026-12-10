@@ -4,7 +4,7 @@ import { expect, startFreshAccount, test } from "./helpers";
 test("the non-billable day button shows a check mark and a selected look when it is on", async ({ page, shot }) => {
   test.skip(!FEATURES.nonBillableDays, "Non-billable days are hidden in this release (src/lib/features.ts)");
   await startFreshAccount(page);
-  await page.goto("/dashboard/week");
+  await page.goto("/dashboard/month");
   const button = page.getByRole("button", { name: /Mark day non-billable|Non-billable day/ }).first();
   await expect(button).toHaveAttribute("aria-pressed", "false");
   await expect(button.locator("svg[data-icon='no-dollar']")).toBeVisible();
@@ -47,7 +47,7 @@ test("one sun/moon switch in the top bar changes light and dark; no gear menu (i
   await page.getByRole("combobox", { name: /Search pages, settings/ }).fill("dark mode");
   await page.getByRole("option", { name: /Dark mode/ }).click();
   await expect(html).toHaveClass(/\bdark\b/);
-  await expect(page).toHaveURL(/\/dashboard\/today/);
+  await expect(page).toHaveURL(/\/dashboard\/month/);
   await toggle.click(); // back to light for the rest of the run
 
   // a signed-out visitor on Help has the same switch

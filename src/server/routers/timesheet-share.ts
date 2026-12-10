@@ -59,7 +59,7 @@ async function tellOwner(
         approver: input.name,
         title: share.title,
         note: input.note || null,
-        link: `${ctx.baseUrl ?? ""}/dashboard/week`,
+        link: `${ctx.baseUrl ?? ""}/dashboard/month`,
       }),
     );
   } catch (err) {

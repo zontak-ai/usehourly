@@ -31,7 +31,7 @@ export function buildAgentDigest(input: {
   const shown = entries.slice(0, AGENT_DIGEST_MAX_ROWS);
   const hidden = entries.length - shown.length;
   const days = new Set(entries.map((e) => e.date));
-  const todayUrl = `${appUrl}/dashboard/today${days.size === 1 ? `?date=${[...days][0]}` : ""}`;
+  const todayUrl = `${appUrl}/dashboard/month${days.size === 1 ? `?date=${[...days][0]}` : ""}`;
   const first = (input.name ?? "").trim().split(/\s+/)[0];
   const blocks: Parameters<typeof renderEmail>[0]["blocks"] = [
     "Your AI assistant logged this time today. It is already saved.",

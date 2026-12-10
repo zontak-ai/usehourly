@@ -34,7 +34,7 @@ export function TryDemoButton({ className, children }: { className?: string; chi
         setBusy(false);
         return;
       }
-      window.location.assign("/dashboard/today");
+      window.location.assign("/dashboard/month");
     } catch {
       setProblem("Couldn't reach the server. Check your connection and try again.");
       setBusy(false);

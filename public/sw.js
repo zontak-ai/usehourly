@@ -5,7 +5,7 @@
  *   cache first.
  * - A page in the app (/dashboard/...) is fetched from the network first, and a copy is kept. With no connection (or a
  *   very slow one, once a copy exists) the kept copy opens instead; a page that was never opened falls back to the same
- *   page without its query (a copy of /dashboard/week for /dashboard/week?date=...), then to /offline.html. It never
+ *   page without its query (a copy of /dashboard/month for /dashboard/month?date=...), then to /offline.html. It never
  *   shows one page under another page's address.
  * - The Help page (/help) is public and holds nothing personal, so it has its own cache that sign-out does not clear. It
  *   is kept when opened, so it reads offline afterwards. Other requests for that address (like Next's own page-data

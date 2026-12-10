@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import {
   anonymous,
+  dayTotal,
   expect,
   gotoClient,
   makeInvoice,
@@ -27,10 +28,10 @@ async function invoiceForAcme(page: Page) {
   await page.getByLabel("Rate per hour").fill("100");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("$100.00/h").first()).toBeVisible();
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await page.getByLabel("Time to add").fill("2h");
   await page.getByRole("button", { name: /^Log time/ }).click();
-  await expect(page.getByRole("navigation", { name: "Days" })).toContainText("2:00 this day");
+  await expect(dayTotal(page)).toContainText("2:00");
   await gotoClient(page, "Acme");
   await menuAction(page, "More actions for Acme", "Billing details");
   await page.getByLabel("Email for invoices").fill("accounts@client.example");

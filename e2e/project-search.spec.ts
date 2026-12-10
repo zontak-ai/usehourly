@@ -4,7 +4,7 @@ import { addProjects, expect, startDemo, test } from "./helpers";
 async function demoToday(page: import("@playwright/test").Page) {
   await startDemo(page); // waits until the static landing page can take the click
   await addProjects(page, ["Extra one", "Extra two"]); // the sample has four; "More…" starts at six
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await expect(page.getByLabel("Time to add")).toBeVisible();
 }
 

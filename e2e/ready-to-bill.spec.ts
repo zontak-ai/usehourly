@@ -1,4 +1,7 @@
 import {
+  dayCount,
+  dayPanel,
+  dayTotal,
   expect,
   gotoClient,
   makeInvoice,
@@ -21,10 +24,10 @@ test("not invoiced yet, make the invoice, and the same time is not billed twice"
     await page.getByLabel("Rate per hour").fill("100");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("$100.00/h").first()).toBeVisible();
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByLabel("Time to add").fill("2h");
     await page.getByRole("button", { name: /^Log time/ }).click();
-    await expect(page.getByRole("navigation", { name: "Days" })).toContainText("2:00 this day");
+    await expect(dayTotal(page)).toContainText("2:00");
   });
 
   const card = page.getByRole("region", { name: "Acme" });
@@ -43,7 +46,7 @@ test("not invoiced yet, make the invoice, and the same time is not billed twice"
     await expect(card.getByRole("heading", { name: "Acme" })).toBeVisible();
     await expect(card.getByTestId("bill-bar")).toHaveCount(0); // all billed up: no bill bar
     await expect(card.getByRole("link", { name: "Make an invoice for Acme" })).toHaveCount(0);
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page.getByText("Invoiced", { exact: true }).first()).toBeVisible();
   });
 
@@ -67,7 +70,7 @@ test("an invoiced entry keeps its time: a longer time is refused with the invoic
   await expect(page).toHaveURL(/\/dashboard\/invoices$/);
   const [invoice] = await savedInvoices(page);
 
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   const card = await openEntryEdit(page);
   await card.getByLabel("Time", { exact: true }).fill("3:00");
   await card.getByRole("button", { name: "Save", exact: true }).click();
@@ -76,7 +79,7 @@ test("an invoiced entry keeps its time: a longer time is refused with the invoic
   ).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Days" })).toContainText("2:00 this day");
+  await expect(dayTotal(page)).toContainText("2:00");
 });
 
 test("an invoiced entry cannot be deleted: the invoice number is named and the time stays", async ({ page }) => {
@@ -86,7 +89,7 @@ test("an invoiced entry cannot be deleted: the invoice number is named and the t
   await expect(page).toHaveURL(/\/dashboard\/invoices$/);
   const [invoice] = await savedInvoices(page);
 
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   const card = await openEntryEdit(page);
   await card.getByRole("button", { name: "Delete", exact: true }).click();
   await card.getByRole("region", { name: "Delete this entry?" }).getByRole("button", { name: "Delete entry" }).click();
@@ -97,12 +100,12 @@ test("an invoiced entry cannot be deleted: the invoice number is named and the t
   ).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Days" })).toContainText("2:00 this day");
+  await expect(dayTotal(page)).toContainText("2:00");
 });
 
 test("Resume on an entry invoiced meanwhile starts a new entry, so the extra time can be billed", async ({ page }) => {
   await seedFirstDay(page, { rate: 10000, minutes: [] });
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   const watch = page.getByRole("region", { name: "Timer" });
   await watch.getByRole("button", { name: /Start\s+timer/ }).click();
   await pastTimerLock(page);
@@ -125,8 +128,8 @@ test("Resume on an entry invoiced meanwhile starts a new entry, so the extra tim
     await pastTimerLock(page);
     await watch.getByRole("button", { name: /Stop\s+timer/ }).click();
     await expect(watch.getByRole("group", { name: /Saved time/ })).toBeVisible();
-    const sheet = page.getByRole("region", { name: "Today's entries" });
-    await expect(sheet.getByRole("heading", { level: 2 })).toContainText("(2 entries)");
+    const sheet = dayPanel(page);
+    await expect(dayCount(page)).toHaveText("2 entries");
     await expect(sheet.getByText("Invoiced", { exact: true })).toHaveCount(1); // only the billed row
   });
 

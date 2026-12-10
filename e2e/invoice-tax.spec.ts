@@ -33,7 +33,7 @@ test("a freelancer who charges VAT sets it once, and invoices add it on top and 
     await page.getByLabel("Rate per hour").fill("100");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("$100.00/h").first()).toBeVisible();
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByPlaceholder(/Time:/).fill("2h");
     await page.getByRole("button", { name: /Log time/ }).click();
     await expect(page.getByText("2:00", { exact: true }).locator("visible=true").first()).toBeVisible();

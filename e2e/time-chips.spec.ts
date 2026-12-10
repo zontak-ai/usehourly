@@ -1,4 +1,4 @@
-import { expect, startFreshAccount, test } from "./helpers";
+import { dayTotal, expect, startFreshAccount, test } from "./helpers";
 
 // Every chip adds its time to what is in the box (2026-10-25): the same chip again, another chip, or after typing.
 test("every time chip adds its time to what is in the box, also after typing", async ({ page }) => {
@@ -20,5 +20,5 @@ test("every time chip adds its time to what is in the box, also after typing", a
 
   // the added-up time is what is saved
   await page.getByRole("button", { name: /^Log time/ }).click();
-  await expect(page.getByRole("navigation", { name: "Days" })).toContainText("2:30 this day");
+  await expect(dayTotal(page)).toContainText("2:30");
 });

@@ -21,7 +21,7 @@ for (const path of ["/auth/v2/login", "/auth/v2/register", "/help", "/privacy"])
   const res = await fetch(base + path, { redirect: "manual" }).catch(() => null);
   check(res?.status === 200, `${path} loads`);
 }
-const dash = await fetch(`${base}/dashboard/today`, { redirect: "manual" }).catch(() => null);
+const dash = await fetch(`${base}/dashboard/month`, { redirect: "manual" }).catch(() => null);
 check(dash && dash.status >= 300 && dash.status < 400, "the dashboard sends signed-out visitors to log in");
 
 process.exit(failed ? 1 : 0);

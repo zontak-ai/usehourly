@@ -12,7 +12,7 @@ test("the work list is paginated 3 per page on a phone and 10 on a wide screen",
   await page.goto("/dashboard/month");
   await openAllEntries(page); // folded behind "All entries this month"
 
-  const list = page.getByRole("region", { name: /^All entries this (week|month)$/ });
+  const list = page.getByRole("region", { name: "All entries this month" });
   const size = info.project.name === "phone" ? 3 : 10;
   const range = list.getByText(/^Showing 1–\d+ of \d+$/);
   await expect(range).toBeVisible();

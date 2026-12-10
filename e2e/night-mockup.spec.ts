@@ -16,8 +16,7 @@ const OUT = "docs/mockups/night-theme";
 const NIGHT_CSS = readFileSync("docs/mockups/night-theme.css", "utf8");
 
 const SCREENS: [name: string, url: string][] = [
-  ["today", "/dashboard/today"],
-  ["week", "/dashboard/week"],
+  ["month", "/dashboard/month"],
   ["invoices", "/dashboard/invoices"],
 ];
 

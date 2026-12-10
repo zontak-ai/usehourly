@@ -1,12 +1,17 @@
-import { addDays, DATE_RE, fromISODate, startOfWeek } from "@/lib/dates";
+import { addDays, DATE_RE, fromISODate } from "@/lib/dates";
 
 /*
- * How Today moves between days (2026-10-23). Week shows the whole week as seven tiles; Today is about ONE day, so it
- * has a date button that opens a month calendar, and a short list of recent weekdays with no time ("missed days").
+ * The rules behind Month's day panel (first written for the Today page, 2026-10-23; Today became part of Month in
+ * issue 676): the recent weekdays with no time ("missed days"), the calm nudge about the last one, and "Not now".
  */
 
-/** How far back Today looks for weekdays with no time. */
-export const MISSED_LOOKBACK_DAYS = 7;
+/** How far back Month's day panel looks for weekdays with no time. */
+const MISSED_LOOKBACK_DAYS = 7;
+
+/** The days the missed-day nudge reads: the week before today (the pre-cache asks for exactly this range). */
+export function missedLookback(today: string): { from: string; to: string } {
+  return { from: addDays(today, -MISSED_LOOKBACK_DAYS), to: addDays(today, -1) };
+}
 /** At most this many missed days are shown as buttons; the rest are counted. */
 export const MISSED_SHOWN = 3;
 
@@ -15,7 +20,7 @@ const isWeekday = (d: string) => {
   return day !== 0 && day !== 6;
 };
 
-/** The weekdays in the last week (before today) with no time logged, oldest first: Today's line and chips. */
+/** The weekdays in the last week (before today) with no time logged, oldest first: the day panel's line and chips. */
 export function missedDays(
   entries: readonly { date: string; minutes: number }[],
   today: string,
@@ -89,23 +94,4 @@ export function saveNotNow(storage: StorageLike | null, date: string, key = NOT_
     // storage blocked: the line comes back on the next visit, nothing worse
   }
   return next;
-}
-
-/** The six-or-fewer Monday-first weeks that show a month: each a list of seven dates (days of other months included). */
-export function monthWeeks(anyDayOfMonth: string): string[][] {
-  const first = `${anyDayOfMonth.slice(0, 7)}-01`;
-  const month = first.slice(0, 7);
-  const weeks: string[][] = [];
-  // A week belongs to the month while it starts in it (or before it: the first row).
-  for (let start = startOfWeek(first); start.slice(0, 7) <= month; start = addDays(start, 7)) {
-    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
-  }
-  return weeks;
-}
-
-/** Minutes per date. */
-export function minutesByDate(entries: readonly { date: string; minutes: number }[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const e of entries) out.set(e.date, (out.get(e.date) ?? 0) + e.minutes);
-  return out;
 }

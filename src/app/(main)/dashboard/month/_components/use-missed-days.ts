@@ -1,5 +1,4 @@
-import { addDays } from "@/lib/dates";
-import { MISSED_LOOKBACK_DAYS, missedDays } from "@/lib/day-nav";
+import { missedDays, missedLookback } from "@/lib/day-nav";
 import { trpc } from "@/lib/trpc";
 
 /**
@@ -7,7 +6,7 @@ import { trpc } from "@/lib/trpc";
  * render, so the reads go out with the first batch (one request).
  */
 export function useMissedDays(today: string | null): string[] {
-  const lookback = { from: today ? addDays(today, -MISSED_LOOKBACK_DAYS) : "", to: today ? addDays(today, -1) : "" };
+  const lookback = today ? missedLookback(today) : { from: "", to: "" };
   const recent = trpc.entry.list.useQuery(lookback, { enabled: !!today });
   const marked = trpc.entry.nonBillableDays.useQuery(lookback, { enabled: !!today });
   return today && recent.data ? missedDays(recent.data, today, new Set(marked.data ?? [])) : [];

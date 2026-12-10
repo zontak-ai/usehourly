@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "UseHourly",
     short_name: "UseHourly",
     description: "Free time tracking for freelancers. Log your hours in seconds.",
-    start_url: "/dashboard/today",
+    start_url: "/dashboard/month",
     scope: "/",
     display: "standalone",
     background_color: "#ffffff",

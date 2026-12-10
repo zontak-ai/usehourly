@@ -112,13 +112,13 @@ test.describe("public pages", () => {
     await expect(button).toBeEnabled();
     await expect(button).not.toHaveAttribute("aria-disabled");
     await button.click();
-    await expect(page).toHaveURL(/\/dashboard\/today$/);
+    await expect(page).toHaveURL(/\/dashboard\/month$/);
   });
 
-  test("signed in, the landing page ends on Today", async ({ page }) => {
+  test("signed in, the landing page ends on Month", async ({ page }) => {
     await startDemo(page);
     await page.goto("/");
-    await expect(page).toHaveURL(/\/dashboard\/today$/);
+    await expect(page).toHaveURL(/\/dashboard\/month$/);
   });
 
   // Local browser tests run `next start`, which never reads `_headers`. So the build's real landing page is served here
@@ -176,7 +176,7 @@ test.describe("public pages", () => {
         )
         .toBe(true);
       await link.click();
-      await expect(page).toHaveURL(/\/dashboard\/today$/);
+      await expect(page).toHaveURL(/\/dashboard\/month$/);
     },
   );
 
@@ -259,7 +259,7 @@ test.describe("public pages", () => {
       ok: true,
       db: { selectMs: expect.any(Number), probeMs: expect.any(Number) },
     });
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page).toHaveURL(/\/auth\/v2\/login/);
     // The Year summary renders in the browser only (issue 280), and still sends a signed-out visitor to log in.
     await page.goto("/dashboard/report");

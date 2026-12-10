@@ -2,8 +2,8 @@ import { expect, test, withSharedAccount } from "./helpers";
 
 withSharedAccount(); // reads no data at all
 
-test("the export and share forms open under the toolbar, and follow the week when reopened", async ({ page }) => {
-  await page.goto("/dashboard/week");
+test("the export and share forms open under the toolbar, and follow the month when reopened", async ({ page }) => {
+  await page.goto("/dashboard/month");
 
   await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
   await page.getByRole("menuitem", { name: /Export a date range/ }).click();
@@ -12,8 +12,8 @@ test("the export and share forms open under the toolbar, and follow the week whe
   await expect(page.getByRole("dialog")).toHaveCount(0); // a card in the page, not a pop-up
   const before = await panel.getByLabel("From").inputValue();
 
-  // moving to another week and choosing the form again starts it from that week
-  await page.getByRole("button", { name: "Next week" }).click();
+  // moving to another month and choosing the form again starts it from that month
+  await page.getByRole("button", { name: "Next month" }).click();
   await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
   await page.getByRole("menuitem", { name: /Export a date range/ }).click();
   await expect(panel.getByLabel("From")).not.toHaveValue(before);

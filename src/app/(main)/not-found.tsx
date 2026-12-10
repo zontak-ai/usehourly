@@ -12,7 +12,7 @@ export default function NotFound() {
       <h1 className="font-semibold text-2xl">Page not found.</h1>
       <p className="max-w-md text-muted-foreground">The page you are looking for could not be found.</p>
       <Button asChild variant="outline">
-        <Link prefetch={false} replace href="/dashboard/today">
+        <Link prefetch={false} replace href="/dashboard/month">
           Go to Today
         </Link>
       </Button>
