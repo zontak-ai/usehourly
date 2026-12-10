@@ -97,6 +97,11 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
     () => shownGrid.filter((e) => e.date >= (first ?? "") && e.date <= last),
     [shownGrid, first, last],
   );
+  // This month's time on every project: the progress bar's total (the grid also holds days of the months around it).
+  const monthEntries = useMemo(
+    () => (entries.data ?? []).filter((e) => e.date >= (first ?? "") && e.date <= last),
+    [entries.data, first, last],
+  );
   const sheet = useMemo(() => buildSheet(shown), [shown]);
   const gridSheet = useMemo(() => buildSheet(shownGrid), [shownGrid]);
   // From ALL entries (not the project filter), so "no hours" means no hours at all.
@@ -232,7 +237,11 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                         </Button>
                       )}
                     </div>
-                    <MonthProgress entries={entries.data} goal={monthGoal.goal} failed={!!monthGoal.error} />
+                    <MonthProgress
+                      entries={entries.data && monthEntries}
+                      goal={monthGoal.goal}
+                      failed={!!monthGoal.error}
+                    />
                     <MonthCalendar
                       weeks={weeks}
                       today={today}
