@@ -15,7 +15,7 @@ test("the week total counts the Feb days of the first row, and only missed worki
   await page.clock.setFixedTime(new Date("2026-03-18T12:00:00"));
   await page.goto("/dashboard/month?month=2026-03");
 
-  const calendar = page.getByRole("region", { name: "Calendar" });
+  const calendar = page.getByRole("region", { name: "Calendar", exact: true });
   await expect(calendar).toContainText("Week of Feb 23: 3:30");
 
   const cell = (date: string) => calendar.getByRole("button", { name: new RegExp(`^${date}: `) });

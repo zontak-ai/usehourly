@@ -9,6 +9,11 @@ import { ChevronLeft } from "lucide-react";
 import { CalendarSuggestions } from "@/components/calendar-suggestions";
 import { DayCard } from "@/components/day/day-card";
 import { DayLog } from "@/components/day/day-log";
+import { FirstClientLine } from "@/components/day/first-client-line";
+import { type FirstClient, FirstRun } from "@/components/day/first-run";
+import { ImportHint } from "@/components/day/import-hint";
+import { MissedDays } from "@/components/day/missed-days";
+import { NoteReminder } from "@/components/day/note-reminder";
 import { EntryList } from "@/components/entry-list";
 import { MergeEntriesBar } from "@/components/merge-entries-bar";
 import { Notice } from "@/components/notice";
@@ -23,11 +28,6 @@ import { feature } from "@/lib/features";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 
-import { FirstClientLine } from "./first-client-line";
-import { type FirstClient, FirstRun } from "./first-run";
-import { ImportHint } from "./import-hint";
-import { MissedDays } from "./missed-days";
-import { NoteReminder } from "./note-reminder";
 import { TodayLayout } from "./today-layout";
 
 const shortDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });

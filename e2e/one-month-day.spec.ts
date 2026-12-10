@@ -11,7 +11,8 @@ import { dayPanel, expect, firstClient, monthCell, startFreshAccount, test, trpc
 const TODAY = "2026-03-18";
 const MONDAY = "2026-03-16";
 
-const weekTotal = (page: Page) => page.getByRole("region", { name: "Calendar" }).locator("[data-week-total]").nth(3);
+const weekTotal = (page: Page) =>
+  page.getByRole("region", { name: "Calendar", exact: true }).locator("[data-week-total]").nth(3);
 const monthWords = (page: Page) => page.getByRole("progressbar", { name: "Hours this month" });
 
 test("log today, fix a past day, and the day, week and month totals follow", async ({ page }) => {

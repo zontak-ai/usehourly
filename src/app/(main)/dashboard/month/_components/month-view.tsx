@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
+import { ImportHint } from "@/components/day/import-hint";
 import { periodSeed } from "@/components/day-editor";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { PageShell } from "@/components/page-shell";
@@ -32,6 +33,7 @@ import { MonthToolbar } from "./month-toolbar";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
 import { useEntryDrag } from "./use-entry-drag";
+import { useMissedDays } from "./use-missed-days";
 import { useMonthGoal } from "./use-month-goal";
 import { writeAddress } from "./write-address";
 
@@ -104,7 +106,10 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
       : "";
   // The day panel and its form ask for these; started here with the first batch (same keys), so the page stays ONE
   // request. The day's own entries come from the month's (`seed`).
-  trpc.entry.running.useQuery();
+  const running = trpc.entry.running.useQuery();
+  // Today's extras (issue 676), started with the first batch: the missed-day nudge and the import hint.
+  const missedNudge = useMissedDays(today);
+  const hasAny = trpc.entry.hasAny.useQuery(undefined, { enabled: feature("importTime") });
   trpc.project.budgets.useQuery(day ? monthBounds(day) : { from: "", to: "" }, { enabled: !!day });
 
   if (!address || !first || !today) return <Skeleton className="h-96 w-full" />;
@@ -156,6 +161,11 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         </>
       }
     >
+      <ImportHint
+        hasEntries={hasAny.data}
+        weekLoaded={!!entries.data}
+        weekHasEntries={(entries.data?.length ?? 0) > 0 || !!running.data}
+      />
       <MonthToolbar
         first={first}
         last={last}
@@ -248,9 +258,10 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                   today={today}
                   projectId={projectId}
                   seed={periodSeed(entries, nonBillableDays)}
+                  missed={missedNudge}
                   drag={drag}
                   onStep={stepDay}
-                  onBackToToday={() => pickDay(today)}
+                  onPick={pickDay}
                 />
               ) : shown.length === 0 ? (
                 <p className="rounded-3xl border bg-card p-6 text-center text-muted-foreground text-sm">
