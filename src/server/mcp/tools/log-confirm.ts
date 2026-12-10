@@ -4,7 +4,7 @@ const CONFIRM_FIRST =
   'Before saving, call with preview: true, show the person the list (project, date, hours, note) and ask "Log these N entries? (y / edit)"; call again without preview only after they say yes.';
 
 const SAVE_AT_ONCE =
-  "Save in one call, without preview, and then tell the person what was logged; they see AI-logged time on Today and in their evening email, and can edit or delete it there.";
+  "Save in one call, without preview, and then tell the person what was logged; they see AI-logged time on Month and in their evening email, and can edit or delete it there.";
 
 // Read when the module loads, like `signOff` in resources.ts.
 const AUTO_LOG = feature("agentAutoLog");
