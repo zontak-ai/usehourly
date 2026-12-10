@@ -116,19 +116,19 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   const inMonth = (d: string) => d >= first && d <= last;
   const shownPicked = selection.resolve(weeks, inMonth);
 
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  // Today and this month are left out of the address, so they follow the clock: a tab left open overnight opens the
+  // new today (and its month) the next morning, while a picked past day or month stays (issue 686).
+  const dayAddress = (d: string) => (d === today ? { month: null, date: null } : { month: d.slice(0, 7), date: d });
   const pickDay = (d: string) => {
-    writeAddress({ month: d.slice(0, 7), date: d, view: null }, "push");
+    writeAddress({ ...dayAddress(d), view: null }, "push");
     setPicks((n) => n + 1);
   };
   // ‹ › on the day: the day before or after; past the month's edge that month opens.
-  const stepDay = (delta: number) => {
-    const d = addDays(day, delta);
-    writeAddress({ month: d.slice(0, 7), date: d }, "replace");
-  };
-  const goMonth = (f: string) => writeAddress({ month: f.slice(0, 7), date: null }, "replace");
+  const stepDay = (delta: number) => writeAddress(dayAddress(addDays(day, delta)), "replace");
+  const goMonth = (f: string) => writeAddress({ month: f === thisMonth ? null : f.slice(0, 7), date: null }, "replace");
   // The day stays in the address when switching to the whole month, so Day comes back to it.
-  const setMode = (m: MonthMode) => writeAddress({ date: day, view: m === "month" ? "month" : null }, "push");
-  const thisMonth = `${today.slice(0, 7)}-01`;
+  const setMode = (m: MonthMode) => writeAddress({ ...dayAddress(day), view: m === "month" ? "month" : null }, "push");
 
   return (
     <PageShell
