@@ -1,16 +1,12 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { WeekView } from "./_components/week-view";
+import { monthAddressFor } from "@/lib/old-day-pages";
 
-export const metadata: Metadata = { title: "Week · UseHourly" };
-
+/** The old Week page: Month shows the week's days and totals now (issue 676); its Monday opens. */
 export default async function WeekPage({
   searchParams,
 }: {
-  searchParams: Promise<{ project?: string; date?: string }>;
+  searchParams: Promise<{ date?: string; project?: string }>;
 }) {
-  const { project, date } = await searchParams;
-  return (
-    <WeekView initialProject={project} initialDate={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined} />
-  );
+  redirect(monthAddressFor("week", await searchParams));
 }

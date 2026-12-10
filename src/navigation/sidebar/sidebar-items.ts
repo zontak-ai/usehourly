@@ -1,10 +1,8 @@
 import {
   Activity,
   BarChart3,
-  CalendarDays,
   CalendarRange,
   CircleHelp,
-  Clock,
   FileText,
   type LucideIcon,
   UserRound,
@@ -26,8 +24,6 @@ export interface NavLink {
 }
 
 const allNavLinks: NavLink[] = [
-  { id: "today", title: "Today", url: "/dashboard/today", icon: Clock },
-  { id: "week", title: "Week", url: "/dashboard/week", icon: CalendarDays },
   { id: "month", title: "Month", url: "/dashboard/month", icon: CalendarRange },
   {
     id: "report",

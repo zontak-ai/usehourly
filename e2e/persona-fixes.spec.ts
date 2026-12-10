@@ -4,6 +4,8 @@ import { toISODate } from "../src/lib/dates";
 import { ENTRY_GONE } from "../src/lib/entry-gone";
 import { FEATURES } from "../src/lib/features";
 import {
+  dayEntries,
+  dayPanel,
   entryAction,
   expect,
   gotoClient,
@@ -63,7 +65,7 @@ test("the budget bar sits under the Add button, so it never moves the controls a
   sql(
     `UPDATE projects SET budget_amount = 500000, budget_unit = 'dollars', budget_period = 'month' WHERE user_id = (SELECT id FROM auth_users WHERE email = '${user.email}')`,
   );
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   const bar = page.getByText(/^Budget:/);
   await expect(bar).toBeVisible();
   const add = await page.getByRole("button", { name: /^Log time/ }).boundingBox();
@@ -114,7 +116,7 @@ test("the several-days panel does not change which project Today starts on (#183
   await page.getByRole("button", { name: /^Create 1 entr/ }).click();
   await expect(page.getByText(/Created 1 entr/)).toBeVisible();
 
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await expect(page.getByRole("radio", { name: /Zeta/ })).toBeChecked();
 });
 
@@ -138,7 +140,7 @@ test("a page does not scroll itself down to the add form when it opens (#179)", 
   test.skip(info.project.name !== "desktop", "the time box takes focus on a computer, not on a phone");
   await page.setViewportSize({ width: 1024, height: 460 }); // short: the form is below the fold
   await startFreshAccount(page, "Acme");
-  await page.goto("/dashboard/week");
+  await page.goto("/dashboard/month");
   await expect(page.getByLabel("Time to add")).toBeFocused(); // the focus is what used to scroll the page
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
@@ -158,13 +160,13 @@ test("a project can be added as not billable, with no rate and no red warning (#
 
 // Issue 458 (Sentinel, 2026-11-08): saving an entry that another tab or device had deleted gave a server error.
 test.describe("an entry deleted in another tab", () => {
-  /** One entry on Today, its row (found by id: a row filtered by its note stops matching while the note is in a box). */
+  /** One entry on the open day, its row (found by id: a row filtered by its note stops matching while the note is in a box). */
   async function oneEntryOnToday(page: Page) {
     await seedFirstDay(page, { rate: 0, minutes: [60] });
-    await page.goto("/dashboard/today");
-    const entries = page.getByRole("region", { name: "Today's entries" });
+    await page.goto("/dashboard/month");
+    const entries = dayPanel(page);
     await expect(entries.getByText("Logo concepts for the homepage")).toBeVisible();
-    const id = await entries.getByRole("listitem").first().getAttribute("data-entry-id");
+    const id = await dayEntries(page).first().getAttribute("data-entry-id");
     if (!id) throw new Error("the entry row has no id");
     return { id, row: entries.locator(`li[data-entry-id="${id}"]`) };
   }

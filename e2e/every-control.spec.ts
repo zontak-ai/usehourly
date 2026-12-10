@@ -12,8 +12,7 @@ import { expect, type Page, test } from "@playwright/test";
  * A control that really has no visible effect is listed in QUIET below with the reason, never silently ignored.
  */
 const PAGES = [
-  "/dashboard/today",
-  "/dashboard/week?date=2026-10-14",
+  "/dashboard/month?date=2026-10-14&view=month",
   "/dashboard/month",
   "/dashboard/invoices",
   "/dashboard/invoices/new",

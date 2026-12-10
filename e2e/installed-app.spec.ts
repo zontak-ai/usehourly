@@ -24,18 +24,17 @@ test("the installed app: shortcuts, an install offer and a badge while the timer
   const badge = () => page.evaluate(() => (window as unknown as { __badge: string[] }).__badge.at(-1) ?? "none");
   const menu = page.getByRole("button", { name: /Account menu for/ });
 
-  await test.step("the manifest offers Log time, This week, This month and Invoices on a long press", async () => {
+  await test.step("the manifest offers Log time, This month and Invoices on a long press", async () => {
     const res = await page.request.get("/manifest.webmanifest");
     expect(res.ok()).toBe(true);
     const m = (await res.json()) as { shortcuts: { name: string; url: string }[] };
     expect(m.shortcuts.map((s) => [s.name, s.url])).toEqual([
-      ["Log time", "/dashboard/today"],
-      ["This week", "/dashboard/week"],
+      ["Log time", "/dashboard/month"],
       ["This month", "/dashboard/month"],
       ["Invoices", "/dashboard/invoices"],
     ]);
-    const week = await page.request.get(m.shortcuts[1].url);
-    expect(week.ok()).toBe(true); // a shortcut opens a real page
+    const month = await page.request.get(m.shortcuts[1].url);
+    expect(month.ok()).toBe(true); // a shortcut opens a real page
   });
 
   await test.step("a running timer puts a badge on the icon; stopping it clears the badge", async () => {

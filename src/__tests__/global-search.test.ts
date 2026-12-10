@@ -42,7 +42,8 @@ describe("global search", () => {
 
   it("finds pages and settings from words in their names or keywords", () => {
     const titles = (q: string) => matchPagesAndSettings(q).map((r) => r.title);
-    expect(titles("week")).toContain("Week");
+    expect(titles("week")).toContain("Month"); // Week and Today live on Month now (issue 676)
+    expect(titles("today")).toContain("Month");
     expect(titles("password")).toContain("Change password");
     expect(titles("currency")).toContain("Currency");
     expect(titles("delete")).toEqual(["Delete account"]);
@@ -100,7 +101,7 @@ describe("global search", () => {
     );
     expect(e[0]).toMatchObject({
       title: "Invoice maths",
-      href: "/dashboard/today?date=2026-10-19",
+      href: "/dashboard/month?date=2026-10-19",
       detail: "2026-10-19 · 1.5h · Website, Acme",
     });
     expect(

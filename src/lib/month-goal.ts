@@ -1,7 +1,7 @@
 import { addDays, fromISODate } from "./dates";
 
 /** A working day when there is not enough logged time to learn a usual one: 8 hours. */
-export const DEFAULT_DAY_MINUTES = 480;
+const DEFAULT_DAY_MINUTES = 480;
 /** Days with time needed before the usual day is learned from them. */
 export const MIN_LOGGED_DAYS = 5;
 /** How far back the usual day looks: 8 weeks. */

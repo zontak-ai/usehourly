@@ -609,7 +609,7 @@ describe("going back to where you were after logging in", () => {
       null,
       undefined,
     ]) {
-      expect(safeNext(bad as string)).toBe("/dashboard/today");
+      expect(safeNext(bad as string)).toBe("/dashboard/month");
     }
   });
 });

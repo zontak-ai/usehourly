@@ -7,7 +7,7 @@ import { trpc } from "@/lib/trpc";
 import { warmRanges } from "@/lib/warm-pages";
 
 /**
- * Pre-caches the busy tab pages' data once the page in front of you has settled, so switching to Week, Month,
+ * Pre-caches the busy tab pages' data once the page in front of you has settled, so switching to Month,
  * Invoices or Clients shows its data at once instead of waiting for the server (a second or more after a cold
  * start). It asks for the SAME queries with the SAME inputs as those pages, so they find the answers in the cache.
  * It waits 3 seconds and an idle moment (the page's own request goes first and alone), skips connections that ask
@@ -22,8 +22,8 @@ export function WarmPages() {
     const timer = window.setTimeout(() => {
       const run = () => {
         const today = toISODate(new Date()); // the same browser date `useToday` gives the pages
-        const { week, month } = warmRanges(today);
-        for (const range of [week, month]) {
+        const { lookback, month } = warmRanges(today);
+        for (const range of [lookback, month]) {
           void utils.entry.list.prefetch(range);
           void utils.entry.nonBillableDays.prefetch(range);
         }

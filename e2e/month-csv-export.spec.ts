@@ -5,11 +5,11 @@ import { expect, openAllEntries, startFreshAccount, test, trpc } from "./helpers
 import { readFileSync } from "node:fs";
 
 /**
- * "Download this week as CSV" in Week's Export menu (and the same item on Month): the file holds the entries the page
- * shows (after the project filter), with the Excel rules (no 0-minute entries, so no just-started timer). The week of
- * Monday, September 7, 2026 is used, so the dates never depend on today.
+ * "Download this month as CSV" in Month's Export menu (Week's until issue 676): the file holds the month's entries the
+ * page shows (after the project filter; never the days of the months around it that the grid shows), with the Excel
+ * rules (no 0-minute entries, so no just-started timer). September 2026 is used, so the dates never depend on today.
  */
-const WEEK = "/dashboard/week?date=2026-09-08";
+const MONTH = "/dashboard/month?month=2026-09&date=2026-09-08";
 const HEADER = "Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency";
 
 /** A new account (currency USD) with client Acme and its project General, billable at $100 an hour. */
@@ -26,7 +26,7 @@ async function seed(page: Page) {
 }
 
 /** Opens Export, picks the CSV item and returns the file's name and its lines (the UTF-8 BOM taken off). */
-async function downloadCsv(page: Page, period: "week" | "month" = "week") {
+async function downloadCsv(page: Page, period: "week" | "month" = "month") {
   await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
   const item = page.getByRole("menuitem", { name: `Download this ${period} as CSV` });
   await expect(item).not.toHaveAttribute("aria-disabled", "true");
@@ -37,18 +37,18 @@ async function downloadCsv(page: Page, period: "week" | "month" = "week") {
   return { name: download.suggestedFilename(), lines };
 }
 
-test("the week's CSV has its name, the header and one row per entry the page shows", async ({ page }) => {
+test("the month's CSV has its name, the header and one row per entry the page shows", async ({ page }) => {
   const { general, add } = await seed(page);
   await add(general, "2026-09-08", 90, "Design");
   await add(general, "2026-09-09", 30, "=1+1"); // would run as a formula in a spreadsheet
   await trpc(page, "entry.start", { projectId: general, date: "2026-09-10", note: "Still running" });
 
-  await page.goto(WEEK);
+  await page.goto(MONTH);
   await openAllEntries(page);
-  await expect(page.getByRole("region", { name: "All entries this week" })).toContainText("Design");
+  await expect(page.getByRole("region", { name: "All entries this month" })).toContainText("Design");
   const { name, lines } = await downloadCsv(page);
 
-  expect(name).toBe("usehourly-2026-09-07_to_2026-09-13.csv");
+  expect(name).toBe("usehourly-2026-09.csv");
   expect(lines[0]).toBe(HEADER);
   expect(lines[1]).toBe("2026-09-08,Acme,General,Design,1.5,90,Yes,100,150,USD");
   expect(lines[2]).toBe("2026-09-09,Acme,General,'=1+1,0.5,30,Yes,100,50,USD");
@@ -64,9 +64,9 @@ test("an entry on a day marked non-billable is not in the CSV", async ({ page })
   await add(general, "2026-09-09", 60, "Day off work");
   await trpc(page, "entry.setNonBillable", { date: "2026-09-09", nonBillable: true });
 
-  await page.goto(WEEK);
+  await page.goto(MONTH);
   await openAllEntries(page);
-  await expect(page.getByRole("region", { name: "All entries this week" })).toContainText("Day off work");
+  await expect(page.getByRole("region", { name: "All entries this month" })).toContainText("Day off work");
   const { lines } = await downloadCsv(page);
 
   expect(lines).toEqual([HEADER, "2026-09-08,Acme,General,Design,1.5,90,Yes,100,150,USD"]);
@@ -79,9 +79,9 @@ test("with a project filter the CSV holds only that project's entries", async ({
   await add(other.id, "2026-09-08", 45, "Call");
   await add(other.id, "2026-09-11", 15, "Email");
 
-  await page.goto(`${WEEK}&project=${other.id}`);
+  await page.goto(`${MONTH}&project=${other.id}`);
   await openAllEntries(page);
-  const list = page.getByRole("region", { name: "All entries this week" });
+  const list = page.getByRole("region", { name: "All entries this month" });
   await expect(list).toContainText("Email");
   await expect(list).not.toContainText("General work");
   const { lines } = await downloadCsv(page);
@@ -91,31 +91,34 @@ test("with a project filter the CSV holds only that project's entries", async ({
   for (const row of rows) expect(row.split(",")[2]).toBe("Support");
 });
 
-test("after ‹ the CSV is the previous week's, by name and by content", async ({ page }) => {
+test("after ‹ the CSV is the previous month's, and never the other month's days the grid shows", async ({ page }) => {
   const { general, add } = await seed(page);
-  await add(general, "2026-09-08", 90, "This week");
-  await add(general, "2026-09-02", 60, "Week before");
-  await add(general, "2026-09-03", 30, "Week before too"); // two days, so the week's list shows
+  await add(general, "2026-09-08", 90, "This month");
+  await add(general, "2026-08-31", 60, "Month before"); // a Monday: it shows in September's grid too
+  await add(general, "2026-08-03", 30, "Month before too");
 
-  await page.goto(WEEK);
-  await page.getByRole("button", { name: "Previous week" }).click();
+  await page.goto(MONTH);
+  const september = await downloadCsv(page);
+  expect(september.lines).toEqual([HEADER, "2026-09-08,Acme,General,This month,1.5,90,Yes,100,150,USD"]);
+
+  await page.getByRole("button", { name: "Previous month" }).click();
   await openAllEntries(page);
-  await expect(page.getByRole("region", { name: "All entries this week" })).toContainText("Week before");
+  await expect(page.getByRole("region", { name: "All entries this month" })).toContainText("Month before");
   const { name, lines } = await downloadCsv(page);
 
-  expect(name).toBe("usehourly-2026-08-31_to_2026-09-06.csv");
+  expect(name).toBe("usehourly-2026-08.csv");
   expect(lines).toEqual([
     HEADER,
-    "2026-09-02,Acme,General,Week before,1,60,Yes,100,100,USD",
-    "2026-09-03,Acme,General,Week before too,0.5,30,Yes,100,50,USD",
+    "2026-08-03,Acme,General,Month before too,0.5,30,Yes,100,50,USD",
+    "2026-08-31,Acme,General,Month before,1,60,Yes,100,100,USD",
   ]);
 });
 
-test("the CSV item waits for the entries, and Month offers the month's CSV", async ({ page }) => {
+test("the CSV item waits for the entries", async ({ page }) => {
   const { general, add } = await seed(page);
   await add(general, "2026-09-08", 90, "Design");
 
-  // Hold the week's entries: the item stays off until they arrive.
+  // Hold the month's entries: the item stays off until they arrive.
   let release!: () => void;
   const held = new Promise<void>((r) => {
     release = r;
@@ -125,17 +128,14 @@ test("the CSV item waits for the entries, and Month offers the month's CSV", asy
     await held;
     await route.continue();
   });
-  await page.goto(WEEK);
+  await page.goto(MONTH);
   await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
-  const item = page.getByRole("menuitem", { name: "Download this week as CSV" });
+  const item = page.getByRole("menuitem", { name: "Download this month as CSV" });
   await expect(item).toHaveAttribute("aria-disabled", "true");
   release();
   await expect(item).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await page.unroute(entryList);
-
-  await page.goto("/dashboard/month?month=2026-09");
-  const { name, lines } = await downloadCsv(page, "month");
-  expect(name).toBe("usehourly-2026-09.csv");
+  const { lines } = await downloadCsv(page);
   expect(lines).toEqual([HEADER, "2026-09-08,Acme,General,Design,1.5,90,Yes,100,150,USD"]);
 });

@@ -28,7 +28,7 @@ test("a client can be billed in euros while the account is in dollars, until it 
   });
 
   await test.step("its invoice is in euros and the invoice list says so", async () => {
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByPlaceholder(/Time:/).fill("2h");
     await page.getByRole("button", { name: /Log time/ }).click();
     await expect(page.getByText("2:00", { exact: true }).locator("visible=true").first()).toBeVisible();

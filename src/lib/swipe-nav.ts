@@ -1,11 +1,5 @@
 /** The pages of the phone tab bar, in the order of its buttons. Account is a tab only on a phone 480px wide or more. */
-export const SWIPE_PAGES = [
-  "/dashboard/today",
-  "/dashboard/week",
-  "/dashboard/month",
-  "/dashboard/invoices",
-  "/dashboard/clients",
-] as const;
+export const SWIPE_PAGES = ["/dashboard/month", "/dashboard/invoices", "/dashboard/clients"] as const;
 const ACCOUNT_PAGE = "/dashboard/account";
 
 /** How far the thumb must travel, how straight, and how fast, for a swipe to count. */

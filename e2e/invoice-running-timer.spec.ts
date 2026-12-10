@@ -152,9 +152,9 @@ test("case 6: no time and no timer, the button is off and the preview says where
   await openNewInvoice(page);
   await expect(createButton(page)).toBeDisabled();
   const empty = page.getByText(
-    /No billable time for Acme Studio in this period\. Log time on Today, or pick another period\./,
+    /No billable time for Acme Studio in this period\. Log time on Month, or pick another period\./,
   );
   await expect(empty).toBeVisible();
-  await empty.getByRole("link", { name: "Today" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/today/);
+  await empty.getByRole("link", { name: "Month" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/month/);
 });

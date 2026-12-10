@@ -31,7 +31,7 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
         <header className="sticky top-0 z-50 flex h-12 shrink-0 items-center gap-2 bg-background/50 backdrop-blur-md">
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
             <Link
-              href={signedIn ? "/dashboard/today" : "/"}
+              href={signedIn ? "/dashboard/month" : "/"}
               className={cn(
                 "flex items-center gap-2 font-semibold text-base",
                 signedIn && "lg:[html[data-nav-position=left]_&]:hidden",

@@ -1,5 +1,5 @@
 import { formatDecimalHours } from "../src/lib/duration";
-import { addProjects, expect, pastTimerLock, startFreshAccount, test } from "./helpers";
+import { addProjects, dayCount, dayEntries, dayPanel, expect, pastTimerLock, startFreshAccount, test } from "./helpers";
 
 /**
  * Typed hours are never lost (issue 431, ticket 1 of 4). A first-day tester typed 2 hours and "Homepage design", then
@@ -10,7 +10,7 @@ test("a typed 2:00 is logged as 2:00, and the timer never replaces it", async ({
   await startFreshAccount(page, "Acme");
   await addProjects(page, ["Website"]);
   await page.reload();
-  const card = page.getByRole("region", { name: /^Log time/ });
+  const card = dayPanel(page);
   const time = card.getByLabel("Time to add");
   // A prefix, as in the other specs: on a wide screen the name ends in the Enter key hint ("Log time ↵").
   const log = card.getByRole("button", { name: /^Log time/ });
@@ -36,7 +36,7 @@ test("a typed 2:00 is logged as 2:00, and the timer never replaces it", async ({
     await expect(start).toBeEnabled();
     await expect(timer.getByText(/You typed/)).toHaveCount(0);
     await expect(log).toBeDisabled();
-    await expect(page.getByRole("region", { name: "Today's entries" }).getByRole("listitem")).toHaveCount(0);
+    await expect(dayEntries(page)).toHaveCount(0);
   });
 
   await test.step("with 2h and a description typed, Start timer is off and says why", async () => {
@@ -50,16 +50,16 @@ test("a typed 2:00 is logged as 2:00, and the timer never replaces it", async ({
     await start.dispatchEvent("click");
     await page.waitForTimeout(500); // nothing to wait for: a timer started by the press would show by now
     await expect(card.getByRole("button", { name: "Stop timer" })).toHaveCount(0);
-    await expect(page).toHaveURL(/dashboard\/today/);
+    await expect(page).toHaveURL(/dashboard\/month/);
   });
 
-  const entries = page.getByRole("region", { name: "Today's entries" });
+  const entries = dayPanel(page);
   const typedRow = entries.getByRole("listitem").filter({ hasText: "Homepage design" });
   await test.step("Log 2:00 saves exactly that, empties the box and turns the timer on", async () => {
     await log.click();
     await expect(typedRow).toHaveCount(1);
     await expect(typedRow).toContainText("2:00");
-    await expect(entries.getByRole("heading", { level: 2 })).toContainText("(1 entry)");
+    await expect(dayCount(page)).toHaveText("1 entry");
     await expect(time).toHaveValue("");
     await expect(reason).toHaveCount(0);
     await expect(start).toBeEnabled();
@@ -78,7 +78,7 @@ test("a typed 2:00 is logged as 2:00, and the timer never replaces it", async ({
     expect(timerMinutes).toBeGreaterThanOrEqual(1);
     await pastTimerLock(page);
     await timer.getByRole("button", { name: /^Done$/ }).click();
-    await expect(entries.getByRole("heading", { level: 2 })).toContainText("(2 entries)");
+    await expect(dayCount(page)).toHaveText("2 entries");
     await expect(typedRow).toHaveCount(1);
     await expect(typedRow).toContainText("2:00");
   });

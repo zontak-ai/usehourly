@@ -17,7 +17,7 @@
 export type AccessDecision = "allow" | "to-login" | "to-dashboard";
 
 export const LOGIN_PATH = "/auth/v2/login";
-export const DASHBOARD_PATH = "/dashboard/today";
+export const DASHBOARD_PATH = "/dashboard/month";
 
 /** Pages anyone may open, signed in or not: legal pages and the emailed-link pages. */
 const PUBLIC_FOR_EVERYONE = new Set([

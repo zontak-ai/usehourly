@@ -22,9 +22,9 @@ test("the app opens offline with what you last saw, takes an entry, and syncs wh
   await page.getByRole("button", { name: /Log time/ }).click();
   await expect(page.getByText("seen while online")).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.goto("/dashboard/week");
-  await expect(page.getByRole("heading", { name: /weekly timesheet/i })).toBeVisible();
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/invoices");
+  await expect(page.getByRole("heading", { name: "Invoices", level: 1 })).toBeVisible();
+  await page.goto("/dashboard/month");
   await expect(page.getByText("seen while online")).toBeVisible();
   // the app saves its copy a moment after the data changes
   await page.waitForFunction((k) => (localStorage.getItem(k) ?? "").includes("seen while online"), LAST_DATA);
@@ -32,18 +32,17 @@ test("the app opens offline with what you last saw, takes an entry, and syncs wh
   // no connection: reload the page
   await page.context().setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Monthly calendar/, level: 1 })).toBeVisible();
   await expect(page.getByText("seen while online")).toBeVisible(); // the last data, not an error or a blank screen
   await expect(page.getByLabel("Offline status")).toContainText("You're offline");
 
   // another page opened before works too; one never opened shows the plain offline page
-  await page.getByRole("link", { name: "Week", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /weekly timesheet/i })).toBeVisible();
-  await expect(page.getByText("seen while online").first()).toBeVisible();
-  await page.goto("/dashboard/month");
+  await page.getByRole("link", { name: "Invoices", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Invoices", level: 1 })).toBeVisible();
+  await page.goto("/dashboard/clients");
   await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
-  await page.goto("/dashboard/today");
-  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  await page.goto("/dashboard/month");
+  await expect(page.getByRole("heading", { name: /Monthly calendar/, level: 1 })).toBeVisible();
 
   // an entry typed on the offline page is kept, then sent when the connection returns
   await page.getByLabel("Time to add").fill("30m");
@@ -65,7 +64,7 @@ test("signing out leaves no kept pages or saved data on the device", async ({ pa
   await page.getByRole("button", { name: /Log time/ }).click();
   await expect(page.getByText("private note")).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await page.waitForFunction((k) => (localStorage.getItem(k) ?? "").includes("private note"), LAST_DATA);
   const kept = await page.evaluate(async () => (await caches.keys()).filter((n) => n.startsWith("hourly-pages")));
   expect(kept.length).toBeGreaterThan(0); // pages really were kept

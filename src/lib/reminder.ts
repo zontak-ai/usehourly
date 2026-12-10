@@ -141,7 +141,7 @@ export function buildWeeklyReminder(input: {
           ]
         : []),
       "Add or fix anything now:",
-      { button: { label: "Open my week", url: `${input.appUrl}/dashboard/week` } },
+      { button: { label: "Open my month", url: `${input.appUrl}/dashboard/month` } },
     ],
     footnote: {
       text: "You're getting this because you turned on the Friday reminder.",

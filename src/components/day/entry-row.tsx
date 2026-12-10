@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Check, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -71,6 +71,7 @@ export function EntryRow({
   onEditDone,
   bare = false,
   lead = "project",
+  grip,
 }: {
   entry: EntryData;
   /** Open straight into the edit form (the lists that edit an entry where it sits). */
@@ -81,6 +82,8 @@ export function EntryRow({
   bare?: boolean;
   /** What the row starts with: the project (the default) or the day, for a list that is already grouped by project. */
   lead?: "project" | "date";
+  /** A handle shown at the row's start, inside its own list item (Month's drag handle). */
+  grip?: ReactNode;
 }) {
   const uid = useId();
   const utils = trpc.useUtils();
@@ -188,14 +191,8 @@ export function EntryRow({
     </div>
   );
 
-  return (
-    <li
-      data-entry-id={entry.id}
-      data-just-logged={justLogged || undefined}
-      aria-busy={unconfirmed || undefined}
-      // The entry the "Logged 2:00 on …" line names keeps an ink edge on its left while the line shows.
-      className={`${bare ? "bg-card" : "overflow-hidden rounded-xl border bg-card"} ${unconfirmed ? "opacity-70" : ""} data-just-logged:shadow-[inset_4px_0_0_var(--foreground)]`}
-    >
+  const content = (
+    <>
       {/* One row while reading (project, description, hours, controls); the tinted header returns while editing. */}
       <header
         className={
@@ -205,7 +202,7 @@ export function EntryRow({
         }
       >
         {/* A click on the row opens Edit (issue 218; it used to hide a project picker that moved the entry with no undo).
-            The keyboard way in is the Edit button beside it, so this is a mouse and finger shortcut only. */}
+              The keyboard way in is the Edit button beside it, so this is a mouse and finger shortcut only. */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer shortcut; the Edit button is the keyboard path */}
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: the Edit button beside it is the keyboard path */}
         <div
@@ -223,7 +220,7 @@ export function EntryRow({
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             {/* On a phone the "Invoiced" / "by …" tags wrap under the name instead of squeezing it (walkthrough
-                2026-10-25: "Mo… Fabl…" beside an Invoiced tag). */}
+                  2026-10-25: "Mo… Fabl…" beside an Invoiced tag). */}
             <div className="flex min-w-0 items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1">
               {editing ? (
                 <p className="truncate text-sm">
@@ -254,7 +251,7 @@ export function EntryRow({
           )}
           {/* Edit is the common action and stays a button; it opens the form and, while open, closes it again (and says so to a screen reader). */}
           {/* The word "Edit" beside the pencil from 768px (walkthrough 2026-10-25: a lone pencil was a guess); a phone's
-              row keeps the square button so the entry's name has room. */}
+                row keeps the square button so the entry's name has room. */}
           <Button
             size="icon"
             variant="outline"
@@ -311,7 +308,7 @@ export function EntryRow({
             </div>
           </div>
           {/* Time first, then Day, and on a phone this column comes before Project and Description: the time is what
-              people change most (walkthrough 2026-10-25: it was the last field, under Day). */}
+                people change most (walkthrough 2026-10-25: it was the last field, under Day). */}
           <div className="flex flex-col gap-1.5 max-lg:order-first">
             <label htmlFor={`${uid}-time`} className={FIELD_LABEL}>
               Time
@@ -383,6 +380,25 @@ export function EntryRow({
         </div>
       ) : null}
       <DeleteEntryConfirm entry={confirmingDelete ? entry : null} onClose={() => setConfirmingDelete(false)} />
+    </>
+  );
+
+  return (
+    <li
+      data-entry-id={entry.id}
+      data-just-logged={justLogged || undefined}
+      aria-busy={unconfirmed || undefined}
+      // The entry the "Logged 2:00 on …" line names keeps an ink edge on its left while the line shows.
+      className={`${bare ? "bg-card" : "overflow-hidden rounded-xl border bg-card"} ${unconfirmed ? "opacity-70" : ""} data-just-logged:shadow-[inset_4px_0_0_var(--foreground)] ${grip ? "flex items-stretch" : ""}`}
+    >
+      {grip ? (
+        <>
+          {grip}
+          <div className="min-w-0 flex-1">{content}</div>
+        </>
+      ) : (
+        content
+      )}
     </li>
   );
 }

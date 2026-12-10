@@ -9,7 +9,7 @@ test("a new freelancer's first day: share and delete", async ({ page, browser, s
   const { user } = await seedFirstDay(page, { rate: 6000, minutes: [120, 60] });
 
   await test.step("share the week for sign-off, the client approves, the owner is emailed", async () => {
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     // The toolbar is the date arrows, the filter and one Export menu (usability pass #38).
     const toolbar = await page.getByTestId("timesheet-toolbar").locator("button:visible, select:visible").count();
     expect.soft(toolbar, "controls in the Week toolbar").toBeLessThanOrEqual(5);

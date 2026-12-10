@@ -149,7 +149,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
       inlineDescription
       // The month's total is the page's key figure: shown on a phone too.
       descriptionOnPhone
-      // The month's name is on the calendar's stepper just below, so the title names the page (like Week's) instead of
+      // The month's name is on the calendar's stepper just below, so the title names the page instead of
       // saying the month twice.
       title="Monthly calendar"
       description={

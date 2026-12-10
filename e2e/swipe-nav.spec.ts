@@ -34,36 +34,36 @@ test("on a phone, swiping sideways moves through the tab bar's pages in order", 
   const left = (page: Page) => swipe(page, [w - 130, 118], [40, 124]);
   const right = (page: Page) => swipe(page, [40, 118], [w - 130, 124]);
 
-  await page.goto("/dashboard/today");
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await page.goto("/dashboard/month");
+  await expect(page).toHaveURL(/\/dashboard\/month$/);
 
   await left(page);
-  await expect(page).toHaveURL(/\/dashboard\/week/);
+  await expect(page).toHaveURL(/\/dashboard\/invoices/);
   await left(page);
+  await expect(page).toHaveURL(/\/dashboard\/clients/);
+  await right(page);
+  await expect(page).toHaveURL(/\/dashboard\/invoices/);
+  await right(page);
   await expect(page).toHaveURL(/\/dashboard\/month/);
-  await right(page);
-  await expect(page).toHaveURL(/\/dashboard\/week/);
-  await right(page);
-  await expect(page).toHaveURL(/\/dashboard\/today/);
 
   // the first tab has nothing before it, and a mostly vertical drag is a scroll, not a swipe
   await right(page);
   await swipe(page, [200, 520], [150, 200]);
-  await stays(page, /\/dashboard\/today$/);
+  await stays(page, /\/dashboard\/month$/);
 });
 
 test("a swipe that starts in a text field or a dialog does not change the page", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "swipe navigation is for touch screens");
   await startFreshAccount(page);
   const w = page.viewportSize()?.width ?? 412;
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   const field = page.getByPlaceholder(/Time:/);
   await expect(field).toBeVisible();
   await field.evaluate((el) => el.scrollIntoView({ block: "center" })); // the field now sits below the first screen
   const box = await field.boundingBox();
   if (!box) throw new Error("time field not on screen");
   await swipe(page, [w - 60, box.y + box.height / 2], [60, box.y + box.height / 2]);
-  await stays(page, /\/dashboard\/today$/);
+  await stays(page, /\/dashboard\/month$/);
 
   await page.goto("/dashboard/clients");
   await page.getByRole("button", { name: "New client" }).click(); // the + in the header opens the form
@@ -86,34 +86,6 @@ async function centreOf(_page: Page, locator: ReturnType<Page["locator"]>) {
   if (!box) throw new Error("element not on screen");
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
 }
-const localISO = (page: Page, plusDays: number) =>
-  page.evaluate((n) => {
-    const d = new Date();
-    d.setDate(d.getDate() + n);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }, plusDays);
-
-test("on Today a swipe in the page body moves a day; the header still changes tab", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "swipe navigation is for touch screens");
-  await startFreshAccount(page);
-  const w = page.viewportSize()?.width ?? 412;
-  await page.goto("/dashboard/today");
-  const tile = page.getByRole("heading", { name: "Log time" });
-
-  let { y } = await centreOf(page, tile);
-  await swipe(page, [w - 40, y], [40, y]); // left: the next day
-  await expect(page).toHaveURL(new RegExp(`date=${await localISO(page, 1)}`));
-  await settle(page);
-  ({ y } = await centreOf(page, tile)); // the header line changed, so the page may have moved a little
-  await swipe(page, [40, y], [w - 40, y]); // right: back to today
-  await expect(page).toHaveURL(/\/dashboard\/today$/);
-  await settle(page);
-  ({ y } = await centreOf(page, tile));
-  await swipe(page, [40, y], [w - 40, y]); // right again: yesterday
-  await expect(page).toHaveURL(new RegExp(`date=${await localISO(page, -1)}`));
-  // the page did not change tab at any point
-  expect(page.url()).toContain("/dashboard/today");
-});
 
 test("on Month a swipe on the calendar moves a month", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "swipe navigation is for touch screens");
@@ -133,24 +105,6 @@ test("on Month a swipe on the calendar moves a month", async ({ page }, info) =>
   await swipe(page, [40, y], [w - 40, y]);
   await expect(title).toHaveText(thisMonth);
   expect(nextMonth).not.toBe(thisMonth);
-});
-
-test("on Week a swipe on the day strip picks the next or previous day", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "swipe navigation is for touch screens");
-  await startFreshAccount(page);
-  const w = page.viewportSize()?.width ?? 412;
-  await page.goto("/dashboard/week");
-  const strip = page.getByRole("tablist", { name: "Days of the week" });
-  const { y } = await centreOf(page, strip);
-
-  await swipe(page, [w - 40, y], [40, y]);
-  await expect(page).toHaveURL(new RegExp(`date=${await localISO(page, 1)}`));
-  await settle(page);
-  await swipe(page, [40, y], [w - 40, y]);
-  await settle(page);
-  await swipe(page, [40, y], [w - 40, y]);
-  await expect(page).toHaveURL(new RegExp(`date=${await localISO(page, -1)}`));
-  expect(page.url()).toContain("/dashboard/week");
 });
 
 test("a meeting suggestion: swipe right adds it (once it has a project), swipe left skips it", async ({
@@ -182,5 +136,5 @@ test("a meeting suggestion: swipe right adds it (once it has a project), swipe l
   await swipe(page, [40, p.y], [w - 40, p.y]);
   await expect(planning).toHaveCount(0);
   await expect(page.getByText("Offline Co planning").first()).toBeVisible(); // now an entry in the day's list
-  expect(page.url()).toContain("/dashboard/today");
+  expect(page.url()).toContain("/dashboard/month");
 });

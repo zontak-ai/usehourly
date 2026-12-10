@@ -98,7 +98,7 @@ describe("npm run shots: the page list", () => {
   });
 
   it("uses the default set when the list is empty", () => {
-    const defaults = ["/", "/dashboard/today", "/dashboard/week", "/dashboard/invoices"];
+    const defaults = ["/", "/dashboard/month", "/dashboard/invoices"];
     for (const text of [undefined, "", "   ", ",", " , ,"]) expect(shotPages(text)).toEqual({ pages: defaults });
   });
 

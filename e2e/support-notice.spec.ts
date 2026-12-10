@@ -39,8 +39,8 @@ test("the note appears on Month only while the owner has it on, links to the spo
   });
 
   await test.step("only on Month, not on other pages", async () => {
-    await page.goto("/dashboard/week");
-    await expect(page.getByRole("heading", { name: /Week/ }).first()).toBeVisible();
+    await page.goto("/dashboard/invoices");
+    await expect(page.getByRole("heading", { name: /Invoices/ }).first()).toBeVisible();
     await expect(note).toHaveCount(0);
     await page.goto("/dashboard/month");
     await expect(note).toBeVisible();

@@ -156,7 +156,7 @@ describe("the evening email of AI-logged time", () => {
     expect(mail.text).toContain("1:30 · Header · Logged by Claude");
     expect(mail.text).toContain("0:45 · Footer · Logged by Claude");
     expect(mail.text).not.toContain("By hand");
-    expect(mail.text).toContain(`${APP}/dashboard/today?date=2026-11-28`);
+    expect(mail.text).toContain(`${APP}/dashboard/month?date=2026-11-28`);
     const query = `u=ada&t=${encodeURIComponent(await agentDigestOffToken("s", "ada"))}`;
     expect(mail.text).toContain(`${APP}/agent-digest/off?${query}`);
     expect(mail.headers).toEqual({

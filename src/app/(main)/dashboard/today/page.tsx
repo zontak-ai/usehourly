@@ -1,9 +1,12 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { TodayView } from "./_components/today-view";
+import { monthAddressFor } from "@/lib/old-day-pages";
 
-export const metadata: Metadata = { title: "Today · UseHourly" };
-
-export default function TodayPage() {
-  return <TodayView />;
+/** The old Today page: Month holds the day now (issue 676). */
+export default async function TodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ date?: string; project?: string }>;
+}) {
+  redirect(monthAddressFor("today", await searchParams));
 }

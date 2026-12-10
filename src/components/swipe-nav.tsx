@@ -23,8 +23,8 @@ function inScroller(from: Element | null): boolean {
 /**
  * On a phone, swiping sideways moves through the tab bar's pages in the order of its buttons (swipe left for the next
  * one, right for the previous). The decision rules are in `lib/swipe-nav.ts`; this only watches the finger and keeps
- * out of the way of anything that uses sideways movement itself. A touch that starts inside a `SwipeArea` (a day on
- * Today, a month, a meeting suggestion) is handed to that area as a "left" or "right" instead of changing page.
+ * out of the way of anything that uses sideways movement itself. A touch that starts inside a `SwipeArea` (a month or
+ * a meeting suggestion) is handed to that area as a "left" or "right" instead of changing page.
  */
 export function SwipeNav() {
   const router = useRouter();

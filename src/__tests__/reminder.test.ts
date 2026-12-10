@@ -113,7 +113,7 @@ describe("the email", () => {
     expect(m.text).toMatch(/Fri, Oct 16\s+nothing logged/);
     expect(m.text).toContain("Total: 12.75 h across 2 projects.");
     expect(m.text).toContain("2 weekdays have nothing logged");
-    expect(m.text).toContain("https://usehourly.app/dashboard/week");
+    expect(m.text).toContain("https://usehourly.app/dashboard/month");
     expect(m.text).toContain(base.unsubscribeUrl);
     expect(m.headers).toEqual({
       "List-Unsubscribe": `<${base.oneClickUrl}>`,
