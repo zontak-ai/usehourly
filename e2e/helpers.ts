@@ -354,6 +354,13 @@ export const seen = (scope: Page, text: string) =>
 export const shownMonth = (page: Page) =>
   page.getByRole("button", { name: "Previous month" }).locator("xpath=following-sibling::*[1]");
 
+/** Month's day panel: the one region named after a day ("Wednesday, March 18"); the grid's region is "Calendar". */
+export const dayPanel = (page: Page) =>
+  page.getByRole("region", { name: /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \w+ \d+$/ });
+
+/** A day cell of Month's grid, by its date (YYYY-MM-DD). Its name starts with the date and the day's hours. */
+export const monthCell = (page: Page, date: string) => page.getByRole("button", { name: new RegExp(`^${date}: `) });
+
 export { today } from "./today";
 
 /** Run SQL against the local database (only for setup a user cannot do, like making an account a few days old). */
