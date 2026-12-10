@@ -1,47 +1,51 @@
 import { FEATURES } from "../src/lib/features";
 import { icsFor } from "./calendar-fixture";
-import { expect, startFreshAccount, test } from "./helpers";
+import { dayPanel, expect, monthCell, startFreshAccount, test, today } from "./helpers";
 
-test("Today is simpler: three time chips, totals in one line, a calm disabled Add button, the calendar below", async ({
-  page,
-}) => {
+test("Month's day panel is simple: three time chips, a calm disabled Log time, one timer strip", async ({ page }) => {
   await startFreshAccount(page);
-  const card = page.getByRole("region", { name: "From your calendar" });
-  const addCard = page.getByRole("heading", { name: "Log time" });
+  await page.goto("/dashboard/month");
+  const day = dayPanel(page);
 
-  await test.step("three quick times and no total cards", async () => {
+  await test.step("three quick times and no total yet", async () => {
     for (const name of ["30 min", "1 hour", "2 hours"]) {
-      await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+      await expect(day.getByRole("button", { name, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole("button", { name: "15 min", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "4 hours", exact: true })).toHaveCount(0);
-    await expect(page.getByText("This day", { exact: true })).toHaveCount(0); // the two stat cards are gone
-    await expect(page.getByRole("navigation", { name: "Days" })).toContainText("Nothing yet · 0:00 this week");
+    await expect(day.getByRole("button", { name: "15 min", exact: true })).toHaveCount(0);
+    await expect(day.getByRole("button", { name: "4 hours", exact: true })).toHaveCount(0);
+    await expect(day.getByText("No entries yet")).toBeVisible();
+    await expect(day.getByText("Total", { exact: true })).toHaveCount(0);
   });
 
-  await test.step("until a time is typed the Add button is quiet and a line says what to do", async () => {
-    const add = page.getByRole("button", { name: /^Log time/ });
+  await test.step("until a time is typed Log time is quiet and a line says what to do", async () => {
+    const add = day.getByRole("button", { name: /^Log time/ });
     await expect(add).toBeDisabled();
-    await expect(page.getByText("Type a time or tap one (tap again to add more), then add it.")).toBeVisible();
-    // while it waits it is a pale amber (not the full amber, not brown); it turns the one amber once a time is typed
+    await expect(day.getByText("Type a time or tap one (tap again to add more), then add it.")).toBeVisible();
+    // while it waits it is a pale tint (not the full accent); it comes alive once a time is typed
     const background = () => add.evaluate((el) => getComputedStyle(el).backgroundColor);
     const waiting = await background();
-    expect(waiting).not.toMatch(/^rgb\((23\d|24\d), (1[3-7]\d)/); // not an amber
-    await page.getByRole("button", { name: "1 hour", exact: true }).click();
+    await day.getByRole("button", { name: "1 hour", exact: true }).click();
     await expect(add).toBeEnabled();
-    await expect.poll(background).not.toBe(waiting); // it comes alive: the amber (light and dark themes differ a little)
+    await expect.poll(background).not.toBe(waiting);
     await add.click();
-    await expect(page.getByRole("navigation", { name: "Days" })).toContainText("1:00 this day · 1:00 this week");
+    await expect(day.getByText("1 entry")).toBeVisible();
+    await expect(monthCell(page, today())).toHaveAccessibleName(new RegExp(`^${today()}: 1:00`));
   });
 
-  await test.step("the timer is one strip above the form, not a rival button in it", async () => {
-    const watch = page.getByRole("region", { name: "Timer" });
-    const start = watch.getByRole("button", { name: /Start\s+timer/ });
+  await test.step("the timer is one small strip in the form, not a rival button", async () => {
+    const start = day.getByRole("region", { name: "Timer" }).getByRole("button", { name: /Start\s+timer/ });
     await expect(start).toBeVisible();
     const box = await start.boundingBox();
     expect(box?.height ?? 99).toBeLessThan(100); // a small button, not a big bar
     await expect(page.getByRole("button", { name: /Start\s+timer/ })).toHaveCount(1); // one timer
   });
+});
+
+// The calendar suggestions live on the Today page only so far; this part moves (or goes) with Today in issue 676.
+test("Today's calendar card sits below the add form", async ({ page }) => {
+  await startFreshAccount(page);
+  const card = page.getByRole("region", { name: "From your calendar" });
+  const addCard = page.getByRole("heading", { name: "Log time" });
 
   if (!FEATURES.calendar) {
     // The calendar import is hidden in this release (src/lib/features.ts): Today offers none.
