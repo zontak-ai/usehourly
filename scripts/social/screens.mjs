@@ -8,26 +8,18 @@
 
 import { chromium } from "@playwright/test";
 
-import { fillToday } from "./fill-today.mjs";
+import { fillToday, showDayForm } from "./fill-today.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const BASE = process.argv[2] ?? "http://localhost:3028";
 const root = resolve(import.meta.dirname, "../..");
-const pad = (n) => String(n).padStart(2, "0");
-const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-// The Wednesday of last week: a full past week of sample data, so the pictures are busy.
-const d = new Date();
-d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 5);
-const thu = ymd(d);
 const SCREENS = [
-  ["1-today", "/dashboard/today"], // today, filled by fillToday (issue 252)
-  ["2-week", `/dashboard/week?date=${thu}`],
-  ["3-month", "/dashboard/month"],
-  ["4-invoices", "/dashboard/invoices"],
-  ["5-clients", "/dashboard/clients"],
-  ["6-year", "/dashboard/report"],
+  ["1-month", "/dashboard/month"], // today's day is open, filled by fillToday
+  ["2-invoices", "/dashboard/invoices"],
+  ["3-clients", "/dashboard/clients"],
+  ["4-year", "/dashboard/report"],
 ];
 const HIDE =
   "nextjs-portal { display: none !important; } [role=status]:has(a[href*='#claim']) { display: none !important; }";
@@ -69,7 +61,7 @@ async function demo(context) {
   await ctx.close();
 }
 
-// Phone: what a phone shows without scrolling (the bottom bar included).
+// Phone: the first screenful, bottom bar included. Month alone scrolls, because a phone puts the day under the calendar.
 {
   const ctx = await browser.newContext({
     viewport: { width: 360, height: 640 },
@@ -83,6 +75,7 @@ async function demo(context) {
     await page.addStyleTag({ content: HIDE });
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(800);
+    if (name === "1-month") await showDayForm(page);
     const png = resolve(root, `android/store/screenshots/${name}.png`);
     await page.screenshot({ path: png, animations: "disabled", caret: "initial" });
     cwebp(png, resolve(root, `public/landing/tour-phone/${name}.webp`), 82, 540);

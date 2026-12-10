@@ -31,7 +31,7 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 </style>
 <div class="copy"><div class="brand">${MARK}<span>UseHourly</span></div>
 <h1>Log your day in seconds.</h1><p>Free time tracking, timesheets and invoices for freelancers. Open source, no ads.</p></div>
-<div class="phone p1"><img src="${shot("2-week.png")}"></div><div class="phone p2"><img src="${shot("4-invoices.png")}"></div>`;
+<div class="phone p1"><img src="${shot("1-month.png")}"></div><div class="phone p2"><img src="${shot("2-invoices.png")}"></div>`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });

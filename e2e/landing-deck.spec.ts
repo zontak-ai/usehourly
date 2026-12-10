@@ -11,7 +11,7 @@ test("the screens deck flips with the tabs, the arrows, the dots and the arrow k
   const tab = (name: string) => deck.getByRole("tab", { name, exact: true });
   const shows = (title: string) => expect(deck.getByRole("heading", { name: title })).toBeVisible();
 
-  await expect(tab("Today")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Month")).toHaveAttribute("aria-selected", "true");
   await shows("Log a day in seconds");
 
   await tab("Invoices").click();
@@ -19,11 +19,11 @@ test("the screens deck flips with the tabs, the arrows, the dots and the arrow k
   await shows("Paid, waiting, late");
   await expect(page.getByRole("img", { name: /The Invoices screen of UseHourly/ }).first()).toBeVisible();
 
-  // Two screens only (2026-10-24): the day you log and the invoice it becomes.
+  // Two screens only: Month, where the day is logged, and the invoice it becomes. Today and Week are not pages.
   await expect(deck.getByRole("tab")).toHaveCount(2);
-  for (const gone of ["Week", "Month", "Clients", "Year summary"]) await expect(tab(gone)).toHaveCount(0);
+  for (const gone of ["Today", "Week", "Clients", "Year summary"]) await expect(tab(gone)).toHaveCount(0);
 
-  await deck.getByRole("button", { name: "Show the Today screen" }).click(); // a dot
+  await deck.getByRole("button", { name: "Show the Month screen" }).click(); // a dot
   await shows("Log a day in seconds");
 
   if (!isMobile) {
@@ -37,7 +37,7 @@ test("the screens deck flips with the tabs, the arrows, the dots and the arrow k
     await tab("Invoices").focus();
     await page.keyboard.press("ArrowRight");
     await shows("Log a day in seconds");
-    await expect(tab("Today")).toBeFocused(); // focus follows the selection
+    await expect(tab("Month")).toBeFocused(); // focus follows the selection
   }
 });
 
@@ -56,7 +56,7 @@ test("the home page has no repeated story, and the deck picture fills its window
 
   const deck = page.getByRole("region", { name: "Screens of the app" });
   await deck.scrollIntoViewIfNeeded();
-  const img = page.getByRole("img", { name: /The Today screen of UseHourly/ });
+  const img = page.getByRole("img", { name: /The Month screen of UseHourly/ });
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   const fit = await img.evaluate((el: HTMLImageElement) => {
