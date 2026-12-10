@@ -15,9 +15,9 @@ export const MORE_ANSWERS: Answer[] = [
     oldSlugs: ["share-and-export"],
     question: "How do I export my hours to Excel?",
     keywords: ["export", "excel", "spreadsheet", "xlsx", "download", "date range", "timesheet", "csv"],
-    answer: `On **Week** or **Month**, press **Export**:
+    answer: `On **Month**, press **Export**:
 
-- **Download this week** (or month) **as Excel** gives the period you are looking at.
+- **Download this month as Excel** gives the month you are looking at (**as CSV** too).
 - **Export a date range…** lets you pick any dates, up to a year, such as "March 3 to April 20".
 
 The files have the hours as numbers with live totals, and a sheet with every entry. To take everything at once, see [Getting your data out](/help?a=data).`,

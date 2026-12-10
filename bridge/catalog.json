@@ -1722,9 +1722,9 @@
             "additionalProperties": {}
           },
           "preview": {
-            "description": "True when this is a preview: nothing was saved",
             "type": "boolean",
-            "const": true
+            "const": true,
+            "description": "True when this is a preview: nothing was saved"
           },
           "would_log": {
             "description": "What would be saved (preview only)",
@@ -1868,9 +1868,9 @@
             "description": "Days skipped because they already had time"
           },
           "preview": {
-            "description": "True when this is a preview: nothing was saved",
             "type": "boolean",
-            "const": true
+            "const": true,
+            "description": "True when this is a preview: nothing was saved"
           },
           "would_log": {
             "description": "The entries that would be saved, by date (preview only)",
@@ -2920,8 +2920,8 @@
           "credits": {
             "default": [],
             "description": "Credits and free hours taken off before tax (up to 10)",
-            "type": "array",
             "maxItems": 10,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
@@ -3023,7 +3023,6 @@
             "type": ["number", "null"]
           },
           "tax": {
-            "description": "The tax added, or null for none",
             "anyOf": [
               {
                 "type": "object",
@@ -3046,7 +3045,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The tax added, or null for none"
           },
           "credits": {
             "type": "array",
