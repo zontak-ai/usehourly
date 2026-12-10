@@ -127,7 +127,7 @@ test("on a wide screen the calendar stays in view while the right side scrolls",
   await page.goto(`${MARCH}&view=month`);
   const list = page.getByRole("region", { name: "All entries this month" });
   await expect(list).toBeVisible();
-  const calendar = page.getByRole("region", { name: "Calendar" });
+  const calendar = page.getByRole("region", { name: "Calendar", exact: true });
   await page.evaluate(() => window.scrollTo(0, 500));
   await expect(async () => {
     const top = (await calendar.boundingBox())?.y ?? 0;
@@ -141,7 +141,7 @@ test("on a phone the calendar comes first, then the switch and the day", async (
   test.skip(!isPhone, "phone only");
   await seed(page);
   await page.goto(MARCH);
-  const calendar = await page.getByRole("region", { name: "Calendar" }).boundingBox();
+  const calendar = await page.getByRole("region", { name: "Calendar", exact: true }).boundingBox();
   const switcher = await page.getByRole("group", { name: "Show" }).boundingBox();
   const day = await dayCard(page, "Tuesday, March 31").boundingBox();
   expect((calendar?.y ?? 0) + (calendar?.height ?? 0)).toBeLessThanOrEqual((switcher?.y ?? 0) + 1);

@@ -39,7 +39,7 @@ test("the phone grid is compact with a week column, and the day sits under it as
 
       // The week of Mar 16 (3:30) is a column at the end of its row, 40 px wide, level with the row.
       const week = page
-        .getByRole("region", { name: "Calendar" })
+        .getByRole("region", { name: "Calendar", exact: true })
         .locator("[data-week-total]")
         .filter({ hasText: "3:30" });
       const weekBox = await week.boundingBox();
@@ -48,7 +48,7 @@ test("the phone grid is compact with a week column, and the day sits under it as
       expect(weekBox?.x ?? 0).toBeGreaterThan(box?.x ?? 0);
 
       // The day is a sheet under the grid, the full width of the page.
-      const grid = await page.getByRole("region", { name: "Calendar" }).boundingBox();
+      const grid = await page.getByRole("region", { name: "Calendar", exact: true }).boundingBox();
       const day = page.getByRole("region", { name: "Monday, March 16", exact: true });
       const dayBox = await day.boundingBox();
       expect(dayBox?.y ?? 0).toBeGreaterThan((grid?.y ?? 0) + (grid?.height ?? 0) - 1);
