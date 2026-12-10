@@ -14,10 +14,10 @@ UseHourly is free time tracking for freelancers. Log a day's work in seconds, se
 QUICK TO USE
 • Pick a project, type the time (1.5, 1:30 or 90m) and tap Add. That's it.
 • Prefer a stopwatch? Start a timer and stop it when you're done.
-• Day, week and month views show where your hours went.
+• A month calendar with week totals and a day panel shows where your hours went.
 
 TIMESHEETS CLIENTS CAN TRUST
-• Weekly timesheet with totals per day and per project.
+• Timesheets with totals per day, per week and per project.
 • Share a timesheet with a client for sign-off. They approve with one tap and you get an email.
 • Export to Excel for any week, month or date range, or export everything.
 

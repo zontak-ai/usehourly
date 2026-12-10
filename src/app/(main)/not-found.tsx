@@ -13,7 +13,7 @@ export default function NotFound() {
       <p className="max-w-md text-muted-foreground">The page you are looking for could not be found.</p>
       <Button asChild variant="outline">
         <Link prefetch={false} replace href="/dashboard/month">
-          Go to Today
+          Go to Month
         </Link>
       </Button>
     </div>
