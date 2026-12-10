@@ -63,13 +63,13 @@ function DayCell({
       data-drop-target={state.isDropTarget || undefined}
       className={cellClass(state)}
     >
-      <span className="flex items-center justify-between gap-1 text-xs">
+      <span className="flex items-center justify-between gap-1 text-xs max-md:text-[12px]">
         {/* Today is a filled amber day number (an outline alone is easy to miss). */}
         <span
           className={
             state.isToday
-              ? "inline-flex size-6 items-center justify-center rounded-full bg-amber-fill font-semibold text-white dark:text-[var(--background)]"
-              : `inline-flex h-6 items-center ${state.isWeekend || !state.inMonth ? "text-muted-foreground" : "text-foreground/75"}`
+              ? "inline-flex size-6 items-center justify-center rounded-full bg-amber-fill max-md:size-[20px] font-semibold text-white dark:text-[var(--background)]"
+              : `inline-flex h-6 items-center max-md:h-[20px] ${state.isWeekend || !state.inMonth ? "text-muted-foreground" : "text-foreground/75"}`
           }
         >
           {Number(d.slice(8))}
@@ -78,7 +78,7 @@ function DayCell({
       </span>
 
       {mins > 0 ? (
-        <span className="mt-auto text-right font-medium font-mono text-foreground/85 text-xs tabular-nums tracking-tight">
+        <span className="mt-auto text-right font-medium font-mono text-foreground/85 text-xs tabular-nums tracking-tight max-md:text-[12px] max-md:leading-4">
           {formatDuration(mins)}
         </span>
       ) : state.isGap ? (
@@ -161,16 +161,16 @@ export function MonthCalendar({
 
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-sheet)]">
-      <div className="grid select-none grid-cols-7 text-sm sm:grid-cols-[repeat(7,minmax(0,1fr))_3.25rem]">
+      <div className="grid select-none grid-cols-[repeat(7,minmax(0,1fr))_40px] text-sm sm:grid-cols-[repeat(7,minmax(0,1fr))_3.25rem]">
         {[...weekdayNames, "Week"].map((n, i) => (
           <div
             key={n}
-            className={`border-b px-0.5 py-2 text-center font-mono text-xs uppercase tracking-wider ${
+            className={`border-b px-0.5 py-2 text-center font-mono uppercase ${
               n === "Week"
-                ? "hidden bg-band-2 text-foreground/75 sm:block"
+                ? "bg-band-2 text-[10px] text-foreground/75 tracking-normal sm:text-xs sm:tracking-wider"
                 : i >= 5
-                  ? "text-muted-foreground"
-                  : "text-foreground/75"
+                  ? "text-muted-foreground text-xs tracking-wider"
+                  : "text-foreground/75 text-xs tracking-wider"
             }`}
           >
             {n}
@@ -237,23 +237,13 @@ export function MonthCalendar({
                 );
               })}
               {/* The week's total (the whole Monday–Sunday week, days of the other month too), at the end of its row. */}
-              <div className="hidden flex-col items-end justify-end border-b bg-band-2 p-1 sm:flex">
+              <div data-week-total className="flex flex-col items-end justify-end border-b bg-band-2 p-1">
                 <span className="sr-only">Week of {weekOf.format(fromISODate(w[0]))}: </span>
-                <span className="font-mono font-semibold text-foreground/85 text-xs tabular-nums tracking-tight">
+                <span className="font-mono font-semibold text-foreground/85 text-xs tabular-nums tracking-tight max-md:text-[11px]">
                   {/* An empty week is blank, not a bold "0:00". */}
                   {weekTotal ? formatDuration(weekTotal) : ""}
                 </span>
               </div>
-              {/* On a phone there is no room for a "Week" column, so the week's total is a small line under its row. */}
-              {weekTotal > 0 && (
-                <div className="col-span-7 flex justify-end gap-1 border-b px-2 py-1 text-foreground/70 text-xs sm:hidden">
-                  <span className="sr-only">Week of {weekOf.format(fromISODate(w[0]))}: </span>
-                  <span aria-hidden>Week</span>
-                  <span className="font-mono font-semibold text-foreground/85 tabular-nums">
-                    {formatDuration(weekTotal)}
-                  </span>
-                </div>
-              )}
             </div>
           );
         })}
