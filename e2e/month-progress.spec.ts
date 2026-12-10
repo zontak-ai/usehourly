@@ -40,7 +40,6 @@ test("the words and the bar follow the logged time, and the goal is learned from
   await test.step("logging time through the day panel moves both without a reload", async () => {
     await page.goto(`${MARCH}&date=2026-03-02`);
     const card = page.getByRole("region", { name: "Monday, March 2", exact: true });
-    await card.getByRole("button", { name: "Log time on Mar 2" }).click();
     await card.getByLabel("Time to add").fill("4");
     await card.getByLabel("Description").fill("Delta work");
     await card.getByRole("button", { name: /^Log time/ }).click();

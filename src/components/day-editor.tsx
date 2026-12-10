@@ -1,11 +1,11 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import Link from "next/link";
 
 import type { inferRouterOutputs } from "@trpc/server";
-import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { EntryRow } from "@/components/day/entry-row";
 import { QuickAdd } from "@/components/day/quick-add";
@@ -24,7 +24,6 @@ import type { AppRouter } from "@/server/routers/_app";
 type DayEntries = inferRouterOutputs<AppRouter>["entry"]["list"];
 
 const dayTitle = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
-const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 /** What the page has already loaded for its whole period (Week's or Month's entries and marked days, and when). */
 type PeriodSeed = { entries: DayEntries; days: string[]; daysUpdatedAt: number };
@@ -53,7 +52,7 @@ export function DayEditorPanel({
   seed,
   entryGrip,
   onStep,
-  addBehindButton = false,
+  addForm,
 }: {
   date: string;
   projectFilter?: string;
@@ -66,8 +65,11 @@ export function DayEditorPanel({
   entryGrip?: (entry: DayEntries[number]) => ReactNode;
   /** Month: ‹ › beside the day's name step to the day before or after. */
   onStep?: (delta: -1 | 1) => void;
-  /** Month: the add form waits behind one "Log time on Oct 16" button (the day's entries come first). */
-  addBehindButton?: boolean;
+  /**
+   * Month: its own add form (the Log time form with the timer, open at once), given the day's logged minutes. Left out,
+   * the plain Log time form shows (Week).
+   */
+  addForm?: (dayMinutes: number) => ReactNode;
 }) {
   // With a seed the day is read straight from the page's own period list (kept up to date by the same optimistic
   // changes and refreshes), so it never asks again: a copy restored from the device would otherwise be refetched.
@@ -128,15 +130,9 @@ export function DayEditorPanel({
         </>
       )}
       {/* The add form lives in the same card (one card for the day, not two). */}
-      {hasProjects ? (
-        addBehindButton ? (
-          <AddBehindButton date={date} total={total} />
-        ) : (
-          <QuickAdd date={date} dayMinutes={total} showDate={false} bare />
-        )
-      ) : (
-        !clients.isLoading && <NoProjects />
-      )}
+      {hasProjects
+        ? (addForm?.(total) ?? <QuickAdd date={date} dayMinutes={total} showDate={false} bare />)
+        : !clients.isLoading && <NoProjects />}
     </HeaderCard>
   );
 }
@@ -167,29 +163,6 @@ function DayHeaderEnd({ date, rows, seed }: { date: string; rows: DayEntries; se
         <NonBillableToggle date={date} labelled seed={seed && { days: seed.days, updatedAt: seed.daysUpdatedAt }} />
       )}
     </div>
-  );
-}
-
-/**
- * Month: the Log time form opens in place from one quiet button (the page's one solid button stays the form's own
- * Log time). The same button closes it again.
- */
-function AddBehindButton({ date, total }: { date: string; total: number }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        className="h-11 self-start"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {open ? <X /> : <Plus />}
-        {open ? "Hide the form" : `Log time on ${shortDate.format(fromISODate(date))}`}
-      </Button>
-      {open && <QuickAdd date={date} dayMinutes={total} showDate={false} bare />}
-    </>
   );
 }
 
