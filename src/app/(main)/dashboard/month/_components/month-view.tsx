@@ -15,7 +15,8 @@ import { SIDE_CARD, SideColumn, SideScroll } from "@/components/side-column";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkItems } from "@/components/work-items";
-import { addDays, addMonths, fromISODate, monthBounds, startOfWeek } from "@/lib/dates";
+import { addDays, addMonths, fromISODate, monthBounds, monthGridBounds, startOfWeek } from "@/lib/dates";
+import { missedDaysBetween } from "@/lib/day-nav";
 import { formatDuration } from "@/lib/duration";
 import { feature } from "@/lib/features";
 import { defaultMonthDay, type MonthMode, readMonthAddress } from "@/lib/month-address";
@@ -82,15 +83,35 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
 
   const last = first ? monthBounds(first).to : "";
   useProjectLogos(); // the project logos start with the first batch, not after the entries arrive
-  const entries = trpc.entry.list.useQuery({ from: first ?? "", to: last }, { enabled: !!first });
-  const nonBillableDays = trpc.entry.nonBillableDays.useQuery({ from: first ?? "", to: last }, { enabled: !!first });
+  // The whole grid, so a week's total counts all seven days; `shown` (this month only) feeds everything else.
+  const grid = first ? monthGridBounds(first) : { from: "", to: "" };
+  const entries = trpc.entry.list.useQuery(grid, { enabled: !!first });
+  const nonBillableDays = trpc.entry.nonBillableDays.useQuery(grid, { enabled: !!first });
   const monthGoal = useMonthGoal({ first, last, today });
   const nonBillable = useMemo(() => new Set(nonBillableDays.data ?? []), [nonBillableDays.data]);
-  const shown = useMemo(
+  const shownGrid = useMemo(
     () => (entries.data ?? []).filter((e) => !projectId || e.project_id === projectId),
     [entries.data, projectId],
   );
+  const shown = useMemo(
+    () => shownGrid.filter((e) => e.date >= (first ?? "") && e.date <= last),
+    [shownGrid, first, last],
+  );
+  // This month's time on every project: the progress bar's total (the grid also holds days of the months around it).
+  const monthEntries = useMemo(
+    () => (entries.data ?? []).filter((e) => e.date >= (first ?? "") && e.date <= last),
+    [entries.data, first, last],
+  );
   const sheet = useMemo(() => buildSheet(shown), [shown]);
+  const gridSheet = useMemo(() => buildSheet(shownGrid), [shownGrid]);
+  // From ALL entries (not the project filter), so "no hours" means no hours at all.
+  const missed = useMemo(
+    () =>
+      new Set(
+        today && first ? missedDaysBetween(entries.data ?? [], { from: startOfWeek(first), today }, nonBillable) : [],
+      ),
+    [entries.data, first, today, nonBillable],
+  );
   const day =
     address && first && today
       ? (address.date ??
@@ -109,9 +130,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   if (!address || !first || !today) return <Skeleton className="h-96 w-full" />;
   const mode: MonthMode = address.mode;
 
-  const gridStart = startOfWeek(first);
-  const gridEnd = addDays(startOfWeek(last), 6);
-  const gridDays = dateRange(gridStart, gridEnd, addDays);
+  const gridDays = dateRange(grid.from, grid.to, addDays);
   const weeks = Array.from({ length: gridDays.length / 7 }, (_, i) => gridDays.slice(i * 7, i * 7 + 7));
   const monthDays = dateRange(first, last, addDays);
   const inMonth = (d: string) => d >= first && d <= last;
@@ -218,12 +237,16 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                         </Button>
                       )}
                     </div>
-                    <MonthProgress entries={entries.data} goal={monthGoal.goal} failed={!!monthGoal.error} />
+                    <MonthProgress
+                      entries={entries.data && monthEntries}
+                      goal={monthGoal.goal}
+                      failed={!!monthGoal.error}
+                    />
                     <MonthCalendar
                       weeks={weeks}
                       today={today}
-                      dayTotals={sheet.dayTotals}
-                      rows={sheet.rows}
+                      dayTotals={gridSheet.dayTotals}
+                      rows={gridSheet.rows}
                       inMonth={inMonth}
                       openDay={day}
                       selectMode={selectMode && feature("multiDay")}
@@ -231,6 +254,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                       selection={selection}
                       shownPicked={shownPicked}
                       nonBillable={nonBillable}
+                      missed={missed}
                       drag={drag}
                       onOpenDay={pickDay}
                     />

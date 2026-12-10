@@ -8,7 +8,10 @@ import { expect, startFreshAccount, test, trpc } from "./helpers";
  */
 const MARCH = "/dashboard/month?month=2026-03";
 
-/** A fresh account with 3:00 on March 30 and 1:30 on March 31. Returns a way to add more time. */
+/**
+ * A fresh account with 3:00 on March 30 and 1:30 on March 31, plus 2:00 on April 1: that day shows in March's grid
+ * (it ends Sunday April 5) but is not March's time, so the bar must leave it out. Returns a way to add more time.
+ */
 async function seed(page: Page) {
   await startFreshAccount(page, "Acme");
   const res = await page.request.get("/api/trpc/clients.list");
@@ -17,6 +20,7 @@ async function seed(page: Page) {
   const add = (date: string, minutes: number) => trpc(page, "entry.create", { projectId, date, minutes, note: "Work" });
   await add("2026-03-30", 180);
   await add("2026-03-31", 90);
+  await add("2026-04-01", 120);
   return add;
 }
 

@@ -5,11 +5,11 @@ import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import type { SheetRow } from "@/lib/timesheet";
 
+import { type CellState, cellClass, cellLabel, type DayProject } from "./month-cell";
 import type { DaySelection } from "./use-day-selection";
 import type { EntryDrag } from "./use-entry-drag";
 
 const weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-type DayProject = { projectId: string; project: string; color: string; minutes: number };
 
 /** The projects worked on each day, biggest first: named in the cell's label for a screen reader. */
 function projectsByDay(rows: SheetRow[]): Record<string, DayProject[]> {
@@ -24,43 +24,6 @@ function projectsByDay(rows: SheetRow[]): Record<string, DayProject[]> {
   }
   for (const list of Object.values(out)) list.sort((a, b) => b.minutes - a.minutes);
   return out;
-}
-
-type CellState = {
-  inMonth: boolean;
-  isToday: boolean;
-  isOpen: boolean;
-  isWeekend: boolean;
-  /** A past weekday of this month with nothing logged. */
-  isGap: boolean;
-  isPicked: boolean;
-  isDropTarget: boolean;
-};
-
-function cellClass(s: CellState): string {
-  const base =
-    "group relative flex min-h-12 cursor-pointer flex-col gap-0.5 overflow-hidden border-r border-b p-1 text-left transition-colors hover:bg-muted focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2";
-  const quiet = !s.inMonth
-    ? "bg-foreground/[0.04] text-muted-foreground/70"
-    : s.isWeekend
-      ? "bg-foreground/[0.025]"
-      : "";
-  // Only one background at a time (two bg classes would fight over the order in the stylesheet).
-  const tone = s.isDropTarget || s.isPicked ? "" : quiet;
-  // The open day has an ink ring (amber is for today's date and the main button); a drop target stays amber.
-  const ring = s.isOpen && !s.isDropTarget ? "z-[1] ring-2 ring-foreground ring-inset" : "";
-  const drop = s.isDropTarget ? "bg-amber-soft ring-2 ring-amber ring-inset" : "";
-  const picked = s.isPicked ? "bg-tint outline-2 outline-primary -outline-offset-2" : "";
-  return [base, tone, ring, drop, picked].filter(Boolean).join(" ");
-}
-
-function cellLabel(d: string, mins: number, s: CellState, nonBillable: boolean, projects: DayProject[]): string {
-  const parts = [`${d}: ${formatDuration(mins)}`];
-  if (projects.length) parts.push(projects.map((p) => p.project).join(", "));
-  if (s.isGap) parts.push("no time logged");
-  if (nonBillable) parts.push("non-billable");
-  if (s.isToday) parts.push("today");
-  return parts.join(", ");
 }
 
 function DayCell({
@@ -143,6 +106,7 @@ export function MonthCalendar({
   selection,
   shownPicked,
   nonBillable,
+  missed,
   drag,
   onOpenDay,
 }: {
@@ -161,6 +125,8 @@ export function MonthCalendar({
   shownPicked: Set<string>;
   /** Dates marked non-billable: the cell carries a small mark. */
   nonBillable: ReadonlySet<string>;
+  /** Missed working days (`missedDaysBetween`): a past weekday with no hours gets the dashed frame. */
+  missed: ReadonlySet<string>;
   /** An entry dragged from the open day card: every other day accepts it. */
   drag: EntryDrag;
   /** Shows a day on the right (also from a neighbouring month's padding day: that month opens). */
@@ -211,7 +177,7 @@ export function MonthCalendar({
           </div>
         ))}
         {weeks.map((w, ri) => {
-          const weekTotal = w.reduce((a, d) => a + (inMonth(d) ? (dayTotals[d] ?? 0) : 0), 0);
+          const weekTotal = w.reduce((a, d) => a + (dayTotals[d] ?? 0), 0);
           return (
             <div key={w[0]} className="contents">
               {w.map((d, ci) => {
@@ -223,7 +189,7 @@ export function MonthCalendar({
                   isToday: d === today,
                   isOpen: d === openDay,
                   isWeekend,
-                  isGap: here && !isWeekend && mins === 0 && !!today && d < today,
+                  isGap: here && missed.has(d),
                   isPicked: shownPicked.has(d),
                   isDropTarget: drag.overDay === d,
                 };
@@ -270,7 +236,7 @@ export function MonthCalendar({
                   />
                 );
               })}
-              {/* The week's total (this month's days only), at the end of its row. */}
+              {/* The week's total (the whole Monday–Sunday week, days of the other month too), at the end of its row. */}
               <div className="hidden flex-col items-end justify-end border-b bg-band-2 p-1 sm:flex">
                 <span className="sr-only">Week of {weekOf.format(fromISODate(w[0]))}: </span>
                 <span className="font-mono font-semibold text-foreground/85 text-xs tabular-nums tracking-tight">

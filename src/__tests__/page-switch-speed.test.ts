@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cronJobs, REMINDER_CRON, WARM_CRON } from "@/lib/cron-jobs";
-import { addDays, monthBounds, startOfWeek } from "@/lib/dates";
+import { addDays, startOfWeek } from "@/lib/dates";
 import { progressStep, shouldTrackClick } from "@/lib/route-progress";
 import { warmRanges } from "@/lib/warm-pages";
 
@@ -50,14 +50,13 @@ describe("the pre-cache asks for exactly what Week and Month ask for", () => {
     const { week, month } = warmRanges(today);
     expect(week).toEqual({ from: startOfWeek(today), to: addDays(startOfWeek(today), 6) });
     expect(week.from <= today && today <= week.to).toBe(true);
-    expect(month).toEqual(monthBounds(today));
-    expect(month).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+    expect(month).toEqual({ from: "2026-09-28", to: "2026-11-01" });
   });
 
-  it("handles a week that crosses into the next month", () => {
+  it("handles a week that crosses into the next month: Month asks for its whole grid", () => {
     const { week, month } = warmRanges("2026-09-30");
-    expect(week.to > month.to).toBe(true);
-    expect(month).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+    expect(week.to <= month.to).toBe(true);
+    expect(month).toEqual({ from: "2026-08-31", to: "2026-10-04" });
   });
 });
 
