@@ -8,13 +8,12 @@
 
 https://github.com/zontak-ai/usehourly/raw/main/public/landing/assistant-demo.mp4
 
-![The weekly timesheet](public/landing/week-v3.webp)
+![The Month page](public/landing/tour/1-month.webp)
 
 ## What it does
 
 - **Quick entry.** Pick a project, type the time the way you would say it, add a note. Or press Start and let the timer count.
-- **Weekly timesheet.** Every project and every day in one editable grid. Fill several days at once, add more entries to a day, move an entry to another date.
-- **Month calendar** with per-project totals.
+- **Month calendar.** Every day of the month with week totals and per-project totals; open a day to add, edit or move its entries.
 - **Invoices.** Turn billable hours into a PDF invoice, track paid and unpaid, re-download any time.
 - **Year summary.** Hours, earnings, invoiced and received by quarter and month, ready for your accountant.
 - **Export.** Excel for any week, month or custom date range (for example March 3 to April 20), and one zip with everything: every client, all time.
