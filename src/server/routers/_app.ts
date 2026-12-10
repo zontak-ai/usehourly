@@ -12,6 +12,7 @@ import { invoiceLinkRouter } from "./invoice-link";
 import { invoiceMailRouter } from "./invoice-mail";
 import { memberRouter } from "./member";
 import { oauthRouter } from "./oauth";
+import { paceRouter } from "./pace";
 import { projectRouter } from "./project";
 import { reportRouter } from "./report";
 import { syncRouter } from "./sync";
@@ -39,6 +40,7 @@ export const appRouter = router({
   team: teamRouter,
   member: memberRouter,
   sync: syncRouter,
+  pace: paceRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -6,6 +6,7 @@ import { DayPicker } from "@/components/day-picker";
 import { useSweepIn } from "@/components/use-sweep-in";
 import { addDays, fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
+import { DEFAULT_DAY_MINUTES } from "@/lib/month-goal";
 import { PALETTE } from "@/lib/palette";
 
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -74,9 +75,6 @@ function Neighbour({
   );
 }
 
-/** A working day, for the progress line under the day's name. */
-const DAY_GOAL_MINUTES = 480;
-
 /**
  * Today's own way of moving, "the day card" (2026-10-23, direction A of the five designs): ONE card on top of the page.
  * Inside it, the day shown is the big ringed tile (amber when it is today, ink otherwise) (its name, a progress line toward 8 hours, the day's and week's
@@ -103,7 +101,7 @@ export function DayCard({
   /** The days with no time, under the days. */
   footer?: React.ReactNode;
 }) {
-  const shown = useSweepIn(Math.min(1, dayTotal / DAY_GOAL_MINUTES));
+  const shown = useSweepIn(Math.min(1, dayTotal / DEFAULT_DAY_MINUTES));
   const prev = addDays(date, -1);
   const next = addDays(date, 1);
   const when = fromISODate(date);
@@ -147,7 +145,7 @@ export function DayCard({
               aria-label="This day: progress towards 8 hours"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={Math.round(Math.min(1, dayTotal / DAY_GOAL_MINUTES) * 100)}
+              aria-valuenow={Math.round(Math.min(1, dayTotal / DEFAULT_DAY_MINUTES) * 100)}
               className="block h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-foreground/10"
             >
               <span
