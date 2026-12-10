@@ -65,26 +65,19 @@ test("a picked day shows on the right, ‹ › step days across the month's edge
   await auditPage(page, "month-day", isPhone);
 });
 
-test("Log time on <day> opens the form in place, and the time lands on that day and in the calendar", async ({
+test("the day's Log time form is open at once, and the time lands on that day and in the calendar", async ({
   page,
 }) => {
   await seed(page);
   await page.goto(`${MARCH}&date=2026-03-31`);
   const card = dayCard(page, "Tuesday, March 31");
-  await expect(card.getByLabel("Time to add")).toHaveCount(0); // closed until asked for
-  const open = card.getByRole("button", { name: "Log time on Mar 31" });
-  await expect(open).toHaveAttribute("aria-expanded", "false");
-  await open.click();
   await card.getByLabel("Time to add").fill("2");
   await card.getByLabel("Description").fill("Delta work");
-  await card.getByRole("button", { name: /^Log time/ }).click(); // the form's own button (the toggle now says Hide the form)
+  await card.getByRole("button", { name: /^Log time/ }).click();
   await expect(card).toContainText("Delta work");
   await expect(cell(page, "2026-03-31")).toHaveAccessibleName(/^2026-03-31: 3:30/);
-  // The same button closes the form again.
-  const hide = card.getByRole("button", { name: "Hide the form" });
-  await expect(hide).toHaveAttribute("aria-expanded", "true");
-  await hide.click();
-  await expect(card.getByLabel("Time to add")).toHaveCount(0);
+  // There is no button to open or hide the form any more.
+  await expect(card.getByRole("button", { name: /^(Log time on|Hide the form)/ })).toHaveCount(0);
 });
 
 test("Whole month lists every entry, the search narrows it, and a day in it opens that day", async ({ page }) => {

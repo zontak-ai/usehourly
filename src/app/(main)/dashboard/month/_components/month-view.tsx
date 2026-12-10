@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
-import { DayEditorPanel, periodSeed } from "@/components/day-editor";
+import { periodSeed } from "@/components/day-editor";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { PageShell } from "@/components/page-shell";
 import { PeriodStepper } from "@/components/period-stepper";
@@ -24,8 +24,8 @@ import { buildSheet, dateRange } from "@/lib/timesheet";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 
-import { EntryGrip } from "./entry-grip";
 import { MonthCalendar } from "./month-calendar";
+import { MonthDayPanel } from "./month-day-panel";
 import { MonthFacts } from "./month-facts";
 import { MonthProgress } from "./month-progress";
 import { MonthToolbar } from "./month-toolbar";
@@ -33,9 +33,9 @@ import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
 import { useEntryDrag } from "./use-entry-drag";
 import { useMonthGoal } from "./use-month-goal";
+import { writeAddress } from "./write-address";
 
 const monthTitle = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-const longDayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 
 const MODES = [
   ["day", "Day"],
@@ -43,23 +43,8 @@ const MODES = [
 ] as const;
 
 /**
- * Changes the address in place. `push` for what a person opens (a day, a view), so Back returns to it; `replace` for
- * stepping with ‹ › (a dozen steps are not a dozen Backs). Next follows both, so the page re-reads the address.
- */
-function writeAddress(changes: Record<string, string | null>, how: "push" | "replace") {
-  const url = new URL(window.location.href);
-  for (const [k, v] of Object.entries(changes)) {
-    if (v) url.searchParams.set(k, v);
-    else url.searchParams.delete(k);
-  }
-  if (url.href === window.location.href) return;
-  if (how === "push") window.history.pushState(null, "", url);
-  else window.history.replaceState(null, "", url);
-}
-
-/**
- * Month: the calendar on the left (sticky from 768px), and on the right one day (‹ › to step, its entries, the Log time
- * form behind one button) or the whole month's list. The address holds the month, the day and the view, so a reload
+ * Month: the calendar on the left (sticky from 768px), and on the right one day (today unless another was picked: ‹ ›
+ * to step, the Log time form with the timer, its entries) or the whole month's list. The address holds the month, the day and the view, so a reload
  * or Back keeps them. On a phone the calendar comes first and the day under it.
  */
 export function MonthView({ initialProject }: { initialProject?: string }) {
@@ -96,11 +81,6 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   const shown = useMemo(
     () => shownGrid.filter((e) => e.date >= (first ?? "") && e.date <= last),
     [shownGrid, first, last],
-  );
-  // This month's time on every project: the progress bar's total (the grid also holds days of the months around it).
-  const monthEntries = useMemo(
-    () => (entries.data ?? []).filter((e) => e.date >= (first ?? "") && e.date <= last),
-    [entries.data, first, last],
   );
   const sheet = useMemo(() => buildSheet(shown), [shown]);
   const gridSheet = useMemo(() => buildSheet(shownGrid), [shownGrid]);
@@ -237,11 +217,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                         </Button>
                       )}
                     </div>
-                    <MonthProgress
-                      entries={entries.data && monthEntries}
-                      goal={monthGoal.goal}
-                      failed={!!monthGoal.error}
-                    />
+                    <MonthProgress month={{ first, last }} entries={entries.data} goal={monthGoal} />
                     <MonthCalendar
                       weeks={weeks}
                       today={today}
@@ -267,17 +243,15 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             <div ref={dayRef} className="flex min-w-0 scroll-mt-28 flex-col gap-4">
               <SegmentedSwitch label="Show" options={MODES} value={mode} onChange={setMode} className="sm:self-start" />
               {mode === "day" ? (
-                <section aria-label={longDayLabel.format(fromISODate(day))}>
-                  <DayEditorPanel
-                    key={day}
-                    date={day}
-                    projectFilter={projectId}
-                    onStep={stepDay}
-                    addBehindButton
-                    entryGrip={(entry) => <EntryGrip entry={entry} drag={drag} />}
-                    seed={periodSeed(entries, nonBillableDays)}
-                  />
-                </section>
+                <MonthDayPanel
+                  day={day}
+                  today={today}
+                  projectId={projectId}
+                  seed={periodSeed(entries, nonBillableDays)}
+                  drag={drag}
+                  onStep={stepDay}
+                  onBackToToday={() => pickDay(today)}
+                />
               ) : shown.length === 0 ? (
                 <p className="rounded-3xl border bg-card p-6 text-center text-muted-foreground text-sm">
                   No entries this month.

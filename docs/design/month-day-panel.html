@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Month: the day panel (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for issue 692 (the rest of 673, part of 672). March 2026, today = Wed Mar 18. Desktop: the grid on the left,
+  the day panel on the right. Left frame: today open by default, the Log time form already open with the timer inside
+  it (no "Log time on" button any more). Right frame: a picked past day (Mon Mar 16): "Back to today" above the card,
+  and a running timer shows as its own bar with Stop. Built in month/_components/month-day-panel.tsx.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: #eef2f7; color: #1c2434; font: 14px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; }
+  .frame { display: grid; grid-template-columns: 220px 340px; gap: 16px; }
+  .card { border: 1px solid #dbe2ec; border-radius: 16px; background: #fff; padding: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; font: 11px ui-monospace, monospace; }
+  .grid span { min-height: 26px; padding: 2px; border-radius: 4px; background: #f6f8fb; }
+  .grid .today { background: #d98a00; color: #fff; }
+  .grid .open { outline: 2px solid #1c2434; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dbe2ec; padding-bottom: 8px; margin-bottom: 8px; }
+  .muted { color: #586377; font-size: 12px; }
+  .chip { font: 600 12px ui-monospace, monospace; background: #e3e9f1; border-radius: 999px; padding: 2px 8px; }
+  .field { border: 1px solid #dbe2ec; border-radius: 8px; padding: 8px; margin: 6px 0; color: #7b8598; }
+  .btn { display: inline-block; border-radius: 8px; padding: 8px 12px; background: #2563c9; color: #fff; font-weight: 600; }
+  .ghost { display: inline-block; border: 1px solid #dbe2ec; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
+  .timer { border: 1px solid #dbe2ec; border-radius: 8px; padding: 8px; margin-top: 8px; font-size: 12px; }
+  .bar { background: #1c2434; color: #fff; border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .entry { border-top: 1px solid #dbe2ec; padding: 6px 0; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<h1>Month day panel (desktop, today = Wed Mar 18)</h1>
+<div class="row">
+  <div class="frame">
+    <div class="card"><div class="muted">‹ March 2026 ›</div><div class="grid">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span>1</span>
+      <span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>
+      <span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span>
+      <span>16 1:00</span><span>17</span><span class="today open">18</span><span>19</span><span>20</span><span>21</span><span>22</span>
+    </div></div>
+    <div class="card">
+      <div class="head"><div>‹ <b>Wednesday, March 18</b> ›<div class="muted">No entries yet</div></div></div>
+      <div class="field">Time: 2, 1,5, 1:30 or 90m &nbsp; 🎤</div>
+      <div class="muted">+ 15 min · + 30 min · + 1 hour · + 2 hours</div>
+      <div class="field">Description</div>
+      <span class="btn">Log time</span>
+      <div class="timer">or ▶ Start timer on Acme / General</div>
+    </div>
+  </div>
+  <div class="frame">
+    <div class="card"><div class="muted">‹ March 2026 ›</div><div class="grid">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span>1</span>
+      <span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>
+      <span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span>
+      <span class="open">16 2:00</span><span>17</span><span class="today">18</span><span>19</span><span>20</span><span>21</span><span>22</span>
+    </div></div>
+    <div>
+      <span class="ghost">‹ Back to today</span>
+      <div class="card">
+        <div class="head"><div>‹ <b>Monday, March 16</b> ›<div class="muted">1 entry</div></div><span class="chip">Total 2:00</span></div>
+        <div class="bar"><span>0:12:40 · Acme / General</span><span>Stop</span></div>
+        <div class="entry"><span>Kickoff</span><span>2:00</span></div>
+        <div class="field">Time: 2, 1,5, 1:30 or 90m &nbsp; 🎤</div>
+        <span class="btn">Log time</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
