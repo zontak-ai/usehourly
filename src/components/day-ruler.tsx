@@ -1,6 +1,6 @@
 /**
  * The home page's drawing (2026-11-08): one day on an hour ruler, the way UseHourly sees it. Three blocks of the sample
- * week (the same projects and times as the Today screen in the deck below), thin hour lines, and one accent line: the
+ * week (the same projects and times as the Month screen in the deck below), thin hour lines, and one accent line: the
  * hour hand, "now". It is a picture, not a control: no buttons, no motion, one accessible name.
  */
 const START = 9;
@@ -9,7 +9,7 @@ const HOURS = Array.from({ length: END - START + 1 }, (_, i) => START + i);
 
 type Block = { project: string; from: number; to: number; dot: string; time: string };
 
-// The demo's own day (Today screen in the deck): 1:30 + 0:45 + 2:00 = 4:15.
+// The demo's own day (Month screen in the deck): 1:30 + 0:45 + 2:00 = 4:15.
 const BLOCKS: Block[] = [
   { project: "Mobile app", from: 9, to: 10.5, dot: "bg-emerald-500", time: "1:30" },
   { project: "Monthly support", from: 11, to: 11.75, dot: "bg-sky-400", time: "0:45" },

@@ -15,19 +15,11 @@ const BASE = process.argv[2] ?? "http://localhost:3028";
 const OUT = process.argv[3] ?? "public/landing/tour-dark";
 const WIDTH = Number(process.argv[4] ?? 1400);
 const root = resolve(import.meta.dirname, "../..");
-const pad = (n) => String(n).padStart(2, "0");
-const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-// The Thursday of last week: a full past week of sample data, so the pictures are busy.
-const d = new Date();
-d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 5);
-const thu = ymd(d);
 const SCREENS = [
-  ["1-today", "/dashboard/today"], // today, filled by fillToday (issue 252)
-  ["2-week", `/dashboard/week?date=${thu}`],
-  ["3-month", "/dashboard/month"],
-  ["4-invoices", "/dashboard/invoices"],
-  ["5-clients", "/dashboard/clients"],
-  ["6-year", "/dashboard/report"],
+  ["1-month", "/dashboard/month"], // today's day is open, filled by fillToday
+  ["2-invoices", "/dashboard/invoices"],
+  ["3-clients", "/dashboard/clients"],
+  ["4-year", "/dashboard/report"],
 ];
 const HIDE =
   "nextjs-portal { display: none !important; } [role=status]:has(a[href*='#claim']) { display: none !important; }";
