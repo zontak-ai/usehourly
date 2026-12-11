@@ -1,6 +1,6 @@
 /**
- * Cloudflare Turnstile: a free, mostly invisible "are you a person" check on sign-up. It is dormant
- * until TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set, so the app (and every test) works without it.
+ * Cloudflare Turnstile: a free, mostly invisible "are you a person" check on sign-up and on sign-in past the
+ * per-address ceiling. Dormant until TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set (so tests work without it).
  */
 export const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
