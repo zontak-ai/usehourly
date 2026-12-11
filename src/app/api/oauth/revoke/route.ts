@@ -1,8 +1,8 @@
 import { clientIpFrom } from "@/lib/client-ip";
 import { CORS } from "@/lib/oauth";
 import { getPrisma } from "@/lib/prisma";
-import { revokeToken } from "@/server/oauth";
 import { OAUTH_JSON_HEADERS, oauthErrorResponse, readOAuthFields } from "@/server/oauth-http";
+import { revokeToken } from "@/server/oauth-revoke";
 
 export const dynamic = "force-dynamic";
 
