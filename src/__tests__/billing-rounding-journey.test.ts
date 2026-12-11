@@ -11,6 +11,8 @@ import { memoryInvoiceLogos } from "./helpers/memory-invoice-logos";
 import { memoryNonBillableDays } from "./helpers/memory-non-billable";
 import { memoryRateLimit } from "./helpers/memory-rate-limit";
 
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["rounding"]));
+
 const createCaller = createCallerFactory(appRouter);
 
 const entry = (date: string, minutes: number) => ({
