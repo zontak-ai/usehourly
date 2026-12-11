@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { emailField, normalizeEmail } from "@/lib/email";
 import { logError } from "@/lib/log";
+import { clearEmailLoginCounter } from "@/lib/login-throttle";
 import {
   CHANGE_PASSWORD_ATTEMPTS,
   clearRateLimit,
@@ -122,7 +123,7 @@ export const passwordProcedures = {
       // The link is used up FIRST, in one step, so two requests with the same link cannot both change the password.
       const row = await claimLiveToken(ctx, input.token, "reset");
       if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: LINK_PROBLEM });
-      await ctx.prisma.authUser.update({
+      const updated = await ctx.prisma.authUser.update({
         where: { id: row.user_id },
         data: {
           password_hash: await hash(input.newPassword, 10),
@@ -130,7 +131,10 @@ export const passwordProcedures = {
           // Opening the link proves they control the address.
           email_verified_at: new Date(),
         },
+        select: { email: true },
       });
+      // A proven owner starts clean; the per-connection counts stay.
+      await clearEmailLoginCounter(ctx.prisma, normalizeEmail(updated.email));
       return { ok: true };
     }),
 };
