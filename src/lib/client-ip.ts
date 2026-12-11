@@ -4,6 +4,7 @@
  * An IPv4 address is one connection. An IPv6 customer is handed a whole /64 (2^64 addresses) and can
  * pick any of them per request, so limiting on the raw address limits nothing: every address in the
  * same /64 must share one key. IPv4-mapped IPv6 (::ffff:1.2.3.4) is the IPv4 address it wraps.
+ * A provider can hand one customer a whole /48, so a per-network limit needs one key for all of it.
  */
 const V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
@@ -30,17 +31,25 @@ function expandV6(address: string): number[] | null {
   return nums.some(Number.isNaN) ? null : nums;
 }
 
+// Every key is made from the same spelling: no padding, one letter case, no IPv6 zone.
+function cleanAddress(raw: string | null | undefined): string | null {
+  return raw?.trim().toLowerCase().replace(/%.*$/, "") || null;
+}
+
+// ::ffff:a.b.c.d is IPv4 in disguise.
+function isMappedV4(groups: number[]): boolean {
+  return groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff;
+}
+
 /** Normalized limit key for an address from the edge, or null when there is none. */
 export function clientIp(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const text = raw.trim().toLowerCase().replace(/%.*$/, "");
+  const text = cleanAddress(raw);
   if (!text) return null;
   if (V4.test(text)) return text;
   if (text.includes(":")) {
     const groups = expandV6(text);
     if (groups) {
-      // ::ffff:a.b.c.d is IPv4 in disguise.
-      if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+      if (isMappedV4(groups)) {
         return `${groups[6] >> 8}.${groups[6] & 255}.${groups[7] >> 8}.${groups[7] & 255}`;
       }
       return `${groups
@@ -55,3 +64,22 @@ export function clientIp(raw: string | null | undefined): string | null {
 /** The caller's limit key from a request's headers (Cloudflare sets cf-connecting-ip). */
 export const clientIpFrom = (headers: Pick<Headers, "get"> | null | undefined): string | null =>
   clientIp(headers?.get("cf-connecting-ip"));
+
+/**
+ * The key a per-network limit uses: the /48 an IPv6 address sits in. Null for IPv4, IPv4-mapped IPv6
+ * and anything that does not parse; the caller then has only the clientIp key to limit on.
+ */
+export function clientNetwork48(raw: string | null | undefined): string | null {
+  const text = cleanAddress(raw);
+  // No colon means IPv4 or not an address at all.
+  const groups = text?.includes(":") ? expandV6(text) : null;
+  if (!groups || isMappedV4(groups)) return null;
+  return `${groups
+    .slice(0, 3)
+    .map((g) => g.toString(16))
+    .join(":")}::/48`;
+}
+
+/** The caller's /48 key from a request's headers, or null when clientNetwork48 has none. */
+export const clientNetwork48From = (headers: Pick<Headers, "get"> | null | undefined): string | null =>
+  clientNetwork48(headers?.get("cf-connecting-ip"));
