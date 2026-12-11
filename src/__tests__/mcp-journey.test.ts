@@ -487,7 +487,7 @@ describe("an assistant tracks a day of work", () => {
     expect(none.text).toMatch(/No timer/);
   });
 
-  it("edits, merges and deletes entries only inside the owner's data", async () => {
+  it("edits and deletes entries only inside the owner's data", async () => {
     s.prisma.timeEntry.findFirst.mockResolvedValue(entryRow());
     await s.call("update_entry", { id: "e1", duration: "2h", note: "revised" });
     expect(s.prisma.timeEntry.findFirst).toHaveBeenCalledWith({ where: { id: "e1", user_id: "u1" } });

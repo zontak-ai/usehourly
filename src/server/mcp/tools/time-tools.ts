@@ -161,23 +161,6 @@ export const TIME_TOOLS: McpTool[] = [
   }),
 
   defineTool({
-    name: "merge_entries",
-    title: "Merge entries",
-    description:
-      "Fold several entries (same project, same day) into the first one: minutes are added and notes joined. The others are removed.",
-    access: "write",
-    destructive: true,
-    input: z.object({
-      ids: z
-        .array(z.string().min(1))
-        .min(2)
-        .max(20)
-        .describe("Ids of the entries to merge; the first one is kept (2 to 20, same project and day)"),
-    }),
-    run: (c, a) => c.entry.merge(a),
-  }),
-
-  defineTool({
     name: "delete_entry",
     title: "Delete an entry",
     description: "Permanently delete one time entry. Confirm with the user before calling this.",
@@ -213,5 +196,25 @@ export const TIME_TOOLS: McpTool[] = [
     access: "write",
     input: z.object({}),
     run: async (c) => ({ stopped: shapeEntry((await c.entry.stop()) as EntryRow) }),
+  }),
+];
+
+/** The merge tool. tools.ts offers it only while the merge switch is on. */
+export const MERGE_TOOLS: McpTool[] = [
+  defineTool({
+    name: "merge_entries",
+    title: "Merge entries",
+    description:
+      "Fold several entries (same project, same day) into the first one: minutes are added and notes joined. The others are removed.",
+    access: "write",
+    destructive: true,
+    input: z.object({
+      ids: z
+        .array(z.string().min(1))
+        .min(2)
+        .max(20)
+        .describe("Ids of the entries to merge; the first one is kept (2 to 20, same project and day)"),
+    }),
+    run: (c, a) => c.entry.merge(a),
   }),
 ];
