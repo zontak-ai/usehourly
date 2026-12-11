@@ -19,7 +19,7 @@ import { memoryRateLimit } from "./memory-rate-limit";
 export const outputChecked = new Set<string>();
 
 /** Tools whose output is checked in their own journey test (it needs a database world this one does not have). */
-export const CHECKED_ELSEWHERE = new Set(["add_client_credit"]);
+export const CHECKED_ELSEWHERE = new Set(["add_client_credit", "merge_entries"]);
 const URL_MCP = "https://usehourly.app/api/mcp";
 /** The app's own origin. */
 export const APP = "https://usehourly.app";

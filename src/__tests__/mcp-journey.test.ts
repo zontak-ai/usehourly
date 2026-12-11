@@ -503,14 +503,6 @@ describe("an assistant tracks a day of work", () => {
       where: { id: "someone-elses", user_id: "u1", invoice_id: null },
     });
     expect((await s.call("delete_entry", { id: "e1" })).isError).toBe(false);
-
-    s.prisma.timeEntry.findMany.mockResolvedValue([
-      entryRow({ id: "a" }),
-      entryRow({ id: "b", minutes: 30, note: "more" }),
-    ]);
-    const merged = await s.call("merge_entries", { ids: ["a", "b"] });
-    expect(merged.data).toMatchObject({ id: "a", minutes: 120, merged: 2 });
-    expect((await s.call("merge_entries", { ids: ["a"] })).isError).toBe(true);
   });
 
   it("fills several days and sets day totals, reporting what it skipped", async () => {

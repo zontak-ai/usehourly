@@ -481,7 +481,7 @@ export const entryRouter = router({
    * joined. All rows must belong to the caller. The kept entry is updated before the others are
    * removed, so a failure part-way can only leave extra rows, never lose time.
    */
-  merge: protectedProcedure
+  merge: featureProcedure("merge")
     .input(z.object({ ids: z.array(z.string()).min(2).max(20) }))
     .mutation(async ({ ctx, input }) => {
       const ids = [...new Set(input.ids)];

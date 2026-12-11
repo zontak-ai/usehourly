@@ -4,6 +4,8 @@ import { NOTE_MAX } from "@/lib/notes";
 import { appRouter } from "@/server/routers/_app";
 import { createCallerFactory } from "@/server/trpc";
 
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["merge"]));
+
 const createCaller = createCallerFactory(appRouter);
 
 type Row = {
@@ -14,6 +16,7 @@ type Row = {
   minutes: number;
   note: string;
   started_at: Date | null;
+  invoice_id?: string | null;
 };
 const row = (id: string, over: Partial<Row> = {}): Row => ({
   id,
@@ -52,6 +55,7 @@ describe("merge several entries from one day into one", () => {
       row("c", { minutes: 30, note: "" }),
       row("d", { minutes: 20, note: "store features" }),
       row("run", { started_at: new Date() }),
+      row("billed", { invoice_id: "inv1" }),
       row("other", { project_id: "p2" }),
       row("otherday", { date: "2026-10-15" }),
       row("theirs", { user_id: "u2" }),
@@ -85,6 +89,7 @@ describe("merge several entries from one day into one", () => {
     ["different projects", ["a", "other"], "different projects"],
     ["different days", ["a", "otherday"], "same day"],
     ["a running timer", ["a", "run"], "running timer"],
+    ["a billed and an unbilled entry", ["a", "billed"], "already on an invoice and some are not"],
     ["more than 24 hours", ["long1", "long2"], "24 hours"],
     ["a description over the limit", ["big1", "big2"], String(NOTE_MAX.toLocaleString("en-US"))],
   ])("refuses %s and changes nothing", async (_n, ids, message) => {

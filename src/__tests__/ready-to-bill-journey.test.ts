@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { nextInvoiceNumber } from "@/lib/unbilled";
 import { appRouter } from "@/server/routers/_app";
@@ -187,37 +187,6 @@ describe("money right: the same hours are never billed twice", () => {
     const { snapshot } = await c.invoice.create({ ...october, number: "INV-2026-001" });
     expect(snapshot.totalCents).toBe(15000);
     expect(entries.find((e) => e.id === "e5")?.invoice_id).toBeNull(); // billed once it is stopped
-  });
-
-  it("billed and unbilled entries cannot be merged into one", async () => {
-    const rows = [
-      {
-        id: "a",
-        user_id: "u1",
-        project_id: "p1",
-        date: "2026-10-02",
-        minutes: 30,
-        note: "",
-        started_at: null,
-        invoice_id: "inv1",
-      },
-      {
-        id: "b",
-        user_id: "u1",
-        project_id: "p1",
-        date: "2026-10-02",
-        minutes: 45,
-        note: "",
-        started_at: null,
-        invoice_id: null,
-      },
-    ];
-    const prisma = { timeEntry: { findMany: vi.fn(async () => rows), update: vi.fn(), deleteMany: vi.fn() } };
-    await expect(caller(prisma).entry.merge({ ids: ["a", "b"] })).rejects.toThrow(
-      /already on an invoice and some are not/,
-    );
-    expect(prisma.timeEntry.update).not.toHaveBeenCalled();
-    expect(prisma.timeEntry.deleteMany).not.toHaveBeenCalled();
   });
 
   it("the next number is one more than the highest used, whatever was deleted", () => {
