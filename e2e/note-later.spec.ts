@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, startFreshAccount, test } from "./helpers";
+import { dayPanel, expect, startFreshAccount, test } from "./helpers";
 
 // Log first, note later (2026-10-24, the owner): time goes in with no description; the note follows from the Log time
 // form's follow-up box, a "+ Add note" in every entries list, or the day card's end-of-day line.
@@ -42,7 +42,7 @@ test("log with Enter and no note: the box then names that entry, and Enter puts 
     const box = page.getByLabel("Add a note to the 1:30 you just logged (General · Acme)");
     await box.fill("Homepage hero and contact form");
     await box.press("Enter");
-    await expect(page.getByRole("region", { name: "Today's entries" })).toContainText("Homepage hero and contact form");
+    await expect(dayPanel(page)).toContainText("Homepage hero and contact form");
     await expect(page.getByLabel("Description")).toHaveValue(""); // back to normal: the next entry's description
     await expect.poll(() => serverEntries(page)).toEqual([{ minutes: 90, note: "Homepage hero and contact form" }]);
   });
@@ -65,7 +65,7 @@ test("log with Enter and no note: the box then names that entry, and Enter puts 
     await page.getByLabel("Description").fill("Plugin updates");
     await page.getByLabel("Time to add").fill("2h");
     await page.getByLabel("Time to add").press("Enter");
-    await expect(page.getByRole("region", { name: "Today's entries" })).toContainText("Plugin updates");
+    await expect(dayPanel(page)).toContainText("Plugin updates");
     await expect(page.getByLabel(/you just logged/)).toHaveCount(0);
     await expect.poll(async () => (await serverEntries(page)).length).toBe(3);
   });
@@ -87,7 +87,7 @@ test("+ Add note in the entries lists of Today, Week and Month: Enter saves, Esc
     await box.fill("Kick-off call");
     await shot(page, info.project.name, "3-add-note");
     await box.press("Enter");
-    await expect(page.getByRole("region", { name: "Today's entries" })).toContainText("Kick-off call");
+    await expect(dayPanel(page)).toContainText("Kick-off call");
     await expect(page.getByRole("button", { name: "Add a note to General 1:00" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Add a note to General 2:00" }).click();
@@ -98,7 +98,7 @@ test("+ Add note in the entries lists of Today, Week and Month: Enter saves, Esc
   });
 
   await test.step("Week", async () => {
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     await page.getByRole("button", { name: "Add a note to General 2:00" }).first().click();
     await page.getByLabel("Note for General 2:00").fill("Design review");
     await page.getByLabel("Note for General 2:00").press("Enter");

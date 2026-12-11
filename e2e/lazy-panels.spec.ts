@@ -12,7 +12,7 @@ test.describe("on the shared account", () => {
 
   test("Week: 'Send hours to a client' opens on first use and closes", async ({ page }) => {
     test.skip(!FEATURES.signOff, "Sign-off links are hidden in this release (src/lib/features.ts)");
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     await page.getByRole("button", { name: MENU }).click();
     await page.getByRole("menuitem", { name: "Send to a client for sign-off…" }).click();
     const panel = page.getByRole("region", { name: "Send hours to a client" });
@@ -22,7 +22,7 @@ test.describe("on the shared account", () => {
   });
 
   test("Week: 'Export a date range' opens on first use and closes", async ({ page }) => {
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     await page.getByRole("button", { name: MENU }).click();
     await page.getByRole("menuitem", { name: "Export a date range…" }).click();
     const panel = page.getByRole("region", { name: "Export a date range" });

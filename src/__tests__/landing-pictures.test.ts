@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 /**
  * Issue 221: the home page's "See it working" deck showed 1440-wide full pages shrunk into the window, so the text was
@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
  * dark, and the deck's box has the same shape, so nothing is cropped or left blank by the frame.
  */
 
-const NAMES = ["1-today", "2-week", "3-month", "4-invoices", "5-clients", "6-year"];
+const NAMES = ["1-month", "2-invoices", "3-clients", "4-year"];
 
 /** Width and height of a WebP file (lossy VP8, lossless VP8L or extended VP8X). */
 function webpSize(path: string): { w: number; h: number } {
@@ -43,6 +43,13 @@ describe("the home page screens deck pictures", () => {
         expect(size.w).toBe(540);
         expect(size.h).toBe(960);
       }
+    }
+  });
+
+  it("include no picture of the Today or Week pages, which are part of Month", () => {
+    for (const dir of ["tour", "tour-dark", "tour-phone", "tour-phone-dark"]) {
+      const old = readdirSync(`public/landing/${dir}`).filter((file) => /today|week/i.test(file));
+      expect(old, dir).toEqual([]);
     }
   });
 

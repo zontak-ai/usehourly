@@ -1,4 +1,4 @@
-import { expect, signUpByApi, test } from "./helpers";
+import { dayPanel, expect, signUpByApi, test } from "./helpers";
 import { join } from "node:path";
 
 const TOGGL = join(__dirname, "../src/__tests__/fixtures/toggl-detailed.csv");
@@ -15,7 +15,7 @@ test("a new account is pointed to the import on Today until it dismisses it or h
 }) => {
   const note = page.getByRole("note", { name: "Import your history" });
   await signUpByApi(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
 
   await test.step("no projects yet: the note sits above the first-run question", async () => {
     await expect(note).toContainText("Coming from Toggl, Clockify or Harvest?");
@@ -34,13 +34,13 @@ test("a new account is pointed to the import on Today until it dismisses it or h
   });
 
   await test.step("projects but no entries: the note sits above the day card", async () => {
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByLabel("Your first client").fill("Acme");
     await page.getByRole("button", { name: "Add client" }).click();
     await expect(page.getByLabel("Time to add")).toBeVisible();
     await expect(note).toBeVisible();
-    const days = page.getByRole("navigation", { name: "Days" });
-    const [noteBox, daysBox] = [await note.boundingBox(), await days.boundingBox()];
+    const day = dayPanel(page);
+    const [noteBox, daysBox] = [await note.boundingBox(), await day.boundingBox()];
     expect(noteBox && daysBox && noteBox.y < daysBox.y).toBe(true);
     await shot("import-hint-today");
   });
@@ -55,7 +55,7 @@ test("a new account is pointed to the import on Today until it dismisses it or h
 
   await test.step("a second account on the same browser still sees it, and it goes after the first entry", async () => {
     await signUpByApi(page);
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByLabel("Your first client").fill("Beta Co");
     await page.getByRole("button", { name: "Add client" }).click();
     await expect(page.getByLabel("Time to add")).toBeVisible();
@@ -73,7 +73,7 @@ test("a new account is pointed to the import on Today until it dismisses it or h
     await panel.locator('input[type="file"]').setInputFiles(TOGGL);
     await panel.getByRole("button", { name: /^Import \d+ entries/ }).click();
     await expect(panel.getByRole("status").filter({ hasText: /Imported \d+ entries/ })).toBeVisible();
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page.getByLabel("Time to add")).toBeVisible();
     await expect(note).toHaveCount(0);
   });

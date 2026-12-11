@@ -1,4 +1,4 @@
-import { entryAction, expect, test } from "../helpers";
+import { dayPanel, entryAction, expect, test } from "../helpers";
 
 /**
  * The after-deploy smoke test (docs/operations.md, "After a deploy"). It runs against the REAL site and touches nothing
@@ -44,8 +44,9 @@ test("sample account: every main page loads, and an entry can be added, edited a
   ]);
   test.skip(started === "limited", "sample accounts are rate limited from this connection");
 
-  await test.step("Today: add an entry", async () => {
-    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await test.step("Month: add an entry to today", async () => {
+    await expect(page).toHaveURL(/\/dashboard\/month/);
+    await expect(dayPanel(page)).toBeVisible();
     await page.getByLabel("Time to add").fill("1");
     await page.getByLabel("Description").fill("smoke test entry");
     await page.getByRole("button", { name: /^Log time/ }).click();
@@ -54,14 +55,14 @@ test("sample account: every main page loads, and an entry can be added, edited a
 
   const row = () => page.getByRole("listitem").filter({ hasText: "smoke test entry" }).first();
 
-  await test.step("Today: edit it", async () => {
+  await test.step("Month: edit it", async () => {
     await row().getByRole("button", { name: "Edit", exact: true }).click();
     await row().getByLabel("Time", { exact: true }).fill("2:00");
     await row().getByRole("button", { name: "Save", exact: true }).click();
     await expect(row()).toContainText("2:00");
   });
 
-  await test.step("Today: delete it (the question opens in its card)", async () => {
+  await test.step("Month: delete it (the question opens in its card)", async () => {
     await entryAction(row(), "Delete");
     await row()
       .getByRole("region", { name: "Delete this entry?" })
@@ -71,7 +72,6 @@ test("sample account: every main page loads, and an entry can be added, edited a
   });
 
   const pages: [string, RegExp | string][] = [
-    ["/dashboard/week", "Weekly timesheet"],
     ["/dashboard/month", "Monthly calendar"],
     ["/dashboard/invoices", "Invoices"],
     ["/dashboard/clients", "Clients"],

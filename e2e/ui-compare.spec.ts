@@ -14,8 +14,6 @@ const label = process.env.UI_SHOTS;
 test.skip(!label, "only when comparing a UI change");
 
 const SCREENS: [name: string, url: string][] = [
-  ["today", "/dashboard/today"],
-  ["week", "/dashboard/week"],
   ["month", "/dashboard/month"],
   ["invoices", "/dashboard/invoices"],
   ["clients", "/dashboard/clients"],
@@ -50,7 +48,7 @@ test("photograph the main screens", async ({ page }, info) => {
     if (name === "week") {
       // Where the entry list sits on the page, so a before and an after can be cropped to the same region.
       const box = await page
-        .getByRole("region", { name: /^All entries this (week|month)$/ })
+        .getByRole("region", { name: "All entries this month" })
         .or(page.getByRole("button", { name: /^All \d+ entries this week$/ }))
         .first()
         .boundingBox();
@@ -63,7 +61,7 @@ test("photograph the main screens", async ({ page }, info) => {
     }
   }
   // The "More actions" menu, opened, when the code has one (the "before" run of an older change has none).
-  await page.goto("/dashboard/week");
+  await page.goto("/dashboard/month");
   const more = page.getByRole("button", { name: "More actions" }).first();
   if (
     await more.waitFor({ state: "visible", timeout: 5000 }).then(

@@ -77,6 +77,10 @@ function mockPrisma() {
       deleteMany: vi.fn(async () => ({ count: 1 })),
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
+    clientCredit: {
+      updateMany: vi.fn(async () => ({ count: 0 })),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
     authUser: { findUnique: vi.fn(async () => user), update: vi.fn(async () => ({ id: "u1" })) },
   };
 }

@@ -1,6 +1,6 @@
 import { FEATURES } from "../src/lib/features";
 import { icsFor } from "./calendar-fixture";
-import { expect, startFreshAccount, test } from "./helpers";
+import { dayPanel, dayTotal, expect, startFreshAccount, test } from "./helpers";
 
 /*
  * "Never lose a day" (issue 99): meeting rules on Today's calendar suggestions, and the one calm line about the last
@@ -33,7 +33,7 @@ test("a project picked by hand for a meeting becomes a one-tap rule, used for th
     await expect(page.getByText("Added. Always put “dentist” meetings on General?")).toBeVisible();
     await page.getByRole("button", { name: "Always", exact: true }).click();
     await expect(page.getByText("“dentist” meetings now go on General.")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Today's entries" }).getByText("Dentist checkup")).toBeVisible();
+    await expect(dayPanel(page).getByText("Dentist checkup")).toBeVisible();
   });
 
   await test.step("the other dentist meeting now comes with General picked, says why, and adds in one tap", async () => {
@@ -78,20 +78,18 @@ test("the last working day with no time gets one calm line: Add it now opens it,
   const line = page.getByRole("region", { name: "Missed day" });
 
   await test.step("a new account is not told off", async () => {
-    await expect(page.getByRole("region", { name: "This day" })).toBeVisible();
+    await expect(dayPanel(page)).toBeVisible();
     await expect(line).toHaveCount(0);
   });
 
   await test.step("time a week ago, nothing since: the day card says the last working day has nothing", async () => {
-    await page.goto(`/dashboard/today?date=${weekAgo}`);
+    await page.goto(`/dashboard/month?date=${weekAgo}`);
     await page.getByLabel("Time to add").fill("1");
     await page.getByRole("button", { name: /^Log time/ }).click();
-    await expect(page.getByText(/1:00 this day/).first()).toBeVisible();
-    await page.goto("/dashboard/today");
+    await expect(dayTotal(page)).toContainText("1:00");
+    await page.goto("/dashboard/month");
     await expect(line).toContainText(`Nothing logged on ${weekdayName}.`);
-    await expect(
-      page.getByRole("region", { name: "This day" }).getByRole("region", { name: "Missed day" }),
-    ).toHaveCount(1); // inside the day card: the one place that tells about missed days
+    await expect(dayPanel(page).getByRole("region", { name: "Missed day" })).toHaveCount(1); // inside the day card: the one place that tells about missed days
     // the same day is not also a "No time:" button
     await expect(page.getByRole("navigation", { name: "Days with no time" }).getByRole("button")).not.toHaveCount(0);
     const chipLabels = await page
@@ -106,14 +104,14 @@ test("the last working day with no time gets one calm line: Add it now opens it,
     await expect(page).toHaveURL(new RegExp(`date=${lastWorkday}$`));
     await expect(line).toHaveCount(0); // not while that day is open
     await page.getByRole("button", { name: "Back to today" }).click();
-    await expect(page).toHaveURL(/\/dashboard\/today$/);
+    await expect(page).toHaveURL(/\/dashboard\/month$/);
   });
 
   await test.step("Not now hides it for that date, even after a reload; the day stays reachable as a quiet button", async () => {
     await line.getByRole("button", { name: "Not now" }).click();
     await expect(line).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("region", { name: "This day" })).toBeVisible();
+    await expect(dayPanel(page)).toBeVisible();
     await expect(line).toHaveCount(0);
     await expect(
       page

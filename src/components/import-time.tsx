@@ -434,8 +434,8 @@ export function ImportTime() {
         <Notice role="status">
           {outcome.text}{" "}
           {outcome.newest && (
-            <Link href={`/dashboard/week?date=${outcome.newest}`} className="font-medium underline underline-offset-2">
-              See the week of {shortDay(outcome.newest, null)}
+            <Link href={`/dashboard/month?date=${outcome.newest}`} className="font-medium underline underline-offset-2">
+              Open {shortDay(outcome.newest, null)} in Month
             </Link>
           )}
         </Notice>

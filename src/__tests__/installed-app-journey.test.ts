@@ -12,9 +12,9 @@ const PIXEL = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrom
 describe("a freelancer installs UseHourly on a phone (issue 70)", () => {
   it("the manifest offers long-press shortcuts to the everyday pages, each inside the app's scope", () => {
     const m = manifest();
-    expect(m.shortcuts?.map((s) => s.name)).toEqual(["Log time", "This week", "This month", "Invoices"]);
+    expect(m.shortcuts?.map((s) => s.name)).toEqual(["Log time", "This month", "Invoices"]);
     for (const s of m.shortcuts ?? []) {
-      expect(s.url).toMatch(/^\/dashboard\/(today|week|month|invoices)$/);
+      expect(s.url).toMatch(/^\/dashboard\/(month|invoices)$/);
       expect(s.url.startsWith(m.scope ?? "/")).toBe(true);
       expect(s.short_name?.length ?? 0).toBeLessThanOrEqual(12); // launchers cut longer labels
       expect(s.icons?.[0]?.src).toBe("/icons/icon-192.png");
@@ -22,7 +22,7 @@ describe("a freelancer installs UseHourly on a phone (issue 70)", () => {
       expect(accessDecision(s.url, false)).toBe("to-login"); // signed out, it asks to log in first
     }
     expect(m.shortcuts).toHaveLength(APP_SHORTCUTS.length);
-    expect(m.start_url).toBe("/dashboard/today");
+    expect(m.start_url).toBe("/dashboard/month");
     expect(m.display).toBe("standalone");
   });
 

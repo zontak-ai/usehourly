@@ -83,7 +83,7 @@ test("slide to delete: off until the password is typed, a short drag springs bac
     await expect(page).toHaveURL(/\/account-deleted$/);
     await expect(page.getByRole("heading", { name: "Your account is deleted" })).toBeVisible();
     // Signed out, and the account is gone: the dashboard sends the visitor to log in.
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page).toHaveURL(/\/auth\/v2\/login/);
   });
 });

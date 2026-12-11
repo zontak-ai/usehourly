@@ -40,7 +40,7 @@ export async function openEntryEdit(scope: Page | Locator): Promise<Locator> {
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: "Edit", exact: true, expanded: true }) })
     .last();
-  await expect(card.getByLabel("Day")).toBeVisible();
+  await expect(card.getByLabel("Day", { exact: true })).toBeVisible();
   return card;
 }
 
@@ -56,7 +56,7 @@ export async function entryAction(scope: Page | Locator, action: "Delete" | "Mov
     await card.getByRole("button", { name: "Delete", exact: true }).click();
     return;
   }
-  await card.getByLabel("Day").fill(date ?? "");
+  await card.getByLabel("Day", { exact: true }).fill(date ?? "");
   await card.getByRole("button", { name: "Save", exact: true }).click();
 }
 
@@ -191,11 +191,14 @@ export async function signUpReady(page: Page) {
   return user;
 }
 
-/** Signs a new account up and answers the first-run question, ending on Today with the add form ready. */
+/**
+ * Signs a new account up and answers the first-run question, ending on Month with today's day panel and its add form
+ * ready (Today's page until issue 676).
+ */
 export async function startFreshAccount(page: Page, clientName = "Offline Co") {
   const user = await signUpByApi(page);
-  await page.goto("/dashboard/today");
-  await expect(page).toHaveURL(/dashboard\/today/);
+  await page.goto("/dashboard/month");
+  await expect(page).toHaveURL(/dashboard\/month/);
   await page.getByLabel("Your first client").fill(clientName);
   await page.getByRole("button", { name: "Add client" }).click();
   await expect(page.getByLabel("Time to add")).toBeVisible();
@@ -353,6 +356,21 @@ export const seen = (scope: Page, text: string) =>
 /** The month Month's calendar shows: the name between its ‹ › arrows (the page title says "Monthly calendar"). */
 export const shownMonth = (page: Page) =>
   page.getByRole("button", { name: "Previous month" }).locator("xpath=following-sibling::*[1]");
+
+/** Month's day panel: the one region named after a day ("Wednesday, March 18"); the grid's region is "Calendar". */
+export const dayPanel = (page: Page) =>
+  page.getByRole("region", { name: /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \w+ \d+$/ });
+
+/** The open day's entry rows on Month (the panel also holds other lists, like the calendar card's). */
+export const dayEntries = (page: Page) => dayPanel(page).locator("li[data-entry-id]");
+
+/** The open day's total on Month ("Total 2:00", beside the day's name); absent while the day has no time. */
+export const dayTotal = (page: Page) => dayPanel(page).getByText(/^Total\s*\d+:\d\d$/);
+/** The open day's entry count under its name in Month's day panel ("1 entry", "2 entries"). */
+export const dayCount = (page: Page) => dayPanel(page).getByText(/^\d+ entr(y|ies)$/);
+
+/** A day cell of Month's grid, by its date (YYYY-MM-DD). Its name starts with the date and the day's hours. */
+export const monthCell = (page: Page, date: string) => page.getByRole("button", { name: new RegExp(`^${date}: `) });
 
 export { today } from "./today";
 
@@ -731,42 +749,10 @@ export function fullDemoMonth(day = localToday()) {
   return `/dashboard/month?month=${count(before) > count(thisMonth) ? before : thisMonth}`;
 }
 
-/** Today and the first three days (Monday to Wednesday) of this week, in the browser's own time zone (the app works out "today" there). */
-export async function thisWeek(page: Page) {
-  return page.evaluate(() => {
-    const iso = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const d = new Date();
-    const today = iso(d);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    const monday = iso(d);
-    d.setDate(d.getDate() + 1);
-    const tuesday = iso(d);
-    d.setDate(d.getDate() + 1);
-    return { today, monday, tuesday, wednesday: iso(d) };
-  });
-}
-
-/**
- * Logs a second 30-minute entry on a day of this week that is not today, so Week's list (hidden while all time is on
- * one day) shows. Go to a page after it: the one open does not show it yet.
- */
-export async function addEntryOnAnotherDay(page: Page) {
-  const { today, monday, tuesday } = await thisWeek(page);
-  await addEntries(page, today === monday ? tuesday : monday, 1);
-}
-
-/** Shows the period's full list of entries ("All entries this week/month"): folded behind one row on Week (which is
- * absent when all time is on one day); on Month it is the "Whole month" view of the switch beside the calendar. */
+/** Shows Month's full list of entries ("All entries this month"): the "Whole month" view of the switch beside the calendar. */
 export async function openAllEntries(page: Page) {
-  if (page.url().includes("/dashboard/month")) {
-    await page.getByRole("button", { name: "Whole month", exact: true }).click();
-  } else {
-    const fold = page.getByRole("button", { name: /^All \d+ entries this week$/ });
-    await expect(fold).toBeVisible();
-    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
-  }
-  await expect(page.getByRole("region", { name: /^All entries this (week|month)$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Whole month", exact: true }).click();
+  await expect(page.getByRole("region", { name: "All entries this month" })).toBeVisible();
 }
 
 /**

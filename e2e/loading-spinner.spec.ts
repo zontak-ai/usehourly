@@ -32,7 +32,7 @@ async function logEntry(page: Page, time: string, note: string) {
 
 test("a slow save shows the spinner on Log time, and it goes when the server answers", async ({ page }) => {
   await startFreshAccount(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await hold(page, "entry.create", SLOW);
   await logEntry(page, "90m", "Slow save");
 

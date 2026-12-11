@@ -1,4 +1,4 @@
-import { expect, startFreshAccount, test } from "./helpers";
+import { dayTotal, expect, startFreshAccount, test } from "./helpers";
 
 // Adding time is a small reward (2026-10-23): a chip sends a "+2h" token into the field, the value rolls up and the
 // field glows in the chip's colour. It is decoration only: the value is set at once, so nothing waits for it.
@@ -27,7 +27,7 @@ test("time field: a chip's token flies in, the value is ready at once, and there
     await chip("2 hours").click();
     await chip("2 hours").click();
     await time.press("Enter");
-    await expect(page.getByRole("navigation", { name: "Days" })).toContainText("4:00 this day");
+    await expect(dayTotal(page)).toContainText("4:00");
     await expect(time).toHaveValue("");
   });
 
@@ -38,7 +38,7 @@ test("time field: a chip's token flies in, the value is ready at once, and there
     await expect(time).toHaveValue("1h30");
     await expect(page.getByRole("button", { name: /^Log time/ })).toBeEnabled(); // the 4:00 above has been answered
     await time.press("Enter");
-    await expect(page.getByRole("navigation", { name: "Days" })).toContainText("5:30 this day");
+    await expect(dayTotal(page)).toContainText("5:30");
   });
 
   await test.step("a chip adds to a typed time: 1:15 then + 30 min is 1:45", async () => {

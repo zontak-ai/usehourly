@@ -54,8 +54,8 @@ export function InvoicePreviewCard({
             <>
               {" "}
               Log time on{" "}
-              <Link href="/dashboard/today" className="inline-block py-1 font-medium text-foreground underline">
-                Today
+              <Link href="/dashboard/month" className="inline-block py-1 font-medium text-foreground underline">
+                Month
               </Link>
               , or pick another period.
             </>

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { navLinks } from "@/navigation/sidebar/sidebar-items";
 
 /** The six tabs, in order. Account, Help (and Insights for the owner) live in the account menu at the top right. */
-export const TAB_IDS = ["today", "week", "month", "invoices", "clients", "report"] as const;
+export const TAB_IDS = ["month", "invoices", "clients", "report"] as const;
 
 /**
  * The pages used most, as flat tabs (2026-11-08: the open one is ink with a 1px accent line under its word,

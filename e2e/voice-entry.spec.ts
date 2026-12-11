@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { VOICE_BLOCKED, VOICE_LISTENING } from "../src/lib/voice-entry";
-import { expect, startFreshAccount, test, trpc } from "./helpers";
+import { dayEntries, dayPanel, expect, startFreshAccount, test, trpc } from "./helpers";
 
 /**
  * Say it (issue 429): the mic in the Log time card fills the time, the project and the description from one spoken
@@ -54,12 +54,10 @@ async function twoClients(page: Page) {
   const northwind = await trpc<{ id: string }>(page, "clients.create", { name: "Northwind Bakery" });
   await trpc(page, "project.create", { clientId: northwind.id, name: "Checkout", hourlyRate: 0 });
   await page.reload();
-  const card = page.getByRole("region", { name: /^Log time/ });
+  const card = dayPanel(page);
   await expect(card.getByRole("radio", { name: "Checkout" })).toBeVisible();
   return card;
 }
-
-const todaysEntries = (page: Page) => page.getByRole("region", { name: "Today's entries" });
 
 test("say a sentence: the time, the project and the description fill, and Log time saves it", async ({ page }) => {
   const said = "two hours on Northwind, fixing the checkout page";
@@ -90,12 +88,12 @@ test("say a sentence: the time, the project and the description fill, and Log ti
     await expect(card.getByLabel("Description")).toHaveValue("Fixing the checkout page");
     await expect(card.getByText(`Heard: “${said}”`)).toBeVisible();
     await expect(card.getByRole("button", { name: "Clear" })).toBeVisible();
-    await expect(todaysEntries(page)).toHaveCount(0); // nothing is saved before Log time
+    await expect(dayEntries(page)).toHaveCount(0); // nothing is saved before Log time
   });
 
   await test.step("Log time saves it to Today's entries with those values", async () => {
     await card.getByRole("button", { name: /^Log time/ }).click();
-    const row = todaysEntries(page).getByRole("listitem").filter({ hasText: "Fixing the checkout page" });
+    const row = dayEntries(page).filter({ hasText: "Fixing the checkout page" });
     await expect(row).toContainText("2:00");
     await expect(row).toContainText("Checkout");
     await expect(card.getByText(/^Heard:/)).toHaveCount(0);
@@ -129,7 +127,7 @@ test("an unknown client shows the closest clients and + Add; picking one saves u
     await expect(card.getByRole("radio", { name: "Checkout" })).toBeChecked();
     await expect(log).toBeEnabled();
     await log.click();
-    const row = todaysEntries(page).getByRole("listitem").filter({ hasText: "Design" });
+    const row = dayEntries(page).filter({ hasText: "Design" });
     await expect(row).toContainText("2:00");
     await expect(row).toContainText("Checkout");
   });
@@ -142,7 +140,7 @@ test("a blocked microphone says so in plain words, and nothing is saved", async 
   await expect(card.getByRole("alert")).toHaveText(VOICE_BLOCKED);
   await expect(card.getByRole("button", { name: "Say it" })).toHaveAttribute("aria-pressed", "false");
   await expect(card.getByRole("button", { name: /^Log time/ })).toBeDisabled();
-  await expect(todaysEntries(page)).toHaveCount(0);
+  await expect(dayEntries(page)).toHaveCount(0);
 });
 
 test("without speech recognition there is no mic, and typing still logs time", async ({ page }) => {
@@ -152,12 +150,12 @@ test("without speech recognition there is no mic, and typing still logs time", a
     delete w.webkitSpeechRecognition;
   });
   await startFreshAccount(page, "Acme");
-  const card = page.getByRole("region", { name: /^Log time/ });
+  const card = dayPanel(page);
   await expect(card.getByLabel("Time to add")).toBeVisible();
   await expect(page.getByRole("button", { name: "Say it" })).toHaveCount(0);
   await card.getByLabel("Time to add").fill("1:30");
   await card.getByLabel("Description").fill("typed, no mic");
   await card.getByRole("button", { name: /^Log time/ }).click();
-  const row = todaysEntries(page).getByRole("listitem").filter({ hasText: "typed, no mic" });
+  const row = dayEntries(page).filter({ hasText: "typed, no mic" });
   await expect(row).toContainText("1:30");
 });

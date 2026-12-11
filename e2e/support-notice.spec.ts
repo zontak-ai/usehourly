@@ -1,7 +1,7 @@
 import { expect, sql, startFreshAccount, test } from "./helpers";
 
 /**
- * The owner's "chip in" note on Today. The owner's switch lives on Insights (needs the admin allow-list), so the browser
+ * The owner's "chip in" note on Month (Today's until issue 676). The owner's switch lives on Insights (needs the admin allow-list), so the browser
  * test flips the saved setting directly and checks what a signed-in person sees.
  */
 const set = (value: string | null) =>
@@ -13,16 +13,17 @@ const set = (value: string | null) =>
 
 test.afterAll(() => set(null));
 
-test("the note appears on Today only while the owner has it on, links to the sponsors page, and 'Not now' is remembered per amount", async ({
+test("the note appears on Month only while the owner has it on, links to the sponsors page, and 'Not now' is remembered per amount", async ({
   page,
   shot,
 }) => {
   set(null);
   await startFreshAccount(page);
+  await page.goto("/dashboard/month");
   const note = page.getByRole("note", { name: "Support UseHourly" });
 
-  await test.step("off by default: nothing on Today", async () => {
-    await expect(page.getByRole("heading", { name: /Today/ }).first()).toBeVisible();
+  await test.step("off by default: nothing on Month", async () => {
+    await expect(page.getByRole("heading", { name: "Monthly calendar" })).toBeVisible();
     await expect(note).toHaveCount(0);
   });
 
@@ -37,11 +38,11 @@ test("the note appears on Today only while the owner has it on, links to the spo
     );
   });
 
-  await test.step("only on Today, not on other pages", async () => {
-    await page.goto("/dashboard/week");
-    await expect(page.getByRole("heading", { name: /Week/ }).first()).toBeVisible();
+  await test.step("only on Month, not on other pages", async () => {
+    await page.goto("/dashboard/invoices");
+    await expect(page.getByRole("heading", { name: /Invoices/ }).first()).toBeVisible();
     await expect(note).toHaveCount(0);
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(note).toBeVisible();
   });
 
@@ -49,7 +50,7 @@ test("the note appears on Today only while the owner has it on, links to the spo
     await note.getByRole("button", { name: "Not now" }).click();
     await expect(note).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("heading", { name: /Today/ }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Monthly calendar" })).toBeVisible();
     await expect(note).toHaveCount(0);
   });
 
@@ -62,7 +63,7 @@ test("the note appears on Today only while the owner has it on, links to the spo
   await test.step("switched off again: gone", async () => {
     set('{"on":false,"cost":60}');
     await page.reload();
-    await expect(page.getByRole("heading", { name: /Today/ }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Monthly calendar" })).toBeVisible();
     await expect(note).toHaveCount(0);
   });
 });

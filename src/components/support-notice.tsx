@@ -20,18 +20,18 @@ export const safe = <T,>(fn: () => T, fallback: T): T => {
 };
 
 /**
- * The owner's "chip in" note, on Today only. The server decides whether it exists (`cost` is null when it is off) and
+ * The owner's "chip in" note, on Month only (the page that opens first since issue 676). The server decides whether it exists (`cost` is null when it is off) and
  * whether there is somewhere to send people (`url`); this only shows it, and remembers a "Not now" in this browser
  * for that amount.
  */
 export function SupportNotice({ cost, url }: { cost: number | null; url: string | null }) {
-  const onToday = usePathname() === "/dashboard/today";
+  const onMonth = usePathname() === "/dashboard/month";
   const [dismissed, setDismissed] = useState(true); // hidden until we know, so it never flashes
   useEffect(() => {
     if (cost !== null) setDismissed(safe(() => localStorage.getItem(supportNoticeDismissKey(cost)) === "1", false));
   }, [cost]);
 
-  if (cost === null || !url || !onToday || dismissed) return null;
+  if (cost === null || !url || !onMonth || dismissed) return null;
   return (
     <Notice
       role="note"

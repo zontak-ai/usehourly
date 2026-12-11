@@ -1,6 +1,5 @@
-// Logs a plausible morning on TODAY in the sample-data demo through the real Log time form, so the Today picture shows
-// today's date with a full timesheet (issue 252: the demo has no entries today, so the picture used a past day and read
-// "9 days ago · Back to today", and the short page left an empty band at the foot of the window).
+// Logs a plausible morning on TODAY in the sample-data demo through the real Log time form in the Month day panel, so
+// the Month picture shows today with a full timesheet: the demo has no entries today.
 const ENTRIES = [
   ["1h30", "Sprint planning and estimates for the checkout redesign"],
   ["2h", "Built the new mobile menu and fixed the focus order"],
@@ -8,7 +7,7 @@ const ENTRIES = [
 ];
 
 export async function fillToday(page, base) {
-  await page.goto(`${base}/dashboard/today`);
+  await page.goto(`${base}/dashboard/month`);
   await page.waitForLoadState("networkidle");
   const projects = page.getByRole("radio");
   for (const [i, [time, note]] of ENTRIES.entries()) {
@@ -22,4 +21,13 @@ export async function fillToday(page, base) {
   await page.waitForLoadState("networkidle");
   await page.reload();
   for (const [, note] of ENTRIES) await page.getByText(note).first().waitFor();
+}
+
+/** Scrolls the window until the day's Log time form sits just below the phone's sticky header. Returns nothing. */
+export async function showDayForm(page) {
+  const HEADER_CLEARANCE_PX = 160;
+  await page
+    .getByLabel("Time to add")
+    .evaluate((el, top) => window.scrollBy(0, el.getBoundingClientRect().top - top), HEADER_CLEARANCE_PX);
+  await page.waitForTimeout(300);
 }

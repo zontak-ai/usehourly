@@ -1,11 +1,10 @@
 import type { Page } from "@playwright/test";
 
-import { expect, gotoClient, hold, newUser, refuse, seen, signUpByApi, test } from "./helpers";
+import { dayPanel, dayTotal, expect, gotoClient, hold, newUser, refuse, seen, signUpByApi, test } from "./helpers";
 
 /** The line under Log time after a save ("Logged 2:00 on General · Acme Studio"), or after Undo ("Undone…"). */
 const savedLine = (page: Page, starts = "Logged ") =>
-  page
-    .getByRole("region", { name: /Log time/ })
+  dayPanel(page)
     .getByRole("status")
     .filter({ hasText: new RegExp(`^${starts}`) });
 const undoButton = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
@@ -47,7 +46,7 @@ test("a new freelancer's first day: start", async ({ page, shot, audit, a11y, is
     await shot("sign-up");
     await page.getByRole("button", { name: "Create account" }).click();
     count("signup");
-    await expect(page).toHaveURL(/dashboard\/today/);
+    await expect(page).toHaveURL(/dashboard\/month/);
   });
 
   await test.step("add the first client (the first-run card), its project left empty", async () => {
@@ -92,7 +91,7 @@ test("a new freelancer's first day: start", async ({ page, shot, audit, a11y, is
     await expect(undoButton(page)).toBeVisible();
     await expect(page.locator("[data-just-logged]")).toHaveCount(1); // the new row has a marked edge
     await expect(welcomeLine(page)).toHaveCount(0); // the one-time line ends with the first entry
-    await expect(page.getByRole("navigation", { name: "Days" })).toContainText("2:00");
+    await expect(dayTotal(page)).toContainText("2:00");
     await shot("saved-line");
     await audit("today with the saved-time line");
   });
@@ -110,7 +109,7 @@ test("a new freelancer's first day: start", async ({ page, shot, audit, a11y, is
     await expect(savedLine(page, "Undone")).toHaveText("Undone. Nothing was saved.");
     await expect(undoButton(page)).toHaveCount(0);
     await expect(page.locator("[data-entry-id]")).toHaveCount(0);
-    await expect(page.getByRole("navigation", { name: "Days" })).not.toContainText("2:00");
+    await expect(dayTotal(page)).toHaveCount(0); // no time, no total
     await page.reload();
     await expect(page.getByLabel("Time to add")).toBeVisible();
     await expect(page.locator("[data-entry-id]")).toHaveCount(0);
@@ -165,17 +164,13 @@ test("a new freelancer's first day: start", async ({ page, shot, audit, a11y, is
     await shot("edited");
   });
 
-  await test.step("the week and month views show the day", async () => {
-    await page.goto("/dashboard/week");
-    await expect(page.getByRole("heading", { name: /weekly timesheet/i })).toBeVisible();
-    await expect(seen(page, "3:00")).toBeVisible();
-    await shot("week");
-    await audit("week");
-    await a11y("week");
+  await test.step("Month, opened fresh, shows the day", async () => {
     await page.goto("/dashboard/month");
+    await expect(page.getByRole("heading", { name: /Monthly calendar/, level: 1 })).toBeVisible();
     await expect(seen(page, "3:00")).toBeVisible();
     await shot("month");
     await audit("month");
+    await a11y("month");
   });
 
   await test.step("the first-run rate is on Clients, and a project added there gets its own rate", async () => {
@@ -192,7 +187,7 @@ test("a new freelancer's first day: start", async ({ page, shot, audit, a11y, is
   });
 
   await test.step("Log time starts on the project just made, and the time goes there", async () => {
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page.getByRole("radio", { name: /Website/ })).toBeChecked();
     await page.getByLabel("Time to add").fill("1:00");
     await page.getByRole("button", { name: /Log time/ }).click();
@@ -212,7 +207,7 @@ test("a new freelancer's first day: start", async ({ page, shot, audit, a11y, is
 /** A new account on Today's first-run card, with the client (and the project, when given) typed and Add client pressed. */
 async function firstRun(page: Page, client: string, project = "") {
   await signUpByApi(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await page.getByLabel("Your first client").fill(client);
   if (project) await page.getByLabel("First project (optional)").fill(project);
   await page.getByRole("button", { name: "Add client" }).click();

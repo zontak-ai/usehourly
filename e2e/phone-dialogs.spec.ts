@@ -11,7 +11,7 @@ test("a dialog on a phone stays above the keyboard, and the field being typed in
   // With six projects Today offers "More…", which opens a chooser dialog with a search box on a phone.
   await startDemo(page);
   await addProjects(page, ["Extra one", "Extra two"]);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await page.getByRole("button", { name: "Search projects or clients" }).click();
   const dialog = page.getByRole("dialog");
   const field = dialog.getByRole("combobox");

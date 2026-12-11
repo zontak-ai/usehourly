@@ -117,7 +117,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                 <div className="flex w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 lg:px-6">
                   <div className="flex min-w-0 items-center gap-1 lg:flex-1 lg:gap-2">
                     <Link
-                      href="/dashboard/today"
+                      href="/dashboard/month"
                       className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display font-extrabold text-lg lg:[html[data-nav-position=left]_&]:hidden"
                     >
                       <LogoMark className="size-6 shrink-0" aria-hidden />

@@ -54,7 +54,7 @@ export function ClaimDemoCard() {
       // The account's sign-in token changed, so sign in again with the new details.
       const res = await signIn("credentials", { email, password, redirect: false });
       toast.success("Your account is ready.");
-      router.replace(res?.error ? "/auth/v2/login" : "/dashboard/today");
+      router.replace(res?.error ? "/auth/v2/login" : "/dashboard/month");
       router.refresh();
     } catch (err) {
       toastError(err, "Couldn't create your account.");

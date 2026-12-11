@@ -55,9 +55,11 @@ type Target = {
 const shown = (targets: Target[]) => targets.filter((t) => !t.feature || feature(t.feature));
 
 const PAGES: Target[] = shown([
-  { title: "Today", href: "/dashboard/today", keywords: "log time add timer day" },
-  { title: "Week", href: "/dashboard/week", keywords: "weekly timesheet days" },
-  { title: "Month", href: "/dashboard/month", keywords: "calendar monthly" },
+  {
+    title: "Month",
+    href: "/dashboard/month",
+    keywords: "calendar monthly today week weekly timesheet log time add timer day",
+  },
   { title: "Invoices", href: "/dashboard/invoices", keywords: "invoice paid unpaid history" },
   { title: "New invoice", href: "/dashboard/invoices/new", keywords: "create make invoice bill" },
   { title: "Clients", href: "/dashboard/clients", keywords: "projects rates client project" },
@@ -195,7 +197,7 @@ export function entryResults(
     group: "Time entries",
     title: e.note || "(no description)",
     detail: `${e.date} · ${hoursText(e.minutes)} · ${e.project}, ${e.client}`,
-    href: `/dashboard/today?date=${e.date}`,
+    href: `/dashboard/month?date=${e.date}`,
   }));
 }
 

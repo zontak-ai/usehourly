@@ -5,8 +5,7 @@
 
 /** A long-press on the home-screen icon (Android, desktop Chrome and Edge) jumps straight to these pages. */
 export const APP_SHORTCUTS = [
-  { name: "Log time", short_name: "Log time", description: "Add time to today", url: "/dashboard/today" },
-  { name: "This week", short_name: "Week", description: "Your weekly timesheet", url: "/dashboard/week" },
+  { name: "Log time", short_name: "Log time", description: "Add time to today", url: "/dashboard/month" },
   { name: "This month", short_name: "Month", description: "Your month at a glance", url: "/dashboard/month" },
   { name: "Invoices", short_name: "Invoices", description: "Your invoices", url: "/dashboard/invoices" },
 ] as const;

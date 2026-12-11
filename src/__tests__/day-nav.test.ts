@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   lastWorkday,
   loadNotNow,
-  minutesByDate,
   missedDays,
-  monthWeeks,
+  missedDaysBetween,
   NOT_NOW_KEY,
   nudgeDay,
   saveNotNow,
@@ -15,7 +14,28 @@ import {
 const TODAY = "2026-10-23";
 const e = (date: string, minutes = 60) => ({ date, minutes });
 
-describe("Today's missed days: recent weekdays with no time", () => {
+describe("Month's missed days: weekdays in a span with no time", () => {
+  const span = { from: "2026-02-23", today: "2026-03-18" };
+
+  it("returns the past weekdays after the first logged day, never weekends or today onward", () => {
+    const days = missedDaysBetween([e("2026-02-27", 90), e("2026-03-01", 120)], span);
+    expect(days[0]).toBe("2026-03-02");
+    expect(days.at(-1)).toBe("2026-03-17");
+    expect(days).toHaveLength(12);
+    expect(days).not.toContain("2026-03-07");
+    expect(days).not.toContain("2026-03-08");
+    expect(days.every((d) => d < "2026-03-18")).toBe(true);
+  });
+
+  it("leaves out non-billable days, and an empty list has none", () => {
+    const days = missedDaysBetween([e("2026-02-27")], span, new Set(["2026-03-03"]));
+    expect(days).not.toContain("2026-03-03");
+    expect(days).toContain("2026-03-02");
+    expect(missedDaysBetween([], span)).toEqual([]);
+  });
+});
+
+describe("the day panel's missed days: recent weekdays with no time", () => {
   it("a freelancer who logged Friday and Monday, then forgot Tuesday to Thursday, is shown those three days", () => {
     expect(missedDays([e("2026-10-16"), e("2026-10-19")], TODAY)).toEqual(["2026-10-20", "2026-10-21", "2026-10-22"]);
   });
@@ -39,30 +59,7 @@ describe("Today's missed days: recent weekdays with no time", () => {
   });
 });
 
-describe("the day calendar's month grid", () => {
-  it("October 2026 starts on a Thursday: five Monday-first weeks, from Sep 28 to Nov 1", () => {
-    const weeks = monthWeeks("2026-10-23");
-    expect(weeks).toHaveLength(5);
-    expect(weeks[0][0]).toBe("2026-09-28");
-    expect(weeks[0][3]).toBe("2026-10-01");
-    expect(weeks.at(-1)?.[6]).toBe("2026-11-01");
-    expect(weeks.every((w) => w.length === 7)).toBe(true);
-  });
-
-  it("a month that starts on a Monday begins on its first; a long one runs to six weeks", () => {
-    expect(monthWeeks("2026-06-15")[0][0]).toBe("2026-06-01");
-    expect(monthWeeks("2026-08-01")).toHaveLength(6); // Aug 1, 2026 is a Saturday, Aug 31 a Monday
-  });
-
-  it("adds up a day's minutes across entries", () => {
-    const m = minutesByDate([e("2026-10-20", 30), e("2026-10-20", 45), e("2026-10-21", 10)]);
-    expect(m.get("2026-10-20")).toBe(75);
-    expect(m.get("2026-10-21")).toBe(10);
-    expect(m.get("2026-10-22")).toBeUndefined();
-  });
-});
-
-describe("the missed-day line on Today (issue 99): one calm nudge for the last working day, in the app only", () => {
+describe("the missed-day line in Month's day panel (issue 99): one calm nudge for the last working day, in the app only", () => {
   const storage = () => {
     const data = new Map<string, string>();
     return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };

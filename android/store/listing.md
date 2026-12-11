@@ -14,10 +14,10 @@ UseHourly is free time tracking for freelancers. Log a day's work in seconds, se
 QUICK TO USE
 • Pick a project, type the time (1.5, 1:30 or 90m) and tap Add. That's it.
 • Prefer a stopwatch? Start a timer and stop it when you're done.
-• Day, week and month views show where your hours went.
+• A month calendar with week totals and a day panel shows where your hours went.
 
 TIMESHEETS CLIENTS CAN TRUST
-• Weekly timesheet with totals per day and per project.
+• Timesheets with totals per day, per week and per project.
 • Share a timesheet with a client for sign-off. They approve with one tap and you get an email.
 • Export to Excel for any week, month or date range, or export everything.
 
@@ -48,7 +48,7 @@ First release of UseHourly for Android.
 ## Graphics
 - App icon 512x512: `app-icon-512.png`
 - Feature graphic 1024x500: `feature-graphic.png` (drawn by `node scripts/social/feature-graphic.mjs` from the logo and the phone screenshots)
-- Phone screenshots (1080x1919): `screenshots/2-week.png`, `3-month.png`, `4-invoices.png`, `5-clients.png`, `6-year.png`. `1-today.png` is left out on purpose: on a phone its project chips cut the names off ("Mo...").
+- Phone screenshots (1080x1919): `screenshots/1-month.png`, `2-invoices.png`, `3-clients.png`, `4-year.png`.
 
 ## Answers for "Set up your app"
 - Privacy policy: https://usehourly.app/privacy

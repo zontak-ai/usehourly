@@ -1,150 +1,30 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { hashApiToken, MAX_TOKENS_PER_USER } from "@/lib/api-token";
 import {
   authorizationServerMetadata,
   CODE_TTL_SECONDS,
   OAUTH_TOKEN_SECONDS,
-  pkceChallenge,
   protectedResourceMetadata,
   redirectUriProblem,
   wwwAuthenticate,
 } from "@/lib/oauth";
 import { safeNext } from "@/lib/safe-next";
 import { handleMcpHttp } from "@/server/mcp/http";
-import { checkAuthorizeRequest, decideAuthorization, exchangeCode, registerClient, revokeToken } from "@/server/oauth";
+import { checkAuthorizeRequest, decideAuthorization, exchangeCode, registerClient } from "@/server/oauth";
 import { readOAuthFields } from "@/server/oauth-http";
+import { revokeToken } from "@/server/oauth-revoke";
 
-import { withGuardedInsert } from "./helpers/guarded-insert-mock";
-import { memoryRateLimit } from "./helpers/memory-rate-limit";
-
-const APP = "https://usehourly.app";
-const VERIFIER = "a-long-random-verifier-0123456789-abcdefghijklmnopqrstuvwxyz";
-const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
-
-type Row = Record<string, unknown> & { id: string };
-type Data = Record<string, unknown>;
-
-/** Stateful stand-in for the tables the OAuth flow touches, so a whole sign-in can be run and replayed. */
-function fakeDb(userOver: Partial<{ is_demo: boolean; token_version: number }> = {}) {
-  const clients: Row[] = [];
-  const codes: Row[] = [];
-  const tokens: Row[] = [];
-  const user = { id: "u1", token_version: 2, is_demo: false, ...userOver };
-  const limiter = memoryRateLimit();
-  let n = 0;
-  const match = (row: Row, where: Record<string, unknown>): boolean =>
-    Object.entries(where).every(([k, v]) => {
-      if (k === "OR") return (v as Record<string, unknown>[]).some((w) => match(row, w));
-      if (v && typeof v === "object" && "lt" in (v as object)) return (row[k] as number) < (v as { lt: number }).lt;
-      if (v && typeof v === "object" && "not" in (v as object)) return row[k] !== (v as { not: unknown }).not;
-      return row[k] === v;
-    });
-  const prisma = {
-    rateLimit: limiter.rateLimit,
-    authUser: { findUnique: vi.fn(async () => ({ ...user, email: "jo@example.com" })) },
-    oauthClient: {
-      count: vi.fn(async () => clients.length),
-      create: vi.fn(async ({ data }: { data: Data }) => {
-        const row = { id: `client-${++n}`, ...data } as Row;
-        clients.push(row);
-        return row;
-      }),
-      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => clients.find((c) => c.id === where.id) ?? null),
-    },
-    oauthCode: {
-      create: vi.fn(async ({ data }: { data: Data }) => {
-        const row = { id: `code-${++n}`, used_at: null, token_id: null, ...data } as Row;
-        codes.push(row);
-        return row;
-      }),
-      findUnique: vi.fn(async ({ where }: { where: { code_hash: string } }) => {
-        const found = codes.find((c) => c.code_hash === where.code_hash);
-        if (!found) return null;
-        const row = { ...found }; // a snapshot, taken before the pause below
-        await new Promise((r) => setTimeout(r, 5)); // a slow read: concurrent requests all see the code unused
-        const client = clients.find((c) => c.id === row.client_id);
-        return { ...row, client: { name: client?.name } };
-      }),
-      updateMany: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Data }) => {
-        const hit = codes.filter((c) => match(c, where));
-        for (const c of hit) Object.assign(c, data);
-        return { count: hit.length };
-      }),
-      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Data }) => {
-        Object.assign(codes.find((c) => c.id === where.id) as Row, data);
-      }),
-      deleteMany: vi.fn(async () => ({ count: 0 })),
-    },
-    apiToken: {
-      updateMany: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Data }) => {
-        const hit = tokens.filter((t) => match(t, where));
-        for (const t of hit) Object.assign(t, data);
-        return { count: hit.length };
-      }),
-      count: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => tokens.filter((t) => match(t, where)).length,
-      ),
-      create: vi.fn(async ({ data }: { data: Data }) => {
-        const row = { id: `tok-${++n}`, revoked_at: null, last_used_at: null, ...data } as Row;
-        tokens.push(row);
-        return row;
-      }),
-      findUnique: vi.fn(async ({ where }: { where: { token_hash: string } }) => {
-        const t = tokens.find((x) => x.token_hash === where.token_hash);
-        return t ? { ...t, user: { id: user.id, token_version: user.token_version } } : null;
-      }),
-      update: vi.fn(async () => ({})),
-    },
-  };
-  // the grant counts and inserts in one statement; this reads it back onto apiToken.count and create
-  return { prisma: withGuardedInsert(prisma) as never, raw: prisma, clients, codes, tokens, user };
-}
-
-async function register(db: ReturnType<typeof fakeDb>, redirect = REDIRECT, name = "Claude") {
-  const res = await registerClient(db.prisma, { client_name: name, redirect_uris: [redirect] }, "1.1.1.1");
-  if ("error" in res) throw new Error(res.error_description);
-  return res.client_id;
-}
-
-const authorizeParams = async (clientId: string, over: Record<string, string | undefined> = {}) => ({
-  response_type: "code",
-  client_id: clientId,
-  redirect_uri: REDIRECT,
-  code_challenge: await pkceChallenge(VERIFIER),
-  code_challenge_method: "S256",
-  state: "xyz",
-  ...over,
-});
-
-/** Approve on the consent screen and return the code the client receives. */
-async function approve(
-  db: ReturnType<typeof fakeDb>,
-  clientId: string,
-  access: "read" | "write" = "write",
-  now?: number,
-) {
-  const res = await decideAuthorization(
-    db.prisma,
-    "u1",
-    await authorizeParams(clientId),
-    { allow: true, access },
-    APP,
-    now,
-  );
-  if (!res.ok) throw new Error(res.message);
-  const url = new URL(res.redirectUrl);
-  return { code: url.searchParams.get("code") as string, url };
-}
-
-const tokenRequest = (clientId: string, code: string, over: Record<string, string | undefined> = {}) => ({
-  grant_type: "authorization_code",
-  code,
-  client_id: clientId,
-  redirect_uri: REDIRECT,
-  code_verifier: VERIFIER,
-  ...over,
-});
+import {
+  APP,
+  approve,
+  authorizeParams,
+  fakeDb,
+  REDIRECT,
+  register,
+  tokenRequest,
+  VERIFIER,
+} from "./helpers/oauth-world";
 
 describe("how a client finds the OAuth endpoints", () => {
   it("points the 401 at the resource metadata, and the metadata at working endpoints", () => {
@@ -283,7 +163,7 @@ describe("the consent screen's checks", () => {
       db.prisma,
       "u1",
       await authorizeParams(id),
-      { allow: false, access: "read" },
+      { allow: false, access: "read", tokenVersion: db.user.token_version },
       APP,
     );
     expect(res.ok && new URL(res.redirectUrl).searchParams.get("error")).toBe("access_denied");
@@ -366,7 +246,7 @@ describe("a whole connection, start to finish", () => {
       db.prisma,
       "u1",
       await authorizeParams(second, { redirect_uri: "https://impostor.example/cb" }),
-      { allow: true, access: "write" },
+      { allow: true, access: "write", tokenVersion: db.user.token_version },
       APP,
     );
     if (!res.ok) throw new Error(res.message);
@@ -586,14 +466,12 @@ describe("limits on approving", () => {
   it("stops a user from approving more than 20 connections an hour", async () => {
     const db = fakeDb();
     const id = await register(db);
+    const yes = { allow: true, access: "read" as const, tokenVersion: db.user.token_version };
     for (let i = 0; i < 20; i++)
-      expect(
-        (await decideAuthorization(db.prisma, "u1", await authorizeParams(id), { allow: true, access: "read" }, APP))
-          .ok,
-      ).toBe(true);
-    expect(
-      await decideAuthorization(db.prisma, "u1", await authorizeParams(id), { allow: true, access: "read" }, APP),
-    ).toMatchObject({ ok: false });
+      expect((await decideAuthorization(db.prisma, "u1", await authorizeParams(id), yes, APP)).ok).toBe(true);
+    expect(await decideAuthorization(db.prisma, "u1", await authorizeParams(id), yes, APP)).toMatchObject({
+      ok: false,
+    });
   });
 });
 
@@ -609,7 +487,7 @@ describe("going back to where you were after logging in", () => {
       null,
       undefined,
     ]) {
-      expect(safeNext(bad as string)).toBe("/dashboard/today");
+      expect(safeNext(bad as string)).toBe("/dashboard/month");
     }
   });
 });

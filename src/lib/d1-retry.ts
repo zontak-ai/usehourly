@@ -1,8 +1,8 @@
 import { logError, logWarn } from "@/lib/log";
 
 /**
- * A D1 binding that retries a READ once or twice when D1 fails it with a short-lived error (Cloudflare documents
- * these, e.g. "Network connection lost", and says to retry). Prisma's D1 adapter reads with
+ * A D1 binding that retries a READ up to 3 times (100, 300, 900 ms) when D1 fails it with a short-lived error
+ * (Cloudflare documents these, e.g. "Network connection lost", and says to retry). Prisma's D1 adapter reads with
  * `prepare(sql).bind(...).raw()`, so only `raw()` on SQL that starts with SELECT or WITH is retried. Writes (`run`,
  * `exec`, `batch`, `INSERT ... RETURNING` through `raw`) are never retried: a write that failed may still have been
  * applied, and a retry could double it. A failed `run` or non-read `raw` is logged once (`d1_write_conflict` for a
@@ -23,7 +23,7 @@ const TRANSIENT = [
   "Failed to get session commit token",
 ];
 const INTERNAL = /D1_ERROR:.*internal error/i;
-const WAITS_MS = [50, 150];
+const WAITS_MS = [100, 300, 900];
 const READ = /^\s*(SELECT|WITH)\b/i;
 const LOG_MESSAGE_CHARS = 300;
 const SQL_LOG_CHARS = 80;

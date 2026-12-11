@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
-import { DayEditorPanel, periodSeed } from "@/components/day-editor";
+import { ImportHint } from "@/components/day/import-hint";
+import { periodSeed } from "@/components/day-editor";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { PageShell } from "@/components/page-shell";
 import { PeriodStepper } from "@/components/period-stepper";
@@ -15,7 +16,8 @@ import { SIDE_CARD, SideColumn, SideScroll } from "@/components/side-column";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkItems } from "@/components/work-items";
-import { addDays, addMonths, fromISODate, monthBounds, startOfWeek } from "@/lib/dates";
+import { addDays, addMonths, fromISODate, monthBounds, monthGridBounds, startOfWeek } from "@/lib/dates";
+import { missedDaysBetween } from "@/lib/day-nav";
 import { formatDuration } from "@/lib/duration";
 import { feature } from "@/lib/features";
 import { defaultMonthDay, type MonthMode, readMonthAddress } from "@/lib/month-address";
@@ -23,16 +25,19 @@ import { buildSheet, dateRange } from "@/lib/timesheet";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 
-import { EntryGrip } from "./entry-grip";
 import { MonthCalendar } from "./month-calendar";
+import { MonthDayPanel } from "./month-day-panel";
 import { MonthFacts } from "./month-facts";
+import { MonthProgress } from "./month-progress";
 import { MonthToolbar } from "./month-toolbar";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
 import { useEntryDrag } from "./use-entry-drag";
+import { useMissedDays } from "./use-missed-days";
+import { useMonthGoal } from "./use-month-goal";
+import { writeAddress } from "./write-address";
 
 const monthTitle = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-const longDayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 
 const MODES = [
   ["day", "Day"],
@@ -40,23 +45,8 @@ const MODES = [
 ] as const;
 
 /**
- * Changes the address in place. `push` for what a person opens (a day, a view), so Back returns to it; `replace` for
- * stepping with ‹ › (a dozen steps are not a dozen Backs). Next follows both, so the page re-reads the address.
- */
-function writeAddress(changes: Record<string, string | null>, how: "push" | "replace") {
-  const url = new URL(window.location.href);
-  for (const [k, v] of Object.entries(changes)) {
-    if (v) url.searchParams.set(k, v);
-    else url.searchParams.delete(k);
-  }
-  if (url.href === window.location.href) return;
-  if (how === "push") window.history.pushState(null, "", url);
-  else window.history.replaceState(null, "", url);
-}
-
-/**
- * Month: the calendar on the left (sticky from 768px), and on the right one day (‹ › to step, its entries, the Log time
- * form behind one button) or the whole month's list. The address holds the month, the day and the view, so a reload
+ * Month: the calendar on the left (sticky from 768px), and on the right one day (today unless another was picked: ‹ ›
+ * to step, the Log time form with the timer, its entries) or the whole month's list. The address holds the month, the day and the view, so a reload
  * or Back keeps them. On a phone the calendar comes first and the day under it.
  */
 export function MonthView({ initialProject }: { initialProject?: string }) {
@@ -80,14 +70,30 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
 
   const last = first ? monthBounds(first).to : "";
   useProjectLogos(); // the project logos start with the first batch, not after the entries arrive
-  const entries = trpc.entry.list.useQuery({ from: first ?? "", to: last }, { enabled: !!first });
-  const nonBillableDays = trpc.entry.nonBillableDays.useQuery({ from: first ?? "", to: last }, { enabled: !!first });
+  // The whole grid, so a week's total counts all seven days; `shown` (this month only) feeds everything else.
+  const grid = first ? monthGridBounds(first) : { from: "", to: "" };
+  const entries = trpc.entry.list.useQuery(grid, { enabled: !!first });
+  const nonBillableDays = trpc.entry.nonBillableDays.useQuery(grid, { enabled: !!first });
+  const monthGoal = useMonthGoal({ first, last, today });
   const nonBillable = useMemo(() => new Set(nonBillableDays.data ?? []), [nonBillableDays.data]);
-  const shown = useMemo(
+  const shownGrid = useMemo(
     () => (entries.data ?? []).filter((e) => !projectId || e.project_id === projectId),
     [entries.data, projectId],
   );
+  const shown = useMemo(
+    () => shownGrid.filter((e) => e.date >= (first ?? "") && e.date <= last),
+    [shownGrid, first, last],
+  );
   const sheet = useMemo(() => buildSheet(shown), [shown]);
+  const gridSheet = useMemo(() => buildSheet(shownGrid), [shownGrid]);
+  // From ALL entries (not the project filter), so "no hours" means no hours at all.
+  const missed = useMemo(
+    () =>
+      new Set(
+        today && first ? missedDaysBetween(entries.data ?? [], { from: startOfWeek(first), today }, nonBillable) : [],
+      ),
+    [entries.data, first, today, nonBillable],
+  );
   const day =
     address && first && today
       ? (address.date ??
@@ -100,33 +106,34 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
       : "";
   // The day panel and its form ask for these; started here with the first batch (same keys), so the page stays ONE
   // request. The day's own entries come from the month's (`seed`).
-  trpc.entry.running.useQuery();
+  const running = trpc.entry.running.useQuery();
+  // Today's extras (issue 676), started with the first batch: the missed-day nudge and the import hint.
+  const missedNudge = useMissedDays(today);
+  const hasAny = trpc.entry.hasAny.useQuery(undefined, { enabled: feature("importTime") });
   trpc.project.budgets.useQuery(day ? monthBounds(day) : { from: "", to: "" }, { enabled: !!day });
 
   if (!address || !first || !today) return <Skeleton className="h-96 w-full" />;
   const mode: MonthMode = address.mode;
 
-  const gridStart = startOfWeek(first);
-  const gridEnd = addDays(startOfWeek(last), 6);
-  const gridDays = dateRange(gridStart, gridEnd, addDays);
+  const gridDays = dateRange(grid.from, grid.to, addDays);
   const weeks = Array.from({ length: gridDays.length / 7 }, (_, i) => gridDays.slice(i * 7, i * 7 + 7));
   const monthDays = dateRange(first, last, addDays);
   const inMonth = (d: string) => d >= first && d <= last;
   const shownPicked = selection.resolve(weeks, inMonth);
 
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  // Today and this month are left out of the address, so they follow the clock: a tab left open overnight opens the
+  // new today (and its month) the next morning, while a picked past day or month stays (issue 686).
+  const dayAddress = (d: string) => (d === today ? { month: null, date: null } : { month: d.slice(0, 7), date: d });
   const pickDay = (d: string) => {
-    writeAddress({ month: d.slice(0, 7), date: d, view: null }, "push");
+    writeAddress({ ...dayAddress(d), view: null }, "push");
     setPicks((n) => n + 1);
   };
   // ‹ › on the day: the day before or after; past the month's edge that month opens.
-  const stepDay = (delta: number) => {
-    const d = addDays(day, delta);
-    writeAddress({ month: d.slice(0, 7), date: d }, "replace");
-  };
-  const goMonth = (f: string) => writeAddress({ month: f.slice(0, 7), date: null }, "replace");
+  const stepDay = (delta: number) => writeAddress(dayAddress(addDays(day, delta)), "replace");
+  const goMonth = (f: string) => writeAddress({ month: f === thisMonth ? null : f.slice(0, 7), date: null }, "replace");
   // The day stays in the address when switching to the whole month, so Day comes back to it.
-  const setMode = (m: MonthMode) => writeAddress({ date: day, view: m === "month" ? "month" : null }, "push");
-  const thisMonth = `${today.slice(0, 7)}-01`;
+  const setMode = (m: MonthMode) => writeAddress({ ...dayAddress(day), view: m === "month" ? "month" : null }, "push");
 
   return (
     <PageShell
@@ -142,7 +149,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
       inlineDescription
       // The month's total is the page's key figure: shown on a phone too.
       descriptionOnPhone
-      // The month's name is on the calendar's stepper just below, so the title names the page (like Week's) instead of
+      // The month's name is on the calendar's stepper just below, so the title names the page instead of
       // saying the month twice.
       title="Monthly calendar"
       description={
@@ -154,6 +161,11 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         </>
       }
     >
+      <ImportHint
+        hasEntries={hasAny.data}
+        weekLoaded={!!entries.data}
+        weekHasEntries={(entries.data?.length ?? 0) > 0 || !!running.data}
+      />
       <MonthToolbar
         first={first}
         last={last}
@@ -215,11 +227,12 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                         </Button>
                       )}
                     </div>
+                    <MonthProgress month={{ first, last }} entries={entries.data} goal={monthGoal} />
                     <MonthCalendar
                       weeks={weeks}
                       today={today}
-                      dayTotals={sheet.dayTotals}
-                      rows={sheet.rows}
+                      dayTotals={gridSheet.dayTotals}
+                      rows={gridSheet.rows}
                       inMonth={inMonth}
                       openDay={day}
                       selectMode={selectMode && feature("multiDay")}
@@ -227,6 +240,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                       selection={selection}
                       shownPicked={shownPicked}
                       nonBillable={nonBillable}
+                      missed={missed}
                       drag={drag}
                       onOpenDay={pickDay}
                     />
@@ -239,17 +253,16 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             <div ref={dayRef} className="flex min-w-0 scroll-mt-28 flex-col gap-4">
               <SegmentedSwitch label="Show" options={MODES} value={mode} onChange={setMode} className="sm:self-start" />
               {mode === "day" ? (
-                <section aria-label={longDayLabel.format(fromISODate(day))}>
-                  <DayEditorPanel
-                    key={day}
-                    date={day}
-                    projectFilter={projectId}
-                    onStep={stepDay}
-                    addBehindButton
-                    entryGrip={(entry) => <EntryGrip entry={entry} drag={drag} />}
-                    seed={periodSeed(entries, nonBillableDays)}
-                  />
-                </section>
+                <MonthDayPanel
+                  day={day}
+                  today={today}
+                  projectId={projectId}
+                  seed={periodSeed(entries, nonBillableDays)}
+                  missed={missedNudge}
+                  drag={drag}
+                  onStep={stepDay}
+                  onPick={pickDay}
+                />
               ) : shown.length === 0 ? (
                 <p className="rounded-3xl border bg-card p-6 text-center text-muted-foreground text-sm">
                   No entries this month.

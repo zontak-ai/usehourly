@@ -1,5 +1,5 @@
 import { FEATURES } from "../src/lib/features";
-import { expect, startFreshAccount, test } from "./helpers";
+import { dayPanel, expect, startFreshAccount, test } from "./helpers";
 
 test.skip(!FEATURES.aiPolish, "Polish with your own AI key is hidden in this release (src/lib/features.ts)");
 
@@ -78,7 +78,7 @@ test("polish a description with your own AI key (Anthropic or OpenAI): save the 
   });
 
   await test.step("Polish fills the box in place; Undo puts the note back", async () => {
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     const box = page.getByLabel("Description");
     await box.fill("homepage layout, fixed nav bug on mobile");
     // the button sits inside the right edge of the box, on the same line as the text
@@ -132,9 +132,7 @@ test("polish a description with your own AI key (Anthropic or OpenAI): save the 
     await page.keyboard.press("Enter");
     await expect(edit).toHaveAttribute("aria-expanded", "true");
     // one in the add form and one in the entry's own edit form
-    await expect(
-      page.getByRole("region", { name: "Today's entries" }).getByRole("button", { name: /Polish/ }),
-    ).toBeVisible();
+    await expect(dayPanel(page).getByRole("button", { name: /Polish/ })).toBeVisible();
   });
 
   await test.step("the model can be changed without entering the key again", async () => {
@@ -145,7 +143,7 @@ test("polish a description with your own AI key (Anthropic or OpenAI): save the 
     await expect(page.getByText(/Checked: Polish now uses claude-sonnet-5-5/)).toBeVisible(); // proven with one call first
     expect(calls.length).toBe(before + 1);
     expect(calls.at(-1)?.body.model).toBe("claude-sonnet-5-5");
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByLabel("Description").fill("sonnet please");
     await page.getByRole("button", { name: /Polish/ }).click();
     await expect(page.getByLabel("Description")).toHaveValue(/Reworked the homepage layout/);
@@ -174,7 +172,7 @@ test("polish a description with your own AI key (Anthropic or OpenAI): save the 
     await page.getByRole("button", { name: "Check and save" }).click();
     await expect(page.getByText(/Key saved on this device/)).toBeVisible();
     await expect(page.getByText(/Using OpenAI \(ChatGPT\)/)).toBeVisible();
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByLabel("Description").fill("chatgpt please");
     await page.getByRole("button", { name: /Polish/ }).click();
     await expect(page.getByLabel("Description")).toHaveValue("Polished by ChatGPT.");
@@ -189,7 +187,7 @@ test("polish a description with your own AI key (Anthropic or OpenAI): save the 
     await page.goto("/dashboard/account#ai");
     await page.getByRole("button", { name: "Remove key" }).click();
     await expect(page.getByLabel("API key", { exact: true })).toBeVisible();
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await page.getByLabel("Description").fill("anything");
     await expect(page.getByRole("button", { name: /Polish/ })).toHaveCount(0);
   });

@@ -113,7 +113,7 @@ test("an owner invites someone by email, they join and log time, and the owner r
     await patPage.getByLabel("Email", { exact: true }).fill(member.email);
     await patPage.getByLabel("Password", { exact: true }).fill(member.password);
     await patPage.getByRole("button", { name: "Create account" }).click();
-    await expect(patPage).toHaveURL(/dashboard\/today/);
+    await expect(patPage).toHaveURL(/dashboard\/month/);
     await patPage.goto(joinPath);
     await patPage.getByRole("button", { name: "Join the team" }).click();
     await expect(patPage.getByRole("heading", { name: /You're on .* team/ })).toBeVisible();
@@ -126,7 +126,7 @@ test("an owner invites someone by email, they join and log time, and the owner r
     await p2.getByLabel("Email", { exact: true }).fill(lateEmail);
     await p2.getByLabel("Password", { exact: true }).fill(member.password);
     await p2.getByRole("button", { name: "Create account" }).click();
-    await expect(p2).toHaveURL(/dashboard\/today/);
+    await expect(p2).toHaveURL(/dashboard\/month/);
     await p2.goto(joinPath);
     await expect(p2.getByText(`Signed in as ${lateEmail}`)).toBeVisible(); // the page says who is signed in
     await p2.getByRole("button", { name: "Join the team" }).click();
@@ -154,7 +154,7 @@ test("an owner invites someone by email, they join and log time, and the owner r
   });
 
   await test.step("the owner sees Pat's entry on Today, marked with Pat's name", async () => {
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page.getByText("Pat built the header")).toBeVisible();
     await expect(seen(page, `by ${member.name}`)).toBeVisible();
   });
@@ -166,7 +166,7 @@ test("an owner invites someone by email, they join and log time, and the owner r
     await expect(page.getByRole("heading", { name: /^Pat/ })).toHaveCount(0); // the other invitation (still pending) stays
     await patPage.reload();
     await expect(patPage.getByText(/Log time for/)).toHaveCount(0);
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page.getByText("Pat built the header")).toBeVisible();
   });
   await pat.close();

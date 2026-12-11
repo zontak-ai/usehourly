@@ -1,5 +1,6 @@
 import {
-  addEntryOnAnotherDay,
+  dayPanel,
+  dayTotal,
   expect,
   gotoClient,
   menuAction,
@@ -22,10 +23,10 @@ test("buttons that open a form close it on the second click; the day's list is h
   await page.getByRole("button", { name: /Log time/ }).click();
   await expect(page.getByText("toggle me")).toBeVisible();
 
-  await test.step("Today's list says it is the day's entries, with the entry count and the total", async () => {
-    const list = page.getByRole("region", { name: "Today's entries" });
-    await expect(list.getByRole("heading", { name: /Today's entries \(1 entry\)/ })).toBeVisible();
-    await expect(list).toContainText("Total 1:30");
+  await test.step("the day says how many entries it has, and their total", async () => {
+    const list = dayPanel(page);
+    await expect(list.getByText("1 entry", { exact: true })).toBeVisible();
+    await expect(dayTotal(page)).toContainText("1:30");
   });
 
   await test.step("an entry's pencil opens its form and closes it on the second click", async () => {
@@ -39,12 +40,11 @@ test("buttons that open a form close it on the second click; the day's list is h
     await expect(edit).toHaveAttribute("aria-expanded", "false");
   });
 
-  await test.step("on Week the day's Edit day button opens every entry's form and Done editing closes them", async () => {
-    await addEntryOnAnotherDay(page); // Week's list shows only when the week has time on two days
-    await page.goto("/dashboard/week");
-    await openAllEntries(page); // the full list is folded behind one button
+  await test.step("in the Whole month list the day's Edit day button opens every entry's form and Done editing closes them", async () => {
+    await page.goto("/dashboard/month");
+    await openAllEntries(page);
     const list = page
-      .getByRole("region", { name: /^All entries this (week|month)$/ })
+      .getByRole("region", { name: "All entries this month" })
       .getByRole("region")
       .filter({ hasText: "toggle me" });
     const open = list.getByRole("button", { name: /^Edit .*\d/ });

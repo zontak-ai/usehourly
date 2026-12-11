@@ -8,8 +8,6 @@ withSharedAccount(); // counts requests, not data
  * their queries together, in ONE batched request. This fails when a screen starts asking for something late again.
  */
 const PAGES: [label: string, heading: RegExp, url: string][] = [
-  ["Today", /^Today$/, "/dashboard/today"],
-  ["Week", /Weekly timesheet/, "/dashboard/week"],
   ["Month", /Monthly calendar/, "/dashboard/month"],
   ["Clients", /^Clients$/, "/dashboard/clients"],
   ["Invoices", /^Invoices$/, "/dashboard/invoices"],

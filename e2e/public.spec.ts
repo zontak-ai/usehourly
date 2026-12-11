@@ -40,8 +40,39 @@ test.describe("public pages", () => {
     const items = await uses.getByRole("listitem").allInnerTexts();
     const voiceAt = items.findIndex((text) => text.startsWith("Voice entry"));
     expect(items[voiceAt - 1]).toContain("calendar");
-    expect(items[voiceAt + 1]).toMatch(/^We may email you about your account/);
-    await expect(page.getByText("Last updated November 2026")).toBeVisible();
+    expect(items[voiceAt + 1]).toMatch(/^If you ask a question on the Help page/);
+    await expect(page.getByText("Last updated December 2026")).toBeVisible();
+  });
+
+  test("the privacy page says what happens to client email addresses, Help questions and the stop list", async ({
+    page,
+  }) => {
+    await page.goto("/privacy");
+    const listAfter = (heading: string) =>
+      page.getByRole("heading", { name: heading }).locator("xpath=following-sibling::ul[1]");
+    const stored = listAfter("What we store");
+    await expect(
+      stored.getByRole("listitem").filter({ hasText: "a client's email address, if you add one" }),
+    ).toHaveCount(1);
+    await expect(
+      stored.getByRole("listitem").filter({ hasText: "we keep a record of the address it went to and when" }),
+    ).toHaveCount(1);
+
+    const uses = listAfter("What we do with it");
+    const items = await uses.getByRole("listitem").allInnerTexts();
+    const helpAt = items.findIndex((text) => text.startsWith("If you ask a question on the Help page"));
+    expect(helpAt).toBeGreaterThan(-1);
+    expect(items[helpAt]).toContain("it is emailed to our support address");
+    expect(items[helpAt]).toContain("the email stays in our support inbox after you delete your account");
+    expect(items[helpAt + 1]).toMatch(/^We may email you about your account/);
+
+    const choices = listAfter("Your choices");
+    const stop = choices
+      .getByRole("listitem")
+      .filter({ hasText: "we put it on a stop list so we never email it again" });
+    await expect(stop).toContainText("it is kept even after an account is deleted");
+    await expect(page.getByText("we stop sending reminders to it")).toHaveCount(0);
+    await expect(page.getByText("Last updated December 2026")).toBeVisible();
   });
 
   test("the privacy and terms pages link to the support address", async ({ page }) => {
@@ -81,13 +112,13 @@ test.describe("public pages", () => {
     await expect(button).toBeEnabled();
     await expect(button).not.toHaveAttribute("aria-disabled");
     await button.click();
-    await expect(page).toHaveURL(/\/dashboard\/today$/);
+    await expect(page).toHaveURL(/\/dashboard\/month$/);
   });
 
-  test("signed in, the landing page ends on Today", async ({ page }) => {
+  test("signed in, the landing page ends on Month", async ({ page }) => {
     await startDemo(page);
     await page.goto("/");
-    await expect(page).toHaveURL(/\/dashboard\/today$/);
+    await expect(page).toHaveURL(/\/dashboard\/month$/);
   });
 
   // Local browser tests run `next start`, which never reads `_headers`. So the build's real landing page is served here
@@ -133,7 +164,7 @@ test.describe("public pages", () => {
       expect(res?.headers()["content-security-policy"]).toContain("'nonce-");
       await expect(page.getByRole("heading", { name: "Page not found." })).toBeVisible();
       expect(await violations()).toEqual([]);
-      const link = page.getByRole("link", { name: "Go to Today" });
+      const link = page.getByRole("link", { name: "Go to Month" });
       // React attaches its props to the element only once the page has hydrated; without the nonce it never would.
       await expect
         .poll(() =>
@@ -145,7 +176,7 @@ test.describe("public pages", () => {
         )
         .toBe(true);
       await link.click();
-      await expect(page).toHaveURL(/\/dashboard\/today$/);
+      await expect(page).toHaveURL(/\/dashboard\/month$/);
     },
   );
 
@@ -228,7 +259,7 @@ test.describe("public pages", () => {
       ok: true,
       db: { selectMs: expect.any(Number), probeMs: expect.any(Number) },
     });
-    await page.goto("/dashboard/today");
+    await page.goto("/dashboard/month");
     await expect(page).toHaveURL(/\/auth\/v2\/login/);
     // The Year summary renders in the browser only (issue 280), and still sends a signed-out visitor to log in.
     await page.goto("/dashboard/report");

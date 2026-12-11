@@ -1,0 +1,70 @@
+import type { Page } from "@playwright/test";
+
+import { expect, startFreshAccount, test, trpc } from "./helpers";
+
+/**
+ * Month: the progress bar for the month's hours against a goal learned from the account's own days. March 2026 is
+ * used, so the dates never depend on today; only the current-month check uses today.
+ */
+const MARCH = "/dashboard/month?month=2026-03";
+
+/**
+ * A fresh account with 3:00 on March 30 and 1:30 on March 31, plus 2:00 on April 1: that day shows in March's grid
+ * (it ends Sunday April 5) but is not March's time, so the bar must leave it out. Returns a way to add more time.
+ */
+async function seed(page: Page) {
+  await startFreshAccount(page, "Acme");
+  const res = await page.request.get("/api/trpc/clients.list");
+  const clients = ((await res.json()) as { result: { data: { projects: { id: string }[] }[] } }).result.data;
+  const projectId = clients[0].projects[0].id;
+  const add = (date: string, minutes: number) => trpc(page, "entry.create", { projectId, date, minutes, note: "Work" });
+  await add("2026-03-30", 180);
+  await add("2026-03-31", 90);
+  await add("2026-04-01", 120);
+  return add;
+}
+
+const bar = (page: Page) => page.getByRole("progressbar", { name: "Hours this month" });
+
+test("the words and the bar follow the logged time, and the goal is learned from the days", async ({ page }) => {
+  const add = await seed(page);
+  await page.goto(MARCH);
+
+  await test.step("a new account has 8 hour days; a past month has no pace tick", async () => {
+    await expect(page.getByText("4 h 30 of 176 h · 3%")).toBeVisible();
+    await expect(bar(page)).toHaveAttribute("aria-valuenow", "3");
+    await expect(bar(page)).toHaveAttribute("aria-valuetext", "4 h 30 of 176 h · 3%");
+    await expect(page.getByTestId("month-pace-tick")).toHaveCount(0);
+  });
+
+  await test.step("logging time through the day panel moves both without a reload", async () => {
+    await page.goto(`${MARCH}&date=2026-03-02`);
+    const card = page.getByRole("region", { name: "Monday, March 2", exact: true });
+    await card.getByLabel("Time to add").fill("4");
+    await card.getByLabel("Description").fill("Delta work");
+    await card.getByRole("button", { name: /^Log time/ }).click();
+    await expect(page.getByText("8 h 30 of 176 h · 5%")).toBeVisible();
+    await expect(bar(page)).toHaveAttribute("aria-valuenow", "5");
+  });
+
+  await test.step("after a reload the usual day is learned from five days (4 h)", async () => {
+    await add("2026-03-03", 360);
+    await add("2026-03-04", 360);
+    await page.goto(MARCH);
+    await expect(page.getByText("20 h 30 of 88 h · 23%")).toBeVisible();
+    await expect(bar(page)).toHaveAttribute("aria-valuenow", "23");
+  });
+});
+
+test("this month shows the pace tick, and the bar is 6 px on a phone and 8 px on a desktop", async ({
+  page,
+  isPhone,
+}) => {
+  await seed(page);
+  await page.goto(MARCH);
+  await page.getByRole("button", { name: "This month" }).click();
+  await expect(bar(page)).toBeVisible();
+  await expect(page.getByTestId("month-pace-tick")).toBeVisible();
+  const box = await bar(page).boundingBox();
+  expect(box?.height).toBe(isPhone ? 6 : 8);
+});

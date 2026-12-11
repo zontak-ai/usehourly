@@ -9,7 +9,7 @@ test("on a phone, no project name on Today is cut off", async ({ page }, info) =
     .first()
     .click();
   await expect(page).toHaveURL(/dashboard/);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
 
   const chips = page.getByRole("radio");
   await expect(chips.first()).toBeVisible();

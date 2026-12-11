@@ -7,7 +7,7 @@ test("All entries: the project filter narrows the list, and it can be read by da
   await page.goto(fullDemoMonth()); // not "this month": early in a month it has only a few sample entries
   await openAllEntries(page); // folded behind "All entries this month"
 
-  const list = page.getByRole("region", { name: /^All entries this (week|month)$/ });
+  const list = page.getByRole("region", { name: "All entries this month" });
   await expect(list).toBeVisible();
   const heading = list.getByRole("heading", { level: 2 });
   const countOf = async () => Number(/\((\d+)\)/.exec((await heading.textContent()) ?? "")?.[1]);

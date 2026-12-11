@@ -17,8 +17,6 @@ test.setTimeout(10 * 60_000);
 
 const PUBLIC = ["/", "/auth/v2/login", "/auth/v2/register", "/privacy", "/terms"];
 const APP = [
-  "/dashboard/today",
-  "/dashboard/week",
   "/dashboard/month",
   "/dashboard/invoices",
   "/dashboard/invoices/new",

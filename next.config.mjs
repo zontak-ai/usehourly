@@ -48,7 +48,7 @@ const nextConfig = {
   async redirects() {
     return [
       // "/" is the public landing page (a static file); its SignedInRedirect sends signed-in users on to their day.
-      { source: "/dashboard", destination: "/dashboard/today", permanent: false },
+      { source: "/dashboard", destination: "/dashboard/month", permanent: false },
       // Claude Night Shift: the live board of the overnight ticket run (a private claude.ai page; its Share setting decides
       // who can open it). Temporary on purpose, so the address can point elsewhere later.
       { source: "/nightshift", destination: NIGHT_SHIFT_URL, permanent: false },

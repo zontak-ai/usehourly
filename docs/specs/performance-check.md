@@ -14,7 +14,7 @@ Owner request (2026-10-24): "an automated test… a stress test that stresses th
 ## What it does
 
 1. **Data:** staging holds the realistic 10,000-account test data (`npm run stress:seed`: 60% tried it, 30% light, 9% regular, 1% heavy; 2.57 million entries, 66,881 invoices).
-2. **Load, in steps:** virtual people in real browsers sign in as test accounts and use the app the way people do: open Today, log time, switch days, search, open Week, Month, Invoices, Clients and the Year summary, make an invoice, export. It runs at **10, then 25, then 50 people at once**, 3 minutes per step.
+2. **Load, in steps:** virtual people in real browsers sign in as test accounts and use the app the way people do: open Month, log time on today's day panel, switch days, search, open Invoices, Clients and the Year summary, make an invoice, export. It runs at **10, then 25, then 50 people at once**, 3 minutes per step.
 3. **Measures**, per step and per page: page time (median, p95, slowest), requests per second, server errors, database rows read and written, Worker CPU time.
 
 A staging-only pass (`SWARM_TOKEN`, checked like the drill switch: staging build, long token, constant-time compare, 404 everywhere else) relaxes the per-account rate limits for the test accounts. Production can never accept it, and a test proves it.

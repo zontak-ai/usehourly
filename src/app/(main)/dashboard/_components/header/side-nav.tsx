@@ -11,7 +11,7 @@ import { adminLinks, type NavLink, navLinks } from "@/navigation/sidebar/sidebar
 const SHOW = "hidden lg:[html[data-nav-position=left]_&]:flex";
 // Pages grouped by what they are for. The groups are only spaced apart: no headings (they were noise for nine links).
 const GROUPS = [
-  { title: "Track", ids: ["today", "week", "month"] },
+  { title: "Track", ids: ["month"] },
   { title: "Bill", ids: ["invoices", "report"] },
   { title: "Manage", ids: ["clients", "team"] },
   { title: "Settings", ids: ["account", "help", "insights"] },
@@ -63,7 +63,7 @@ export function SideNav({ isAdmin = false }: { isAdmin?: boolean }) {
     <nav aria-label="Side menu" className={`${SHOW} sticky top-0 h-dvh w-72 shrink-0 flex-col p-3 print:hidden`}>
       <div className="flex h-full flex-col gap-1 overflow-y-auto rounded-3xl bg-card p-3 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
         <Link
-          href="/dashboard/today"
+          href="/dashboard/month"
           className="mb-3 flex items-center gap-2.5 rounded-2xl px-2 py-2 font-display font-extrabold text-xl tracking-tight outline-none focus-visible:ring-4 focus-visible:ring-amber/40"
         >
           <LogoMark className="size-7 shrink-0" aria-hidden />

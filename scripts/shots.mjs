@@ -1,6 +1,6 @@
 // Screenshots of chosen pages for Day Shift's visual QA (issue 366): each page at 1440 and 390 wide, light and dark.
 //
-//   DAYSHIFT_SHOTS_DIR=/tmp/shots DAYSHIFT_SHOTS_PAGES=/dashboard/week,/dashboard/invoices npm run shots
+//   DAYSHIFT_SHOTS_DIR=/tmp/shots DAYSHIFT_SHOTS_PAGES=/dashboard/month,/dashboard/invoices npm run shots
 //
 // DAYSHIFT_SHOTS_DIR (required) is the folder for the PNGs; it is made if missing, and a relative path counts from the
 // project folder. DAYSHIFT_SHOTS_PAGES is a comma-separated list of routes; empty = DEFAULT_PAGES. Files are named
@@ -13,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-export const DEFAULT_PAGES = ["/", "/dashboard/today", "/dashboard/week", "/dashboard/invoices"];
+export const DEFAULT_PAGES = ["/", "/dashboard/month", "/dashboard/invoices"];
 /**
  * The two screen sizes, wide first: [width, height].
  * @type {[number, number][]}

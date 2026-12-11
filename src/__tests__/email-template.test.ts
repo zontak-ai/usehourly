@@ -60,7 +60,7 @@ describe("the real messages carry both parts and say the same thing", () => {
     expect(html).toContain("Total: 12.25 h across 2 projects.");
     expect(html).toContain("Mon, Oct 12");
     expect(html).toContain('href="https://usehourly.app/reminders/off?u=x&amp;t=y"'); // & is escaped inside an attribute
-    expect(html).toContain('href="https://usehourly.app/dashboard/week"');
+    expect(html).toContain('href="https://usehourly.app/dashboard/month"');
     // the one-click unsubscribe headers are unchanged
     expect(m.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
   });
@@ -104,7 +104,7 @@ describe("evening email of AI-logged time", () => {
     expect(m.html).not.toContain("<b>fix");
     expect(m.text).toContain("Nov 28 · Acme · Site");
     expect(m.text).toContain("1:30 · <b>fix & ship</b> · Logged by <b>&Claude");
-    expect(m.text).toContain("https://usehourly.app/dashboard/today?date=2026-11-28");
+    expect(m.text).toContain("https://usehourly.app/dashboard/month?date=2026-11-28");
     expect(m.text).toContain("Your AI assistant logged this time today. It is already saved.");
     expect(m.text).toContain("Don't want this email?");
     expect(m.text).toContain("Turn it off with one click");
@@ -121,7 +121,7 @@ describe("evening email of AI-logged time", () => {
     const two = build([entry({ note: "  " }), entry({ date: "2026-11-27" })]);
     expect(two.subject).toBe("Your AI logged 2 entries today");
     expect(two.text).toContain("No note");
-    expect(two.text).toContain("https://usehourly.app/dashboard/today\n");
+    expect(two.text).toContain("https://usehourly.app/dashboard/month\n");
     expect(two.text).not.toContain("?date=");
   });
 });

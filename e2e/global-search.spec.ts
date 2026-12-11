@@ -21,11 +21,11 @@ test("the top-bar search finds a setting, a client and an entry, and takes you t
     hourlyRate: 0,
   });
   await trpc(page, "entry.create", { projectId: project.id, date: today(), minutes: 60, note });
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   await expect(page.getByText(note).first()).toBeVisible();
 
   // the button is on every page, not just this one
-  for (const path of ["/dashboard/week", "/dashboard/invoices", "/dashboard/account"]) {
+  for (const path of ["/dashboard/month", "/dashboard/invoices", "/dashboard/account"]) {
     await page.goto(path);
     await expect(search).toBeVisible();
   }
@@ -51,7 +51,7 @@ test("the top-bar search finds a setting, a client and an entry, and takes you t
   const entry = page.getByRole("option", { name: new RegExp(note) });
   await expect(entry).toBeVisible();
   await entry.click();
-  await expect(page).toHaveURL(/\/dashboard\/today\?date=\d{4}-\d{2}-\d{2}/);
+  await expect(page).toHaveURL(/\/dashboard\/month\?date=\d{4}-\d{2}-\d{2}/);
   await expect(page.getByText(note).first()).toBeVisible();
 
   // nothing found says so

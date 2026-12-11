@@ -15,7 +15,7 @@ test.use({ viewport: { width: 1440, height: 2600 }, deviceScaleFactor: 2 });
 
 /**
  * The Thursday of last week: a full past week of sample data (the demo has entries on weekdays), so the pictures show a
- * busy week rather than today's empty page.
+ * busy day rather than today's empty one.
  */
 function lastThursday(): string {
   const d = new Date();
@@ -24,7 +24,7 @@ function lastThursday(): string {
 }
 
 const SCREENS: [name: string, url: string][] = [
-  ["week", `/dashboard/week?date=${lastThursday()}`],
+  ["week", `/dashboard/month?date=${lastThursday()}`], // a busy day on Month (the file keeps its old name)
   ["month", "/dashboard/month"],
   ["report", "/dashboard/report"],
 ];

@@ -19,13 +19,13 @@ async function notClipped(l: Locator) {
   expect(await l.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 }
 
-test("the tabs are the six pages, with no More menu; Account is in the account menu", async ({ page }) => {
+test("the tabs are the four pages, with no More menu; Account is in the account menu", async ({ page }) => {
   await startFreshAccount(page);
   const tabs = page.getByRole("navigation", { name: "Main pages" });
-  await expect(tabs.getByRole("link")).toHaveText(["Today", "Week", "Month", "Invoices", "Clients", "Year"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Month", "Invoices", "Clients", "Year"]);
   await expect(tabs.getByRole("button")).toHaveCount(0);
   for (const link of await tabs.getByRole("link").all()) {
-    await expect(link).toBeInViewport({ ratio: 1 }); // all six fit, on a phone too
+    await expect(link).toBeInViewport({ ratio: 1 }); // all four fit, on a phone too
     await notClipped(link);
   }
   await tabs.getByRole("link", { name: "Year" }).click();
@@ -49,7 +49,7 @@ test("a long name does not push the top bar onto two rows, and the logo is never
   });
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/dashboard/week");
+    await page.goto("/dashboard/month");
     const tabs = page.getByRole("navigation", { name: "Main pages" });
     const header = page.locator("header").filter({ has: tabs });
     const menu = page.getByRole("button", { name: /^Account menu for/ });
@@ -88,7 +88,7 @@ test("the demo banner is one line on a phone, and Start fresh clears the sample 
   page,
 }, info) => {
   await startDemo(page);
-  await page.goto("/dashboard/today");
+  await page.goto("/dashboard/month");
   const banner = page.getByTestId("demo-banner");
   await expect(banner).toBeVisible();
   if (info.project.name === "phone") expect((await box(banner)).height).toBeLessThan(48);
@@ -112,7 +112,7 @@ test("the demo banner is one line on a phone, and Start fresh clears the sample 
   await card.getByLabel("Password").fill(user.password);
   await expect(card.getByRole("radio", { name: /Start fresh/ })).toBeChecked();
   await card.getByRole("button", { name: "Create my account" }).locator("visible=true").click();
-  await expect(page).toHaveURL(/\/dashboard\/today/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/dashboard\/month/, { timeout: 20_000 });
   // no reload: the sample clients are gone from the screen, so the first-run question shows
   await expect(page.getByLabel("Your first client")).toBeVisible();
   await expect(page.getByTestId("demo-banner")).toHaveCount(0);

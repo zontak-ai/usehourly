@@ -356,7 +356,7 @@ describe("the OAuth grant keeps today's rule in one statement", () => {
         code_challenge_method: "S256",
         state: "xyz",
       },
-      { allow: true, access: "write" },
+      { allow: true, access: "write", tokenVersion: 0 },
       APP,
     );
     if (!res.ok) throw new Error(res.message);

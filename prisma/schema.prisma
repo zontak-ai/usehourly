@@ -372,6 +372,7 @@ model OauthCode {
   redirect_uri   String
   code_challenge String // PKCE S256 challenge
   access         String // "read" | "write", chosen on the consent screen
+  token_version  Int @default(0) // the account's token_version when the user approved
   expires_at     Int // epoch seconds
   used_at        Int? // set when traded (or burned by a failed attempt)
   token_id       String? // the ApiToken it produced, so a replayed code can revoke it

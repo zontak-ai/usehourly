@@ -1,11 +1,9 @@
 import { minutesHint, TYPED_NOT_POSITIVE, TYPED_UNREADABLE } from "../src/lib/typed-duration";
-import { expect, startFreshAccount, test } from "./helpers";
+import { dayPanel, dayTotal, expect, startFreshAccount, test } from "./helpers";
 
 // One Log time form everywhere (2026-10-23 redesign): the time first, Log time beside it on a wide screen and under the
-// quick times on a phone (2026-10-25), "on" and the project pills, then the description. Week's day panel is the same form.
-test("the Log time form: layout, the Logged moment, the help line fading out, and the same form on Week", async ({
-  page,
-}, info) => {
+// quick times on a phone (2026-10-25), "on" and the project pills, then the description.
+test("the Log time form: layout, the Logged moment, and the help line fading out", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   await startFreshAccount(page, "Acme");
   const time = page.getByLabel("Time to add");
@@ -40,15 +38,8 @@ test("the Log time form: layout, the Logged moment, the help line fading out, an
   await test.step("the help line shows for the first few entries only", async () => {
     await time.fill("15m");
     await log.click();
-    await expect(page.getByRole("navigation", { name: "Days" })).toContainText("1:45 this day");
+    await expect(dayTotal(page)).toContainText("1:45");
     await expect(help).toHaveCount(0);
-  });
-
-  await test.step("Week's day panel is the same form", async () => {
-    await page.goto("/dashboard/week");
-    await expect(time).toBeVisible();
-    await expect(page.getByText("on", { exact: true })).toBeVisible();
-    if (!phone) expect(Math.abs((await top(log)) - (await top(time)))).toBeLessThan(8);
   });
 });
 
@@ -79,10 +70,10 @@ test("the time box previews = 2:00, reads 1,5, and refuses 0 and 25 in plain wor
   page,
 }) => {
   await startFreshAccount(page, "Acme");
-  const card = page.getByRole("region", { name: /^Log time/ });
+  const card = dayPanel(page);
   const time = card.getByLabel("Time to add");
   const log = card.getByRole("button", { name: /^Log time/ });
-  const days = page.getByRole("navigation", { name: "Days" });
+  const days = dayTotal(page);
   const creates: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("entry.create")) creates.push(request.url());
@@ -98,14 +89,14 @@ test("the time box previews = 2:00, reads 1,5, and refuses 0 and 25 in plain wor
     await expect(card.getByText("= 2:00 · Day total 0:00 → 2:00 h")).toBeVisible();
     await expect(time).toHaveAttribute("aria-invalid", "false");
     await log.click();
-    await expect(days).toContainText("2:00 this day");
+    await expect(days).toContainText("2:00");
   });
 
   await test.step("1,5 shows = 1:30 and logs 1:30", async () => {
     await time.fill("1,5");
     await expect(card.getByText(/^= 1:30 · Day total 2:00 → 3:30 h$/)).toBeVisible();
     await log.click();
-    await expect(days).toContainText("3:30 this day");
+    await expect(days).toContainText("3:30");
   });
 
   await test.step("-2 and 0 ask for more than 0, send nothing, and the next key clears it", async () => {
@@ -125,7 +116,7 @@ test("the time box previews = 2:00, reads 1,5, and refuses 0 and 25 in plain wor
     await expect(card.getByText(/^= 1:00 · /)).toBeVisible();
     await expect(error).toHaveCount(0);
     await expect(time).toHaveAttribute("aria-invalid", "false");
-    await expect(days).toContainText("3:30 this day");
+    await expect(days).toContainText("3:30");
   });
 
   await test.step("a bare 25 is not logged; 25m logs twenty-five minutes", async () => {
@@ -134,12 +125,12 @@ test("the time box previews = 2:00, reads 1,5, and refuses 0 and 25 in plain wor
     await expect(card.getByText(minutesHint(25), { exact: true })).toBeVisible();
     await time.press("Enter");
     expect(creates).toHaveLength(sent);
-    await expect(days).toContainText("3:30 this day");
+    await expect(days).toContainText("3:30");
     await time.fill("25m");
     await expect(card.getByText(minutesHint(25))).toHaveCount(0);
     await expect(card.getByText(/^= 0:25 · /)).toBeVisible();
     await log.click();
-    await expect(days).toContainText("3:55 this day");
+    await expect(days).toContainText("3:55");
   });
 
   await test.step("abc gets the formats to try", async () => {

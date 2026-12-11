@@ -8,7 +8,7 @@ import { join } from "node:path";
 /**
  * Not part of a normal run. Photographs the pages Day Shift's visual QA asks for (issue 366), signed in as a new e2e
  * test account, at 1440 and 390 wide, light and dark. Run it through the wrapper, which checks the settings first:
- *   DAYSHIFT_SHOTS_DIR=/tmp/shots DAYSHIFT_SHOTS_PAGES=/dashboard/week npm run shots
+ *   DAYSHIFT_SHOTS_DIR=/tmp/shots DAYSHIFT_SHOTS_PAGES=/dashboard/month npm run shots
  * The page list, file names and PNG check live in scripts/shots.mjs.
  */
 test.skip(!process.env.SHOTS, "only through npm run shots");

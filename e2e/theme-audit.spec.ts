@@ -15,8 +15,6 @@ test.skip(!process.env.THEME_AUDIT, "only when reviewing colours");
 test.setTimeout(20 * 60_000);
 
 const PAGES = [
-  "/dashboard/today",
-  "/dashboard/week",
   "/dashboard/month",
   "/dashboard/invoices",
   "/dashboard/invoices/new",

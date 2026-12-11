@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="November 2026">
+    <LegalPage title="Privacy policy" updated="December 2026">
       <p>
         UseHourly is a free time tracking app run by Zontak LLC. This page says in plain words what we keep and why.
       </p>
@@ -24,8 +24,13 @@ export default function PrivacyPage() {
           else; we cannot see your email, files or repositories there.
         </li>
         <li>
-          What you enter: clients, projects, time entries, notes, rates and invoices
+          What you enter: clients (including a client&apos;s email address, if you add one, so you can send invoices to
+          it), projects, time entries, notes, rates and invoices
           {feature("expenses") && ", and the expenses and trips you record (amounts and notes; no receipt images)"}.
+        </li>
+        <li>
+          When you send an invoice or a reminder by email, we keep a record of the address it went to and when, as part
+          of that invoice&apos;s history.
         </li>
         <li>
           If you connect an AI assistant (with an access token you make, or by approving an app), we keep the
@@ -65,7 +70,7 @@ export default function PrivacyPage() {
           (Anthropic or OpenAI), under your own account with them, and only when you press Polish.
         </li>
         <li>
-          If you import a calendar file on the Today page, it is read in your browser. Only the title, start and end of
+          If you import a calendar file on the Month page, it is read in your browser. Only the title, start and end of
           recent meetings are kept, in your browser, and they are removed when you log out or remove the calendar. The
           file itself and the meetings are never sent to us. If you connect a calendar by its private address instead,
           the address is kept only in your browser, and each time the calendar is read the address passes through our
@@ -81,6 +86,11 @@ export default function PrivacyPage() {
         <li>
           Voice entry uses your browser&apos;s built-in speech recognition, which may send audio to your browser&apos;s
           provider to be turned into text; UseHourly does not receive or store the audio, only the text you confirm.
+        </li>
+        <li>
+          If you ask a question on the Help page, it is emailed to our support address together with your name, your
+          email address and your account number, so we can reply. It is not stored in the app, and the email stays in
+          our support inbox after you delete your account.
         </li>
         <li>We may email you about your account (for example, a password reset). We do not send marketing email.</li>
       </ul>
@@ -115,7 +125,11 @@ export default function PrivacyPage() {
           our database straight away. Backups kept by our hosting provider for disaster recovery expire on their own
           within 30 days.
         </li>
-        <li>If an email address bounces or is reported as spam, we stop sending reminders to it.</li>
+        <li>
+          If an email address bounces, is reported as spam, or its owner asks us to stop, we put it on a stop list so we
+          never email it again. The list holds only the address, the reason and the date, and it is kept even after an
+          account is deleted, so the request keeps working.
+        </li>
       </ul>
       <h2>Contact</h2>
       <p>
