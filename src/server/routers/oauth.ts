@@ -21,7 +21,7 @@ const params = z.object({
 async function refuseDemo(ctx: { prisma: PrismaClient; userId: string }) {
   const me = await ctx.prisma.authUser.findUnique({
     where: { id: ctx.userId },
-    select: { is_demo: true, email: true },
+    select: { is_demo: true, email: true, token_version: true },
   });
   if (!me) throw new TRPCError({ code: "UNAUTHORIZED", message: "Please sign in again." });
   if (me.is_demo) {
@@ -51,8 +51,9 @@ export const oauthRouter = router({
   decide: protectedProcedure
     .input(z.object({ params, allow: z.boolean(), access: z.enum(["read", "write"]) }))
     .mutation(async ({ ctx, input }) => {
-      await refuseDemo(ctx);
-      const res = await decideAuthorization(ctx.prisma, ctx.userId, input.params, input, appUrl());
+      const me = await refuseDemo(ctx);
+      const decision = { ...input, tokenVersion: me.token_version };
+      const res = await decideAuthorization(ctx.prisma, ctx.userId, input.params, decision, appUrl());
       if (!res.ok) throw new TRPCError({ code: "BAD_REQUEST", message: res.message });
       return { redirectUrl: res.redirectUrl };
     }),
