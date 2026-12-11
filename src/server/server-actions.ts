@@ -4,22 +4,25 @@ import { cookies } from "next/headers";
 
 import {
   getPreferencePersistence,
+  PREFERENCE_KEYS,
   PREFERENCE_REGISTRY,
   type PreferenceKey,
   type PreferenceValueMap,
   parsePreference,
 } from "@/lib/preferences/preferences-config";
 
-export async function getValueFromCookie(key: string): Promise<string | undefined> {
-  const cookieStore = await cookies();
-  return cookieStore.get(key)?.value;
-}
-
+/**
+ * Writes one preference cookie (path "/", 7 days by default).
+ * Throws on any name that is not in `PREFERENCE_KEYS`: the browser can call this with any string.
+ */
 export async function setValueToCookie(
   key: string,
   value: string,
   options: { path?: string; maxAge?: number } = {},
 ): Promise<void> {
+  if (!(PREFERENCE_KEYS as readonly string[]).includes(key)) {
+    throw new Error(`Refused to set cookie "${key}": not a preference cookie`);
+  }
   const cookieStore = await cookies();
   cookieStore.set(key, value, {
     path: options.path ?? "/",
