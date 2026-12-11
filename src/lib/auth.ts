@@ -4,21 +4,16 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
-import { z } from "zod";
 
 import { clientIpFrom } from "@/lib/client-ip";
-import { emailField, normalizeEmail } from "@/lib/email";
 import { logError } from "@/lib/log";
-import { loginAllowed, loginSucceeded } from "@/lib/login-throttle";
-import { passwordMatches } from "@/lib/password";
 import { getPrisma } from "@/lib/prisma";
 import type { VerifiedEmail } from "@/lib/social-login";
 import { createDemoUser } from "@/server/demo";
+import { passwordSignIn } from "@/server/password-signin";
 import { resolveSocialUser } from "@/server/social-signin";
 
 import authConfig from "./auth.config";
-
-const loginSchema = z.object({ email: emailField, password: z.string().min(1).max(200) });
 
 /** Each "Continue with ..." button is offered only when that provider's OAuth id and secret are set. */
 export const githubLoginEnabled = () => Boolean(process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET);
@@ -105,25 +100,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
     Credentials({
-      credentials: { email: {}, password: {} },
-      async authorize(credentials, request) {
-        const parsed = loginSchema.safeParse(credentials);
-        if (!parsed.success) return null;
-        const prisma = await getPrisma();
-        const email = normalizeEmail(parsed.data.email);
-
-        // Throttle guessing (see lib/login-throttle.ts); a refused attempt looks like a wrong password.
-        const ip = clientIpFrom(request?.headers);
-        if (!(await loginAllowed(prisma, email, ip, request?.headers))) return null;
-
-        const user = await prisma.authUser.findUnique({ where: { email } });
-        if (!user || !(await passwordMatches(parsed.data.password, user.password_hash))) {
-          if (!user) await passwordMatches(parsed.data.password, null); // same cost as a wrong password
-          return null;
-        }
-        await loginSucceeded(prisma, email, ip);
-        return { id: user.id, name: user.name, email: user.email, tv: user.token_version };
-      },
+      credentials: { email: {}, password: {}, captcha: {} },
+      authorize: async (credentials, request) => passwordSignIn(await getPrisma(), credentials, request?.headers),
     }),
   ],
 });

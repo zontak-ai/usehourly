@@ -1,127 +1,11 @@
 import { compare } from "bcryptjs";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { Mailer, MailMessage } from "@/lib/mailer";
-import { appRouter } from "@/server/routers/_app";
-import { createCallerFactory } from "@/server/trpc";
-
-import { memoryRateLimit } from "./helpers/memory-rate-limit";
-
-type User = {
-  id: string;
-  email: string;
-  name: string;
-  password_hash: string;
-  token_version: number;
-  email_verified_at: Date | null;
-};
-type Token = {
-  id: string;
-  user_id: string;
-  kind: string;
-  token_hash: string;
-  expires_at: number;
-  used_at: number | null;
-};
-
-/** A small in-memory database with just the tables these flows touch. */
-function world(initial: User[] = []) {
-  const users = new Map(initial.map((u) => [u.id, u]));
-  const tokens = new Map<string, Token>();
-  let n = 0;
-  const prisma = {
-    authUser: {
-      findUnique: vi.fn(async ({ where }: { where: { id?: string; email?: string } }) => {
-        if (where.id) return users.get(where.id) ?? null;
-        return [...users.values()].find((u) => u.email === where.email) ?? null;
-      }),
-      create: vi.fn(
-        async ({ data }: { data: Partial<User> & { email: string; name: string; password_hash: string } }) => {
-          const u: User = { id: `u${++n}`, token_version: 0, email_verified_at: null, ...data };
-          users.set(u.id, u);
-          return u;
-        },
-      ),
-      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-        const u = users.get(where.id);
-        if (!u) throw new Error("no such user");
-        const next = { ...u } as Record<string, unknown>;
-        for (const [k, v] of Object.entries(data)) {
-          if (v && typeof v === "object" && "increment" in (v as object)) {
-            next[k] = Number((u as unknown as Record<string, unknown>)[k]) + (v as { increment: number }).increment;
-          } else next[k] = v;
-        }
-        users.set(u.id, next as User);
-        return next;
-      }),
-    },
-    emailToken: {
-      create: vi.fn(async ({ data }: { data: Omit<Token, "id" | "used_at"> }) => {
-        const t: Token = { id: `t${++n}`, used_at: null, ...data };
-        tokens.set(t.id, t);
-        return t;
-      }),
-      findUnique: vi.fn(async ({ where }: { where: { token_hash: string } }) => {
-        return [...tokens.values()].find((t) => t.token_hash === where.token_hash) ?? null;
-      }),
-      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Partial<Token> }) => {
-        const t = tokens.get(where.id);
-        if (t) tokens.set(t.id, { ...t, ...data });
-      }),
-      // The conditional claim: only the rows that are STILL unused and unexpired are changed, in one step.
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: { id: string; used_at: null; expires_at: { gt: number } };
-          data: Partial<Token>;
-        }) => {
-          const t = tokens.get(where.id);
-          if (!t || t.used_at !== null || !(t.expires_at > where.expires_at.gt)) return { count: 0 };
-          tokens.set(t.id, { ...t, ...data });
-          return { count: 1 };
-        },
-      ),
-      deleteMany: vi.fn(async ({ where }: { where: { user_id: string; kind: string; used_at: null } }) => {
-        for (const t of [...tokens.values()]) {
-          if (t.user_id === where.user_id && t.kind === where.kind && t.used_at === null) tokens.delete(t.id);
-        }
-      }),
-    },
-    rateLimit: memoryRateLimit().rateLimit,
-  };
-  const outbox: MailMessage[] = [];
-  const mailer: Mailer = { send: async (m) => void outbox.push(m) };
-  const caller = (opts: { userId?: string; mailer?: Mailer | null; ip?: string } = {}) =>
-    createCallerFactory(appRouter)({
-      session: opts.userId ? { user: { id: opts.userId }, expires: "" } : null,
-      prisma: prisma as never,
-      mailer: opts.mailer === undefined ? mailer : opts.mailer,
-      baseUrl: "https://app.example.com",
-      ip: opts.ip ?? null,
-    });
-  return { users, tokens, prisma, outbox, caller };
-}
-
-const tokenIn = (m: MailMessage) => decodeURIComponent(/token=([^\s&]+)/.exec(m.text)?.[1] ?? "");
-
-async function user(id = "u0", over: Partial<User> = {}): Promise<User> {
-  const { hash } = await import("bcryptjs");
-  return {
-    id,
-    email: "jo@example.com",
-    name: "Jo",
-    password_hash: await hash("old-password", 4),
-    token_version: 0,
-    email_verified_at: null,
-    ...over,
-  };
-}
+import { emailWorld, resetUser, tokenIn } from "./helpers/email-world";
 
 describe("confirming an email address", () => {
   it("register emails a link; opening it confirms the address, once", async () => {
-    const w = world();
+    const w = emailWorld();
     const { id } = await w
       .caller()
       .account.register({ name: "Jo", email: "Jo@Example.com", password: "long-enough-pw" });
@@ -139,7 +23,7 @@ describe("confirming an email address", () => {
   });
 
   it("still creates the account when no email service is set up", async () => {
-    const w = world();
+    const w = emailWorld();
     const out = await w.caller({ mailer: null }).account.register({
       name: "Jo",
       email: "jo@example.com",
@@ -151,14 +35,14 @@ describe("confirming an email address", () => {
   });
 
   it("says plainly that email is not set up when asked to send another", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await expect(w.caller({ userId: "u1", mailer: null }).account.sendVerification()).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
     });
   });
 
   it("limits how often a confirmation email can be requested", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     const c = w.caller({ userId: "u1" });
     for (let i = 0; i < 3; i++) await c.account.sendVerification();
     await expect(c.account.sendVerification()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
@@ -168,7 +52,7 @@ describe("confirming an email address", () => {
 
 describe("a one-time link opened twice at the same moment", () => {
   it("changes the password for exactly one of two simultaneous reset requests", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await w.caller().account.requestPasswordReset({ email: "jo@example.com" });
     const token = tokenIn(w.outbox[0]);
     const results = await Promise.allSettled([
@@ -182,7 +66,7 @@ describe("a one-time link opened twice at the same moment", () => {
   });
 
   it("confirms the address once for two simultaneous confirmations", async () => {
-    const w = world();
+    const w = emailWorld();
     const { id } = await w
       .caller()
       .account.register({ name: "Jo", email: "jo@example.com", password: "long-enough-pw" });
@@ -196,7 +80,7 @@ describe("a one-time link opened twice at the same moment", () => {
   });
 
   it("an expired link is refused by the claim itself and nothing is marked used", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await w.caller().account.requestPasswordReset({ email: "jo@example.com" });
     const token = tokenIn(w.outbox[0]);
     for (const [id, t] of w.tokens) w.tokens.set(id, { ...t, expires_at: 1 });
@@ -211,7 +95,7 @@ describe("a one-time link opened twice at the same moment", () => {
 
 describe("resetting a forgotten password", () => {
   it("emails a link, accepts a new password once, signs every device out and confirms the address", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await w.caller().account.requestPasswordReset({ email: "JO@example.com" });
     expect(w.outbox).toHaveLength(1);
     const token = tokenIn(w.outbox[0]);
@@ -230,7 +114,7 @@ describe("resetting a forgotten password", () => {
   });
 
   it("answers the same for an unknown address and sends nothing", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await expect(w.caller().account.requestPasswordReset({ email: "nobody@example.com" })).resolves.toEqual({
       ok: true,
     });
@@ -238,7 +122,7 @@ describe("resetting a forgotten password", () => {
   });
 
   it("a newer link replaces the older one", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await w.caller().account.requestPasswordReset({ email: "jo@example.com" });
     await w.caller().account.requestPasswordReset({ email: "jo@example.com" });
     const [first, second] = w.outbox.map(tokenIn);
@@ -251,7 +135,7 @@ describe("resetting a forgotten password", () => {
   });
 
   it("refuses an expired link and changes nothing", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await w.caller().account.requestPasswordReset({ email: "jo@example.com" });
     const token = tokenIn(w.outbox[0]);
     for (const [id, t] of w.tokens) w.tokens.set(id, { ...t, expires_at: 1 });
@@ -264,7 +148,7 @@ describe("resetting a forgotten password", () => {
   });
 
   it("refuses a verification link used as a reset link", async () => {
-    const w = world();
+    const w = emailWorld();
     await w.caller().account.register({ name: "Jo", email: "jo@example.com", password: "long-enough-pw" });
     const verifyToken = tokenIn(w.outbox[0]);
     await expect(
@@ -273,7 +157,7 @@ describe("resetting a forgotten password", () => {
   });
 
   it("explains when email is not set up, and throttles repeated requests", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await expect(
       w.caller({ mailer: null }).account.requestPasswordReset({ email: "jo@example.com" }),
     ).rejects.toMatchObject({
@@ -292,7 +176,7 @@ describe("resetting a forgotten password", () => {
   });
 
   it("stops one connection from sweeping many addresses, and caps mail to one address overall", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     const noisy = w.caller({ ip: "203.0.113.9" });
     for (let i = 0; i < 5; i++) await noisy.account.requestPasswordReset({ email: `x${i}@example.com` });
     await expect(noisy.account.requestPasswordReset({ email: "x6@example.com" })).rejects.toMatchObject({
@@ -308,7 +192,7 @@ describe("resetting a forgotten password", () => {
   });
 
   it("rejects a short new password before touching anything", async () => {
-    const w = world([await user("u1")]);
+    const w = emailWorld([await resetUser("u1")]);
     await w.caller().account.requestPasswordReset({ email: "jo@example.com" });
     const token = tokenIn(w.outbox[0]);
     await expect(w.caller().account.resetPassword({ token, newPassword: "short" })).rejects.toThrow();
