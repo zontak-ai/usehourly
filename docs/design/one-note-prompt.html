@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One note prompt after a log</title>
+<!--
+  Mockup for issue 748 (simplicity review): Month's day panel right after a bare 1:30 log, at 1440 and 390 wide.
+  The only note prompt is the row's "+ Add note". The description box stays the next entry's.
+-->
+<style>
+  :root { --ink:#18181b; --muted:#f4f4f5; --line:#e4e4e7; --soft:#71717a; --amber:#d97706; --card:#fff; --page:#fafafa; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px; font:15px/1.45 system-ui, sans-serif; color:var(--ink); background:var(--page); }
+  h1 { font-size:20px; margin:0 0 8px; } h2 { font-size:16px; margin:32px 0 8px; }
+  .note { color:var(--soft); max-width:70ch; margin:0 0 12px; }
+  .row { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .tag { font-size:12px; color:var(--soft); margin:0 0 6px; }
+  .desk { width:720px; } .phone { width:390px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .band { padding:12px 16px; border-bottom:1px solid var(--line); font-weight:600; }
+  .body { padding:16px; display:grid; gap:12px; }
+  .field { height:44px; border:1px solid var(--line); border-radius:8px; padding:0 12px; display:flex; align-items:center; color:var(--soft); }
+  .btn { height:48px; border-radius:16px; background:var(--muted); color:var(--soft); box-shadow:inset 0 0 0 1px var(--line); font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 24px; border:0; }
+  .chips { display:flex; gap:8px; } .chip { height:36px; border:1px solid var(--line); border-radius:99px; padding:0 12px; display:flex; align-items:center; font-size:13px; }
+  .status { background:var(--muted); border-radius:8px; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 4px 4px 12px; font-size:14px; }
+  .status button { min-height:44px; border:0; background:none; font:inherit; font-weight:500; padding:0 12px; border-radius:99px; }
+  .entry { border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; justify-content:space-between; box-shadow:inset 4px 0 0 var(--ink); }
+  .add { color:var(--amber); font-weight:500; font-size:14px; }
+</style>
+</head>
+<body>
+<h1>One note prompt after a log</h1>
+<p class="note">After a log with no description the row's "+ Add note" is the only prompt. No amber label, hint or amber border on the description box, and no reminder line about entries without a note above the day.</p>
+<div class="row">
+  <div class="desk"><p class="tag">Desktop, 1440 px (day panel)</p>
+    <div class="card"><div class="band">Today · entries</div><div class="body">
+      <div class="entry"><span><b>General</b> · Acme<br><span class="add">+ Add note</span></span><span>1:30</span></div>
+      <div class="band" style="padding:0;border:0">Log time</div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:12px"><div class="field">Time: 2, 1,5, 1:30 or 90m</div><button class="btn" type="button">Log time</button></div>
+      <div class="chips"><span class="chip">+ 30 min</span><span class="chip">+ 1 hour</span><span class="chip">+ 2 hours</span></div>
+      <div class="status"><span>✓ Logged 1:30 on General · Acme</span><button type="button">↶ Undo</button></div>
+      <div class="field" style="height:64px">What did you work on? (optional, you can add it later)</div>
+    </div></div>
+  </div>
+  <div class="phone"><p class="tag">Phone, 390 px</p>
+    <div class="card"><div class="band">Today · entries</div><div class="body">
+      <div class="entry"><span><b>General</b> · Acme<br><span class="add">+ Add note</span></span><span>1:30</span></div>
+      <div class="field">Time: 2, 1,5, 1:30 or 90m</div>
+      <div class="chips"><span class="chip">+ 30m</span><span class="chip">+ 1h</span><span class="chip">+ 2h</span></div>
+      <button class="btn" type="button">Log time</button>
+      <div class="status"><span>✓ Logged 1:30 on General · Acme</span><button type="button">↶ Undo</button></div>
+      <div class="field" style="height:64px">What did you work on? (optional, you can add it later)</div>
+    </div></div>
+  </div>
+</div>
+</body>
+</html>

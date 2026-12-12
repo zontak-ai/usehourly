@@ -9,7 +9,6 @@ import { DayLog } from "@/components/day/day-log";
 import { FirstClientLine } from "@/components/day/first-client-line";
 import { type FirstClient, FirstRun } from "@/components/day/first-run";
 import { MissedDays } from "@/components/day/missed-days";
-import { NoteReminder } from "@/components/day/note-reminder";
 import { DayEditorPanel, type periodSeed } from "@/components/day-editor";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +24,7 @@ const longDayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month
 /**
  * Month's day panel: the day the grid has open (today unless another day was picked). It holds what the Today page
  * held (issue 676): the Log time form, open at once, with the timer (inside the form on today, as its own bar with Stop
- * on another day), the day's entries, the line about entries with no note, the nudge about missed days, and the
+ * on another day), the day's entries, the nudge about missed days, and the
  * calendar suggestions. A new account with no project yet sees the first-client question here instead. Another day
  * shows "Back to today" above it.
  */
@@ -69,9 +68,8 @@ export function MonthDayPanel(props: {
           Back to today
         </Button>
       )}
-      {/* The entries still without a note, and the days with no time; hidden when neither has anything to say. */}
+      {/* The days with no time; hidden when there is nothing to say. */}
       <div className="flex flex-col gap-2 empty:hidden">
-        <NoteReminder entries={dayEntries} date={day} today={today} />
         {props.missed.some((d) => d !== day) && (
           <MissedDays days={props.missed} date={day} today={today} onPick={props.onPick} />
         )}
