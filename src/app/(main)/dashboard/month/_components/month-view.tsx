@@ -8,12 +8,9 @@ import { ImportHint } from "@/components/day/import-hint";
 import { periodSeed } from "@/components/day-editor";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { PageShell } from "@/components/page-shell";
-import { PeriodStepper } from "@/components/period-stepper";
 import { useProjectFilter } from "@/components/project-filter";
 import { useProjectLogos } from "@/components/project-logo";
 import { SegmentedSwitch } from "@/components/segmented-switch";
-import { SIDE_CARD, SideColumn, SideScroll } from "@/components/side-column";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkItems } from "@/components/work-items";
 import { addDays, addMonths, fromISODate, monthBounds, monthGridBounds, startOfWeek } from "@/lib/dates";
@@ -25,10 +22,9 @@ import { buildSheet, dateRange } from "@/lib/timesheet";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 
-import { MonthCalendar } from "./month-calendar";
+import { MonthCalendarTile, MonthLeftColumn } from "./month-calendar-tile";
 import { MonthDayPanel } from "./month-day-panel";
-import { MonthFacts } from "./month-facts";
-import { MonthProgress } from "./month-progress";
+import { MonthSummary } from "./month-summary";
 import { MonthToolbar } from "./month-toolbar";
 import { MonthWeekCard } from "./month-week-card";
 import { QuickCreate } from "./quick-create";
@@ -38,16 +34,15 @@ import { useMissedDays } from "./use-missed-days";
 import { useMonthGoal } from "./use-month-goal";
 import { writeAddress } from "./write-address";
 
-const monthTitle = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-
 const MODES = [
   ["day", "Day"],
   ["month", "Whole month"],
 ] as const;
 
 /**
- * Month: the calendar on the left (about 55%, sticky from 768px), and on the right one day (today unless another was
- * picked: ‹ › to step, Log time with the timer, its entries) and its week card, or the whole month's list. The address
+ * Month: a bento grid from 768px. The calendar on the left (about 55%), and on the right one day (today unless another
+ * was picked: ‹ › to step, Log time with the timer, its entries) over "This month", or the whole month's list; the week
+ * card runs under both. The address
  * holds the month, the day and the view. On a phone the calendar comes first, then the day and the week card.
  */
 export function MonthView({ initialProject }: { initialProject?: string }) {
@@ -206,52 +201,41 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             />
           )}
 
-          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
-            {/* The calendar stays in view (sticky) while the right side scrolls; on a phone it simply comes first. */}
-            <SideColumn inFlow>
-              <section aria-label="Calendar" className={SIDE_CARD}>
-                <SideScroll>
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center gap-2">
-                      <PeriodStepper
-                        className="flex-1"
-                        label={monthTitle.format(fromISODate(first))}
-                        prev="Previous month"
-                        next="Next month"
-                        onPrev={() => goMonth(addMonths(first, -1))}
-                        onNext={() => goMonth(addMonths(first, 1))}
-                      />
-                      {/* Only when looking at another month. */}
-                      {first !== thisMonth && (
-                        <Button variant="outline" className="h-10" onClick={() => goMonth(thisMonth)}>
-                          This month
-                        </Button>
-                      )}
-                    </div>
-                    <MonthProgress month={{ first, last }} entries={entries.data} goal={monthGoal} />
-                    <MonthCalendar
-                      weeks={weeks}
-                      today={today}
-                      dayTotals={gridSheet.dayTotals}
-                      rows={gridSheet.rows}
-                      inMonth={inMonth}
-                      openDay={day}
-                      selectMode={selectMode && feature("multiDay")}
-                      rangeSelect={feature("multiDay")}
-                      selection={selection}
-                      shownPicked={shownPicked}
-                      nonBillable={nonBillable}
-                      missed={missed}
-                      drag={drag}
-                      onOpenDay={pickDay}
-                    />
-                    <MonthFacts dayTotals={sheet.dayTotals} />
-                  </div>
-                </SideScroll>
-              </section>
-            </SideColumn>
+          {/* The bento shelf (2026-12-12, the owner's pick of three layouts): from 768px the tiles close into a rectangle.
+              Left: the calendar, then "This month", which grows so both columns end level; right: the day; the week card
+              runs under both. In the whole-month view the list is long, so the left column keeps its own height and
+              stays in view (sticky). */}
+          <div className="grid gap-4 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+            <MonthLeftColumn sticky={mode !== "day"}>
+              <MonthCalendarTile
+                first={first}
+                thisMonth={thisMonth}
+                goMonth={goMonth}
+                weeks={weeks}
+                today={today}
+                dayTotals={gridSheet.dayTotals}
+                rows={gridSheet.rows}
+                inMonth={inMonth}
+                openDay={day}
+                selectMode={selectMode && feature("multiDay")}
+                rangeSelect={feature("multiDay")}
+                selection={selection}
+                shownPicked={shownPicked}
+                nonBillable={nonBillable}
+                missed={missed}
+                drag={drag}
+                onOpenDay={pickDay}
+              />
+              <MonthSummary
+                month={{ first, last }}
+                entries={entries.data}
+                goal={monthGoal}
+                dayTotals={sheet.dayTotals}
+              />
+            </MonthLeftColumn>
 
-            <div ref={dayRef} className="flex min-w-0 scroll-mt-28 flex-col gap-4">
+            {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
+            <div ref={dayRef} className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1">
               <SegmentedSwitch label="Show" options={MODES} value={mode} onChange={setMode} className="sm:self-start" />
               {mode === "day" ? (
                 <MonthDayPanel
@@ -279,10 +263,11 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                   nonBillable={nonBillable}
                 />
               )}
-              {mode === "day" && <MonthWeekCard day={day} entries={shownGrid} />}
-              {feature("merge") && <MergeDaysPanel entries={shown} />}
             </div>
+
+            {mode === "day" && <MonthWeekCard day={day} entries={shownGrid} />}
           </div>
+          {feature("merge") && <MergeDaysPanel entries={shown} />}
         </>
       )}
     </PageShell>

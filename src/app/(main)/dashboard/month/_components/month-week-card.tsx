@@ -19,7 +19,7 @@ export function MonthWeekCard({ day, entries }: { day: string; entries: SheetEnt
   const title = `Week of ${weekOf.format(fromISODate(start))}`;
 
   return (
-    <section aria-label={title} className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+    <section aria-label={title} className="flex flex-col gap-3 rounded-2xl border bg-card p-4 order-4 md:col-span-2">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-semibold text-sm">{title}</h2>
         <span data-week-total-card className="font-mono font-semibold text-sm tabular-nums">
