@@ -69,8 +69,6 @@ export function nudgeDay(missed: readonly string[], today: string, notNow: Reado
 
 /** Where "Not now" is remembered: dates only, in this browser. */
 export const NOT_NOW_KEY = "hourly:missedNotNow";
-/** The same "Not now", for the day card's "entries have no note yet" line: its own list of dates, same rules. */
-export const NOTE_NOT_NOW_KEY = "hourly:noteNotNow";
 const MAX_NOT_NOW = 30;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;

@@ -30,11 +30,9 @@ A plain number means hours (\`2\` is two hours, \`1,5\` is one and a half). For 
     id: "add-note",
     question: "Do I have to write a description? How do I add one later?",
     keywords: ["description", "note", "notes", "later", "add note", "what did you work on", "optional", "invoice text"],
-    answer: `No. The description is optional: type the time and press **Enter**, and the time is logged. You can add the note later in three ways:
+    answer: `No. The description is optional: type the time and press **Enter**, and the time is logged. You can add the note later in one way:
 
-- **Right after you log:** the description box then says **Add a note to the 1:30 you just logged**. Type the note and press **Enter**: it goes on that entry. **Escape** lets it go. Type the next time and the box is for the next entry again.
 - **In any list of entries** (the open day, or **Whole month** on Month): an entry with no note shows **+ Add note**. Press it, type, then press **Enter**. **Escape** cancels.
-- **At the end of the day:** on Month, a line above the day says how many entries have no note yet. **Add notes** opens the first one; **Enter** saves it and opens the next. **Not now** hides the line for that day on this device.
 
 Clients see the descriptions on your invoices, so a short note helps them. If you type the description before you press Log time, it is saved with the entry.`,
   },

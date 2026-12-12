@@ -4,7 +4,7 @@ import { dayPanel, expect, firstClient, signUpByApi, test, trpc } from "./helper
 
 /**
  * What the Today page held, now on Month's day panel (issue 676): the first-client question for a new account, the
- * one-time "first client" line, the import hint, the line about entries with no note, the nudge about a missed day and
+ * one-time "first client" line, the import hint, the row's "+ Add note", the nudge about a missed day and
  * the calendar offer. The clock is pinned to Wednesday, March 18, 2026.
  */
 const TODAY = "2026-03-18";
@@ -26,13 +26,14 @@ test("a new account answers the first-client question on Month, then logs time w
     await expect(dayPanel(page)).toContainText("Northwind Bakery is your first client");
   });
 
-  await test.step("an hour with no note: the first-client line goes and the no-note line comes", async () => {
+  await test.step("an hour with no note: the first-client line goes and the row offers + Add note", async () => {
     await dayPanel(page).getByRole("button", { name: "1 hour", exact: true }).click();
     await dayPanel(page)
       .getByRole("button", { name: /^Log time/ })
       .click();
     await expect(dayPanel(page)).not.toContainText("is your first client");
-    await expect(dayPanel(page).getByLabel("Entries with no note")).toBeVisible();
+    await expect(dayPanel(page).getByLabel("Entries with no note")).toHaveCount(0);
+    await expect(dayPanel(page).getByRole("button", { name: /^Add a note to / })).toBeVisible();
   });
 
   if (FEATURES.calendar) {

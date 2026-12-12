@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 
 import { dayPanel, expect, startFreshAccount, test } from "./helpers";
 
-// Log first, note later (2026-10-24, the owner): time goes in with no description; the note follows from the Log time
-// form's follow-up box, a "+ Add note" in every entries list, or the day card's end-of-day line.
+// Log first, note later: time goes in with no description, and the note follows from the row's "+ Add note" in an
+// entries list. After a log that is the only note prompt on screen.
 
 /** The entries of the browser's today, as the server has them. */
 async function serverEntries(page: Page) {
@@ -20,54 +20,59 @@ async function serverEntries(page: Page) {
 const shot = (page: Page, project: string, name: string) =>
   page.screenshot({ path: `e2e/report/note-later/${project}-${name}.png`, caret: "initial" });
 
-/** Logs a time with Enter and nothing in the description, and waits until the server has it. */
+/** Logs a time with Enter and nothing in the description, and waits until the row offers its "+ Add note". */
 async function logBare(page: Page, time: string, label: string) {
   await page.getByLabel("Time to add").fill(time);
   await page.getByLabel("Time to add").press("Enter");
-  await expect(page.getByLabel(`Add a note to the ${label} you just logged (General · Acme)`)).toBeVisible();
+  await expect(page.getByRole("button", { name: `Add a note to General ${label}` })).toBeVisible();
 }
 
-test("log with Enter and no note: the box then names that entry, and Enter puts the note on it (no second entry)", async ({
-  page,
-}, info) => {
+test("one log with no note shows one note prompt: the row's + Add note", async ({ page }) => {
   await startFreshAccount(page, "Acme");
-  await expect(page.getByLabel("Description")).toHaveAttribute(
-    "placeholder",
-    "What did you work on? (optional, you can add it later)",
-  );
+  await logBare(page, "1:30", "1:30");
 
-  await test.step("the follow-up box belongs to the 1:30 just logged", async () => {
-    await logBare(page, "1:30", "1:30");
-    await shot(page, info.project.name, "2-follow-up");
-    const box = page.getByLabel("Add a note to the 1:30 you just logged (General · Acme)");
-    await box.fill("Homepage hero and contact form");
-    await box.press("Enter");
-    await expect(dayPanel(page)).toContainText("Homepage hero and contact form");
-    await expect(page.getByLabel("Description")).toHaveValue(""); // back to normal: the next entry's description
-    await expect.poll(() => serverEntries(page)).toEqual([{ minutes: 90, note: "Homepage hero and contact form" }]);
-  });
-
-  await test.step("Escape lets the follow-up go: nothing is saved", async () => {
-    await logBare(page, "45m", "0:45");
-    const box = page.getByLabel("Add a note to the 0:45 you just logged (General · Acme)");
-    await box.fill("not this");
-    await box.press("Escape");
+  await test.step("only the row's button asks for a note; the Log time box stays the next entry's", async () => {
+    await expect(dayPanel(page).getByRole("button", { name: "Add a note to General 1:30" })).toBeVisible();
+    await expect(page.getByLabel(/you just logged/)).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Entries with no note" })).toHaveCount(0);
+    await expect(page.getByText("Enter saves it to that entry")).toHaveCount(0);
+    await expect(page.getByLabel("Description")).toHaveAttribute(
+      "placeholder",
+      "What did you work on? (optional, you can add it later)",
+    );
     await expect(page.getByLabel("Description")).toHaveValue("");
-    await expect
-      .poll(() => serverEntries(page))
-      .toEqual([
-        { minutes: 45, note: "" },
-        { minutes: 90, note: "Homepage hero and contact form" },
-      ]);
   });
 
-  await test.step("a description typed before Log time is saved with the entry, as before: no follow-up box", async () => {
+  await test.step("screenshots for the PR", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "e2e/report/note-later/one-prompt-390.png", caret: "initial" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: "e2e/report/note-later/one-prompt-1440.png", caret: "initial" });
+  });
+
+  await test.step("text typed after the log belongs to the next entry", async () => {
     await page.getByLabel("Description").fill("Plugin updates");
     await page.getByLabel("Time to add").fill("2h");
     await page.getByLabel("Time to add").press("Enter");
-    await expect(dayPanel(page)).toContainText("Plugin updates");
-    await expect(page.getByLabel(/you just logged/)).toHaveCount(0);
-    await expect.poll(async () => (await serverEntries(page)).length).toBe(3);
+    await expect
+      .poll(() => serverEntries(page))
+      .toEqual([
+        { minutes: 90, note: "" },
+        { minutes: 120, note: "Plugin updates" },
+      ]);
+  });
+
+  await test.step("the row's + Add note still saves onto its own entry", async () => {
+    await page.getByRole("button", { name: "Add a note to General 1:30" }).click();
+    await page.getByLabel("Note for General 1:30").fill("Homepage hero");
+    await page.getByLabel("Note for General 1:30").press("Enter");
+    await expect(dayPanel(page)).toContainText("Homepage hero");
+    await expect
+      .poll(() => serverEntries(page))
+      .toEqual([
+        { minutes: 90, note: "Homepage hero" },
+        { minutes: 120, note: "Plugin updates" },
+      ]);
   });
 });
 
@@ -78,7 +83,6 @@ test("+ Add note in the entries lists of Today, Week and Month: Enter saves, Esc
   await logBare(page, "1h", "1:00");
   await logBare(page, "2h", "2:00");
   await logBare(page, "45m", "0:45");
-  await page.getByLabel("Add a note to the 0:45 you just logged (General · Acme)").press("Escape");
 
   await test.step("Today", async () => {
     await page.getByRole("button", { name: "Add a note to General 1:00" }).click();
@@ -120,40 +124,4 @@ test("+ Add note in the entries lists of Today, Week and Month: Enter saves, Esc
       { minutes: 60, note: "Kick-off call" },
       { minutes: 120, note: "Design review" },
     ]);
-});
-
-test("the day card counts entries with no note, Add notes walks through them with Enter, Not now stays hidden", async ({
-  page,
-}, info) => {
-  await startFreshAccount(page, "Acme");
-  await logBare(page, "1h", "1:00");
-  await logBare(page, "2h", "2:00");
-  await logBare(page, "45m", "0:45");
-  const reminder = page.getByRole("region", { name: "Entries with no note" });
-  await expect(reminder).toContainText("3 entries have no note yet. Clients see notes on invoices.");
-  await shot(page, info.project.name, "4-reminder");
-
-  await test.step("Add notes opens the first one; Enter saves it and opens the next", async () => {
-    await reminder.getByRole("button", { name: "Add notes" }).click();
-    for (const note of ["First note", "Second note", "Third note"]) {
-      const box = page.getByLabel(/^Note for General/);
-      await expect(box).toBeFocused();
-      await box.fill(note);
-      await box.press("Enter");
-    }
-    await expect(reminder).toHaveCount(0);
-    await expect
-      .poll(async () => (await serverEntries(page)).map((e) => e.note).sort())
-      .toEqual(["First note", "Second note", "Third note"]);
-  });
-
-  await test.step("Not now hides it for the day, also after a reload", async () => {
-    await logBare(page, "15m", "0:15");
-    await expect(reminder).toContainText("1 entry has no note yet.");
-    await reminder.getByRole("button", { name: "Not now" }).click();
-    await expect(reminder).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByRole("button", { name: "Add a note to General 0:15" })).toBeVisible();
-    await expect(reminder).toHaveCount(0);
-  });
 });
