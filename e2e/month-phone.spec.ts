@@ -34,7 +34,7 @@ test("the phone grid is compact with a week column, and the day sits under it as
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(box?.height ?? 99).toBeLessThanOrEqual(56); // compact: about 48 px
 
-      const hours = monday.getByText("1:30", { exact: true });
+      const hours = monday.locator("[data-day-total]");
       expect(await hours.evaluate((el) => getComputedStyle(el).fontSize)).toBe("12px");
 
       // The week of Mar 16 (3:30) is a column at the end of its row, 40 px wide, level with the row.
@@ -54,6 +54,14 @@ test("the phone grid is compact with a week column, and the day sits under it as
       expect(dayBox?.y ?? 0).toBeGreaterThan((grid?.y ?? 0) + (grid?.height ?? 0) - 1);
       expect(dayBox?.width ?? 0).toBeGreaterThan(330);
       await expect(day.getByLabel("Time to add")).toBeVisible();
+
+      // The week card comes after the day, full width, with the week's 3:30; nothing scrolls sideways.
+      const weekCard = page.getByRole("region", { name: "Week of Mar 16", exact: true });
+      const weekCardBox = await weekCard.boundingBox();
+      expect(weekCardBox?.y ?? 0).toBeGreaterThan((dayBox?.y ?? 0) + (dayBox?.height ?? 0) - 1);
+      expect(weekCardBox?.width ?? 0).toBeGreaterThan(330);
+      await expect(weekCard.locator("[data-week-total-card]")).toHaveText("3:30");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await page.screenshot({ path: `e2e/report/month-phone/month-390-${mode}.png`, fullPage: true });
     });
   }

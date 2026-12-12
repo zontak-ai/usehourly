@@ -20,7 +20,7 @@ export type CellState = {
  */
 export function cellClass(s: CellState): string {
   const base =
-    "group relative flex min-h-12 cursor-pointer flex-col gap-0.5 overflow-hidden border-r border-b p-1 text-left max-md:min-h-[48px] max-md:p-[3px] transition-colors hover:bg-muted focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2";
+    "group relative flex min-h-12 lg:min-h-24 cursor-pointer flex-col gap-0.5 overflow-hidden border-r border-b p-1 text-left max-md:min-h-[48px] max-md:p-[3px] transition-colors hover:bg-muted focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2";
   const quiet = !s.inMonth
     ? "bg-foreground/[0.04] text-muted-foreground/70"
     : s.isWeekend

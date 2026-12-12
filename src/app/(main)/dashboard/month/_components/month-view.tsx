@@ -30,6 +30,7 @@ import { MonthDayPanel } from "./month-day-panel";
 import { MonthFacts } from "./month-facts";
 import { MonthProgress } from "./month-progress";
 import { MonthToolbar } from "./month-toolbar";
+import { MonthWeekCard } from "./month-week-card";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
 import { useEntryDrag } from "./use-entry-drag";
@@ -45,9 +46,9 @@ const MODES = [
 ] as const;
 
 /**
- * Month: the calendar on the left (sticky from 768px), and on the right one day (today unless another was picked: ‹ ›
- * to step, the Log time form with the timer, its entries) or the whole month's list. The address holds the month, the day and the view, so a reload
- * or Back keeps them. On a phone the calendar comes first and the day under it.
+ * Month: the calendar on the left (about 55%, sticky from 768px), and on the right one day (today unless another was
+ * picked: ‹ › to step, Log time with the timer, its entries) and its week card, or the whole month's list. The address
+ * holds the month, the day and the view. On a phone the calendar comes first, then the day and the week card.
  */
 export function MonthView({ initialProject }: { initialProject?: string }) {
   const params = useSearchParams();
@@ -205,7 +206,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             />
           )}
 
-          <div className="grid items-start gap-4 md:grid-cols-[20rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
             {/* The calendar stays in view (sticky) while the right side scrolls; on a phone it simply comes first. */}
             <SideColumn inFlow>
               <section aria-label="Calendar" className={SIDE_CARD}>
@@ -278,6 +279,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                   nonBillable={nonBillable}
                 />
               )}
+              {mode === "day" && <MonthWeekCard day={day} entries={shownGrid} />}
               {feature("merge") && <MergeDaysPanel entries={shown} />}
             </div>
           </div>
