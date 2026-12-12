@@ -25,9 +25,9 @@ test("a calendar file connected under Your data turns the day's meetings into on
     await page.goto("/dashboard/account#data");
     await expect(offer.getByRole("button", { name: "Add a calendar file" })).toBeVisible();
     await expect(offer.getByRole("button", { name: "Use a private address" })).toBeVisible();
-    for (const button of await offer.getByRole("button").all()) {
-      await expect(button).not.toHaveClass(/bg-primary(?!\/)/);
-    }
+    const buttons = await offer.getByRole("button").all();
+    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    for (const button of buttons) await expect(button).toHaveAttribute("data-variant", "outline");
   });
 
   await test.step("a file that is not a calendar is refused in plain words and nothing is kept", async () => {

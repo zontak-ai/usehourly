@@ -95,7 +95,8 @@ test("Connect Google Calendar reads the day's meetings in the browser, refreshes
   await test.step("Refresh asks Google again", async () => {
     await card.getByRole("button", { name: "Refresh" }).click();
     await expect.poll(() => asked.length).toBe(2);
-    await expect.poll(() => page.evaluate(() => window.__gis?.calls ?? 0)).toBe(2);
+    // Month is a new page load, so Google's stand-in counts from 0 again: one new token asked for, from the tap.
+    await expect.poll(() => page.evaluate(() => window.__gis?.calls ?? 0)).toBe(1);
   });
 
   await test.step("it is still connected after a reload, with no popup", async () => {
