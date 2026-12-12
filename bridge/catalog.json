@@ -5,7 +5,7 @@
     "title": "UseHourly",
     "version": "1.0.0"
   },
-  "instructions": "UseHourly tracks a freelancer's time. Time is whole minutes; dates are local calendar dates (YYYY-MM-DD). The server runs in UTC and does not know the user's today: always pass the date you mean. Name projects as \"Client / Project\" or by id (list_projects shows both). Money is in the account currency (whole units like 85 or 62.5, not cents; whoami says which currency). Before adding time, check list_entries for that day so nothing is logged twice. Ask the user before destructive actions (delete_entry, delete_invoice, merge_entries) and before create_invoice.",
+  "instructions": "UseHourly tracks a freelancer's time. Time is whole minutes; dates are local calendar dates (YYYY-MM-DD). The server runs in UTC and does not know the user's today: always pass the date you mean. Name projects as \"Client / Project\" or by id (list_projects shows both). Money is in the account currency (whole units like 85 or 62.5, not cents; whoami says which currency). Before adding time, check list_entries for that day so nothing is logged twice. Ask the user before destructive actions (delete_entry, delete_invoice) and before create_invoice.",
   "capabilities": {
     "tools": {
       "listChanged": false
@@ -2143,53 +2143,6 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "merge_entries",
-      "title": "Merge entries",
-      "description": "Fold several entries (same project, same day) into the first one: minutes are added and notes joined. The others are removed.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "ids": {
-            "minItems": 2,
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "Ids of the entries to merge; the first one is kept (2 to 20, same project and day)"
-          }
-        },
-        "required": ["ids"]
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The kept entry"
-          },
-          "minutes": {
-            "type": "number",
-            "description": "Its new total"
-          },
-          "merged": {
-            "type": "number",
-            "description": "How many entries were folded together"
-          }
-        },
-        "required": ["id", "minutes", "merged"],
-        "additionalProperties": {}
-      },
-      "annotations": {
-        "title": "Merge entries",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
         "openWorldHint": false
       }
     },
