@@ -12,6 +12,7 @@ import { SwipeArea } from "@/components/swipe-area";
 import { Button } from "@/components/ui/button";
 import { type CalendarRule, ruleToOffer, type SuggestProject, suggestionsForDay } from "@/lib/calendar-suggest";
 import { formatDuration } from "@/lib/duration";
+import { preloadGoogleIdentity } from "@/lib/google-identity";
 import type { ClientWithProjects } from "@/lib/optimistic-entries";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
@@ -58,6 +59,11 @@ export function CalendarSuggestions({
     checkedStale.current = true;
     if (Date.now() - readAt > STALE_MS) void staleRefresh.current(true);
   }, [cal.link, readAt]);
+
+  // Refresh on a Google calendar opens Google's popup straight from the tap, so its script is fetched when the card shows.
+  useEffect(() => {
+    if (googleClientId && readAt !== undefined) preloadGoogleIdentity();
+  }, [googleClientId, readAt]);
 
   const input = (
     <input

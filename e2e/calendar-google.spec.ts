@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { FEATURES } from "../src/lib/features";
 import { expect, startFreshAccount, test } from "./helpers";
 
@@ -24,10 +26,18 @@ window.google = { accounts: { oauth2: {
   revoke: (t, done) => { window.__gis.revoked = t; if (done) done(); },
 } } };`;
 
+const connectRegion = (page: Page) => page.getByRole("region", { name: "Turn meetings into time entries" });
+
+async function openYourData(page: Page) {
+  await page.goto("/dashboard/account#data");
+  await expect(connectRegion(page)).toBeVisible();
+}
+
 test("Connect Google Calendar reads the day's meetings in the browser, refreshes, and disconnects", async ({
   page,
 }) => {
   const card = page.getByRole("region", { name: "From your calendar" });
+  const offer = connectRegion(page);
   const asked: { auth: string | undefined; url: string }[] = [];
   await page.route("https://accounts.google.com/gsi/client", (route) =>
     route.fulfill({ status: 200, contentType: "text/javascript", body: GIS_STUB }),
@@ -60,16 +70,19 @@ test("Connect Google Calendar reads the day's meetings in the browser, refreshes
   });
 
   await startFreshAccount(page); // after the stand-ins are in place: the card fetches Google's script as soon as it shows
-  await test.step("the card offers Google first, with the file as the second choice", async () => {
-    await expect(card.getByRole("button", { name: "Connect Google Calendar" })).toBeVisible();
-    await expect(card).toContainText("UseHourly's servers never see it");
-    await expect(card.getByRole("button", { name: /add a calendar file/i })).toBeVisible();
+  await openYourData(page);
+  await test.step("Your data offers Google first, with the file as the second choice", async () => {
+    await expect(offer.getByRole("button", { name: "Connect Google Calendar" })).toBeVisible();
+    await expect(offer).toContainText("UseHourly's servers never see it");
+    await expect(offer.getByRole("button", { name: /add a calendar file/i })).toBeVisible();
   });
 
-  await card.getByRole("button", { name: "Connect Google Calendar" }).click();
+  await offer.getByRole("button", { name: "Connect Google Calendar" }).click();
 
-  await test.step("only meetings you attended appear, read with a bearer token and nothing more", async () => {
+  await test.step("only meetings you attended appear on Month, read with a bearer token and nothing more", async () => {
     await expect(page.getByText("Connected. Read 2 meetings.")).toBeVisible();
+    await expect(offer).toContainText("Google Calendar, read");
+    await page.goto("/dashboard/month");
     await expect(card.getByText("Dentist")).toBeVisible();
     for (const gone of ["Focus time", "Cancelled call", "Declined sync", "Holiday"]) {
       await expect(card.getByText(gone)).toHaveCount(0);
@@ -93,15 +106,17 @@ test("Connect Google Calendar reads the day's meetings in the browser, refreshes
 
   await test.step("Disconnect forgets the meetings", async () => {
     await card.getByRole("button", { name: "Disconnect" }).click();
-    await expect(card.getByRole("button", { name: "Connect Google Calendar" })).toBeVisible();
+    await expect(card).toHaveCount(0);
     await expect(page.getByText("Offline Co planning")).toHaveCount(0);
+    await openYourData(page);
+    await expect(offer.getByRole("button", { name: "Connect Google Calendar" })).toBeVisible();
     const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("hourly:calendar")));
     expect(stored).toEqual([]);
   });
 });
 
 test("a closed Google window says what happened and connects nothing", async ({ page }) => {
-  const card = page.getByRole("region", { name: "From your calendar" });
+  const card = connectRegion(page);
   await page.route("https://accounts.google.com/gsi/client", (route) =>
     route.fulfill({
       status: 200,
@@ -110,13 +125,14 @@ test("a closed Google window says what happened and connects nothing", async ({ 
     }),
   );
   await startFreshAccount(page); // after the stand-ins are in place: the card fetches Google's script as soon as it shows
+  await openYourData(page);
   await card.getByRole("button", { name: "Connect Google Calendar" }).click();
   await expect(page.getByText(/Google window was closed/)).toBeVisible();
   await expect(card.getByRole("button", { name: "Connect Google Calendar" })).toBeVisible();
 });
 
 test("a refusal from Google is said in plain words, never in Google's own", async ({ page }) => {
-  const card = page.getByRole("region", { name: "From your calendar" });
+  const card = connectRegion(page);
   await page.route("https://accounts.google.com/gsi/client", (route) =>
     route.fulfill({ status: 200, contentType: "text/javascript", body: GIS_STUB }),
   );
@@ -124,6 +140,7 @@ test("a refusal from Google is said in plain words, never in Google's own", asyn
     route.fulfill({ status: 403, contentType: "application/json", body: '{"error":{"message":"internal secret"}}' }),
   );
   await startFreshAccount(page); // after the stand-ins are in place: the card fetches Google's script as soon as it shows
+  await openYourData(page);
   await card.getByRole("button", { name: "Connect Google Calendar" }).click();
   await expect(page.getByText(/allowed reading your events/)).toBeVisible();
   await expect(page.getByText(/internal secret/)).toHaveCount(0);
@@ -131,7 +148,7 @@ test("a refusal from Google is said in plain words, never in Google's own", asyn
 });
 
 test("Disconnect right after connecting tells Google to drop the token", async ({ page }) => {
-  const card = page.getByRole("region", { name: "From your calendar" });
+  const card = connectRegion(page);
   await page.route("https://accounts.google.com/gsi/client", (route) =>
     route.fulfill({ status: 200, contentType: "text/javascript", body: GIS_STUB }),
   );
@@ -139,6 +156,7 @@ test("Disconnect right after connecting tells Google to drop the token", async (
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) }),
   );
   await startFreshAccount(page); // after the stand-ins are in place: the card fetches Google's script as soon as it shows
+  await openYourData(page);
   await card.getByRole("button", { name: "Connect Google Calendar" }).click();
   await expect(page.getByText(/found no meetings/)).toBeVisible();
   await card.getByRole("button", { name: "Disconnect" }).click();
