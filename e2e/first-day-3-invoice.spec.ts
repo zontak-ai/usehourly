@@ -74,6 +74,7 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
     // Testers expected to stop at a preview before anything was saved (Userbrain, 2026-11-05). A check, not part of
     // the counted path below. A timer running meanwhile is covered by invoice-running-timer.spec.ts.
     await page.goto("/dashboard/invoices/new");
+    await page.getByRole("button", { name: "Change" }).click(); // the reload closed the fold
     await expect(seen(page, "$180.00")).toBeVisible(); // 3 h at $60
     await expect(page.getByRole("button", { name: /Create invoice/ })).toHaveCount(0);
     await page.getByLabel("Notes").fill("Thank you!");
