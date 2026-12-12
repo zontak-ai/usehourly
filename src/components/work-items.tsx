@@ -38,26 +38,29 @@ export function WorkItems({
   /** Dates marked non-billable: their header carries a badge. */
   nonBillable?: ReadonlySet<string>;
 }) {
-  // Entries open for editing in place (only used with `editInPlace`).
-  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
-  const startEditing = (ids: string[]) => setEditing((prev) => new Set([...prev, ...ids]));
+  // Edit day opens a DAY, not a list of entry ids. An entry just logged is first shown under a temporary id
+  // ("pending-…") and takes its real id when the refetch after saving lands; a set of ids filled by an early click
+  // would then lose the entry and close the form by itself. The day (its date) does not change, so the open forms
+  // follow the day: an entry is open when its day is open and it was not closed on its own (Save, Cancel, Done).
+  const [openDays, setOpenDays] = useState<ReadonlySet<string>>(new Set());
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const isOpen = (e: SheetEntry) => editInPlace && !e.started_at && openDays.has(e.date) && !closed.has(e.id);
+  const editing: ReadonlySet<string> = new Set(entries.filter(isOpen).map((e) => e.id));
   // Every editable entry of the day is open: the day's button then shows "Done editing" and closes them.
   const dayEditing = (items: SheetEntry[]) => {
     const editable = items.filter((e) => !e.started_at);
-    return editable.length > 0 && editable.every((e) => editing.has(e.id));
+    return editable.length > 0 && editable.every(isOpen);
   };
-  const stopEditingMany = (ids: string[]) =>
-    setEditing((prev) => {
-      const next = new Set(prev);
-      for (const id of ids) next.delete(id);
-      return next;
-    });
-  const stopEditing = (id: string) =>
-    setEditing((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
+  const toggleDay = (date: string, items: SheetEntry[]) => {
+    const ids = items.map((e) => e.id);
+    if (dayEditing(items)) {
+      setOpenDays((prev) => new Set([...prev].filter((d) => d !== date)));
+    } else {
+      setOpenDays((prev) => new Set([...prev, date]));
+      setClosed((prev) => new Set([...prev].filter((id) => !ids.includes(id)))); // the ones closed earlier open again
+    }
+  };
+  const stopEditing = (id: string) => setClosed((prev) => new Set([...prev, id]));
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   // The list is by day (the default) or by project; both are the same entries, grouped differently.
@@ -141,11 +144,7 @@ export function WorkItems({
                       variant="outline"
                       className="h-8 shrink-0"
                       aria-expanded={editInPlace ? dayEditing(g.items) : undefined}
-                      onClick={() => {
-                        if (!editInPlace) return onOpenDay(g.date);
-                        const ids = g.items.filter((e) => !e.started_at).map((e) => e.id);
-                        return dayEditing(g.items) ? stopEditingMany(ids) : startEditing(ids);
-                      }}
+                      onClick={() => (editInPlace ? toggleDay(g.date, g.items) : onOpenDay(g.date))}
                       aria-label={`${editInPlace && dayEditing(g.items) ? "Stop editing" : "Edit"} ${dayFmt.format(fromISODate(g.date))}`}
                       title={
                         editInPlace && dayEditing(g.items)
