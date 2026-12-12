@@ -22,7 +22,7 @@ import { LANDING_JSON_LD } from "@/lib/landing-json-ld";
 export const dynamic = "error";
 
 export const metadata: Metadata = {
-  title: "UseHourly: intuitive time tracking. Free.",
+  title: "UseHourly: simple time tracking, run by your AI. Free.",
   description:
     "A free, simple time tracker. Type 1.5, press Enter, done. Your hours become timesheets, invoices and a tax summary, and your AI assistant (Claude, ChatGPT, Cursor) can log time for you. No paywall, no ads.",
   alternates: { canonical: "/" },
@@ -98,14 +98,15 @@ export default function LandingPage() {
                 <Bot className="size-4" aria-hidden />
                 Free, open source, built for AI assistants
               </p>
-              {/* The headline (chosen by the owner 2026-10-23): what it is and what makes it different, then the price.
-                  The line under it proves "intuitive" at once. */}
+              {/* The headline (chosen by the owner 2026-12-09): simple for a person, run by their AI agent. "Free" lives in the badge above.
+                  The line under it proves both at once: one quick entry, or a sentence to the assistant. */}
               <h1 className="mt-6 text-balance font-extrabold text-5xl leading-[1.02] tracking-tight md:text-6xl xl:text-7xl">
-                Intuitive time tracking. <span className="text-amber">Free.</span>
+                Simple for you. <span className="text-amber">Run by your AI.</span>
               </h1>
               <p className="mt-6 max-w-xl text-pretty text-lg text-muted-foreground md:text-xl">
-                Type <strong className="text-foreground">1.5</strong>, press Enter, done. Your hours become timesheets,
-                invoices and a tax summary. No paywall, no ads.
+                Type <strong className="text-foreground">1.5</strong> and press Enter, or just tell your AI assistant
+                what you did. It logs your hours, fills your timesheets and drafts your invoices. Free, with no paywall
+                and no ads.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link

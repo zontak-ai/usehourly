@@ -90,11 +90,11 @@ test.describe("public pages", () => {
   test("signed out, the landing page shows its headline and stays on /", async ({ page }) => {
     const sessionAsked = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/auth/session");
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Intuitive time tracking. Free." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Simple for you. Run by your AI." })).toBeVisible();
     await sessionAsked;
     await page.waitForLoadState("networkidle");
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Intuitive time tracking. Free." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Simple for you. Run by your AI." })).toBeVisible();
   });
 
   // The static page paints before its script runs. A tap on Try the demo in that gap did nothing, so a visitor (and a
@@ -140,7 +140,7 @@ test.describe("public pages", () => {
         }),
     );
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Intuitive time tracking. Free." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Simple for you. Run by your AI." })).toBeVisible();
     // the theme boot script (an inline script) ran: it sets the colour scheme on <html>
     await expect.poll(() => page.evaluate(() => document.documentElement.style.colorScheme)).toMatch(/^(light|dark)$/);
     await page.waitForLoadState("networkidle");
