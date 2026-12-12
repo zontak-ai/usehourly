@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Month: calendar first (version A) · mockup</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1c1b18; --muted:#777; --line:#e2e0d8; --band:#f0eee8; }
+  .dark { --bg:#16150f; --card:#201f19; --ink:#f1efe8; --muted:#9a9788; --line:#34322a; --band:#2a2922; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #888; }
+  h1 { font-size: 20px; color: #fff; } h2 { font-size: 14px; color: #fff; margin: 28px 0 8px; }
+  .frame { background: var(--bg); color: var(--ink); padding: 16px; border-radius: 12px; margin-bottom: 16px; }
+  .wide { width: 1440px; } .phone { width: 390px; }
+  .cols { display: grid; gap: 16px; align-items: start; }
+  .wide .cols { grid-template-columns: 11fr 9fr; } .phone .cols { grid-template-columns: 1fr; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr) 52px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-top: 12px; }
+  .phone .grid { grid-template-columns: repeat(7, 1fr) 40px; }
+  .hd { font: 12px monospace; text-transform: uppercase; text-align: center; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .cell { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+  .wide .cell { min-height: 96px; } .phone .cell { min-height: 48px; }
+  .cell .tot { margin-top: auto; text-align: right; font: 12px monospace; }
+  .cell .p { display: flex; align-items: center; gap: 4px; font: 12px monospace; }
+  .wide .cell .p { display: flex; } .phone .cell .p { display: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .wk { background: var(--band); border-bottom: 1px solid var(--line); text-align: right; padding: 4px; font: 12px monospace; display: flex; align-items: flex-end; justify-content: flex-end; }
+  .open { box-shadow: inset 0 0 0 2px var(--ink); }
+  .more { color: var(--muted); }
+  .wkcard h3 { margin: 0; font-size: 14px; display: flex; justify-content: space-between; }
+  .wkcard .row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; text-align: right; font: 12px monospace; }
+  .wkcard .name { font-size: 14px; display: flex; gap: 8px; align-items: center; margin: 10px 0 4px; }
+  .muted { color: var(--muted); }
+  .btn { background: #2563C9; color: #fff; border-radius: 8px; padding: 10px 14px; display: inline-block; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Month: calendar first (version A) — wide column left, the day and the week card on the right</h1>
+
+<!-- Each frame is drawn twice: light and dark -->
+<script>
+function frame(kind, mode) {
+  const dots = (c) => `<span class="dot" style="background:${c}"></span>`;
+  const A = "#2563C9", D = "#C9642A";
+  const cell = (n, ps, tot, open) => `<div class="cell ${open ? "open" : ""}"><span>${n}</span>${ps.map(([c, h]) => `<span class="p">${dots(c)}${h}</span>`).join("")}${tot ? `<span class="tot">${tot}</span>` : ""}</div>`;
+  const days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d) => `<div class="hd">${d}</div>`).join("") + `<div class="hd">Week</div>`;
+  const row1 = cell(16, [[A,"1:30"],[D,"1:00"]], "2:30", true) + cell(17, [], "") + cell(18, [[D,"2:00"]], "2:00") + cell(19, [], "") + cell(20, [], "") + cell(21, [], "") + cell(22, [], "") + `<div class="wk">4:30</div>`;
+  const row2 = cell(23, [], "") + cell(24, [[A,"0:30"]], "0:30") + cell(25, [], "") + cell(26, [], "") + cell(27, [], "") + cell(28, [], "") + cell(29, [], "") + `<div class="wk">0:30</div>`;
+  const calendar = `<section class="card"><b>March 2026</b><div class="grid">${days}${row1}${row2}</div></section>`;
+  const day = `<div class="stack"><section class="card"><b>Monday, March 16</b> <span class="muted">· 2 entries · Total 2:30</span><p class="muted">Log time form and the day's entries</p><span class="btn">Log time</span></section>
+    <section class="card wkcard"><h3><span>Week of Mar 16</span><span style="font-family:monospace">4:30</span></h3>
+      <div class="row muted" style="margin-top:10px"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span><span>TOTAL</span></div>
+      <div class="name">${dots(D)} Design</div><div class="row"><span>1:00</span><span></span><span>2:00</span><span></span><span></span><span></span><span></span><b>3:00</b></div>
+      <div class="name">${dots(A)} Website</div><div class="row"><span>1:30</span><span></span><span></span><span></span><span></span><span></span><span></span><b>1:30</b></div>
+    </section></div>`;
+  return `<div class="frame ${kind} ${mode}"><div class="cols">${calendar}${day}</div></div>`;
+}
+for (const [title, kind] of [["1440px wide", "wide"], ["390px phone: calendar, then the day, then the week card", "phone"]]) {
+  for (const mode of ["light", "dark"]) {
+    document.write(`<h2>${title} · ${mode}</h2>${frame(kind, mode === "dark" ? "dark" : "")}`);
+  }
+}
+</script>
+</body>
+</html>

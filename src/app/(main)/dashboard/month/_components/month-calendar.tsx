@@ -1,11 +1,11 @@
 "use client";
 
-import { NoDollar } from "@/components/no-dollar-icon";
 import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import type { SheetRow } from "@/lib/timesheet";
 
-import { type CellState, cellClass, cellLabel, type DayProject } from "./month-cell";
+import type { CellState, DayProject } from "./month-cell";
+import { DayCell } from "./month-day-cell";
 import type { DaySelection } from "./use-day-selection";
 import type { EntryDrag } from "./use-entry-drag";
 
@@ -24,72 +24,6 @@ function projectsByDay(rows: SheetRow[]): Record<string, DayProject[]> {
   }
   for (const list of Object.values(out)) list.sort((a, b) => b.minutes - a.minutes);
   return out;
-}
-
-function DayCell({
-  d,
-  mins,
-  projects,
-  state,
-  nonBillable,
-  selectMode,
-  dropHandlers,
-  onPointerDown,
-  onPointerEnter,
-  onClick,
-}: {
-  d: string;
-  mins: number;
-  projects: DayProject[];
-  state: CellState;
-  nonBillable: boolean;
-  selectMode: boolean;
-  dropHandlers: Partial<React.DOMAttributes<HTMLButtonElement>>;
-  onPointerDown: (e: React.PointerEvent) => void;
-  onPointerEnter: () => void;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onPointerDown={onPointerDown}
-      onPointerEnter={onPointerEnter}
-      onClick={onClick}
-      {...dropHandlers}
-      // Pressed = the day showing on the right (or, while picking several days, one of the picked days).
-      aria-pressed={selectMode ? state.isPicked : state.isOpen}
-      aria-current={state.isToday ? "date" : undefined}
-      aria-label={cellLabel(d, mins, state, nonBillable, projects)}
-      data-drop-target={state.isDropTarget || undefined}
-      className={cellClass(state)}
-    >
-      <span className="flex items-center justify-between gap-1 text-xs max-md:text-[12px]">
-        {/* Today is a filled amber day number (an outline alone is easy to miss). */}
-        <span
-          className={
-            state.isToday
-              ? "inline-flex size-6 items-center justify-center rounded-full bg-amber-fill max-md:size-[20px] font-semibold text-white dark:text-[var(--background)]"
-              : `inline-flex h-6 items-center max-md:h-[20px] ${state.isWeekend || !state.inMonth ? "text-muted-foreground" : "text-foreground/75"}`
-          }
-        >
-          {Number(d.slice(8))}
-        </span>
-        {nonBillable && <NoDollar className="size-3" />}
-      </span>
-
-      {mins > 0 ? (
-        <span className="mt-auto text-right font-medium font-mono text-foreground/85 text-xs tabular-nums tracking-tight max-md:text-[12px] max-md:leading-4">
-          {formatDuration(mins)}
-        </span>
-      ) : state.isGap ? (
-        // A weekday that went by with nothing logged: a quiet dashed frame, as on Week (the cell's name says so in words).
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-1 rounded-[6px] border border-foreground/15 border-dashed"
-        />
-      ) : null}
-    </button>
-  );
 }
 
 const weekOf = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
