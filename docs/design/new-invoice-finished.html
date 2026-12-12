@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New invoice opens finished, with one Change link (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for "New invoice opens finished". Shown: phone 390 and desktop 1440, each with the summary card (client,
+  period, due date and number, one Change link), the paper preview, Preview invoice and Cancel; a phone with a long
+  client name; the phone after Change (the existing fields appear under the summary; kept credits "From earlier" sit in
+  that fold too). The no-client and bad-date fallbacks are muted lines. Change is an underlined text button, 44 px tall.
+-->
+<style>
+  :root { --background:#eef2f7; --foreground:#1c2434; --card:#fff; --border:#dbe2ec; --muted-fg:#5f6877; --amber:#f5a524; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 16px; background:var(--background); color:var(--foreground); font:14px/1.45 system-ui,sans-serif; }
+  h1 { font-size:18px; margin:0 0 16px; }
+  h2 { font:11px/1 ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; color:var(--muted-fg); margin:24px 0 8px; }
+  .frames { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  .phone { width:390px; } .desktop { width:1440px; max-width:100%; }
+  .screen { background:#e3e8ef; border-radius:12px; padding:16px; }
+  .cols { display:grid; gap:16px; }
+  .desktop .cols { grid-template-columns:minmax(0,1fr) 26rem; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:24px; padding:16px; box-shadow:0 2px 10px #0001; display:flex; flex-direction:column; gap:4px; position:relative; margin-bottom:12px; }
+  .desktop .card { padding:20px; }
+  .client { font-weight:600; overflow-wrap:anywhere; } .desktop .client { padding-right:80px; }
+  .muted { color:var(--muted-fg); } .mono { font-family:ui-monospace,monospace; }
+  .change { background:none; border:0; padding:0 4px; margin:4px 0 0 -4px; min-height:44px; align-self:flex-start; font:inherit; font-weight:500; text-decoration:underline; }
+  .desktop .change { position:absolute; top:12px; right:16px; margin:0; }
+  .paper { background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px; min-height:140px; margin-bottom:12px; }
+  .paper b { display:block; font-size:20px; margin-top:8px; }
+  .actions { display:flex; gap:12px; align-items:center; }
+  .doc { background:var(--amber); border:0; border-radius:12px; padding:12px 16px; font-weight:600; }
+  .out { border:1px solid var(--border); background:#fff; border-radius:8px; padding:10px 14px; }
+  .field { display:grid; gap:4px; margin:8px 0; } .field i { font-style:normal; border:1px solid var(--border); border-radius:8px; padding:8px; }
+  .credit { border:1px dashed var(--border); border-radius:8px; padding:8px; margin-top:8px; }
+</style>
+</head>
+<body>
+<h1>New invoice opens finished: one Change link</h1>
+
+<h2>Phone 390 and desktop 1440</h2>
+<div class="frames">
+  <div class="screen phone">
+    <div class="card">
+      <div class="client">Acme Studio</div>
+      <div>Dec 1 – Dec 12, 2026 · 12 days</div>
+      <div>Due Mon, Jan 11 · <span class="mono">INV-2026-001</span></div>
+      <button type="button" class="change">Change</button>
+    </div>
+    <div class="paper">Acme Studio<b>$180.00</b></div>
+    <div class="actions"><button type="button" class="doc">Preview invoice</button><span class="out">Cancel</span></div>
+  </div>
+
+  <div class="screen desktop">
+    <div class="cols">
+      <div>
+        <div class="card">
+          <div class="client">Acme Studio</div>
+          <div>Dec 1 – Dec 12, 2026 · 12 days</div>
+          <div>Due Mon, Jan 11 · <span class="mono">INV-2026-001</span></div>
+          <button type="button" class="change">Change</button>
+        </div>
+      </div>
+      <div>
+        <div class="paper">Acme Studio<b>$180.00</b></div>
+        <div class="actions"><button type="button" class="doc">Preview invoice</button><span class="out">Cancel</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>Phone: a long client name, and the muted fallbacks</h2>
+<div class="frames">
+  <div class="screen phone">
+    <div class="card">
+      <div class="client">Northwind Interactive Design and Brand Consultancy Partners (Europe) Ltd.</div>
+      <div>Dec 1 – Dec 12, 2026 · 12 days</div>
+      <div>Due on receipt · <span class="mono">INV-2026-014</span></div>
+      <button type="button" class="change">Change</button>
+    </div>
+  </div>
+  <div class="screen phone">
+    <div class="card">
+      <div class="muted">No client chosen</div>
+      <div class="muted">Choose a start date and an end date.</div>
+      <div>Due Mon, Jan 11</div>
+      <button type="button" class="change">Change</button>
+    </div>
+  </div>
+</div>
+
+<h2>Phone after Change</h2>
+<div class="frames">
+  <div class="screen phone">
+    <div class="card">
+      <div class="client">Acme Studio</div>
+      <div>Dec 1 – Dec 12, 2026 · 12 days</div>
+      <div>Due Mon, Jan 11 · <span class="mono">INV-2026-001</span></div>
+      <button type="button" class="change">Change</button>
+    </div>
+    <div class="card">
+      <b>1 Who is it for?</b><div class="field">Client<i>Acme Studio</i></div>
+      <b>2 Which time?</b><div class="field">From<i>2026-12-01</i></div><div class="field">To<i>2026-12-12</i></div>
+      <b>3 When is it due?</b><div>Due Mon, Jan 11 · Net 30</div>
+      <b>4 Anything to add?</b><div class="field">Notes<i>Thank you!</i></div>
+    </div>
+    <div class="card"><b>Credits</b><div class="credit">From earlier · $20.00 · Late delivery</div></div>
+    <div class="paper">Acme Studio<b>$160.00</b></div>
+    <div class="actions"><button type="button" class="doc">Preview invoice</button><span class="out">Cancel</span></div>
+  </div>
+</div>
+</body>
+</html>

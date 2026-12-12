@@ -27,9 +27,10 @@ import { invoicePeriodStart } from "@/lib/unbilled";
 
 import { InvoiceCreditsCard } from "./invoice-credits-card";
 import { InvoiceDetailsCard } from "./invoice-details-card";
-import { AlreadyInvoiced, InvoiceNotices, MissingProfileNotice } from "./invoice-form-notices";
+import { AlreadyInvoiced, InvoiceNotices, MissingProfileNotice, NewInvoiceIntro } from "./invoice-form-notices";
 import { InvoicePreviewCard, TaxChoice } from "./invoice-preview";
 import { InvoiceReview } from "./invoice-review";
+import { InvoiceSummary } from "./invoice-summary";
 import { defaultClientId, periodFromParams } from "./new-invoice-start";
 import { type RunningChoice, RunningTimerDialog } from "./running-timer-dialog";
 import { useClientEntries } from "./use-client-entries";
@@ -212,21 +213,10 @@ export function NewInvoiceView() {
   const missingProfile = !hasTaxId || !me.data?.address;
   const hasClients = (clients.data ?? []).length > 0;
 
+  const details = { clientId, number, from, to, netDays, notes, includeDetail, compactNotes };
   return (
     <form method="post" onSubmit={submit}>
-      <PageShell
-        nav="invoices"
-        title="New invoice"
-        description={
-          <>
-            Built from your billable time. Saved to{" "}
-            <Link href="/dashboard/invoices" className="underline">
-              history
-            </Link>{" "}
-            and downloaded as a PDF.
-          </>
-        }
-      >
+      <PageShell nav="invoices" title="New invoice" description={<NewInvoiceIntro />}>
         {missingProfile && <MissingProfileNotice ein={hasTaxId ? "set" : null} address={me.data?.address} />}
 
         {!hasClients ? (
@@ -247,29 +237,31 @@ export function NewInvoiceView() {
               className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"
             >
               <div className="flex flex-col gap-4">
-                <InvoiceDetailsCard
-                  clients={clients.data ?? []}
-                  today={today}
-                  values={{ clientId, number, from, to, netDays, notes, includeDetail, compactNotes }}
-                  onClientId={setClientId}
-                  onNumber={(v) => {
-                    setNumber(v);
-                    setNumberTouched(true);
-                  }}
-                  onFrom={(v) => {
-                    setFrom(v);
-                    setRangeTouched(true);
-                  }}
-                  onTo={(v) => {
-                    setTo(v);
-                    setRangeTouched(true);
-                  }}
-                  onNetDays={setNetDays}
-                  onNotes={setNotes}
-                  onIncludeDetail={setIncludeDetail}
-                  onCompactNotes={setCompactNotes}
-                />
-                <InvoiceCreditsCard credits={credits} lines={totals.lines} />
+                <InvoiceSummary clientName={client?.name} values={details} today={today}>
+                  <InvoiceDetailsCard
+                    clients={clients.data ?? []}
+                    today={today}
+                    values={details}
+                    onClientId={setClientId}
+                    onNumber={(v) => {
+                      setNumber(v);
+                      setNumberTouched(true);
+                    }}
+                    onFrom={(v) => {
+                      setFrom(v);
+                      setRangeTouched(true);
+                    }}
+                    onTo={(v) => {
+                      setTo(v);
+                      setRangeTouched(true);
+                    }}
+                    onNetDays={setNetDays}
+                    onNotes={setNotes}
+                    onIncludeDetail={setIncludeDetail}
+                    onCompactNotes={setCompactNotes}
+                  />
+                  <InvoiceCreditsCard credits={credits} lines={totals.lines} />
+                </InvoiceSummary>
               </div>
 
               {/* The paper preview and the main action stay in view while the form scrolls. */}
