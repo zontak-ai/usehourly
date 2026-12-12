@@ -70,16 +70,16 @@ export default function PrivacyPage() {
           (Anthropic or OpenAI), under your own account with them, and only when you press Polish.
         </li>
         <li>
-          If you import a calendar file on the Month page, it is read in your browser. Only the title, start and end of
-          recent meetings are kept, in your browser, and they are removed when you log out or remove the calendar. The
-          file itself and the meetings are never sent to us. If you connect a calendar by its private address instead,
-          the address is kept only in your browser, and each time the calendar is read the address passes through our
-          server once, to fetch it from Google, Outlook or iCloud (they do not let a web page read it directly). We do
-          not store or log the address or the calendar. If you press Connect Google Calendar, Google's own sign-in
-          window asks you to allow UseHourly to read your calendar events (read-only). Your browser then reads your
-          events straight from Google; the access Google gives lasts about an hour, is kept only in your browser's
-          memory, and never reaches our servers. Only the title, start and end of recent meetings are kept, in your
-          browser, until you log out or press Disconnect. You can also remove UseHourly's access any time at
+          If you import a calendar file under Account &gt; Your data, it is read in your browser. Only the title, start
+          and end of recent meetings are kept, in your browser, and they are removed when you log out or remove the
+          calendar. The file itself and the meetings are never sent to us. If you connect a calendar by its private
+          address instead, the address is kept only in your browser, and each time the calendar is read the address
+          passes through our server once, to fetch it from Google, Outlook or iCloud (they do not let a web page read it
+          directly). We do not store or log the address or the calendar. If you press Connect Google Calendar, Google's
+          own sign-in window asks you to allow UseHourly to read your calendar events (read-only). Your browser then
+          reads your events straight from Google; the access Google gives lasts about an hour, is kept only in your
+          browser's memory, and never reaches our servers. Only the title, start and end of recent meetings are kept, in
+          your browser, until you log out or press Disconnect. You can also remove UseHourly's access any time at
           myaccount.google.com/permissions. Meeting rules you make ("always put these meetings on this project") are
           kept in your browser only, with the calendar, and removed the same way.
         </li>
