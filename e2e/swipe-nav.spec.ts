@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { FEATURES } from "../src/lib/features";
-import { icsFor } from "./calendar-fixture";
+import { importCalendarFile } from "./calendar-fixture";
 import { expect, shownMonth, startFreshAccount, test } from "./helpers";
 
 test.skip(!FEATURES.swipe, "Swiping is hidden in this release (src/lib/features.ts)");
@@ -114,9 +114,8 @@ test("a meeting suggestion: swipe right adds it (once it has a project), swipe l
   await startFreshAccount(page);
   const w = page.viewportSize()?.width ?? 412;
   const card = page.getByRole("region", { name: "From your calendar" });
-  await page
-    .getByLabel("Choose calendar file")
-    .setInputFiles({ name: "work.ics", mimeType: "text/calendar", buffer: Buffer.from(await icsFor(page)) });
+  await importCalendarFile(page);
+  await page.goto("/dashboard/month");
   const planning = card.getByRole("listitem").filter({ hasText: "Offline Co planning" });
   const dentist = card.getByRole("listitem").filter({ hasText: "Dentist" });
   await expect(planning).toBeVisible();

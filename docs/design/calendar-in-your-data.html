@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: connect a calendar under Account > Your data</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; background: #f4f3ef; color: #1c1c1c; margin: 0; padding: 24px; }
+  h1 { font-size: 20px; } h2 { font-size: 16px; margin: 0; } h3 { font-size: 13px; color: #666; margin: 28px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .frame { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+  .w390 { width: 390px; } .w1440 { width: 1000px; max-width: 100%; }
+  .card { background: #fff; border-radius: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); padding: 20px; margin-top: 16px; display: grid; gap: 14px; }
+  .head { display: flex; gap: 12px; align-items: flex-start; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; background: #eee; display: grid; place-items: center; flex: none; }
+  .head p { margin: 2px 0 0; color: #555; font-size: 13px; }
+  .ways { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
+  .w1440 .ways { grid-template-columns: repeat(3, 1fr); }
+  .way { background: #f5f5f3; border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
+  .way small { color: #666; display: block; }
+  .btn { height: 44px; border: 1px solid #bbb; border-radius: 8px; background: #fff; width: 100%; font: inherit; }
+  .line { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; color: #444; }
+  .line .btn { width: auto; padding: 0 16px; }
+  .muted { color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Calendar connect moves to Account &gt; Your data</h1>
+<p class="muted">Order on Your data: Download everything, then this card, then "Send your invoices to the books." Every calendar button is an outline button.</p>
+
+<h3>Your data, not connected</h3>
+<div class="row">
+  <div class="frame w390">
+    <div class="card">
+      <div class="head"><span class="icon">&#128197;</span><div><h2>Turn meetings into time entries</h2><p>Your meetings become one-tap suggestions under each day on Month. Nothing is logged until you press Add.</p></div></div>
+      <ul class="ways">
+        <li class="way"><div>Google Calendar<small>Read-only. UseHourly's servers never see it.</small></div><button type="button" class="btn">Connect Google Calendar</button></li>
+        <li class="way"><div>Calendar file<small>From Google, Apple or Outlook (.ics).</small></div><button type="button" class="btn">Add a calendar file</button></li>
+        <li class="way"><div>Private address<small>A secret iCal link; refreshes by itself.</small></div><button type="button" class="btn">Use a private address</button></li>
+      </ul>
+    </div>
+  </div>
+  <div class="frame w1440">
+    <div class="card">
+      <div class="head"><span class="icon">&#128197;</span><div><h2>Turn meetings into time entries</h2><p>Your meetings become one-tap suggestions under each day on Month. Nothing is logged until you press Add.</p></div></div>
+      <ul class="ways">
+        <li class="way"><div>Google Calendar<small>Read-only. UseHourly's servers never see it.</small></div><button type="button" class="btn">Connect Google Calendar</button></li>
+        <li class="way"><div>Calendar file<small>From Google, Apple or Outlook (.ics).</small></div><button type="button" class="btn">Add a calendar file</button></li>
+        <li class="way"><div>Private address<small>A secret iCal link; refreshes by itself.</small></div><button type="button" class="btn">Use a private address</button></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<h3>Your data, connected</h3>
+<div class="row">
+  <div class="frame w390">
+    <div class="card">
+      <div class="head"><span class="icon">&#128197;</span><div><h2>Turn meetings into time entries</h2><p>Your meetings become one-tap suggestions under each day on Month. Nothing is logged until you press Add.</p></div></div>
+      <div class="line"><span>work.ics, read Dec 12. Its meetings show under each day on <u>Month</u>.</span><button type="button" class="btn">Remove calendar</button></div>
+    </div>
+  </div>
+  <div class="frame w1440">
+    <div class="card">
+      <div class="head"><span class="icon">&#128197;</span><div><h2>Turn meetings into time entries</h2><p>Your meetings become one-tap suggestions under each day on Month. Nothing is logged until you press Add.</p></div></div>
+      <div class="line"><span>work.ics, read Dec 12. Its meetings show under each day on <u>Month</u>.</span><button type="button" class="btn">Remove calendar</button></div>
+    </div>
+  </div>
+</div>
+
+<h3>Month, day panel (no calendar connected)</h3>
+<div class="frame w390">
+  <div class="card" style="margin-top:0"><h2>Saturday, December 12</h2><p class="muted" style="margin:0">No entries yet. The day card and Log time form only; nothing about calendars until one is connected (then the tinted "From your calendar" card sits under the day card, as today).</p></div>
+</div>
+</body>
+</html>

@@ -1,8 +1,9 @@
 "use client";
 
-import { Archive, FileSpreadsheet } from "lucide-react";
+import { Archive, CalendarPlus, FileSpreadsheet } from "lucide-react";
 
 import { AccountingExport } from "@/components/accounting-export";
+import { CalendarConnect } from "@/components/calendar-connect";
 import { DataPanelHead } from "@/components/data-panel-head";
 import { ExportEverything } from "@/components/export-everything";
 import { GuideLink } from "@/components/guide-link";
@@ -18,7 +19,7 @@ const CARD = "rounded-3xl bg-card shadow-[var(--shadow-sheet)] ring-1 ring-foreg
 
 /**
  * "Your data" is ONE page: the things you can do with your data as plain sections one under the other (export, and, when
- * those features are on, send to an accounting app, import, keep a copy on this device) (Delete account lives under Profile). No tabs inside the tab: everything
+ * those features are on, connect a calendar, send to an accounting app, import, keep a copy on this device) (Delete account lives under Profile). No tabs inside the tab: everything
  * is where you scroll to. Sample accounts have no device copy and nothing to delete.
  */
 export function DataHub({ account }: { account: AccountMe }) {
@@ -42,6 +43,19 @@ export function DataHub({ account }: { account: AccountMe }) {
         </DataPanelHead>
         <ExportEverything big className="justify-self-start" />
       </section>
+
+      {feature("calendar") && (
+        <section aria-label="Turn meetings into time entries" className={`grid content-start gap-4 p-5 sm:p-6 ${CARD}`}>
+          <DataPanelHead
+            icon={CalendarPlus}
+            title="Turn meetings into time entries"
+            aside={<GuideLink topic="calendar-suggestions" label="Time entries from your calendar" />}
+          >
+            Your meetings become one-tap suggestions under each day on Month. Nothing is logged until you press Add.
+          </DataPanelHead>
+          <CalendarConnect />
+        </section>
+      )}
 
       {feature("accountingExport") && (
         <section aria-label="Send invoices to your accounting app" className={`overflow-hidden ${CARD}`}>

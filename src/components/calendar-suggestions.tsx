@@ -2,15 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { CalendarPlus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 
-import { useGoogleCalendarClientId } from "@/components/google-calendar-config";
+import { useCalendarReads } from "@/components/calendar-reads";
 import { GuideLink } from "@/components/guide-link";
 import { HeaderCard } from "@/components/header-card";
 import { SwipeArea } from "@/components/swipe-area";
 import { Button } from "@/components/ui/button";
-import { useSavedCalendar } from "@/components/use-calendar";
 import { type CalendarRule, ruleToOffer, type SuggestProject, suggestionsForDay } from "@/lib/calendar-suggest";
 import { formatDuration } from "@/lib/duration";
 import { preloadGoogleIdentity } from "@/lib/google-identity";
@@ -24,9 +23,10 @@ const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" 
 const STALE_MS = 30 * 60 * 1000;
 
 /**
- * "From your calendar" on Today (issue #99): the meetings of the day shown, each with a project (guessed from its title
- * when it names one clearly), a one-tap Add that logs it, and Skip. Nothing is added without a tap. The calendar is a
- * file the person imports here; it is read in the browser and only recent meetings are kept on this device.
+ * "From your calendar" in Month's day panel, shown only once a calendar is connected (under Account > Your data): the
+ * meetings of the day shown, each with a project (guessed from its title when it names one clearly), a one-tap Add that
+ * logs it, and Skip. Nothing is added without a tap. The calendar is read in the browser and only recent meetings are
+ * kept on this device.
  */
 export function CalendarSuggestions({
   date,
@@ -37,9 +37,7 @@ export function CalendarSuggestions({
   entries: readonly { note: string; minutes: number }[];
   clients: readonly ClientWithProjects[];
 }) {
-  const utils = trpc.useUtils();
-  const cal = useSavedCalendar();
-  const googleClientId = useGoogleCalendarClientId();
+  const { cal, googleClientId, connectGoogle, refreshLink, pick } = useCalendarReads();
   const file = useRef<HTMLInputElement>(null);
 
   const projects: SuggestProject[] = useMemo(
@@ -50,64 +48,6 @@ export function CalendarSuggestions({
     () => (cal.calendar ? suggestionsForDay(cal.calendar.events, date, projects, entries, cal.skipped, cal.rules) : []),
     [cal.calendar, date, projects, entries, cal.skipped, cal.rules],
   );
-
-  // Google's popup must open straight from the tap, so its script is fetched as soon as the card is shown.
-  useEffect(() => {
-    if (googleClientId) preloadGoogleIdentity();
-  }, [googleClientId]);
-
-  const [typing, setTyping] = useState(false);
-  const [address, setAddress] = useState("");
-  // The person's own address (to leave out meetings they declined) is asked for only when a calendar is read, so opening Today stays one request.
-  const myEmail = () =>
-    utils.account.me.fetch().then(
-      (me) => me.email,
-      () => null,
-    );
-
-  async function connect(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      const read = await cal.readLink(address, await myEmail());
-      if (!read) return;
-      const { count, truncated } = read;
-      setAddress("");
-      setTyping(false);
-      toast.success(
-        count === 0
-          ? "Connected, but found no meetings in the last 3 months."
-          : `Connected. Read ${count} meeting${count === 1 ? "" : "s"}${truncated ? " (the newest ones)" : ""}.`,
-      );
-    } catch (err) {
-      toastError(err, "Couldn't read that calendar.");
-    }
-  }
-
-  async function connectGoogle() {
-    if (!googleClientId) return;
-    try {
-      const read = await cal.connectGoogle(googleClientId);
-      if (!read) return;
-      const { count, truncated } = read;
-      toast.success(
-        count === 0
-          ? "Connected, but found no meetings in the last 3 months."
-          : `Connected. Read ${count} meeting${count === 1 ? "" : "s"}${truncated ? " (the newest ones)" : ""}.`,
-      );
-    } catch (err) {
-      toastError(err, "Couldn't connect Google Calendar.");
-    }
-  }
-
-  async function refreshLink(quiet: boolean) {
-    try {
-      const read = await cal.readLink(null, await myEmail());
-      if (read && !quiet) toast.success("Calendar updated.");
-    } catch (err) {
-      // The automatic read on opening Today stays quiet (the card shows when the calendar was last read); a press of Refresh says why.
-      if (!quiet) toastError(err, "Couldn't update the calendar.");
-    }
-  }
 
   // Once per visit: if a connected calendar was read a while ago, read it again so new meetings appear by themselves.
   const checkedStale = useRef(false);
@@ -120,21 +60,10 @@ export function CalendarSuggestions({
     if (Date.now() - readAt > STALE_MS) void staleRefresh.current(true);
   }, [cal.link, readAt]);
 
-  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    try {
-      const { count, truncated } = await cal.importFile(f, await myEmail());
-      toast.success(
-        count === 0
-          ? "Read the calendar, but found no meetings in the last 3 months."
-          : `Read ${count} meeting${count === 1 ? "" : "s"}${truncated ? " (the newest ones)" : ""}.`,
-      );
-    } catch (err) {
-      toastError(err, "Couldn't read that file.");
-    }
-  }
+  // Refresh on a Google calendar opens Google's popup straight from the tap, so its script is fetched when the card shows.
+  useEffect(() => {
+    if (googleClientId && readAt !== undefined) preloadGoogleIdentity();
+  }, [googleClientId, readAt]);
 
   const input = (
     <input
@@ -148,86 +77,8 @@ export function CalendarSuggestions({
     />
   );
 
-  const linkForm = typing ? (
-    <form method="post" onSubmit={connect} className="flex flex-col gap-2 border-t pt-3">
-      <label htmlFor="calendar-address" className="font-medium text-sm">
-        Private calendar address
-      </label>
-      <p className="text-muted-foreground text-xs">
-        Google: Settings, your calendar, <strong>Integrate calendar</strong>,{" "}
-        <strong>Secret address in iCal format</strong>. Outlook and iCloud work too. It stays in this browser.
-      </p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          id="calendar-address"
-          type="url"
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder="https://calendar.google.com/calendar/ical/…"
-          className="h-10 min-w-0 flex-1 rounded-lg border bg-card px-3 text-sm"
-        />
-        <Button type="submit" size="sm" className="h-10" disabled={cal.busy || !address.trim()}>
-          {cal.busy ? "Connecting…" : "Connect"}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" className="h-10" onClick={() => setTyping(false)}>
-          Cancel
-        </Button>
-      </div>
-    </form>
-  ) : null;
-
-  if (!cal.calendar) {
-    // An optional offer, not data: a dashed outline, with the ways to connect side by side in their own columns.
-    return (
-      <section
-        aria-label="From your calendar"
-        data-headerless="an optional offer, dashed on purpose"
-        className="flex flex-col gap-3 rounded-xl border border-foreground/30 border-dashed p-3 sm:p-4"
-      >
-        <div className="flex items-center gap-2">
-          <CalendarPlus className="size-5 text-muted-foreground" aria-hidden />
-          <h2 className="font-semibold text-base">Turn meetings into time entries</h2>
-          <GuideLink topic="calendar-suggestions" label="Time entries from your calendar" />
-        </div>
-        {input}
-        <ul className={`grid gap-3 ${googleClientId ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-          {googleClientId && (
-            <Way title="Google Calendar" hint="Read-only. UseHourly's servers never see it.">
-              <Button type="button" className="h-10 w-full" disabled={cal.busy} onClick={connectGoogle}>
-                {cal.busy ? "Connecting…" : "Connect Google Calendar"}
-              </Button>
-            </Way>
-          )}
-          <Way title="Calendar file" hint="From Google, Apple or Outlook (.ics).">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-full"
-              disabled={cal.busy}
-              onClick={() => file.current?.click()}
-            >
-              {cal.busy ? "Reading…" : "Add a calendar file"}
-            </Button>
-          </Way>
-          <Way title="Private address" hint="A secret iCal link; refreshes by itself.">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-full"
-              aria-expanded={typing}
-              onClick={() => setTyping(!typing)}
-            >
-              Use a private address
-            </Button>
-          </Way>
-        </ul>
-        {linkForm}
-      </section>
-    );
-  }
+  // Not connected: nothing here. The ways to connect a calendar live under Account > Your data.
+  if (!cal.calendar) return null;
 
   return (
     <HeaderCard
@@ -392,19 +243,6 @@ function SuggestionRow({
           </Button>
         </div>
       </SwipeArea>
-    </li>
-  );
-}
-
-/** One way to connect a calendar: its own column with a title, one line of help and its button. */
-function Way({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
-  return (
-    <li className="flex flex-col gap-2 rounded-lg bg-card p-3 ring-1 ring-foreground/10">
-      <div>
-        <p className="font-medium text-sm">{title}</p>
-        <p className="text-muted-foreground text-xs">{hint}</p>
-      </div>
-      <div className="mt-auto">{children}</div>
     </li>
   );
 }
