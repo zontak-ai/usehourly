@@ -250,10 +250,12 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
   // ---- logging time
   ...TIME_OUTPUT_SCHEMAS,
   update_entry: obj({ updated: entry }),
-  merge_entries: obj({
-    id: z.string().describe("The kept entry"),
-    minutes: z.number().describe("Its new total"),
-    merged: z.number().describe("How many entries were folded together"),
+  ...(feature("merge") && {
+    merge_entries: obj({
+      id: z.string().describe("The kept entry"),
+      minutes: z.number().describe("Its new total"),
+      merged: z.number().describe("How many entries were folded together"),
+    }),
   }),
   delete_entry: ok,
 

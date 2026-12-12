@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { createMcpServer, type McpToolDef, PARSE_ERROR } from "trpc-mcp-server";
 
+import { feature } from "@/lib/features";
 import { logError } from "@/lib/log";
 import { MAX_BATCH } from "@/lib/trpc-limits";
 
@@ -31,7 +32,7 @@ export const INSTRUCTIONS = [
   "The server runs in UTC and does not know the user's today: always pass the date you mean.",
   'Name projects as "Client / Project" or by id (list_projects shows both). Money is in the account currency (whole units like 85 or 62.5, not cents; whoami says which currency).',
   "Before adding time, check list_entries for that day so nothing is logged twice.",
-  "Ask the user before destructive actions (delete_entry, delete_invoice, merge_entries) and before create_invoice.",
+  `Ask the user before destructive actions (${["delete_entry", "delete_invoice", ...(feature("merge") ? ["merge_entries"] : [])].join(", ")}) and before create_invoice.`,
 ].join(" ");
 
 /** Most JSON-RPC messages one POST may carry; each also counts against the token's rate limit. */
