@@ -84,7 +84,7 @@ A not billable project has no rate and never goes on an invoice. Its time still 
       "link",
       "sync",
     ],
-    answer: `On **Month**, under the day, **Turn meetings into time entries** offers the ways to connect a calendar. Each day then shows **From your calendar**: the day's meetings with their time and length. Press **Add** to log one (its title becomes the description) or **Skip** to hide it for good. Nothing is added unless you press Add.
+    answer: `Open **Account**, **Your data**: **Turn meetings into time entries** offers the ways to connect a calendar. Each day on **Month** then shows **From your calendar**: the day's meetings with their time and length. Press **Add** to log one (its title becomes the description) or **Skip** to hide it for good. Nothing is added unless you press Add.
 
 - **Add a calendar file:** an **.ics** file. Google Calendar: Settings, **Import & export**, **Export** (open the zip). Apple Calendar: File, **Export**. Outlook: save as iCalendar. **Update** reads a newer file.
 - **Use a private address:** Google: Settings, your calendar, **Integrate calendar**, **Secret address in iCal format** (Outlook and iCloud work too). It is read again when you open Month after half an hour; **Refresh** reads it now. Anyone with the address can read the calendar: if it leaks, reset it in Google.

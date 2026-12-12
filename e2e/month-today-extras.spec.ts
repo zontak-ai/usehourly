@@ -5,7 +5,7 @@ import { dayPanel, expect, firstClient, signUpByApi, test, trpc } from "./helper
 /**
  * What the Today page held, now on Month's day panel (issue 676): the first-client question for a new account, the
  * one-time "first client" line, the import hint, the row's "+ Add note", the nudge about a missed day and
- * the calendar offer. The clock is pinned to Wednesday, March 18, 2026.
+ * no calendar offer (it lives under Account > Your data). The clock is pinned to Wednesday, March 18, 2026.
  */
 const TODAY = "2026-03-18";
 
@@ -37,8 +37,8 @@ test("a new account answers the first-client question on Month, then logs time w
   });
 
   if (FEATURES.calendar) {
-    await test.step("the calendar offer sits in the day panel", async () => {
-      await expect(dayPanel(page).getByText("Turn meetings into time entries")).toBeVisible();
+    await test.step("the day panel offers no calendar", async () => {
+      await expect(dayPanel(page).getByText("Turn meetings into time entries")).toHaveCount(0);
     });
   }
 });

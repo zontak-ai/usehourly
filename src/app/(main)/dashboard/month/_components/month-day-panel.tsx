@@ -25,7 +25,7 @@ const longDayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month
  * Month's day panel: the day the grid has open (today unless another day was picked). It holds what the Today page
  * held (issue 676): the Log time form, open at once, with the timer (inside the form on today, as its own bar with Stop
  * on another day), the day's entries, the nudge about missed days, and the
- * calendar suggestions. A new account with no project yet sees the first-client question here instead. Another day
+ * connected calendar's meetings. A new account with no project yet sees the first-client question here instead. Another day
  * shows "Back to today" above it.
  */
 export function MonthDayPanel(props: {

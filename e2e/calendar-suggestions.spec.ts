@@ -1,35 +1,66 @@
 import { FEATURES } from "../src/lib/features";
-import { icsFor } from "./calendar-fixture";
+import { importCalendarFile } from "./calendar-fixture";
 import { dayEntries, dayPanel, expect, startFreshAccount, test } from "./helpers";
 
 test.skip(!FEATURES.calendar, "The calendar import is hidden in this release (src/lib/features.ts)");
 
 /**
- * Issue #99, slice 1: a calendar file imported on Today shows that day's meetings as one-tap suggestions. The file is
- * read in the browser; nothing is added until Add is pressed.
+ * A calendar file connected under Account > Your data shows that day's meetings as one-tap suggestions on Month. The
+ * file is read in the browser; nothing is added until Add is pressed.
  */
-test("a calendar file turns the day's meetings into one-tap suggestions, and nothing is added without a tap", async ({
+test("a calendar file connected under Your data turns the day's meetings into one-tap suggestions on Month", async ({
   page,
 }) => {
   await startFreshAccount(page);
   const card = page.getByRole("region", { name: "From your calendar" });
-  const file = page.getByLabel("Choose calendar file");
-  const calendar = { name: "work.ics", mimeType: "text/calendar", buffer: Buffer.from(await icsFor(page)) };
+  const offer = page.getByRole("region", { name: "Turn meetings into time entries" });
 
-  await test.step("before a file is added, Today explains it and offers to add one", async () => {
-    await expect(card).toContainText("Turn meetings into time entries");
-    await expect(card.getByRole("button", { name: "Add a calendar file" })).toBeVisible();
+  await test.step("before a calendar is connected, Month offers nothing", async () => {
+    await expect(card).toHaveCount(0);
+    await expect(page.getByText("Turn meetings into time entries")).toHaveCount(0);
+    await expect(page.getByLabel("Choose calendar file")).toHaveCount(0);
+  });
+
+  await test.step("Your data offers the ways to connect, all as outline buttons", async () => {
+    await page.goto("/dashboard/account#data");
+    await expect(offer.getByRole("button", { name: "Add a calendar file" })).toBeVisible();
+    await expect(offer.getByRole("button", { name: "Use a private address" })).toBeVisible();
+    for (const button of await offer.getByRole("button").all()) {
+      await expect(button).not.toHaveClass(/bg-primary(?!\/)/);
+    }
   });
 
   await test.step("a file that is not a calendar is refused in plain words and nothing is kept", async () => {
-    await file.setInputFiles({ name: "notes.ics", mimeType: "text/calendar", buffer: Buffer.from("just some words") });
+    await offer
+      .getByLabel("Choose calendar file")
+      .setInputFiles({ name: "notes.ics", mimeType: "text/calendar", buffer: Buffer.from("just some words") });
     await expect(page.getByText(/doesn't look like a calendar file/)).toBeVisible();
-    await expect(card).toContainText("Turn meetings into time entries");
+    await expect(offer.getByRole("button", { name: "Add a calendar file" })).toBeVisible();
   });
 
-  await test.step("a real file shows the day's meetings; free, cancelled and untitled-by-rule events are left out", async () => {
-    await file.setInputFiles(calendar);
-    await expect(page.getByText("Read 2 meetings.")).toBeVisible();
+  await test.step("a real file is read and Your data says which calendar is connected", async () => {
+    await importCalendarFile(page);
+    await expect(offer).toContainText("work.ics, read");
+    await expect(offer.getByRole("link", { name: "Month" })).toHaveAttribute("href", "/dashboard/month");
+    await expect(offer.getByRole("button", { name: "Remove calendar" })).toBeVisible();
+  });
+
+  await test.step("Your data with the calendar connected, at 390 and 1440 wide", async () => {
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await offer.scrollIntoViewIfNeeded();
+      await test.info().attach(`your-data-calendar-${width}.png`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    }
+  });
+
+  await test.step("on Month the day's meetings show; free, cancelled and untitled-by-rule events are left out", async () => {
+    await page.goto("/dashboard/month");
     await expect(card.getByText("Offline Co planning")).toBeVisible();
     await expect(card.getByText(/10:00.*0:45/)).toBeVisible();
     await expect(card.getByText("Dentist")).toBeVisible();
@@ -70,10 +101,12 @@ test("a calendar file turns the day's meetings into one-tap suggestions, and not
     await expect(card.getByText("No meetings to log for this day.")).toBeVisible(); // the calendar is still there
   });
 
-  await test.step("Remove calendar forgets it", async () => {
+  await test.step("Remove calendar leaves no calendar card on Month, and Your data offers a file again", async () => {
     await card.getByRole("button", { name: "Remove calendar" }).click();
-    await expect(card).toContainText("Turn meetings into time entries");
+    await expect(card).toHaveCount(0);
     await page.reload();
-    await expect(card).toContainText("Turn meetings into time entries");
+    await expect(card).toHaveCount(0);
+    await page.goto("/dashboard/account#data");
+    await expect(offer.getByRole("button", { name: "Add a calendar file" })).toBeVisible();
   });
 });
