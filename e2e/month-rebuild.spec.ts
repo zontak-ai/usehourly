@@ -163,18 +163,34 @@ test("on a wide screen the Day view is a bento grid whose tiles close into a rec
     expect(Math.abs(week.right - day.right)).toBeLessThanOrEqual(1);
   }).toPass();
   await expect(page.getByRole("region", { name: "This month" })).toContainText("2 days worked");
+  // One toolbar on the title's line: the switch, the filter and Export in one row, Export ending on the day's right edge.
+  const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+  const toolbar = await page.getByTestId("timesheet-toolbar").boundingBox();
+  const switcher = await page.getByRole("group", { name: "Show" }).boundingBox();
+  const exportMenu = await page.getByRole("button", { name: /Export/ }).boundingBox();
+  if (!title || !toolbar || !switcher || !exportMenu) throw new Error("no toolbar");
+  expect(toolbar.y).toBeLessThan(title.y + title.height); // beside the title, not on a row of its own
+  expect(Math.abs(switcher.y + switcher.height / 2 - (exportMenu.y + exportMenu.height / 2))).toBeLessThanOrEqual(2);
+  // The header keeps its 4px inset (px-1), the same as the title's icon on the left.
+  expect(Math.abs(exportMenu.x + exportMenu.width - (await box("Tuesday, March 31")).right)).toBeLessThanOrEqual(5);
   await page.screenshot({ path: "e2e/report/month-bento-1440.png", fullPage: true });
 });
 
-test("on a phone the calendar comes first, then the switch and the day", async ({ page, isPhone }) => {
+test("on a phone the toolbar sits under the title, then the calendar, then the day", async ({ page, isPhone }) => {
   test.skip(!isPhone, "phone only");
   await seed(page);
   await page.goto(MARCH);
-  const calendar = await page.getByRole("region", { name: "Calendar", exact: true }).boundingBox();
   const switcher = await page.getByRole("group", { name: "Show" }).boundingBox();
+  const filter = await page.getByRole("combobox", { name: "Filter by project" }).boundingBox();
+  const exportMenu = await page.getByRole("button", { name: /Export/ }).boundingBox();
+  const calendar = await page.getByRole("region", { name: "Calendar", exact: true }).boundingBox();
   const day = await dayCard(page, "Tuesday, March 31").boundingBox();
-  expect((calendar?.y ?? 0) + (calendar?.height ?? 0)).toBeLessThanOrEqual((switcher?.y ?? 0) + 1);
-  expect(switcher?.y ?? 0).toBeLessThan(day?.y ?? 0);
+  if (!switcher || !filter || !exportMenu || !calendar || !day) throw new Error("missing a part");
+  // The switch on its own line, then the filter and Export side by side, all above the calendar.
+  expect(filter.y).toBeGreaterThanOrEqual(switcher.y + switcher.height - 1);
+  expect(Math.abs(filter.y - exportMenu.y)).toBeLessThanOrEqual(1);
+  expect(filter.y + filter.height).toBeLessThanOrEqual(calendar.y + 1);
+  expect(calendar.y + calendar.height).toBeLessThanOrEqual(day.y + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
