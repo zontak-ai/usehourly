@@ -174,6 +174,16 @@ test("on a wide screen the Day view is a bento grid whose tiles close into a rec
   // The header keeps its 4px inset (px-1), the same as the title's icon on the left.
   expect(Math.abs(exportMenu.x + exportMenu.width - (await box("Tuesday, March 31")).right)).toBeLessThanOrEqual(5);
   await page.screenshot({ path: "e2e/report/month-bento-1440.png", fullPage: true });
+  // Narrower, the toolbar wraps under the title but the switch stays beside the filter, by the column it changes.
+  for (const width of [1200, 1024, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(async () => {
+      const show = await page.getByRole("group", { name: "Show" }).boundingBox();
+      const filter = await page.getByRole("combobox", { name: "Filter by project" }).boundingBox();
+      if (!show || !filter) throw new Error("no toolbar");
+      expect(filter.x - (show.x + show.width), `gap at ${width}px`).toBeLessThanOrEqual(12);
+    }).toPass();
+  }
 });
 
 test("on a phone the toolbar sits under the title, then the calendar, then the day", async ({ page, isPhone }) => {

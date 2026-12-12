@@ -31,7 +31,8 @@ type ExportChoice = ReturnType<typeof useExportChoice>;
 /**
  * Month's controls (2026-12-12, toolbar B on the tiles canvas): the Day | Whole month switch, the project filter and
  * Export sit on the page title's line, as on Invoices, Clients and Year, so no control floats on a row of its own.
- * Below 1280px they wrap under the title as one bar (the switch left, the tools right); on a phone the switch is full
+ * Below 1280px they wrap under the title and stay together at the right (2026-12-12, the owner: a switch pushed to
+ * the left read as if it belonged to the calendar, but it changes the right column). On a phone the switch is full
  * width, then the filter and Export side by side.
  */
 export function MonthToolbar({
@@ -59,9 +60,9 @@ export function MonthToolbar({
   onProjectId: (id: string) => void;
 }) {
   return (
-    <div data-testid="timesheet-toolbar" className="flex w-full flex-wrap items-center gap-2 xl:w-auto">
+    <div data-testid="timesheet-toolbar" className="flex w-full flex-wrap items-center justify-end gap-2 xl:w-auto">
       <SegmentedSwitch label="Show" options={MODES} value={mode} onChange={onMode} className="max-sm:w-full" />
-      <div className="ml-auto flex items-center gap-2 max-sm:w-full">
+      <div className="flex items-center gap-2 max-sm:w-full">
         <ProjectFilter className="h-10 max-sm:flex-1 sm:w-48" value={projectId} onChange={onProjectId} />
         <ShareExportMenu
           className="h-10 border-foreground/25 bg-card max-sm:flex-1 dark:bg-card"
