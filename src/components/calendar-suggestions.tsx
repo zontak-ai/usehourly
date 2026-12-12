@@ -404,7 +404,7 @@ function Way({ title, hint, children }: { title: string; hint: string; children:
         <p className="font-medium text-sm">{title}</p>
         <p className="text-muted-foreground text-xs">{hint}</p>
       </div>
-      <div className="mt-auto">{children}</div>
+      <div className="mt-auto [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal">{children}</div>
     </li>
   );
 }
