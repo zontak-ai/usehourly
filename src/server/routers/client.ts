@@ -128,6 +128,10 @@ export const clientRouter = router({
     .mutation(async ({ ctx, input }) => {
       // Rounding is hidden: refuse the field only, since this procedure also saves name and address.
       if (input.rounding && !feature("rounding")) throw new TRPCError({ code: "NOT_FOUND", message: "Not found." });
+      // Same for the client's own currency, including null (clearing it).
+      if (input.currency !== undefined && !feature("clientCurrency")) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Not found." });
+      }
       const existing = await ctx.prisma.client.findFirst({ where: { id: input.id, user_id: ctx.userId } });
       if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
       if (input.name !== existing.name) {
