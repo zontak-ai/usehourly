@@ -10,20 +10,11 @@ import { NOTE_MAX } from "@/lib/notes";
 import { isNotFound, toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
-/** Asks the list row of entry `id` to open its note box (the day card's "Add notes" uses it). */
-export const OPEN_NOTE_EVENT = "hourly:open-note";
-/** Sent after a note was saved from a row with Enter, so "Add notes" can move on to the next entry. */
-export const NOTE_SAVED_EVENT = "hourly:note-saved";
-
-export function openNote(id: string) {
-  window.dispatchEvent(new CustomEvent<string>(OPEN_NOTE_EVENT, { detail: id }));
-}
-
 /**
  * Saves a note onto an entry that already exists (no new entry): shown at once, confirmed by the server with the
- * normal `entry.update`, taken back if the server refuses. Used by the Log time form's follow-up box and every row.
+ * normal `entry.update`, taken back if the server refuses. Used by every row's "+ Add note".
  */
-export function useSaveNote() {
+function useSaveNote() {
   const utils = trpc.useUtils();
   const optimistic = useOptimisticEntries();
   return async (id: string, note: string): Promise<boolean> => {
@@ -55,28 +46,18 @@ export function InlineNote({ entryId, label }: { entryId: string; label: string 
   const save = useSaveNote();
 
   useEffect(() => {
-    const onOpen = (e: Event) => {
-      if ((e as CustomEvent<string>).detail !== entryId) return;
-      setOpen(true);
-    };
-    window.addEventListener(OPEN_NOTE_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_NOTE_EVENT, onOpen);
-  }, [entryId]);
-
-  useEffect(() => {
     if (!open) return;
     done.current = false;
     inputRef.current?.focus({ preventScroll: false });
     inputRef.current?.scrollIntoView({ block: "nearest" });
   }, [open]);
 
-  async function finish(how: "enter" | "blur") {
+  async function finish() {
     const note = text.trim();
     setOpen(false);
     setText("");
     if (!note) return;
-    const ok = await save(entryId, note);
-    if (ok && how === "enter") window.dispatchEvent(new CustomEvent<string>(NOTE_SAVED_EVENT, { detail: entryId }));
+    await save(entryId, note);
   }
 
   if (!open) {
@@ -102,7 +83,7 @@ export function InlineNote({ entryId, label }: { entryId: string; label: string 
         if (e.key === "Enter" && !e.nativeEvent.isComposing) {
           e.preventDefault();
           done.current = true;
-          void finish("enter");
+          void finish();
         }
         if (e.key === "Escape") {
           e.preventDefault();
@@ -112,7 +93,7 @@ export function InlineNote({ entryId, label }: { entryId: string; label: string 
         }
       }}
       onBlur={() => {
-        if (!done.current) void finish("blur");
+        if (!done.current) void finish();
       }}
       aria-label={`Note for ${label}`}
       placeholder="What did you work on? Enter saves it."
