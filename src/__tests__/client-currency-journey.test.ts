@@ -9,7 +9,7 @@ import { memoryNonBillableDays } from "./helpers/memory-non-billable";
 import { memoryRateLimit } from "./helpers/memory-rate-limit";
 
 vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["accountingExport"]),
+  (await import("./helpers/feature-switch")).withFeatures(orig, ["accountingExport", "clientCurrency"]),
 );
 
 const createCaller = createCallerFactory(appRouter);
