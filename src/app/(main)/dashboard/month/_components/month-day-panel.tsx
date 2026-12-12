@@ -61,7 +61,8 @@ export function MonthDayPanel(props: {
     );
   }
   return (
-    <section aria-label={label} className="flex flex-col gap-3">
+    // In the bento grid the panel may be stretched to meet the left column: its last card takes the extra height.
+    <section aria-label={label} className="flex flex-col gap-3 [&>*:last-child]:flex-1">
       {day !== today && (
         <Button type="button" variant="outline" className="h-11 self-start" onClick={() => props.onPick(today)}>
           <ChevronLeft />

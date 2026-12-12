@@ -137,6 +137,35 @@ test("on a wide screen the calendar stays in view while the right side scrolls",
   }).toPass();
 });
 
+test("on a wide screen the Day view is a bento grid whose tiles close into a rectangle", async ({ page, isPhone }) => {
+  test.skip(isPhone, "on a phone the tiles stack in one column");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seed(page);
+  await page.goto(MARCH);
+  const box = async (name: string) => {
+    const b = await page.getByRole("region", { name, exact: true }).boundingBox();
+    if (!b) throw new Error(`no ${name}`);
+    return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
+  };
+  await expect(dayCard(page, "Tuesday, March 31")).toContainText("Gamma work");
+  await expect(async () => {
+    const calendar = await box("Calendar");
+    const day = await box("Tuesday, March 31");
+    const month = await box("This month");
+    const week = await box("Week of Mar 30");
+    // Left column: the calendar, then "This month"; right column: the day. Both columns end on the same line.
+    expect(day.left).toBeGreaterThan(calendar.right);
+    expect(month.top).toBeGreaterThan(calendar.bottom);
+    expect(Math.abs(month.bottom - day.bottom)).toBeLessThanOrEqual(1);
+    // The week card runs under both, from the calendar's left edge to the day's right edge.
+    expect(week.top).toBeGreaterThan(month.bottom);
+    expect(Math.abs(week.left - calendar.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(week.right - day.right)).toBeLessThanOrEqual(1);
+  }).toPass();
+  await expect(page.getByRole("region", { name: "This month" })).toContainText("2 days worked");
+  await page.screenshot({ path: "e2e/report/month-bento-1440.png", fullPage: true });
+});
+
 test("on a phone the calendar comes first, then the switch and the day", async ({ page, isPhone }) => {
   test.skip(!isPhone, "phone only");
   await seed(page);
