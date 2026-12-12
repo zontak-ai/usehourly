@@ -10,7 +10,6 @@ import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { PageShell } from "@/components/page-shell";
 import { useProjectFilter } from "@/components/project-filter";
 import { useProjectLogos } from "@/components/project-logo";
-import { SegmentedSwitch } from "@/components/segmented-switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkItems } from "@/components/work-items";
 import { addDays, addMonths, fromISODate, monthBounds, monthGridBounds, startOfWeek } from "@/lib/dates";
@@ -25,7 +24,7 @@ import { useToday } from "@/lib/use-today";
 import { MonthCalendarTile, MonthLeftColumn } from "./month-calendar-tile";
 import { MonthDayPanel } from "./month-day-panel";
 import { MonthSummary } from "./month-summary";
-import { MonthToolbar } from "./month-toolbar";
+import { MonthExportPanel, MonthToolbar, useExportChoice } from "./month-toolbar";
 import { MonthWeekCard } from "./month-week-card";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
@@ -33,11 +32,6 @@ import { useEntryDrag } from "./use-entry-drag";
 import { useMissedDays } from "./use-missed-days";
 import { useMonthGoal } from "./use-month-goal";
 import { writeAddress } from "./write-address";
-
-const MODES = [
-  ["day", "Day"],
-  ["month", "Whole month"],
-] as const;
 
 /**
  * Month: a bento grid from 768px. The calendar on the left (about 55%), and on the right one day (today unless another
@@ -57,6 +51,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   }, [picks]);
   // Quick-add mode: clicking day cells selects them instead of opening the day.
   const [selectMode, setSelectMode] = useState(false);
+  const exportChoice = useExportChoice();
   const address = today ? readMonthAddress(params, today) : null;
   const first = address?.first ?? null;
   const selection = useDaySelection(first, setSelectMode);
@@ -142,6 +137,23 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                 : goMonth(addMonths(first, direction === "left" ? 1 : -1))
           : undefined
       }
+      actions={
+        <MonthToolbar
+          first={first}
+          monthDays={monthDays}
+          shown={entries.data ? shown : undefined}
+          mode={mode}
+          selectMode={selectMode}
+          projectId={projectId}
+          exportChoice={exportChoice}
+          onMode={setMode}
+          onToggleSelectMode={() => {
+            setSelectMode((on) => !on);
+            setPicked(new Set());
+          }}
+          onProjectId={setProjectId}
+        />
+      }
       inlineDescription
       // The month's total is the page's key figure: shown on a phone too.
       descriptionOnPhone
@@ -162,19 +174,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         weekLoaded={!!entries.data}
         weekHasEntries={(entries.data?.length ?? 0) > 0 || !!running.data}
       />
-      <MonthToolbar
-        first={first}
-        last={last}
-        monthDays={monthDays}
-        shown={entries.data ? shown : undefined}
-        selectMode={selectMode}
-        projectId={projectId}
-        onToggleSelectMode={() => {
-          setSelectMode((on) => !on);
-          setPicked(new Set());
-        }}
-        onProjectId={setProjectId}
-      />
+      <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
 
       {entries.error ? (
         <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
@@ -236,7 +236,6 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
 
             {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
             <div ref={dayRef} className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1">
-              <SegmentedSwitch label="Show" options={MODES} value={mode} onChange={setMode} className="sm:self-start" />
               {mode === "day" ? (
                 <MonthDayPanel
                   day={day}
