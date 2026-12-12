@@ -57,9 +57,12 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
     await page.getByLabel("From", { exact: true }).fill(from);
     await expect(form.getByText(/· \d+ days?$/)).toBeVisible();
 
-    // A cleared number blocks the form even with the fold closed: it opens and the browser points at the number.
+    // A cleared number blocks the form with the fold and "More options" closed: both open, the browser points at it.
     const numberField = page.getByLabel("Invoice number");
+    const moreOptions = form.locator("summary", { hasText: "More options" });
+    await moreOptions.click();
     await numberField.fill("");
+    await moreOptions.click();
     await change.click();
     await expect(numberField).toBeHidden();
     await page.getByRole("button", { name: "Preview invoice" }).click();
