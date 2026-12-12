@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { addDays, fromISODate } from "@/lib/dates";
+import { dueLabel } from "@/lib/due-label";
 import { PRESETS, type PresetKey, presetRange } from "@/lib/export-range";
 
 export type InvoiceDetailsValues = {
@@ -23,7 +23,6 @@ export type InvoiceDetailsValues = {
 
 const QUICK_PERIODS: PresetKey[] = ["this-month", "last-month", "last-30", "this-quarter", "year-to-date"];
 const TERMS = [0, 15, 30, 45, 60];
-const dueFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
 
 /** Every choice chip on this form (period and due date) is drawn the same way; the chosen one is ink. */
 const chip = (on: boolean) =>
@@ -67,7 +66,7 @@ export function InvoiceDetailsCard({
   const [otherOpen, setOtherOpen] = useState(false);
   const showOther = otherOpen || !isTerm;
   const moreRef = useRef<HTMLDetailsElement>(null);
-  const dueLabel = days === 0 ? "Due on receipt" : `Due ${dueFormat.format(fromISODate(addDays(today, days)))}`;
+  const due = dueLabel(today, netDays);
 
   return (
     <div className="flex flex-col gap-6 rounded-3xl border bg-card p-4 shadow-[var(--shadow-sheet)] sm:p-5">
@@ -121,7 +120,7 @@ export function InvoiceDetailsCard({
 
       <FormStep n={3} title="When is it due?">
         <div className="flex flex-col gap-2">
-          <p className="font-medium text-foreground text-sm">{dueLabel}</p>
+          <p className="font-medium text-foreground text-sm">{due}</p>
           <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
             <legend className="sr-only">Payment due</legend>
             {TERMS.map((t) => (

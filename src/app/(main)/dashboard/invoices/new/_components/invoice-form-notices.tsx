@@ -217,3 +217,16 @@ function SetRate({ project }: { project: { id: string; name: string } }) {
     </div>
   );
 }
+
+/** The one-line intro under the "New invoice" title. */
+export function NewInvoiceIntro() {
+  return (
+    <>
+      Built from your billable time. Saved to{" "}
+      <Link href="/dashboard/invoices" className="underline">
+        history
+      </Link>{" "}
+      and downloaded as a PDF.
+    </>
+  );
+}

@@ -33,6 +33,7 @@ const previewButton = (page: Page) => page.getByRole("button", { name: "Preview 
 async function openNewInvoice(page: Page) {
   const { projectId } = await seedFirstDay(page, { rate: 6000, minutes: [120] });
   await page.goto("/dashboard/invoices/new");
+  await page.getByRole("button", { name: "Change" }).click();
   await expect(seen(page, "$120.00")).toBeVisible();
   return projectId;
 }
@@ -111,6 +112,7 @@ test("a usual rate above the billed rate shows struck on the PDF with the exact 
   await seedFirstDay(page, { rate: 6000, minutes: [120] });
   await setUsualRate(page, "Acme Studio", "80");
   await page.goto("/dashboard/invoices/new");
+  await page.getByRole("button", { name: "Change" }).click();
   await expect(seen(page, "$120.00")).toBeVisible();
   await addCredit(page, "20");
   await page.getByRole("button", { name: "+ Add free hours" }).click();
@@ -151,6 +153,7 @@ test("a credit larger than the invoice is kept for the client's next invoice", a
 
   await trpc(page, "entry.create", { projectId, date: today(), minutes: 60, note: "" });
   await page.goto("/dashboard/invoices/new");
+  await page.getByRole("button", { name: "Change" }).click();
   await expect(seen(page, "$60.00")).toBeVisible();
   const kept = page.getByTestId("credit-row");
   await expect(kept).toContainText("From earlier");
@@ -162,6 +165,7 @@ test("a credit kept on the client comes off its next invoice and is then used", 
   await openNewInvoice(page);
   await keepCredit(page, "20", "Late delivery");
   await page.goto("/dashboard/invoices/new");
+  await page.getByRole("button", { name: "Change" }).click();
   const kept = page.getByTestId("credit-row");
   await expect(kept).toContainText("From earlier");
   await expect(kept).toContainText("$20.00");
@@ -179,6 +183,7 @@ test("removing a kept credit from the draft leaves it waiting on the client", as
   await openNewInvoice(page);
   await keepCredit(page, "20", "Late delivery");
   await page.goto("/dashboard/invoices/new");
+  await page.getByRole("button", { name: "Change" }).click();
   await expect(page.getByTestId("credit-row")).toContainText("Late delivery");
   await expect(total(page)).toContainText("$100.00");
 

@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
  *
  * `actions` counts what the person has to do to make the invoice, held to a budget (see part 1).
  */
-test("a new freelancer's first day: invoice", async ({ page, browser, shot, audit, a11y }, info) => {
+test("a new freelancer's first day: invoice", async ({ page, browser, shot, audit, a11y, isPhone }, info) => {
   await seedFirstDay(page, { rate: 6000, minutes: [120, 60] });
   const actions = { invoice: 0 };
   const count = (job: keyof typeof actions, n = 1) => {
@@ -17,10 +17,67 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
   };
 
   const number = `INV-${new Date().getFullYear()}-001`;
+  await test.step("New invoice opens finished: one Change link shows the fields", async () => {
+    await page.goto("/dashboard/invoices/new");
+    const form = page.locator("form");
+    await expect(form.getByText("Acme Studio").first()).toBeVisible();
+    await expect(form.getByText(number).first()).toBeVisible();
+    await expect(seen(page, "$180.00")).toBeVisible();
+    const fieldLabels = [
+      page.getByLabel("Client", { exact: true }),
+      page.getByLabel("From", { exact: true }),
+      page.getByLabel("To", { exact: true }),
+      page.getByLabel("Notes"),
+      page.getByRole("button", { name: "+ Add a credit" }),
+    ];
+    for (const field of fieldLabels) await expect(field).toBeHidden();
+    const names = (selector: string) =>
+      form
+        .locator(selector)
+        .evaluateAll((els) =>
+          els
+            .filter((el) => el instanceof HTMLElement && el.offsetParent !== null)
+            .map((el) => (el.getAttribute("aria-label") || el.textContent || "").trim().split("\n")[0] ?? ""),
+        );
+    const controls = await names("button, input, select, textarea");
+    expect(controls.map((c) => c.replace(/\s+nothing is saved yet$/, ""))).toEqual(["Change", "Preview invoice"]);
+    const links = await names("a");
+    expect(links.sort()).toEqual(
+      isPhone ? ["Add business details", "Cancel"] : ["Add business details", "Cancel", "history"],
+    );
+    const change = page.getByRole("button", { name: "Change" });
+    if (isPhone) expect((await change.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await change.click();
+    for (const field of fieldLabels) await expect(field).toBeVisible();
+
+    // A bad date never breaks the summary: it says what to do, and the period line comes back with the date.
+    const from = await page.getByLabel("From", { exact: true }).inputValue();
+    await page.getByLabel("From", { exact: true }).fill("");
+    await expect(form.getByText("Choose a start date and an end date.")).toBeVisible();
+    await page.getByLabel("From", { exact: true }).fill(from);
+    await expect(form.getByText(/· \d+ days?$/)).toBeVisible();
+
+    // A cleared number blocks the form with the fold and "More options" closed: both open, the browser points at it.
+    const numberField = page.getByLabel("Invoice number");
+    const moreOptions = form.locator("summary", { hasText: "More options" });
+    await moreOptions.click();
+    await numberField.fill("");
+    await moreOptions.click();
+    await change.click();
+    await expect(numberField).toBeHidden();
+    await page.getByRole("button", { name: "Preview invoice" }).click();
+    await expect(page.getByRole("heading", { name: "Check your invoice" })).toHaveCount(0);
+    await expect(numberField).toBeVisible();
+    await expect(numberField).toBeFocused();
+    expect(await numberField.evaluate((el: HTMLInputElement) => el.validationMessage)).not.toBe("");
+    await numberField.fill(number);
+  });
+
   await test.step("Preview invoice shows the invoice and saves nothing; Back to edit keeps every field", async () => {
     // Testers expected to stop at a preview before anything was saved (Userbrain, 2026-11-05). A check, not part of
     // the counted path below. A timer running meanwhile is covered by invoice-running-timer.spec.ts.
     await page.goto("/dashboard/invoices/new");
+    await page.getByRole("button", { name: "Change" }).click(); // the reload closed the fold
     await expect(seen(page, "$180.00")).toBeVisible(); // 3 h at $60
     await expect(page.getByRole("button", { name: /Create invoice/ })).toHaveCount(0);
     await page.getByLabel("Notes").fill("Thank you!");
@@ -51,6 +108,7 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
     expect(await page.getByLabel("From", { exact: true }).inputValue()).toBe(fields.from);
     expect(await page.getByLabel("To", { exact: true }).inputValue()).toBe(fields.to);
     expect(await page.getByLabel("Invoice number").inputValue()).toBe(fields.number);
+    await expect(page.getByLabel("Notes")).toBeVisible(); // the fold stays open
     await expect(page.getByLabel("Notes")).toHaveValue("Thank you!");
     expect(downloads, "Preview invoice must not download anything").toBe(0);
   });
