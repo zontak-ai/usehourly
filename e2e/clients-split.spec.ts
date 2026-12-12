@@ -167,6 +167,7 @@ test("the list puts clients to bill first, and the profile's bill bar says how m
     );
     await northwind.getByRole("link", { name: "Make an invoice for Northwind Studio" }).click();
     await expect(page).toHaveURL(/dashboard\/invoices\/new\?client=/);
+    await page.getByRole("button", { name: "Change" }).click();
     await expect(page.getByLabel("Client")).toHaveValue(ids["Northwind Studio"]);
   });
 });
