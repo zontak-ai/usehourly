@@ -62,8 +62,16 @@ describe("while invoice tax is hidden", () => {
   });
 
   it("still prints the tax number the account already holds", async () => {
-    const { caller } = setup(VAT);
+    const { prisma, caller } = setup(VAT);
     const made = await caller.invoice.create(input);
     expect(made.snapshot.seller.taxNumber?.value).toBe("GB123456789");
+    const stored = JSON.parse(prisma.invoice.create.mock.calls[0][0].data.snapshot);
+    expect(stored.seller.taxNumber).toEqual({ label: "VAT number", value: "GB123456789" });
+  });
+
+  it("still previews the tax number the account already holds", async () => {
+    const { caller } = setup(VAT);
+    const { snapshot } = await caller.invoice.preview(input);
+    expect(snapshot.seller.taxNumber?.value).toBe("GB123456789");
   });
 });
