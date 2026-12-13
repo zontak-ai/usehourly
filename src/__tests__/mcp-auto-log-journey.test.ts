@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withMemory } from "./helpers/mcp-world";
 
 vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentAutoLog"]),
+  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentAutoLog", "multiDay"]),
 );
 
 /**

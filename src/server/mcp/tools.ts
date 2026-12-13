@@ -32,7 +32,7 @@ export const TOOLS: McpTool[] = [
   ...READ_TOOLS,
   ...INVOICE_READ_TOOLS,
   ...TIMESHEET_READ_TOOLS,
-  ...TIME_TOOLS,
+  ...TIME_TOOLS.filter((t) => t.name !== "log_time_on_days" || feature("multiDay")),
   ...(feature("merge") ? MERGE_TOOLS : []),
   ...CLIENT_PROJECT_TOOLS,
   ...CLIENT_CREDIT_TOOLS,

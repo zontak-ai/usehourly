@@ -15,7 +15,7 @@ import { APP, acme, CHECKED_ELSEWHERE, entryRow, outputChecked, setup, week, wit
  */
 
 const createCaller = createCallerFactory(appRouter);
-
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["multiDay"]));
 describe("making and managing access tokens", () => {
   const asUser = (prisma: ReturnType<typeof setup>["prisma"], uid: string | null) =>
     createCaller({ session: uid ? { user: { id: uid }, expires: "" } : null, prisma: prisma as never });

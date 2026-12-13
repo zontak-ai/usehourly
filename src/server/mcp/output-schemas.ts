@@ -4,7 +4,7 @@ import { feature } from "@/lib/features";
 
 import { entry, obj } from "./output-schema-parts";
 import { INVOICE_OUTPUT_SCHEMAS, invoiceLine } from "./output-schemas-invoice";
-import { TIME_OUTPUT_SCHEMAS } from "./output-schemas-time";
+import { MULTI_DAY_OUTPUT_SCHEMAS, TIME_OUTPUT_SCHEMAS } from "./output-schemas-time";
 
 /**
  * What each tool returns, as the `outputSchema` clients see in tools/list. They describe the JSON a
@@ -249,6 +249,7 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
 
   // ---- logging time
   ...TIME_OUTPUT_SCHEMAS,
+  ...(feature("multiDay") && MULTI_DAY_OUTPUT_SCHEMAS),
   update_entry: obj({ updated: entry }),
   ...(feature("merge") && {
     merge_entries: obj({

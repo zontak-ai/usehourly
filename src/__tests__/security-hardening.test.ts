@@ -11,6 +11,8 @@ import { handleTrpc } from "@/server/trpc-handler";
 import { withGuardedInsert } from "./helpers/guarded-insert-mock";
 import { memoryRateLimit } from "./helpers/memory-rate-limit";
 
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["multiDay"]));
+
 const createCaller = createCallerFactory(appRouter);
 
 describe("one account cannot fill the shared database", () => {
