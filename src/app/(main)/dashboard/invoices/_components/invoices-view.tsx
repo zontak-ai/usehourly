@@ -14,7 +14,7 @@ import { SplitView } from "@/components/split-view";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoicePages } from "@/components/use-invoice-pages";
-import { usePageSize } from "@/components/use-page-size";
+import { useListPage, usePageSize } from "@/components/use-page-size";
 import { useUnbilled } from "@/components/use-unbilled";
 import {
   filterInvoices,
@@ -25,7 +25,6 @@ import {
   tabCounts,
 } from "@/lib/invoice-list";
 import { listPageInput, partialMonth } from "@/lib/invoice-pages";
-import { paginate } from "@/lib/paginate";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 
@@ -71,6 +70,8 @@ export function InvoicesView() {
   const counts = totals.data?.counts ?? tabCounts(standIn, today);
   const selectedId = routeId ?? loaded[0]?.id ?? null;
   const shown = useShownInvoice(routeId, selectedId);
+  // A page at a time on a wide screen; on a phone the first 3 and "Show more" below.
+  const { view: page, phone } = useListPage(loaded, pageNo, pageSize);
 
   async function loadMore() {
     const next = await invoices.loadMore();
@@ -119,7 +120,9 @@ export function InvoicesView() {
           back={{ href: "/dashboard/invoices", label: "Invoices", onBack: () => openInvoice(null) }}
           list={
             <InvoiceListPane
-              page={paginate(loaded, pageNo, pageSize)}
+              page={page}
+              phone={phone}
+              pageSize={pageSize}
               money={money}
               counts={counts}
               tab={tab}

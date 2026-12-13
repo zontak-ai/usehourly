@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PAGE_SIZE_DESKTOP, PAGE_SIZE_PHONE } from "@/lib/paginate";
+import { PAGE_SIZE_DESKTOP, PAGE_SIZE_PHONE, type Page, paginate, paginateUpTo } from "@/lib/paginate";
 
 /** True under 640px (the phone layout). Follows a rotated phone. False on the server and the first paint. */
 export function usePhone(): boolean {
@@ -23,4 +23,14 @@ export function usePhone(): boolean {
  */
 export function usePageSize(phone: number = PAGE_SIZE_PHONE): number {
   return usePhone() ? phone : PAGE_SIZE_DESKTOP;
+}
+
+/**
+ * A list as this screen shows it: page `page` alone on a wide screen (numbered page buttons), pages 1 to `page` together
+ * on a phone, where "Show more" adds the next page below (Cuco, 2026-12-13). The same page number drives both, so a
+ * search that sets it back to 1 also starts a phone over at its first batch.
+ */
+export function useListPage<T>(items: readonly T[], page: number, size: number): { view: Page<T>; phone: boolean } {
+  const phone = usePhone();
+  return { view: (phone ? paginateUpTo : paginate)(items, page, size), phone };
 }

@@ -3,6 +3,7 @@
 import { ClientInitial } from "@/components/client-initial";
 import { ListSearch } from "@/components/list-search";
 import { Pagination } from "@/components/pagination";
+import { ShowMore } from "@/components/show-more";
 import { SplitGroup, SplitRow } from "@/components/split-view";
 import { fromISODate } from "@/lib/dates";
 import {
@@ -24,10 +25,13 @@ const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numer
 
 /**
  * The left side of Invoices (2026-10-24): one quiet money line, the tabs, the search, then the invoices under the
- * month they were issued in, one compact row each (number, client, amount, its state in words), a page at a time.
+ * month they were issued in, one compact row each (number, client, amount, its state in words), a page at a time
+ * (on a phone: the first page, and "Show more" adds the next one below).
  */
 export function InvoiceListPane({
   page,
+  phone,
+  pageSize,
   money,
   counts,
   tab,
@@ -42,8 +46,11 @@ export function InvoiceListPane({
   more,
   partialMonth,
 }: {
-  /** This page of what the tab and the search show. */
+  /** This page of what the tab and the search show (on a phone: pages 1 to this one together). */
   page: Page<ListInvoice>;
+  /** A phone: "Show more" under the rows instead of the page buttons. */
+  phone: boolean;
+  pageSize: number;
   money: MoneyLine[];
   counts: Record<InvoiceTab, number>;
   tab: InvoiceTab;
@@ -123,10 +130,16 @@ export function InvoiceListPane({
       )}
       {more && page.page === page.pages && <InvoiceLoadMore more={more} />}
 
-      {page.pages > 1 && (
-        <div className="px-1 pt-1">
-          <Pagination page={page} noun="invoices" onPage={onPage} compact />
+      {phone ? (
+        <div className="px-1 pt-1 empty:hidden">
+          <ShowMore page={page} size={pageSize} onMore={onPage} />
         </div>
+      ) : (
+        page.pages > 1 && (
+          <div className="px-1 pt-1">
+            <Pagination page={page} noun="invoices" onPage={onPage} compact />
+          </div>
+        )
       )}
     </section>
   );

@@ -9,17 +9,20 @@ import { HoursChip } from "@/components/hours-chip";
 import { ListSearch } from "@/components/list-search";
 import { NoDollar } from "@/components/no-dollar-icon";
 import { PageNumbers } from "@/components/page-numbers";
+import { ShowMore } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
+import { useListPage } from "@/components/use-page-size";
 import { DateBlock, ProjectGroups, WorkToolbar } from "@/components/work-filter";
 import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import type { SheetEntry } from "@/lib/timesheet";
-import { groupByDay, groupByProject, orderByProject, paginate, searchWorkItems } from "@/lib/work-items";
+import { groupByDay, groupByProject, orderByProject, searchWorkItems, WORK_ITEMS_PAGE_SIZE } from "@/lib/work-items";
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 
 /**
- * All entries of a period: searchable, grouped by day (with the day's total), 5 entries per page with numbered page buttons. Click a row to edit that day.
+ * All entries of a period: searchable, grouped by day (with the day's total), 5 entries per page with numbered page buttons;
+ * a phone shows the first 5 and "Show more" adds the next 5 below. Click a row to edit that day.
  * `period` words the empty state ("month", "week").
  */
 export function WorkItems({
@@ -71,7 +74,9 @@ export function WorkItems({
 
   const found = searchWorkItems(entries, query);
   const matches = mode === "project" ? orderByProject(found) : found;
-  const view = paginate(matches, page); // 5 per page on every screen (WORK_ITEMS_PAGE_SIZE)
+  // 5 at a time on every screen: a page on a wide screen, a batch added below on a phone. The day and project totals
+  // still count every match, so a day cut by the edge shows its whole total.
+  const { view, phone } = useListPage(matches, page, WORK_ITEMS_PAGE_SIZE);
   const days = mode === "day" ? groupByDay(view.items, matches) : [];
   const byProject = mode === "project" ? groupByProject(view.items, matches) : [];
 
@@ -180,17 +185,21 @@ export function WorkItems({
           </div>
         )}
 
-        {view.total > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <p className="text-muted-foreground text-xs">
-              Showing {view.from}–{view.to} of {view.total}
-            </p>
-            {view.pages > 1 && (
-              <nav aria-label="Entry pages" className="ml-auto">
-                <PageNumbers page={view.page} pages={view.pages} onPage={setPage} />
-              </nav>
-            )}
-          </div>
+        {phone ? (
+          <ShowMore page={view} size={WORK_ITEMS_PAGE_SIZE} onMore={setPage} />
+        ) : (
+          view.total > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="text-muted-foreground text-xs">
+                Showing {view.from}–{view.to} of {view.total}
+              </p>
+              {view.pages > 1 && (
+                <nav aria-label="Entry pages" className="ml-auto">
+                  <PageNumbers page={view.page} pages={view.pages} onPage={setPage} />
+                </nav>
+              )}
+            </div>
+          )
         )}
       </div>
     </section>
