@@ -19,6 +19,7 @@ import {
 } from "@/lib/oauth";
 import { hitRateLimit } from "@/lib/rate-limit";
 
+import { type RegisterCaller, registrationRefused } from "./oauth-register-limit";
 import { countRows, insertIfRoom, liveTokens } from "./quota-insert";
 
 export type OAuthError = { error: string; error_description: string; status?: number };
@@ -28,21 +29,14 @@ export const oauthError = (error: string, error_description: string, status = 40
   status,
 });
 
-const REGISTER_PER_IP = { limit: 20, windowSeconds: 60 * 60 };
 const TOKEN_PER_IP = { limit: 60, windowSeconds: 60 };
 const APPROVE_PER_USER = { limit: 20, windowSeconds: 60 * 60 };
 
 // ------------------------------------------------------------------ registration
 
-export async function registerClient(prisma: PrismaClient, body: unknown, ip: string | null) {
-  if (ip) {
-    const hit = await hitRateLimit(
-      prisma,
-      `oauth-register:${ip}`,
-      REGISTER_PER_IP.limit,
-      REGISTER_PER_IP.windowSeconds,
-    );
-    if (!hit.allowed) return oauthError("temporarily_unavailable", "Too many registrations. Try again later.", 429);
+export async function registerClient(prisma: PrismaClient, body: unknown, caller: RegisterCaller) {
+  if (await registrationRefused(prisma, caller)) {
+    return oauthError("temporarily_unavailable", "Too many registrations. Try again later.", 429);
   }
   const parsed = parseRegistration(body);
   if (!parsed.ok) return oauthError("invalid_redirect_uri", parsed.description);

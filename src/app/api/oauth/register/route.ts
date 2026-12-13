@@ -1,4 +1,4 @@
-import { clientIpFrom } from "@/lib/client-ip";
+import { clientIpFrom, clientNetwork48From } from "@/lib/client-ip";
 import { CORS } from "@/lib/oauth";
 import { getPrisma } from "@/lib/prisma";
 import { registerClient } from "@/server/oauth";
@@ -26,7 +26,10 @@ export async function POST(req: Request) {
       headers,
     });
   }
-  const result = await registerClient(await getPrisma(), body, clientIpFrom(req.headers));
+  const result = await registerClient(await getPrisma(), body, {
+    ip: clientIpFrom(req.headers),
+    network48: clientNetwork48From(req.headers),
+  });
   if ("error" in result) {
     const { status, ...err } = result;
     return new Response(JSON.stringify(err), { status: status ?? 400, headers });

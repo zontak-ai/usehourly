@@ -87,7 +87,7 @@ describe("registering a client", () => {
     const res = await registerClient(
       db.prisma,
       { client_name: "  Evil\u0000 <b>App</b> ", redirect_uris: [REDIRECT, REDIRECT] },
-      "1.1.1.1",
+      { ip: "1.1.1.1" },
     );
     expect(res).toMatchObject({
       token_endpoint_auth_method: "none",
@@ -100,16 +100,18 @@ describe("registering a client", () => {
 
   it("refuses a bad body and creates nothing; limits registrations per connection", async () => {
     const db = fakeDb();
-    expect(await registerClient(db.prisma, { redirect_uris: ["javascript:x"] }, "1.1.1.1")).toMatchObject({
+    const ONE = { ip: "1.1.1.1" };
+    const TWO = { ip: "2.2.2.2" };
+    expect(await registerClient(db.prisma, { redirect_uris: ["javascript:x"] }, ONE)).toMatchObject({
       error: "invalid_redirect_uri",
     });
-    expect(await registerClient(db.prisma, { redirect_uris: [] }, "1.1.1.1")).toMatchObject({
+    expect(await registerClient(db.prisma, { redirect_uris: [] }, ONE)).toMatchObject({
       error: "invalid_redirect_uri",
     });
-    expect(await registerClient(db.prisma, "nope", "1.1.1.1")).toMatchObject({ error: "invalid_redirect_uri" });
+    expect(await registerClient(db.prisma, "nope", ONE)).toMatchObject({ error: "invalid_redirect_uri" });
     expect(db.raw.oauthClient.create).not.toHaveBeenCalled();
-    for (let i = 0; i < 20; i++) await registerClient(db.prisma, { redirect_uris: [REDIRECT] }, "2.2.2.2");
-    expect(await registerClient(db.prisma, { redirect_uris: [REDIRECT] }, "2.2.2.2")).toMatchObject({
+    for (let i = 0; i < 20; i++) await registerClient(db.prisma, { redirect_uris: [REDIRECT] }, TWO);
+    expect(await registerClient(db.prisma, { redirect_uris: [REDIRECT] }, TWO)).toMatchObject({
       error: "temporarily_unavailable",
       status: 429,
     });

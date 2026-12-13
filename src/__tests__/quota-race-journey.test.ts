@@ -375,7 +375,7 @@ describe("the OAuth grant keeps today's rule in one statement", () => {
       );
   }
   async function app(w: ReturnType<typeof world>, name = "Claude") {
-    const res = await registerClient(w.prisma, { client_name: name, redirect_uris: [REDIRECT] }, null);
+    const res = await registerClient(w.prisma, { client_name: name, redirect_uris: [REDIRECT] }, { ip: null });
     if ("error" in res) throw new Error(res.error_description);
     return res.client_id;
   }
