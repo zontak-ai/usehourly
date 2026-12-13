@@ -80,13 +80,20 @@ test("the day's Log time form is open at once, and the time lands on that day an
   await expect(card.getByRole("button", { name: /^(Log time on|Hide the form)/ })).toHaveCount(0);
 });
 
-test("Whole month lists every entry, the search narrows it, and a day in it opens that day", async ({ page }) => {
+test("the Month view lists every entry, the search narrows it, and a day in it opens that day", async ({ page }) => {
   await seed(page);
   await page.goto(MARCH);
-  await page.getByRole("button", { name: "Whole month", exact: true }).click();
+  await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(page).toHaveURL(/view=month/);
   const list = page.getByRole("region", { name: "All entries this month" });
   await expect(list.getByRole("heading", { level: 2 })).toHaveText("All entries this month (3)");
+  // Export sits in the list's own header, on its title's line: it exports these entries.
+  const exportMenu = list.getByRole("button", { name: /^(Share & export|Export)$/ });
+  const listTitle = await list.getByRole("heading", { level: 2 }).boundingBox();
+  const exportBox = await exportMenu.boundingBox();
+  if (!listTitle || !exportBox) throw new Error("no list header");
+  expect(Math.abs(listTitle.y + listTitle.height / 2 - (exportBox.y + exportBox.height / 2))).toBeLessThanOrEqual(4);
+  expect(exportBox.x).toBeGreaterThan(listTitle.x + listTitle.width);
 
   await list.getByRole("searchbox", { name: "Search entries" }).fill("beta");
   await expect(list.getByRole("heading", { level: 2 })).toHaveText("All entries this month (1)");
@@ -163,16 +170,18 @@ test("on a wide screen the Day view is a bento grid whose tiles close into a rec
     expect(Math.abs(week.right - day.right)).toBeLessThanOrEqual(1);
   }).toPass();
   await expect(page.getByRole("region", { name: "This month" })).toContainText("2 days worked");
-  // One toolbar on the title's line: the switch, the filter and Export in one row, Export ending on the day's right edge.
+  // The page-wide controls on the title's line: the switch and the filter in one row, ending on the day's right edge.
+  // Export is not up here: it lives in the Month view's list, the entries it exports.
   const title = await page.getByRole("heading", { level: 1 }).boundingBox();
   const toolbar = await page.getByTestId("timesheet-toolbar").boundingBox();
   const switcher = await page.getByRole("group", { name: "Show" }).boundingBox();
-  const exportMenu = await page.getByRole("button", { name: /Export/ }).boundingBox();
-  if (!title || !toolbar || !switcher || !exportMenu) throw new Error("no toolbar");
+  const filterBox = await page.getByRole("combobox", { name: "Filter by project" }).boundingBox();
+  if (!title || !toolbar || !switcher || !filterBox) throw new Error("no toolbar");
   expect(toolbar.y).toBeLessThan(title.y + title.height); // beside the title, not on a row of its own
-  expect(Math.abs(switcher.y + switcher.height / 2 - (exportMenu.y + exportMenu.height / 2))).toBeLessThanOrEqual(2);
+  expect(Math.abs(switcher.y + switcher.height / 2 - (filterBox.y + filterBox.height / 2))).toBeLessThanOrEqual(2);
   // The header keeps its 4px inset (px-1), the same as the title's icon on the left.
-  expect(Math.abs(exportMenu.x + exportMenu.width - (await box("Tuesday, March 31")).right)).toBeLessThanOrEqual(5);
+  expect(Math.abs(filterBox.x + filterBox.width - (await box("Tuesday, March 31")).right)).toBeLessThanOrEqual(5);
+  await expect(page.getByRole("button", { name: /^(Share & export|Export)$/ })).toHaveCount(0);
   await page.screenshot({ path: "e2e/report/month-bento-1440.png", fullPage: true });
   // Narrower, the toolbar wraps under the title but the switch stays beside the filter, by the column it changes.
   for (const width of [1200, 1024, 800]) {
@@ -192,13 +201,11 @@ test("on a phone the toolbar sits under the title, then the calendar, then the d
   await page.goto(MARCH);
   const switcher = await page.getByRole("group", { name: "Show" }).boundingBox();
   const filter = await page.getByRole("combobox", { name: "Filter by project" }).boundingBox();
-  const exportMenu = await page.getByRole("button", { name: /Export/ }).boundingBox();
   const calendar = await page.getByRole("region", { name: "Calendar", exact: true }).boundingBox();
   const day = await dayCard(page, "Tuesday, March 31").boundingBox();
-  if (!switcher || !filter || !exportMenu || !calendar || !day) throw new Error("missing a part");
-  // The switch on its own line, then the filter and Export side by side, all above the calendar.
+  if (!switcher || !filter || !calendar || !day) throw new Error("missing a part");
+  // The switch on its own line, then the filter, both above the calendar.
   expect(filter.y).toBeGreaterThanOrEqual(switcher.y + switcher.height - 1);
-  expect(Math.abs(filter.y - exportMenu.y)).toBeLessThanOrEqual(1);
   expect(filter.y + filter.height).toBeLessThanOrEqual(calendar.y + 1);
   expect(calendar.y + calendar.height).toBeLessThanOrEqual(day.y + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

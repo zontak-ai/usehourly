@@ -32,7 +32,7 @@ A plain number means hours (\`2\` is two hours, \`1,5\` is one and a half). For 
     keywords: ["description", "note", "notes", "later", "add note", "what did you work on", "optional", "invoice text"],
     answer: `No. The description is optional: type the time and press **Enter**, and the time is logged. You can add the note later in one way:
 
-- **In any list of entries** (the open day, or **Whole month** on Month): an entry with no note shows **+ Add note**. Press it, type, then press **Enter**. **Escape** cancels.
+- **In any list of entries** (the open day, or the **Month** view on the Month page): an entry with no note shows **+ Add note**. Press it, type, then press **Enter**. **Escape** cancels.
 
 Clients see the descriptions on your invoices, so a short note helps them. If you type the description before you press Log time, it is saved with the entry.`,
   },

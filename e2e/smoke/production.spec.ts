@@ -92,7 +92,7 @@ test("sample account: every main page loads, and an entry can be added, edited a
     await expect(day).toHaveAttribute("aria-pressed", "true");
     await expect(page).toHaveURL(/date=\d{4}-\d\d-\d\d/);
     await expect(page.getByRole("region", { name: /^\w+day, \w+ \d+$/ })).toBeVisible();
-    await page.getByRole("button", { name: "Whole month", exact: true }).click();
+    await page.getByRole("button", { name: "Month", exact: true }).click();
     await expect(page).toHaveURL(/view=month/);
   });
 });

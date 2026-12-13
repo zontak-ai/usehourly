@@ -14,7 +14,7 @@ import type { SheetEntry } from "@/lib/timesheet";
 
 const MODES: readonly (readonly [MonthMode, string])[] = [
   ["day", "Day"],
-  ["month", "Whole month"],
+  ["month", "Month"],
 ];
 
 /** Which Export form is open; a new menu choice (even the same one again) starts the form fresh. */
@@ -29,32 +29,23 @@ export function useExportChoice() {
 type ExportChoice = ReturnType<typeof useExportChoice>;
 
 /**
- * Month's controls (2026-12-12, toolbar B on the tiles canvas): the Day | Whole month switch, the project filter and
- * Export sit on the page title's line, as on Invoices, Clients and Year, so no control floats on a row of its own.
- * Below 1280px they wrap under the title and stay together at the right (2026-12-12, the owner: a switch pushed to
- * the left read as if it belonged to the calendar, but it changes the right column). On a phone the switch is full
- * width, then the filter and Export side by side.
+ * Month's page-wide controls, on the page title's line (2026-12-12): the Day | Month switch and the project filter.
+ * A control sits by what it changes (the owner): the filter changes the whole page (calendar, totals, the list), so it
+ * stays up here; Export exports the list's entries, so it lives in the list's own header (`MonthExportMenu`). Below
+ * 1280px the two wrap under the title and stay together at the right, over the column the switch changes. On a phone
+ * the switch is full width, then the filter.
  */
 export function MonthToolbar({
-  first,
-  monthDays,
-  shown,
   mode,
   selectMode,
   projectId,
-  exportChoice,
   onMode,
   onToggleSelectMode,
   onProjectId,
 }: {
-  first: string;
-  monthDays: string[];
-  /** The month's entries after the project filter; undefined while still loading. */
-  shown: SheetEntry[] | undefined;
   mode: MonthMode;
   selectMode: boolean;
   projectId: string;
-  exportChoice: ExportChoice;
   onMode: (mode: MonthMode) => void;
   onToggleSelectMode: () => void;
   onProjectId: (id: string) => void;
@@ -64,14 +55,6 @@ export function MonthToolbar({
       <SegmentedSwitch label="Show" options={MODES} value={mode} onChange={onMode} className="max-sm:w-full" />
       <div className="flex items-center gap-2 max-sm:w-full">
         <ProjectFilter className="h-10 max-sm:flex-1 sm:w-48" value={projectId} onChange={onProjectId} />
-        <ShareExportMenu
-          className="h-10 border-foreground/25 bg-card max-sm:flex-1 dark:bg-card"
-          entries={shown}
-          days={monthDays}
-          filename={`usehourly-${first.slice(0, 7)}.xlsx`}
-          period="month"
-          onPanel={exportChoice.choose}
-        />
         {feature("multiDay") && (
           <Button
             variant={selectMode ? "default" : "outline"}
@@ -87,7 +70,31 @@ export function MonthToolbar({
   );
 }
 
-/** The chosen Export form, in the page body under the header; moving to another period or project starts it fresh. */
+/** Export, in the header of the month's list: this month's entries (after the filter) as Excel or CSV, or a range. */
+export function MonthExportMenu({
+  first,
+  monthDays,
+  shown,
+  exportChoice,
+}: {
+  first: string;
+  monthDays: string[];
+  shown: SheetEntry[];
+  exportChoice: ExportChoice;
+}) {
+  return (
+    <ShareExportMenu
+      className="h-9 border-foreground/25 bg-card dark:bg-card"
+      entries={shown}
+      days={monthDays}
+      filename={`usehourly-${first.slice(0, 7)}.xlsx`}
+      period="month"
+      onPanel={exportChoice.choose}
+    />
+  );
+}
+
+/** The chosen Export form, over the month's list; moving to another period or project starts it fresh. */
 export function MonthExportPanel({
   exportChoice,
   first,

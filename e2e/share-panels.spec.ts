@@ -3,7 +3,7 @@ import { expect, test, withSharedAccount } from "./helpers";
 withSharedAccount(); // reads no data at all
 
 test("the export and share forms open under the toolbar, and follow the month when reopened", async ({ page }) => {
-  await page.goto("/dashboard/month");
+  await page.goto("/dashboard/month?view=month"); // Export lives in the Month view's list
 
   await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
   await page.getByRole("menuitem", { name: /Export a date range/ }).click();

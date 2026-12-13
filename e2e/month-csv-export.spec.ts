@@ -98,6 +98,7 @@ test("after ‹ the CSV is the previous month's, and never the other month's day
   await add(general, "2026-08-03", 30, "Month before too");
 
   await page.goto(MONTH);
+  await openAllEntries(page); // Export lives in the Month view's list
   const september = await downloadCsv(page);
   expect(september.lines).toEqual([HEADER, "2026-09-08,Acme,General,This month,1.5,90,Yes,100,150,USD"]);
 
@@ -114,7 +115,7 @@ test("after ‹ the CSV is the previous month's, and never the other month's day
   ]);
 });
 
-test("the CSV item waits for the entries", async ({ page }) => {
+test("Export waits for the entries: no menu while they load, then the CSV holds them", async ({ page }) => {
   const { general, add } = await seed(page);
   await add(general, "2026-09-08", 90, "Design");
 
@@ -128,11 +129,12 @@ test("the CSV item waits for the entries", async ({ page }) => {
     await held;
     await route.continue();
   });
-  await page.goto(MONTH);
-  await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
-  const item = page.getByRole("menuitem", { name: "Download this month as CSV" });
-  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await page.goto(`${MONTH}${MONTH.includes("?") ? "&" : "?"}view=month`);
+  // Export lives in the header of the month's list, so it is not there until the entries are: no half-ready file.
+  await expect(page.getByRole("button", { name: /^(Share & export|Export)$/ })).toHaveCount(0);
   release();
+  const item = page.getByRole("menuitem", { name: "Download this month as CSV" });
+  await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
   await expect(item).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await page.unroute(entryList);

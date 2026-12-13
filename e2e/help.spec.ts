@@ -126,7 +126,7 @@ test("the app links to Help from the account menu and the side menu, and no ? bu
   });
 
   await test.step("the Export menu no longer sends people to read about it", async () => {
-    await page.goto("/dashboard/month");
+    await page.goto("/dashboard/month?view=month"); // Export lives in the Month view's list
     await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
     await expect(page.getByRole("menuitem", { name: "Which one do I use?" })).toHaveCount(0);
     await page.keyboard.press("Escape");
