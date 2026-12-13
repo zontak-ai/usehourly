@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { pageSlots } from "@/lib/paginate";
 import type { SheetEntry } from "@/lib/timesheet";
 import { countEntryDays, groupByDay, paginate, searchWorkItems, WORK_ITEMS_PAGE_SIZE } from "@/lib/work-items";
 
@@ -32,6 +33,27 @@ describe("month work-items list", () => {
     const p4 = paginate(entries, 4);
     expect(p4).toMatchObject({ page: 4, from: 16, to: 20 });
     expect(p4.items.map((e) => e.id)).toEqual(["e16", "e17", "e18", "e19", "e20"]);
+  });
+
+  it("a month of 60 entries: jump from page 1 to page 9, then to the last page and back to page 1", () => {
+    const month = Array.from({ length: 60 }, (_, i) => entry(i + 1));
+    const p1 = paginate(month, 1);
+    expect(p1.pages).toBe(12);
+    // Page 9 is not a button on page 1 (1 2 … 12); it sits inside the gap, which is a picker of pages 3 to 11.
+    const gap = pageSlots(p1.page, p1.pages).find((s) => typeof s === "object");
+    expect(gap).toEqual({ from: 3, to: 11 });
+
+    const p9 = paginate(month, 9);
+    expect(p9).toMatchObject({ page: 9, from: 41, to: 45 });
+    expect(p9.items.map((e) => e.id)).toEqual(["e41", "e42", "e43", "e44", "e45"]);
+    expect(pageSlots(9, 12)).toEqual([1, { from: 2, to: 7 }, 8, 9, 10, 11, 12]); // the last page is a button
+
+    const p12 = paginate(month, 12);
+    expect(p12).toMatchObject({ page: 12, from: 56, to: 60 });
+    expect(p12.items.map((e) => e.id)).toEqual(["e56", "e57", "e58", "e59", "e60"]);
+    expect(pageSlots(12, 12)[0]).toBe(1); // page 1 is a button from the last page
+
+    expect(paginate(month, 1).items.map((e) => e.id)).toEqual(["e1", "e2", "e3", "e4", "e5"]);
   });
 
   it("a month with 5 or fewer entries is one page, so no pager is needed", () => {
