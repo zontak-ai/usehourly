@@ -9,7 +9,6 @@ import { HoursChip } from "@/components/hours-chip";
 import { ListSearch } from "@/components/list-search";
 import { NoDollar } from "@/components/no-dollar-icon";
 import { Button } from "@/components/ui/button";
-import { usePageSize } from "@/components/use-page-size";
 import { DateBlock, ProjectGroups, WorkToolbar } from "@/components/work-filter";
 import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
@@ -68,8 +67,7 @@ export function WorkItems({
 
   const found = searchWorkItems(entries, query);
   const matches = mode === "project" ? orderByProject(found) : found;
-  const pageSize = usePageSize();
-  const view = paginate(matches, page, pageSize);
+  const view = paginate(matches, page); // 5 per page on every screen (WORK_ITEMS_PAGE_SIZE)
   const days = mode === "day" ? groupByDay(view.items, matches) : [];
   const byProject = mode === "project" ? groupByProject(view.items, matches) : [];
 
@@ -180,29 +178,31 @@ export function WorkItems({
             <p className="text-muted-foreground text-xs">
               Showing {view.from}–{view.to} of {view.total}
             </p>
-            <div className="flex items-center gap-1">
-              <Button
-                size="icon"
-                variant="outline"
-                onClick={() => setPage(view.page - 1)}
-                disabled={view.page <= 1}
-                aria-label="Previous page"
-              >
-                <ChevronLeft />
-              </Button>
-              <span className="px-2 text-muted-foreground text-xs tabular-nums">
-                Page {view.page} of {view.pages}
-              </span>
-              <Button
-                size="icon"
-                variant="outline"
-                onClick={() => setPage(view.page + 1)}
-                disabled={view.page >= view.pages}
-                aria-label="Next page"
-              >
-                <ChevronRight />
-              </Button>
-            </div>
+            {view.pages > 1 && (
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={() => setPage(view.page - 1)}
+                  disabled={view.page <= 1}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft />
+                </Button>
+                <span className="px-2 text-muted-foreground text-xs tabular-nums">
+                  Page {view.page} of {view.pages}
+                </span>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={() => setPage(view.page + 1)}
+                  disabled={view.page >= view.pages}
+                  aria-label="Next page"
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>

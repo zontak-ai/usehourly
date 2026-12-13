@@ -120,21 +120,24 @@ test("an entry dragged from the day onto another calendar day moves there, and U
   await expect(cell(page, "2026-03-25")).toHaveAccessibleName(/^2026-03-25: 0:00/);
 });
 
-test("on a wide screen the calendar stays in view while the right side scrolls", async ({ page, isPhone }) => {
+test("on a wide screen the calendar column is sticky under the top bar (whole-month view)", async ({
+  page,
+  isPhone,
+}) => {
   test.skip(isPhone, "on a phone the calendar comes first and scrolls with the page");
   await page.setViewportSize({ width: 1280, height: 700 });
   await seed(page, 12);
   await page.goto(`${MARCH}&view=month`);
-  const list = page.getByRole("region", { name: "All entries this month" });
-  await expect(list).toBeVisible();
+  await expect(page.getByRole("region", { name: "All entries this month" })).toBeVisible();
   const calendar = page.getByRole("region", { name: "Calendar", exact: true });
-  await page.evaluate(() => window.scrollTo(0, 500));
-  await expect(async () => {
-    const top = (await calendar.boundingBox())?.y ?? 0;
-    expect(Math.abs(top - 6 * 16)).toBeLessThanOrEqual(2); // under the top bar (6rem)
-    const listBox = await list.boundingBox();
-    expect((listBox?.y ?? 0) + (listBox?.height ?? 0)).toBeGreaterThan(700); // the list still runs on below
-  }).toPass();
+  // The list is 5 rows a page now, so it is often shorter than the left column and the page has little room to
+  // scroll with the column pinned; the contract is the pinning rule itself (under the top bar, 6rem).
+  const pinned = await calendar.evaluate((el) => {
+    const column = el.parentElement as HTMLElement;
+    const style = getComputedStyle(column);
+    return { position: style.position, top: style.top };
+  });
+  expect(pinned).toEqual({ position: "sticky", top: `${6 * 16}px` });
 });
 
 test("on a wide screen the Day view is a bento grid whose tiles close into a rectangle", async ({ page, isPhone }) => {
