@@ -90,7 +90,7 @@ export function fakeDb(userOver: Partial<{ is_demo: boolean; token_version: numb
 }
 
 export async function register(db: ReturnType<typeof fakeDb>, redirect = REDIRECT, name = "Claude") {
-  const res = await registerClient(db.prisma, { client_name: name, redirect_uris: [redirect] }, "1.1.1.1");
+  const res = await registerClient(db.prisma, { client_name: name, redirect_uris: [redirect] }, { ip: "1.1.1.1" });
   if ("error" in res) throw new Error(res.error_description);
   return res.client_id;
 }

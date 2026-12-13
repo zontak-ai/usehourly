@@ -75,3 +75,6 @@ export const RESET_PER_IP = { limit: 5, windowSeconds: 60 * 60 };
 export const CHANGE_PASSWORD_ATTEMPTS = { limit: 5, windowSeconds: 15 * 60 };
 export const LOGIN_PER_IP = { limit: 40, windowSeconds: 15 * 60 };
 export const REGISTER_PER_IP = { limit: 5, windowSeconds: 60 * 60 };
+export const OAUTH_REGISTER_PER_IP = { limit: 20, windowSeconds: 60 * 60 };
+// Shared by every /64 in one /48, so spreading sign-ups over its /64s cannot fill the client table.
+export const OAUTH_REGISTER_PER_48 = { limit: 100, windowSeconds: 60 * 60 };
