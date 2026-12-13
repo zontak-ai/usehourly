@@ -438,7 +438,7 @@ export const entryRouter = router({
    * new entries rather than merging. With `skipExisting` (default), days that already have time
    * for this project are left alone and reported, so a double-click can't double-log a day.
    */
-  createMany: protectedProcedure
+  createMany: featureProcedure("multiDay")
     .input(
       z.object({
         projectId: z.string(),

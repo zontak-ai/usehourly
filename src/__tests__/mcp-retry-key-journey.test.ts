@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { entryRow, setup } from "./helpers/mcp-world";
+
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["multiDay"]));
 
 /**
  * An assistant logs time, loses its connection and sends the same call again. With a retry key the second call returns

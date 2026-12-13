@@ -14,14 +14,6 @@ export const TIME_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
     preview: previewFlag.optional(),
     would_log: entryDraft.optional().describe("What would be saved (preview only)"),
   }),
-  log_time_on_days: obj({
-    project: z.string().describe('"Client / Project"'),
-    minutes: z.number().describe("Minutes logged on each day"),
-    created: z.number().optional().describe("Days that got an entry (absent in a preview)"),
-    skipped: z.array(z.string()).describe("Days skipped because they already had time"),
-    preview: previewFlag.optional(),
-    would_log: z.array(entryDraft).optional().describe("The entries that would be saved, by date (preview only)"),
-  }),
   set_day_totals: obj({
     project: z.string().describe('"Client / Project"'),
     created: z.number(),
@@ -32,5 +24,17 @@ export const TIME_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
       .describe(
         "Days skipped: several entries, a running timer, or time already on an invoice (add a new entry for extra time)",
       ),
+  }),
+};
+
+/** Output schema of log_time_on_days, offered only while the multiDay switch is on. */
+export const MULTI_DAY_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
+  log_time_on_days: obj({
+    project: z.string().describe('"Client / Project"'),
+    minutes: z.number().describe("Minutes logged on each day"),
+    created: z.number().optional().describe("Days that got an entry (absent in a preview)"),
+    skipped: z.array(z.string()).describe("Days skipped because they already had time"),
+    preview: previewFlag.optional(),
+    would_log: z.array(entryDraft).optional().describe("The entries that would be saved, by date (preview only)"),
   }),
 };
