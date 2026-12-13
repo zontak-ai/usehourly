@@ -27,6 +27,12 @@ function projectsByDay(rows: SheetRow[]): Record<string, DayProject[]> {
 }
 
 const weekOf = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+/**
+ * The week column is one soft ribbon down the calendar's right edge (2026-12-12, the owner: "highlighted so it stands
+ * out but elegantly"): a low wash of the accent, no lines inside it, set 2px apart from Sunday so the summary reads
+ * apart from the days. Its header and totals are in the accent.
+ */
+const WEEK_RIBBON = "ml-0.5 bg-amber/[0.07] dark:bg-amber/[0.10]";
 
 export function MonthCalendar({
   weeks,
@@ -101,7 +107,7 @@ export function MonthCalendar({
             key={n}
             className={`border-b px-0.5 py-2 text-center font-mono uppercase ${
               n === "Week"
-                ? "bg-band-2 text-[10px] text-foreground/75 tracking-normal sm:text-xs sm:tracking-wider"
+                ? `${WEEK_RIBBON} border-b-amber/15 text-[10px] text-amber tracking-normal sm:text-xs sm:tracking-wider`
                 : i >= 5
                   ? "text-muted-foreground text-xs tracking-wider"
                   : "text-foreground/75 text-xs tracking-wider"
@@ -171,12 +177,18 @@ export function MonthCalendar({
                 );
               })}
               {/* The week's total (the whole Monday–Sunday week, days of the other month too), at the end of its row. */}
-              <div data-week-total className="flex flex-col items-end justify-end border-b bg-band-2 p-1">
+              <div data-week-total className={`flex items-center justify-center p-1 ${WEEK_RIBBON}`}>
                 <span className="sr-only">Week of {weekOf.format(fromISODate(w[0]))}: </span>
-                <span className="font-mono font-semibold text-foreground/85 text-xs tabular-nums tracking-tight max-md:text-[11px]">
-                  {/* An empty week is blank, not a bold "0:00". */}
-                  {weekTotal ? formatDuration(weekTotal) : ""}
-                </span>
+                {weekTotal ? (
+                  <span className="font-mono font-semibold text-amber text-sm tabular-nums tracking-tight max-md:text-[12px]">
+                    {formatDuration(weekTotal)}
+                  </span>
+                ) : (
+                  // An empty week is a faint dash, not a bold "0:00".
+                  <span aria-hidden className="font-mono text-amber/35 text-sm">
+                    –
+                  </span>
+                )}
               </div>
             </div>
           );

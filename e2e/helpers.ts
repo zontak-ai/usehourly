@@ -749,9 +749,9 @@ export function fullDemoMonth(day = localToday()) {
   return `/dashboard/month?month=${count(before) > count(thisMonth) ? before : thisMonth}`;
 }
 
-/** Shows Month's full list of entries ("All entries this month"): the "Whole month" view of the switch beside the calendar. */
+/** Shows Month's full list of entries ("All entries this month"): the "Month" view of the Day | Month switch. */
 export async function openAllEntries(page: Page) {
-  await page.getByRole("button", { name: "Whole month", exact: true }).click();
+  await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(page.getByRole("region", { name: "All entries this month" })).toBeVisible();
 }
 

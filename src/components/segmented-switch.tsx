@@ -13,7 +13,7 @@ export function segmentClass(on: boolean): string {
 }
 
 /**
- * A choice between two or three views of the same thing (Month: Day | Whole month; the entries list: By day | By
+ * A choice between two or three views of the same thing (Month: Day | Month; the entries list: By day | By
  * project). Buttons with `aria-pressed`, so a screen reader hears which one is on.
  */
 export function SegmentedSwitch<T extends string>({

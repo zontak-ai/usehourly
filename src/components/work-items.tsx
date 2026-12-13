@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 
@@ -9,7 +9,6 @@ import { HoursChip } from "@/components/hours-chip";
 import { ListSearch } from "@/components/list-search";
 import { NoDollar } from "@/components/no-dollar-icon";
 import { Button } from "@/components/ui/button";
-import { usePageSize } from "@/components/use-page-size";
 import { DateBlock, ProjectGroups, WorkToolbar } from "@/components/work-filter";
 import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
@@ -28,6 +27,7 @@ export function WorkItems({
   period = "month",
   editInPlace = false,
   nonBillable,
+  actions,
 }: {
   entries: SheetEntry[];
   /** Opens a day: the date leaf at the left of each day becomes a button (Week picks the day, Month shows it in Day). */
@@ -37,6 +37,8 @@ export function WorkItems({
   editInPlace?: boolean;
   /** Dates marked non-billable: their header carries a badge. */
   nonBillable?: ReadonlySet<string>;
+  /** Controls for this list, at the right of its title (Month: Export, which exports these entries). */
+  actions?: ReactNode;
 }) {
   // Edit day opens a DAY, not a list of entry ids. An entry just logged is first shown under a temporary id
   // ("pending-…") and takes its real id when the refetch after saving lands; a set of ids filled by an early click
@@ -68,8 +70,7 @@ export function WorkItems({
 
   const found = searchWorkItems(entries, query);
   const matches = mode === "project" ? orderByProject(found) : found;
-  const pageSize = usePageSize();
-  const view = paginate(matches, page, pageSize);
+  const view = paginate(matches, page); // 5 per page on every screen (WORK_ITEMS_PAGE_SIZE)
   const days = mode === "day" ? groupByDay(view.items, matches) : [];
   const byProject = mode === "project" ? groupByProject(view.items, matches) : [];
 
@@ -83,9 +84,12 @@ export function WorkItems({
       className="overflow-hidden rounded-3xl border bg-card shadow-[var(--shadow-sheet)]"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 bg-band-2 px-3 py-3 sm:px-4">
-        <h2 className="font-semibold text-base">
-          All entries this {period} <span className="font-normal text-foreground/75 text-sm">({matches.length})</span>
-        </h2>
+        <div className={`flex min-w-0 items-center justify-between gap-2 ${actions ? "w-full" : "flex-1"}`}>
+          <h2 className="font-semibold text-base">
+            All entries this {period} <span className="font-normal text-foreground/75 text-sm">({matches.length})</span>
+          </h2>
+          {actions}
+        </div>
         <ListSearch
           label="Search entries"
           value={query}
@@ -93,7 +97,7 @@ export function WorkItems({
             setQuery(v);
             setPage(1); // a new search always starts on its first page
           }}
-          className="w-full sm:w-64"
+          className={actions ? "w-full" : "w-full sm:w-64"}
         />
       </header>
 
@@ -180,29 +184,31 @@ export function WorkItems({
             <p className="text-muted-foreground text-xs">
               Showing {view.from}–{view.to} of {view.total}
             </p>
-            <div className="flex items-center gap-1">
-              <Button
-                size="icon"
-                variant="outline"
-                onClick={() => setPage(view.page - 1)}
-                disabled={view.page <= 1}
-                aria-label="Previous page"
-              >
-                <ChevronLeft />
-              </Button>
-              <span className="px-2 text-muted-foreground text-xs tabular-nums">
-                Page {view.page} of {view.pages}
-              </span>
-              <Button
-                size="icon"
-                variant="outline"
-                onClick={() => setPage(view.page + 1)}
-                disabled={view.page >= view.pages}
-                aria-label="Next page"
-              >
-                <ChevronRight />
-              </Button>
-            </div>
+            {view.pages > 1 && (
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={() => setPage(view.page - 1)}
+                  disabled={view.page <= 1}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft />
+                </Button>
+                <span className="px-2 text-muted-foreground text-xs tabular-nums">
+                  Page {view.page} of {view.pages}
+                </span>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={() => setPage(view.page + 1)}
+                  disabled={view.page >= view.pages}
+                  aria-label="Next page"
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>

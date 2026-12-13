@@ -1,6 +1,6 @@
 import type { SheetEntry } from "@/lib/timesheet";
 
-export const WORK_ITEMS_PAGE_SIZE = 7;
+export const WORK_ITEMS_PAGE_SIZE = 5;
 
 /**
  * Entries matching every word of `query` (case-insensitive) against the note, project, client

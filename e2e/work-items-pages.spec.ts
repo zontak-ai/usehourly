@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 import { addEntries, openAllEntries, startDemo } from "./helpers";
 import { today } from "./today";
 
-/** "All entries this month" shows 3 entries per page on a phone and 10 on a wide screen (issue: 7 was too many for a phone). */
-test("the work list is paginated 3 per page on a phone and 10 on a wide screen", async ({ page }, info) => {
+/** "All entries this month" shows 5 entries per page on every screen size (Cuco, 2026-12-12). */
+test("the work list is paginated 5 per page, and Next page moves to the 6th entry", async ({ page }) => {
   await startDemo(page);
   // The 1st of this (local) month: never in the future and always in the month shown, so the list has more than one
   // page on any date (the sample month alone can be short, e.g. 9 entries on 16 November 2026).
@@ -13,7 +13,7 @@ test("the work list is paginated 3 per page on a phone and 10 on a wide screen",
   await openAllEntries(page); // folded behind "All entries this month"
 
   const list = page.getByRole("region", { name: "All entries this month" });
-  const size = info.project.name === "phone" ? 3 : 10;
+  const size = 5;
   const range = list.getByText(/^Showing 1–\d+ of \d+$/);
   await expect(range).toBeVisible();
   const [, shown, total] = (await range.innerText()).match(/Showing 1–(\d+) of (\d+)/) ?? [];
