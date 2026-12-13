@@ -125,7 +125,7 @@ test.describe("a phone: Show more", () => {
     const first = await notes();
     expect(first).toHaveLength(5);
     await expect(total).toHaveCount(1);
-    const dayTotal = await total.innerText(); // the whole day's total, already with only 5 shown
+    const dayTotal = (await total.textContent()) ?? ""; // "Total3:00": the whole day's total, already with only 5 shown
 
     await more.click();
     await expect(more).toHaveText("Show 2 more · 2 left");
