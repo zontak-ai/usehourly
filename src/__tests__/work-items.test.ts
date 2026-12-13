@@ -19,20 +19,28 @@ function entry(i: number, over: Partial<SheetEntry> = {}): SheetEntry {
 describe("month work-items list", () => {
   const entries = Array.from({ length: 20 }, (_, i) => entry(i + 1));
 
-  it("shows 7 per page and walks all 20 items across 3 pages", () => {
-    expect(WORK_ITEMS_PAGE_SIZE).toBe(7);
+  it("shows 5 per page and walks all 20 items across 4 pages", () => {
+    expect(WORK_ITEMS_PAGE_SIZE).toBe(5);
     const p1 = paginate(entries, 1);
-    expect(p1).toMatchObject({ page: 1, pages: 3, total: 20, from: 1, to: 7 });
-    expect(p1.items).toHaveLength(7);
+    expect(p1).toMatchObject({ page: 1, pages: 4, total: 20, from: 1, to: 5 });
+    expect(p1.items).toHaveLength(5);
     expect(p1.items[0].id).toBe("e1");
 
-    const p3 = paginate(entries, 3);
-    expect(p3).toMatchObject({ page: 3, from: 15, to: 20 });
-    expect(p3.items.map((e) => e.id)).toEqual(["e15", "e16", "e17", "e18", "e19", "e20"]);
+    const p2 = paginate(entries, 2);
+    expect(p2.items[0].id).toBe("e6"); // paging moves to the 6th entry
+
+    const p4 = paginate(entries, 4);
+    expect(p4).toMatchObject({ page: 4, from: 16, to: 20 });
+    expect(p4.items.map((e) => e.id)).toEqual(["e16", "e17", "e18", "e19", "e20"]);
+  });
+
+  it("a month with 5 or fewer entries is one page, so no pager is needed", () => {
+    expect(paginate(entries.slice(0, 5), 1)).toMatchObject({ pages: 1, from: 1, to: 5, total: 5 });
+    expect(paginate(entries.slice(0, 3), 1)).toMatchObject({ pages: 1, from: 1, to: 3, total: 3 });
   });
 
   it("clamps out-of-range pages and handles an empty list", () => {
-    expect(paginate(entries, 99).page).toBe(3);
+    expect(paginate(entries, 99).page).toBe(4);
     expect(paginate(entries, 0).page).toBe(1);
     expect(paginate([], 1)).toMatchObject({ items: [], page: 1, pages: 1, total: 0, from: 0, to: 0 });
   });
@@ -59,8 +67,8 @@ describe("month work-items list", () => {
     );
     const hits = searchWorkItems(grouped, "alpha"); // 11 of the 20
     expect(hits).toHaveLength(11);
-    expect(paginate(hits, 1)).toMatchObject({ pages: 2, total: 11, from: 1, to: 7 });
-    expect(paginate(hits, 2)).toMatchObject({ from: 8, to: 11 });
+    expect(paginate(hits, 1)).toMatchObject({ pages: 3, total: 11, from: 1, to: 5 });
+    expect(paginate(hits, 3)).toMatchObject({ from: 11, to: 11 });
     // A bare digit also matches the date (…-10-…), so notes are the place to be specific.
     expect(searchWorkItems(entries, "task 15").map((e) => e.id)).toEqual(["e15"]);
   });
