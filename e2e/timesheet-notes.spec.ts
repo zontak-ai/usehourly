@@ -17,7 +17,7 @@ test("the client's timesheet lists what was worked on as a table: date once per 
     await page.getByRole("button", { name: /^Log time/ }).click();
     await expect(page.getByText(note)).toBeVisible();
   }
-  await page.goto("/dashboard/month");
+  await page.goto("/dashboard/month?view=month"); // Export lives in the Month view's list
   await page.getByRole("button", { name: "Share & export" }).click();
   await page.getByRole("menuitem", { name: /Send to a client for sign-off/ }).click();
   await page.getByRole("button", { name: "Make a link" }).click();

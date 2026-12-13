@@ -26,7 +26,7 @@ test("Month: the Whole month list holds every day's entries and stays open after
   await seed(page, ["2026-09-08", "2026-09-10"]);
   await page.goto("/dashboard/month?month=2026-09&date=2026-09-08");
   await expect(page.getByRole("region", { name: "All entries this month" })).toHaveCount(0); // Day shows first
-  await page.getByRole("button", { name: "Whole month", exact: true }).click();
+  await page.getByRole("button", { name: "Month", exact: true }).click();
   const monthList = page.getByRole("region", { name: "All entries this month" });
   await expect(monthList.getByText("Note 1")).toBeVisible();
   await expect(monthList.getByText("Note 2")).toBeVisible();

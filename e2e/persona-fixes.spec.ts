@@ -81,7 +81,7 @@ test("a sign-off link must name a client or project when there are several clien
   await page.getByLabel("New client name").fill("Beta");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Beta").filter({ visible: true }).first()).toBeVisible();
-  await page.goto("/dashboard/month");
+  await page.goto("/dashboard/month?view=month"); // Export lives in the Month view's list
   await page.getByRole("button", { name: "Share & export" }).click();
   await page.getByRole("menuitem", { name: /Send to a client for sign-off/ }).click();
 

@@ -24,7 +24,7 @@ import { useToday } from "@/lib/use-today";
 import { MonthCalendarTile, MonthLeftColumn } from "./month-calendar-tile";
 import { MonthDayPanel } from "./month-day-panel";
 import { MonthSummary } from "./month-summary";
-import { MonthExportPanel, MonthToolbar, useExportChoice } from "./month-toolbar";
+import { MonthExportMenu, MonthExportPanel, MonthToolbar, useExportChoice } from "./month-toolbar";
 import { MonthWeekCard } from "./month-week-card";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
@@ -139,13 +139,9 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
       }
       actions={
         <MonthToolbar
-          first={first}
-          monthDays={monthDays}
-          shown={entries.data ? shown : undefined}
           mode={mode}
           selectMode={selectMode}
           projectId={projectId}
-          exportChoice={exportChoice}
           onMode={setMode}
           onToggleSelectMode={() => {
             setSelectMode((on) => !on);
@@ -174,7 +170,6 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         weekLoaded={!!entries.data}
         weekHasEntries={(entries.data?.length ?? 0) > 0 || !!running.data}
       />
-      <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
 
       {entries.error ? (
         <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
@@ -236,6 +231,9 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
 
             {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
             <div ref={dayRef} className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1">
+              {mode === "month" && (
+                <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
+              )}
               {mode === "day" ? (
                 <MonthDayPanel
                   day={day}
@@ -248,9 +246,11 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                   onPick={pickDay}
                 />
               ) : shown.length === 0 ? (
-                <p className="rounded-3xl border bg-card p-6 text-center text-muted-foreground text-sm">
-                  No entries this month.
-                </p>
+                // Export stays reachable on an empty month: "Export a date range…" covers other months too.
+                <div className="flex items-center justify-between gap-2 rounded-3xl border bg-card p-4">
+                  <p className="text-muted-foreground text-sm">No entries this month.</p>
+                  <MonthExportMenu first={first} monthDays={monthDays} shown={shown} exportChoice={exportChoice} />
+                </div>
               ) : (
                 // Keyed by month + project so a new view starts on page 1 with a clear search.
                 <WorkItems
@@ -260,6 +260,9 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                   period="month"
                   editInPlace
                   nonBillable={nonBillable}
+                  actions={
+                    <MonthExportMenu first={first} monthDays={monthDays} shown={shown} exportChoice={exportChoice} />
+                  }
                 />
               )}
             </div>
