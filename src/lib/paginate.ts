@@ -32,6 +32,21 @@ export function paginate<T>(items: readonly T[], page: number, size: number): Pa
   };
 }
 
+/**
+ * Pages 1 to `page` together, for a phone's "Show more": the first page, then each tap adds the next `size` below it
+ * (Cuco, 2026-12-13). The same `Page` as `paginate`, but its items start at the first one.
+ */
+export function paginateUpTo<T>(items: readonly T[], page: number, size: number): Page<T> {
+  const last = paginate(items, page, size);
+  return { ...last, items: items.slice(0, last.to), from: last.total ? 1 : 0 };
+}
+
+/** What "Show more" adds next (at most `size`) and how many are left after the items shown; 0 and 0 when all are in. */
+export function moreToShow(page: Pick<Page<unknown>, "to" | "total">, size: number): { next: number; left: number } {
+  const left = Math.max(0, page.total - page.to);
+  return { next: Math.min(Math.max(1, Math.floor(size) || 1), left), left };
+}
+
 /** One slot of a pager: a page number, or a gap ("…") standing for the pages `from` to `to` that are left out. */
 export type PageSlot = number | { from: number; to: number };
 
