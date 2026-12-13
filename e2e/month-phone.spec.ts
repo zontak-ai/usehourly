@@ -37,13 +37,13 @@ test("the phone grid is compact with a week column, and the day sits under it as
       const hours = monday.locator("[data-day-total]");
       expect(await hours.evaluate((el) => getComputedStyle(el).fontSize)).toBe("12px");
 
-      // The week of Mar 16 (3:30) is a column at the end of its row, 40 px wide, level with the row.
+      // The week of Mar 16 (3:30) is a column at the end of its row, a 40 px track whose ribbon sits 2 px apart from Sunday (38 px), level with the row.
       const week = page
         .getByRole("region", { name: "Calendar", exact: true })
         .locator("[data-week-total]")
         .filter({ hasText: "3:30" });
       const weekBox = await week.boundingBox();
-      expect(Math.round(weekBox?.width ?? 0)).toBe(40);
+      expect(Math.round(weekBox?.width ?? 0)).toBe(38);
       expect(Math.abs((weekBox?.y ?? 0) - (box?.y ?? 0))).toBeLessThan(2);
       expect(weekBox?.x ?? 0).toBeGreaterThan(box?.x ?? 0);
 
