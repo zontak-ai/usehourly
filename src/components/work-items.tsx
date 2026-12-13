@@ -2,12 +2,13 @@
 
 import { type ReactNode, useState } from "react";
 
-import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 
 import { EntryRow } from "@/components/day/entry-row";
 import { HoursChip } from "@/components/hours-chip";
 import { ListSearch } from "@/components/list-search";
 import { NoDollar } from "@/components/no-dollar-icon";
+import { PageNumbers } from "@/components/page-numbers";
 import { Button } from "@/components/ui/button";
 import { DateBlock, ProjectGroups, WorkToolbar } from "@/components/work-filter";
 import { fromISODate } from "@/lib/dates";
@@ -18,7 +19,7 @@ import { groupByDay, groupByProject, orderByProject, paginate, searchWorkItems }
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 
 /**
- * All entries of a period: searchable, grouped by day (with the day's total), 3 entries per page on a phone and 10 on a wide screen. Click a row to edit that day.
+ * All entries of a period: searchable, grouped by day (with the day's total), 5 entries per page with numbered page buttons. Click a row to edit that day.
  * `period` words the empty state ("month", "week").
  */
 export function WorkItems({
@@ -180,34 +181,14 @@ export function WorkItems({
         )}
 
         {view.total > 0 && (
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="text-muted-foreground text-xs">
               Showing {view.from}–{view.to} of {view.total}
             </p>
             {view.pages > 1 && (
-              <div className="flex items-center gap-1">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  onClick={() => setPage(view.page - 1)}
-                  disabled={view.page <= 1}
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft />
-                </Button>
-                <span className="px-2 text-muted-foreground text-xs tabular-nums">
-                  Page {view.page} of {view.pages}
-                </span>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  onClick={() => setPage(view.page + 1)}
-                  disabled={view.page >= view.pages}
-                  aria-label="Next page"
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
+              <nav aria-label="Entry pages" className="ml-auto">
+                <PageNumbers page={view.page} pages={view.pages} onPage={setPage} />
+              </nav>
             )}
           </div>
         )}

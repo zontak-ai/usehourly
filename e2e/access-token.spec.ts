@@ -83,8 +83,8 @@ test("a long list of tokens is paged, three to a page on a phone", async ({ page
   const rows = page.getByRole("list").filter({ hasText: "Delete" }).getByRole("listitem");
   await expect(rows).toHaveCount(3); // page 1 of 2
   const pager = page.getByRole("navigation", { name: "tokens pages" });
-  await expect(pager).toContainText("1 to 3 of 4");
+  await expect(pager).toContainText("1–3 of 4");
   await pager.getByRole("button", { name: /Next/ }).click();
   await expect(rows).toHaveCount(1); // the fourth token is on page 2
-  await expect(pager).toContainText("4 to 4 of 4");
+  await expect(pager).toContainText("4–4 of 4");
 });

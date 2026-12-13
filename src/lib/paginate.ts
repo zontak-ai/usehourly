@@ -31,3 +31,24 @@ export function paginate<T>(items: readonly T[], page: number, size: number): Pa
     total: items.length,
   };
 }
+
+/** One slot of a pager: a page number, or a gap ("…") standing for the pages `from` to `to` that are left out. */
+export type PageSlot = number | { from: number; to: number };
+
+/**
+ * The page buttons to show: the first and last page, the current one and `siblings` on each side of it, with a gap
+ * where pages are left out: page 5 of 12 is `1 … 4 5 6 … 12`. A gap that would hide one page shows that page instead.
+ */
+export function pageSlots(current: number, pages: number, siblings = 1): PageSlot[] {
+  const keep = new Set([1, pages]);
+  for (let p = current - siblings; p <= current + siblings; p++) if (p >= 1 && p <= pages) keep.add(p);
+  const slots: PageSlot[] = [];
+  let last = 0;
+  for (const p of [...keep].sort((a, b) => a - b)) {
+    if (p - last === 2) slots.push(last + 1);
+    else if (p - last > 2) slots.push({ from: last + 1, to: p - 1 });
+    slots.push(p);
+    last = p;
+  }
+  return slots;
+}
