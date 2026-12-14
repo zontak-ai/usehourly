@@ -20,7 +20,7 @@ export function buildCsp({ scriptSources, isProd, upgradeToHttps }) {
     // The nonce or hashes cover Next.js's own inline scripts and the theme boot script. static.cloudflareinsights.com is
     // Cloudflare Web Analytics (injected at the edge in production); challenges.cloudflare.com is the sign-up robot check.
     `script-src 'self' ${scriptSources.join(" ")}${isProd ? " https://static.cloudflareinsights.com" : " 'unsafe-eval'"} https://challenges.cloudflare.com https://accounts.google.com`,
-    // accounts.google.com is Google's sign-in script for "Connect Google Calendar" (issue #99), loaded when the Today calendar card is shown.
+    // accounts.google.com is Google's sign-in script for "Connect Google Calendar", loaded when a calendar card shows (Account > Your data, and Month once connected).
     // Turnstile draws its widget in an iframe from Cloudflare.
     "frame-src https://challenges.cloudflare.com",
     // Styles stay inline: React sets style attributes and Tailwind emits small inline blocks.

@@ -1,5 +1,5 @@
 import { FEATURES } from "../src/lib/features";
-import { icsFor } from "./calendar-fixture";
+import { importCalendarFile } from "./calendar-fixture";
 import { dayPanel, dayTotal, expect, startFreshAccount, test } from "./helpers";
 
 /*
@@ -14,13 +14,11 @@ test("a project picked by hand for a meeting becomes a one-tap rule, used for th
   await startFreshAccount(page);
   const card = page.getByRole("region", { name: "From your calendar" });
   const row = (title: string) => card.getByRole("listitem").filter({ hasText: title });
-  const ics = await icsFor(page, [
+  await importCalendarFile(page, [
     ["d1", "Dentist checkup", [9, 0], [9, 30]],
     ["d2", "Dentist follow-up", [13, 0], [13, 45]],
   ]);
-  await page
-    .getByLabel("Choose calendar file")
-    .setInputFiles({ name: "work.ics", mimeType: "text/calendar", buffer: Buffer.from(ics) });
+  await page.goto("/dashboard/month");
 
   await test.step("no title names a project, so both ask", async () => {
     await expect(row("Dentist checkup").getByRole("combobox")).toHaveValue("");
