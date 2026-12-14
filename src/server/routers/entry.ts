@@ -511,7 +511,7 @@ export const entryRouter = router({
     return { ok: true };
   }),
 
-  /** Whether the account has any entry at all (Today's import hint shows only before the first one). */
+  /** Whether the account has any entry at all (Month's first run ends with the first one; see use-first-run.ts). */
   hasAny: protectedProcedure.query(async ({ ctx }) => {
     const first = await ctx.prisma.timeEntry.findFirst({ where: { user_id: ctx.userId }, select: { id: true } });
     return first !== null;
