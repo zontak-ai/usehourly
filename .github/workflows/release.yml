@@ -269,7 +269,7 @@ jobs:
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: gh pr merge "$PR_NUMBER" --squash --match-head-commit "$NEXT_SHA"
+        run: gh pr merge "$PR_NUMBER" --merge --match-head-commit "$NEXT_SHA"
 
       - name: Read the merge commit
         if: env.STOP != '1' && env.DRY_RUN != 'true'
