@@ -144,3 +144,34 @@ test("Disconnect right after connecting tells Google to drop the token", async (
   await card.getByRole("button", { name: "Disconnect" }).click();
   await expect.poll(() => page.evaluate(() => window.__gis?.revoked)).toBe("fake-token");
 });
+
+test("the ways to connect keep their labels inside their buttons at 1440 and 390", async ({ page }) => {
+  const card = page.getByRole("region", { name: "From your calendar" });
+  await page.route("https://accounts.google.com/gsi/client", (route) =>
+    route.fulfill({ status: 200, contentType: "text/javascript", body: GIS_STUB }),
+  );
+  await startFreshAccount(page); // after the stand-in is in place: the card fetches Google's script as soon as it shows
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const name of ["Connect Google Calendar", "Add a calendar file", "Use a private address"]) {
+      const button = card.getByRole("button", { name });
+      await expect(button).toBeVisible();
+      const { scrollWidth, clientWidth, height } = await button.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        height: el.getBoundingClientRect().height,
+      }));
+      const said = `${name} at ${size.width}: scrollWidth ${scrollWidth} > clientWidth ${clientWidth}`;
+      expect(scrollWidth, said).toBeLessThanOrEqual(clientWidth + 1);
+      expect(height, `${name} at ${size.width} is shorter than 40 px`).toBeGreaterThanOrEqual(40);
+    }
+    const doc = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(doc.scrollWidth, `the page scrolls sideways at ${size.width}`).toBeLessThanOrEqual(doc.innerWidth);
+  }
+});
