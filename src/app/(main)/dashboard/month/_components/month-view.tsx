@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
-import { ImportHint } from "@/components/day/import-hint";
 import { periodSeed } from "@/components/day-editor";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { PageShell } from "@/components/page-shell";
@@ -29,6 +28,7 @@ import { MonthWeekCard } from "./month-week-card";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
 import { useEntryDrag } from "./use-entry-drag";
+import { useFirstRun } from "./use-first-run";
 import { useMissedDays } from "./use-missed-days";
 import { useMonthGoal } from "./use-month-goal";
 import { writeAddress } from "./write-address";
@@ -98,13 +98,13 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   // The day panel and its form ask for these; started here with the first batch (same keys), so the page stays ONE
   // request. The day's own entries come from the month's (`seed`).
   const running = trpc.entry.running.useQuery();
-  // Today's extras (issue 676), started with the first batch: the missed-day nudge and the import hint.
+  // Started with the first batch: the missed-day nudge and whether this is the first run.
   const missedNudge = useMissedDays(today);
-  const hasAny = trpc.entry.hasAny.useQuery(undefined, { enabled: feature("importTime") });
+  const firstRun = useFirstRun(!!entries.data?.length || !!running.data);
   trpc.project.budgets.useQuery(day ? monthBounds(day) : { from: "", to: "" }, { enabled: !!day });
 
   if (!address || !first || !today) return <Skeleton className="h-96 w-full" />;
-  const mode: MonthMode = address.mode;
+  const mode: MonthMode = firstRun ? "day" : address.mode; // before the first entry only the day shows
 
   const gridDays = dateRange(grid.from, grid.to, addDays);
   const weeks = Array.from({ length: gridDays.length / 7 }, (_, i) => gridDays.slice(i * 7, i * 7 + 7));
@@ -138,17 +138,19 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
           : undefined
       }
       actions={
-        <MonthToolbar
-          mode={mode}
-          selectMode={selectMode}
-          projectId={projectId}
-          onMode={setMode}
-          onToggleSelectMode={() => {
-            setSelectMode((on) => !on);
-            setPicked(new Set());
-          }}
-          onProjectId={setProjectId}
-        />
+        firstRun ? undefined : (
+          <MonthToolbar
+            mode={mode}
+            selectMode={selectMode}
+            projectId={projectId}
+            onMode={setMode}
+            onToggleSelectMode={() => {
+              setSelectMode((on) => !on);
+              setPicked(new Set());
+            }}
+            onProjectId={setProjectId}
+          />
+        )
       }
       inlineDescription
       // The month's total is the page's key figure: shown on a phone too.
@@ -165,12 +167,6 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         </>
       }
     >
-      <ImportHint
-        hasEntries={hasAny.data}
-        weekLoaded={!!entries.data}
-        weekHasEntries={(entries.data?.length ?? 0) > 0 || !!running.data}
-      />
-
       {entries.error ? (
         <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
           Couldn't load this month: {entries.error.message}
