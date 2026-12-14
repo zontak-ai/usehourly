@@ -48,7 +48,7 @@ test("a new account sees one question and one button; the tools come with the fi
       .getByRole("button", { name: /^Log time/ })
       .click();
     await expect(toolbar).toBeVisible();
-    await expect(toolbar.getByText("Show")).toBeVisible();
+    await expect(toolbar.getByRole("group", { name: "Show" })).toBeVisible(); // the Day | Whole month switch
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await expect(toolbar).toBeVisible();
