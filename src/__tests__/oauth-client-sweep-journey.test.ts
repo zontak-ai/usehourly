@@ -16,7 +16,11 @@ async function world() {
   await prisma.authUser.create({ data: { id: "u1", email: "jo@x.invalid", password_hash: "x" } });
   const client = (id: string, daysAgo = 31) =>
     prisma.oauthClient.create({ data: { id, name: id, redirect_uris: "[]", created_at: at(daysAgo) } });
-  const token = (id: string, clientId: string, extra: { revoked_at?: number; expires_at?: number }) =>
+  const token = (
+    id: string,
+    clientId: string,
+    extra: { revoked_at?: number; expires_at?: number; name?: string; oauth_client_id?: string | null },
+  ) =>
     prisma.apiToken.create({
       data: { id, user_id: "u1", name: id, token_hash: id, prefix: "uh_", oauth_client_id: clientId, ...extra },
     });
@@ -56,6 +60,25 @@ describe("hourly sweep of idle OAuth clients", () => {
     expect(done.oauthClients).toBe(4);
     expect(await prisma.oauthCode.findUnique({ where: { id: "c2" } })).toBeNull();
     expect(await prisma.oauthCode.findUnique({ where: { id: "c1" } })).not.toBeNull();
+  });
+
+  it("keeps a client whose only live token is an old one with no client id, matched by name", async () => {
+    const { prisma, client, token } = await world();
+    const long = "L".repeat(58);
+    for (const id of ["legacy", "legacy-revoked", "legacy-expired", "legacy-other-name", long]) await client(id);
+    const later = now + 31 * DAY;
+    const old = { oauth_client_id: null };
+    await token("o1", "", { ...old, name: "legacy (OAuth)", expires_at: later + 100 });
+    await token("o2", "", { ...old, name: "legacy-revoked (OAuth)", revoked_at: now - DAY });
+    await token("o3", "", { ...old, name: "legacy-expired (OAuth)", expires_at: later - 100 });
+    await token("o4", "", { ...old, name: "legacy-other-name", expires_at: later + 100 });
+    await token("o5", "", { ...old, name: `${long} (OAuth)`.slice(0, 60), expires_at: later + 100 });
+
+    const done = await runHousekeeping(prisma, later);
+
+    const left = (await prisma.oauthClient.findMany()).map((c) => c.id).sort();
+    expect(left).toEqual([long, "legacy"].sort());
+    expect(done.oauthClients).toBe(3);
   });
 
   it("returns the other counts and logs when the client sweep throws", async () => {
