@@ -1,5 +1,5 @@
 import { FEATURES } from "../src/lib/features";
-import { icsFor } from "./calendar-fixture";
+import { importCalendarFile } from "./calendar-fixture";
 import { dayPanel, expect, monthCell, startFreshAccount, test, today } from "./helpers";
 
 test("Month's day panel is simple: three time chips, a calm disabled Log time, one timer strip", async ({ page }) => {
@@ -54,16 +54,14 @@ test("Month's calendar card sits below the add form", async ({ page }) => {
     return;
   }
 
-  await test.step("not connected, the calendar card sits below the day's add form", async () => {
-    const calendarY = (await card.boundingBox())?.y ?? 0;
-    const addY = (await addCard.boundingBox())?.y ?? 0;
-    expect(calendarY).toBeGreaterThan(addY);
+  await test.step("not connected, Month has no calendar region and no offer", async () => {
+    await expect(card).toHaveCount(0);
+    await expect(page.getByText("Turn meetings into time entries")).toHaveCount(0);
   });
 
   await test.step("once a calendar is connected its card sits right under the add form, before the long day list", async () => {
-    await page
-      .getByLabel("Choose calendar file")
-      .setInputFiles({ name: "work.ics", mimeType: "text/calendar", buffer: Buffer.from(await icsFor(page)) });
+    await importCalendarFile(page);
+    await page.goto("/dashboard/month");
     await expect(card.getByText("Offline Co planning")).toBeVisible();
     // Positions on the whole page (the boxes are relative to the screen, which may have scrolled).
     const top = async (el: typeof card) => el.evaluate((node) => node.getBoundingClientRect().top + window.scrollY);
