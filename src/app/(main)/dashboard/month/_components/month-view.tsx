@@ -37,14 +37,14 @@ import { writeAddress } from "./write-address";
  * Month: a bento grid from 768px. The calendar on the left (about 55%), and on the right one day (today unless another
  * was picked: ‹ › to step, Log time with the timer, its entries) over "This month", or the whole month's list; the week
  * card runs under both. The address
- * holds the month, the day and the view. On a phone the calendar comes first, then the day and the week card.
+ * holds the month, the day and the view. On a phone the day comes first, then the calendar, "This month" and the week card.
  */
 export function MonthView({ initialProject }: { initialProject?: string }) {
   const params = useSearchParams();
   const today = useToday();
   const [projectId, setProjectId] = useProjectFilter(initialProject);
   const dayRef = useRef<HTMLDivElement>(null);
-  // Bumped when a day is picked, so the right side is brought into view (on a phone it sits under the calendar).
+  // Bumped when a day is picked, so the right side is brought into view (on a phone it sits above the calendar).
   const [picks, setPicks] = useState(0);
   useEffect(() => {
     if (picks) dayRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -226,7 +226,10 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             </MonthLeftColumn>
 
             {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
-            <div ref={dayRef} className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1">
+            <div
+              ref={dayRef}
+              className="order-2 flex max-md:order-first min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1"
+            >
               {mode === "month" && (
                 <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
               )}

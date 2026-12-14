@@ -15,7 +15,7 @@ test("on a phone the day's Log time button is clear of the menu, under the quick
   const log = page.getByRole("button", { name: /^Log time/ });
   const menu = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Month" }) });
   await expect(log).toBeVisible();
-  await log.evaluate((el) => el.scrollIntoView({ block: "center" })); // on Month the calendar comes first
+  await log.evaluate((el) => el.scrollIntoView({ block: "center" })); // on Month the day's entries can push the button down
 
   // the button ends above the menu, and a tap on its middle lands on it (not on the menu)
   const button = await log.boundingBox();

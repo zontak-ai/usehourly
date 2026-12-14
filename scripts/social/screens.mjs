@@ -61,7 +61,7 @@ async function demo(context) {
   await ctx.close();
 }
 
-// Phone: the first screenful, bottom bar included. Month alone scrolls, because a phone puts the day under the calendar.
+// Phone: the first screenful, bottom bar included. Month alone may scroll a little, to put the day's Log time form just under the header (a phone puts the day above the calendar).
 {
   const ctx = await browser.newContext({
     viewport: { width: 360, height: 640 },
