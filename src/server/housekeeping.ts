@@ -21,9 +21,11 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 
 // Raw SQL because ApiToken.oauth_client_id has no Prisma relation. RETURNING counts clients only: D1's
-// `changes` can include the codes removed by the cascade.
+// `changes` can include the codes removed by the cascade. A token made before the client id was stored has none,
+// so it is matched by name, the same way the grant matches it (src/server/oauth.ts).
 const IDLE_OAUTH_CLIENTS_SQL = `DELETE FROM oauth_clients WHERE created_at < ?
-  AND NOT EXISTS (SELECT 1 FROM api_tokens t WHERE t.oauth_client_id = oauth_clients.id
+  AND NOT EXISTS (SELECT 1 FROM api_tokens t WHERE (t.oauth_client_id = oauth_clients.id
+      OR (t.oauth_client_id IS NULL AND t.name = substr(oauth_clients.name || ' (OAuth)', 1, 60)))
     AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?))
   AND NOT EXISTS (SELECT 1 FROM oauth_codes c WHERE c.client_id = oauth_clients.id
     AND c.used_at IS NULL AND c.expires_at > ?)
@@ -38,7 +40,8 @@ async function deleteIdleOauthClients(prisma: PrismaClient, nowSeconds: number):
 /**
  * Sweeps rows that are only useful for a short time and that anyone can create for free: spent
  * throttle counters (a made-up key per request would otherwise pile up for ever), email links that
- * expired a week ago, and authorization codes that expired a day ago, and OAuth clients older than 30 days with no live token and no pending code. Called by the hourly cron job.
+ * expired a week ago, authorization codes that expired a day ago, and OAuth clients older than 30 days
+ * with no live token (matched as the grant matches it) and no pending code. Called by the hourly cron job.
  * Each sweep stands alone, so one failing never stops the others.
  */
 export async function runHousekeeping(
