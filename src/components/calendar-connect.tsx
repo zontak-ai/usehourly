@@ -25,6 +25,7 @@ export function CalendarConnect() {
     if (googleClientId) preloadGoogleIdentity();
   }, [googleClientId]);
 
+  // Kept out of the accessibility tree: the visible "Add a calendar file" button opens it.
   const input = (
     <input
       ref={file}
@@ -32,7 +33,7 @@ export function CalendarConnect() {
       accept=".ics,text/calendar"
       className="sr-only"
       tabIndex={-1}
-      aria-label="Choose calendar file"
+      aria-hidden="true"
       onChange={pick}
     />
   );

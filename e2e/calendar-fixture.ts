@@ -29,10 +29,14 @@ export const icsFor = (page: import("@playwright/test").Page, meetings: Meeting[
     return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...list.map(event), "END:VCALENDAR"].join("\r\n");
   }, meetings);
 
-/** Connects `work.ics` the way a person does: Account > Your data, Choose calendar file. Leaves the page on Your data. */
+/** The hidden file input behind "Add a calendar file": out of the accessibility tree, so it is found by its type. */
+export const calendarFileInput = (scope: import("@playwright/test").Page | import("@playwright/test").Locator) =>
+  scope.locator('input[type="file"][accept*=".ics"]');
+
+/** Connects `work.ics` the way a person does: Account > Your data, Add a calendar file. Leaves the page on Your data. */
 export async function importCalendarFile(page: import("@playwright/test").Page, meetings?: Meeting[]) {
   const buffer = Buffer.from(await icsFor(page, meetings));
   await page.goto("/dashboard/account#data");
-  await page.getByLabel("Choose calendar file").setInputFiles({ name: "work.ics", mimeType: "text/calendar", buffer });
+  await calendarFileInput(page).setInputFiles({ name: "work.ics", mimeType: "text/calendar", buffer });
   await page.getByText(/^Read \d+ meetings?\./).waitFor();
 }

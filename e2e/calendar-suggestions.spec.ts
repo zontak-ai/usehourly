@@ -1,5 +1,5 @@
 import { FEATURES } from "../src/lib/features";
-import { importCalendarFile } from "./calendar-fixture";
+import { calendarFileInput, importCalendarFile } from "./calendar-fixture";
 import { dayEntries, dayPanel, expect, startFreshAccount, test } from "./helpers";
 
 test.skip(!FEATURES.calendar, "The calendar import is hidden in this release (src/lib/features.ts)");
@@ -19,6 +19,7 @@ test("a calendar file connected under Your data turns the day's meetings into on
     await expect(card).toHaveCount(0);
     await expect(page.getByText("Turn meetings into time entries")).toHaveCount(0);
     await expect(page.getByLabel("Choose calendar file")).toHaveCount(0);
+    await expect(calendarFileInput(page)).toHaveCount(0);
   });
 
   await test.step("Your data offers the ways to connect, all as outline buttons", async () => {
@@ -31,9 +32,11 @@ test("a calendar file connected under Your data turns the day's meetings into on
   });
 
   await test.step("a file that is not a calendar is refused in plain words and nothing is kept", async () => {
-    await offer
-      .getByLabel("Choose calendar file")
-      .setInputFiles({ name: "notes.ics", mimeType: "text/calendar", buffer: Buffer.from("just some words") });
+    await calendarFileInput(offer).setInputFiles({
+      name: "notes.ics",
+      mimeType: "text/calendar",
+      buffer: Buffer.from("just some words"),
+    });
     await expect(page.getByText(/doesn't look like a calendar file/)).toBeVisible();
     await expect(offer.getByRole("button", { name: "Add a calendar file" })).toBeVisible();
   });
