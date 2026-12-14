@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Month on a phone: Log time first</title>
+    <style>
+      body { margin: 0; background: #f4f4f5; font: 15px/1.4 system-ui, sans-serif; color: #18181b; }
+      .phone { width: 390px; margin: 0 auto; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+      .card { background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; padding: 12px; }
+      h1 { font-size: 20px; margin: 0; }
+      h2 { font-size: 15px; margin: 0 0 8px; }
+      .switch { display: flex; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden; }
+      .switch span { flex: 1; text-align: center; padding: 10px; }
+      .switch .on { background: #18181b; color: #fff; }
+      .filter { border: 1px solid #e4e4e7; border-radius: 8px; padding: 10px; background: #fff; }
+      .entry { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid #e4e4e7; }
+      .form { display: flex; gap: 8px; margin-top: 8px; }
+      .form input { flex: 1; padding: 10px; border: 1px solid #d4d4d8; border-radius: 8px; }
+      .form button { padding: 10px 14px; border: 0; border-radius: 8px; background: #4f46e5; color: #fff; }
+      .grid { display: grid; grid-template-columns: repeat(7, 1fr) 38px; gap: 2px; text-align: center; }
+      .grid div { height: 48px; border: 1px solid #e4e4e7; border-radius: 6px; font-size: 12px; }
+      .note { color: #71717a; font-size: 12px; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="phone">
+      <h1>Monthly calendar <small>· 3:30</small></h1>
+      <div class="switch"><span class="on">Day</span><span>Month</span></div>
+      <div class="filter">All projects</div>
+      <div class="card">
+        <h2>Monday, March 16 · Total 1:30</h2>
+        <div class="entry"><span>Acme · Kickoff</span><span>1:30</span></div>
+        <div class="form"><input placeholder="Time to add" /><button type="button">Log time</button></div>
+      </div>
+      <div class="card">
+        <h2>March 2026</h2>
+        <div class="grid">
+          <div>16<br />1:30</div><div>17<br />2:00</div><div>18</div><div>19</div><div>20</div><div>21</div><div>22</div><div>3:30</div>
+        </div>
+      </div>
+      <div class="card"><h2>This month</h2><span class="note">Goal bar and facts line</span></div>
+      <div class="card"><h2>Week of Mar 16 · 3:30</h2><span class="note">A row per project, Mon to Sun</span></div>
+    </div>
+  </body>
+</html>

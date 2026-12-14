@@ -6,7 +6,7 @@ import { dayPanel, expect, firstClient, monthCell, startFreshAccount, test, trpc
  * A working day on the one Month page (issue 688, epic 672), the way a person works: open the page, log time today,
  * open a past day, change an entry, and watch the day's cell, its week's total and the month's total follow. The clock
  * is pinned to Wednesday, March 18, 2026, so no date depends on the real today. Desktop and phone (the day as a sheet
- * under the grid).
+ * above the grid).
  */
 const TODAY = "2026-03-18";
 const MONDAY = "2026-03-16";
