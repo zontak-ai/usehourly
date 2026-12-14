@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
-import { ImportHint } from "@/components/day/import-hint";
 import { periodSeed } from "@/components/day-editor";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { PageShell } from "@/components/page-shell";
@@ -29,6 +28,7 @@ import { MonthWeekCard } from "./month-week-card";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
 import { useEntryDrag } from "./use-entry-drag";
+import { useFirstRun } from "./use-first-run";
 import { useMissedDays } from "./use-missed-days";
 import { useMonthGoal } from "./use-month-goal";
 import { writeAddress } from "./write-address";
@@ -37,14 +37,14 @@ import { writeAddress } from "./write-address";
  * Month: a bento grid from 768px. The calendar on the left (about 55%), and on the right one day (today unless another
  * was picked: ‹ › to step, Log time with the timer, its entries) over "This month", or the whole month's list; the week
  * card runs under both. The address
- * holds the month, the day and the view. On a phone the calendar comes first, then the day and the week card.
+ * holds the month, the day and the view. On a phone the day comes first, then the calendar, "This month" and the week card.
  */
 export function MonthView({ initialProject }: { initialProject?: string }) {
   const params = useSearchParams();
   const today = useToday();
   const [projectId, setProjectId] = useProjectFilter(initialProject);
   const dayRef = useRef<HTMLDivElement>(null);
-  // Bumped when a day is picked, so the right side is brought into view (on a phone it sits under the calendar).
+  // Bumped when a day is picked, so the right side is brought into view (on a phone it sits above the calendar).
   const [picks, setPicks] = useState(0);
   useEffect(() => {
     if (picks) dayRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -98,13 +98,13 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   // The day panel and its form ask for these; started here with the first batch (same keys), so the page stays ONE
   // request. The day's own entries come from the month's (`seed`).
   const running = trpc.entry.running.useQuery();
-  // Today's extras (issue 676), started with the first batch: the missed-day nudge and the import hint.
+  // Started with the first batch: the missed-day nudge and whether this is the first run.
   const missedNudge = useMissedDays(today);
-  const hasAny = trpc.entry.hasAny.useQuery(undefined, { enabled: feature("importTime") });
+  const firstRun = useFirstRun(!!entries.data?.length || !!running.data);
   trpc.project.budgets.useQuery(day ? monthBounds(day) : { from: "", to: "" }, { enabled: !!day });
 
   if (!address || !first || !today) return <Skeleton className="h-96 w-full" />;
-  const mode: MonthMode = address.mode;
+  const mode: MonthMode = firstRun ? "day" : address.mode; // before the first entry only the day shows
 
   const gridDays = dateRange(grid.from, grid.to, addDays);
   const weeks = Array.from({ length: gridDays.length / 7 }, (_, i) => gridDays.slice(i * 7, i * 7 + 7));
@@ -138,17 +138,19 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
           : undefined
       }
       actions={
-        <MonthToolbar
-          mode={mode}
-          selectMode={selectMode}
-          projectId={projectId}
-          onMode={setMode}
-          onToggleSelectMode={() => {
-            setSelectMode((on) => !on);
-            setPicked(new Set());
-          }}
-          onProjectId={setProjectId}
-        />
+        firstRun ? undefined : (
+          <MonthToolbar
+            mode={mode}
+            selectMode={selectMode}
+            projectId={projectId}
+            onMode={setMode}
+            onToggleSelectMode={() => {
+              setSelectMode((on) => !on);
+              setPicked(new Set());
+            }}
+            onProjectId={setProjectId}
+          />
+        )
       }
       inlineDescription
       // The month's total is the page's key figure: shown on a phone too.
@@ -165,12 +167,6 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         </>
       }
     >
-      <ImportHint
-        hasEntries={hasAny.data}
-        weekLoaded={!!entries.data}
-        weekHasEntries={(entries.data?.length ?? 0) > 0 || !!running.data}
-      />
-
       {entries.error ? (
         <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
           Couldn't load this month: {entries.error.message}
@@ -230,7 +226,10 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             </MonthLeftColumn>
 
             {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
-            <div ref={dayRef} className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1">
+            <div
+              ref={dayRef}
+              className="order-2 flex max-md:order-first min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1"
+            >
               {mode === "month" && (
                 <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
               )}

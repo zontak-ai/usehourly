@@ -11,12 +11,34 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { safeNext } from "@/lib/safe-next";
+import { trpc } from "@/lib/trpc";
+
+import { TurnstileWidget } from "./turnstile-widget";
+
+const CAPTCHA_HINT = "Please confirm you are a person, then log in again.";
 
 export function LoginForm() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   // Said under the password field, where the eyes are (issue 219), not only in a toast that disappears.
   const [error, setError] = useState<string | null>(null);
+
+  // Only after the server asks for it, so a normal login page sends no extra request.
+  const [needsCaptcha, setNeedsCaptcha] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const check = trpc.account.signupCheck.useQuery(undefined, { enabled: needsCaptcha });
+  const siteKey = check.data?.siteKey ?? null;
+  const showCheck = needsCaptcha && siteKey !== null;
+
+  function failTry(code: string | undefined) {
+    if (code === "captcha") setNeedsCaptcha(true);
+    setError(code === "captcha" ? CAPTCHA_HINT : "Wrong email or password.");
+    // A robot-check token works once; get a fresh one for the next try.
+    if (needsCaptcha || code === "captcha") {
+      window.turnstile?.reset();
+      setCaptcha("");
+    }
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -27,10 +49,11 @@ export function LoginForm() {
       const res = await signIn("credentials", {
         email: String(fd.get("email")),
         password: String(fd.get("password")),
+        captcha,
         redirect: false,
       });
       if (res?.error || !res?.ok) {
-        setError("Wrong email or password.");
+        failTry(res?.code);
         return;
       }
       router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
@@ -65,7 +88,14 @@ export function LoginForm() {
           </p>
         )}
       </div>
-      <Button type="submit" variant="primary" size="lg" className="h-11 text-base" disabled={pending}>
+      {showCheck && <TurnstileWidget siteKey={siteKey} onToken={setCaptcha} />}
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        className="h-11 text-base"
+        disabled={pending || (showCheck && captcha === "")}
+      >
         {pending ? "Logging in…" : "Log in"}
       </Button>
       <Link

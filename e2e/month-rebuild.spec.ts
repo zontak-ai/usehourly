@@ -131,7 +131,7 @@ test("on a wide screen the calendar column is sticky under the top bar (whole-mo
   page,
   isPhone,
 }) => {
-  test.skip(isPhone, "on a phone the calendar comes first and scrolls with the page");
+  test.skip(isPhone, "on a phone the calendar sits under the day and scrolls with the page");
   await page.setViewportSize({ width: 1280, height: 700 });
   await seed(page, 12);
   await page.goto(`${MARCH}&view=month`);
@@ -198,7 +198,7 @@ test("on a wide screen the Day view is a bento grid whose tiles close into a rec
   }
 });
 
-test("on a phone the toolbar sits under the title, then the calendar, then the day", async ({ page, isPhone }) => {
+test("on a phone the toolbar sits under the title, then the day, then the calendar", async ({ page, isPhone }) => {
   test.skip(!isPhone, "phone only");
   await seed(page);
   await page.goto(MARCH);
@@ -207,10 +207,10 @@ test("on a phone the toolbar sits under the title, then the calendar, then the d
   const calendar = await page.getByRole("region", { name: "Calendar", exact: true }).boundingBox();
   const day = await dayCard(page, "Tuesday, March 31").boundingBox();
   if (!switcher || !filter || !calendar || !day) throw new Error("missing a part");
-  // The switch on its own line, then the filter, both above the calendar.
+  // The switch on its own line, then the filter, both above the day.
   expect(filter.y).toBeGreaterThanOrEqual(switcher.y + switcher.height - 1);
-  expect(filter.y + filter.height).toBeLessThanOrEqual(calendar.y + 1);
-  expect(calendar.y + calendar.height).toBeLessThanOrEqual(day.y + 1);
+  expect(filter.y + filter.height).toBeLessThanOrEqual(day.y + 1);
+  expect(day.y + day.height).toBeLessThanOrEqual(calendar.y + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

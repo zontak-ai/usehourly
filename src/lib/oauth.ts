@@ -11,6 +11,8 @@ export const OAUTH_TOKEN_SECONDS = 90 * 24 * 3600;
 export const MAX_REDIRECT_URIS = 10;
 export const MAX_CLIENT_NAME = 100;
 export const MAX_CLIENTS = 20000;
+/** Days an OAuth client may sit with no live token or pending code before housekeeping deletes it. */
+export const OAUTH_CLIENT_IDLE_DAYS = 30;
 
 export type Access = "read" | "write";
 

@@ -6,11 +6,12 @@ import { createHash, randomBytes } from "node:crypto";
 const numbersOf = (rows: ReturnType<typeof invoiceRows>) =>
   rows.evaluateAll((els) => els.map((r) => r.getAttribute("data-number")));
 
-/** The invoice list is paginated: a phone shows 3 at a time, a wide screen 10, with the arrow buttons. */
-test("the invoice list is paginated: 3 per page on a phone, 10 on a wide screen", async ({ page }, info) => {
+/** A wide screen pages the invoice list 10 at a time with the arrow buttons. */
+test("the invoice list is paginated 10 per page on a wide screen", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "a phone has Show more (next test)");
   await startDemo(page);
   // The sample data has two invoices; copy one nine times (numbers INV-2099-001 to 009) so there are eleven: more than
-  // one wide-screen page of ten and four phone pages of three.
+  // one wide-screen page of ten.
   await copyInvoices(page, 9);
   await page.goto("/dashboard/invoices");
 
@@ -18,18 +19,52 @@ test("the invoice list is paginated: 3 per page on a phone, 10 on a wide screen"
   await expect(card).toBeVisible();
   const rows = invoiceRows(page);
   const pager = card.getByRole("navigation", { name: "invoices pages" });
-  const per = info.project.name === "phone" ? 3 : 10;
+  const per = 10;
 
   await expect(rows).toHaveCount(per);
   await expect(pager).toContainText(`1–${per} of 11`);
   await expect(pager.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: /^Show \d+ more/ })).toHaveCount(0);
   const firstPage = await numbersOf(rows);
   await pager.getByRole("button", { name: "Next page" }).click();
-  await expect(pager).toContainText(`${per + 1}–${Math.min(2 * per, 11)} of 11`);
+  await expect(pager).toContainText(`${per + 1}–11 of 11`);
   const secondPage = await numbersOf(rows);
   expect(secondPage.filter((n) => firstPage.includes(n))).toEqual([]);
   await pager.getByRole("button", { name: "Previous page" }).click();
   await expect.poll(() => numbersOf(rows)).toEqual(firstPage);
+});
+
+/** A phone shows 3 invoices and "Show more" adds 3 below, until all are in (Cuco, 2026-12-13). */
+test("on a phone, Show more adds 3 invoices at a time below the first 3, and a new tab starts over", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone", "a wide screen has page buttons (previous test)");
+  await startDemo(page);
+  await copyInvoices(page, 9); // eleven invoices
+  await page.goto("/dashboard/invoices");
+
+  const card = page.getByRole("region", { name: "Your invoices" });
+  const rows = invoiceRows(page);
+  const more = card.getByRole("button", { name: /^Show \d+ more/ });
+  await expect(rows).toHaveCount(3);
+  await expect(card.getByRole("navigation", { name: "invoices pages" })).toHaveCount(0); // no page buttons
+  await expect(more).toHaveText("Show 3 more · 8 left");
+  const first = await numbersOf(rows);
+
+  await more.click();
+  await expect(rows).toHaveCount(6);
+  expect((await numbersOf(rows)).slice(0, 3)).toEqual(first); // the first three stay on top
+  await expect(more).toHaveText("Show 3 more · 5 left");
+  await more.click();
+  await more.click();
+  await expect(rows).toHaveCount(11);
+  await expect(more).toHaveCount(0); // all eleven shown
+
+  const tabs = page.getByRole("tablist", { name: "Show invoices" });
+  await tabs.getByRole("tab", { name: /^Waiting/ }).click();
+  await tabs.getByRole("tab", { name: /^All/ }).click();
+  await expect(rows).toHaveCount(3); // a new tab starts at its first batch
+  await expect(more).toHaveText("Show 3 more · 8 left");
 });
 
 test.describe("Load more reads older invoices 200 at a time (issue 499)", () => {
@@ -49,6 +84,16 @@ test.describe("Load more reads older invoices 200 at a time (issue 499)", () => 
   /** The aside of the last month group shown: its sum, or its count while the month may be cut by the load edge. */
   const lastMonthAside = (page: Page) => card(page).locator('p[id^="invoices-month-"]').last().locator("span").nth(1);
 
+  /** A phone taps "Show more" until every loaded invoice is shown. */
+  async function showAll(page: Page) {
+    const more = card(page).getByRole("button", { name: /^Show \d+ more/ });
+    while ((await more.count()) > 0) {
+      const before = await invoiceRows(page).count();
+      await more.click();
+      await expect.poll(() => invoiceRows(page).count()).toBeGreaterThan(before);
+    }
+  }
+
   /** Clicks Next until the pager is on its last page, waiting for each page to show. */
   async function toLastPage(pager: Locator) {
     const next = pager.getByRole("button", { name: "Next page" });
@@ -59,7 +104,24 @@ test.describe("Load more reads older invoices 200 at a time (issue 499)", () => 
     }
   }
 
-  test("the last page offers Load more until all 602 are in, the oldest last", async ({ page }) => {
+  test("on a phone, Show more reaches the 200th invoice, then Load more adds the next ones below", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "phone", "a wide screen walks the pages (next test)");
+    await seed602(page);
+    await expect(invoiceRows(page).first()).toBeVisible();
+    await expect(loadMore(page)).toHaveCount(0); // not before the 200 loaded ones are all shown
+    await showAll(page);
+    await expect(invoiceRows(page)).toHaveCount(200);
+    await expect(card(page)).toContainText("Showing 200 of 602");
+    await loadMore(page).click();
+    // The loaded 200 stay, and the first new batch shows under them (with Show more for the rest).
+    await expect(invoiceRows(page)).toHaveCount(201);
+    await expect(card(page).getByRole("button", { name: /^Show \d+ more/ })).toHaveText("Show 3 more · 199 left");
+  });
+
+  test("the last page offers Load more until all 602 are in, the oldest last", async ({ page }, info) => {
+    test.skip(info.project.name === "phone", "a phone has Show more (previous test)");
     await seed602(page);
     const pager = card(page).getByRole("navigation", { name: "invoices pages" });
     await expect(invoiceRows(page).first()).toBeVisible();

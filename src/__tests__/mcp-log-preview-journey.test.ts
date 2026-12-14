@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OUTPUT_SCHEMAS } from "@/server/mcp/output-schemas";
 
 import { entryRow, outputChecked, setup, withMemory } from "./helpers/mcp-world";
+
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["multiDay"]));
 
 /**
  * An assistant drafts the day's entries, previews them (nothing is written), shows the list and saves only after a

@@ -1,4 +1,5 @@
 import { FEATURES } from "../src/lib/features";
+import { logFirstEntry } from "./first-entry";
 import { allMail, expect, mailWhere, signUpReady, startFreshAccount, test } from "./helpers";
 
 const GITHUB_ISSUES = 'a[href*="github.com/zontak-ai/usehourly/issues"]';
@@ -126,6 +127,7 @@ test("the app links to Help from the account menu and the side menu, and no ? bu
   });
 
   await test.step("the Export menu no longer sends people to read about it", async () => {
+    await logFirstEntry(page); // Month shows Export from the account's first entry
     await page.goto("/dashboard/month?view=month"); // Export lives in the Month view's list
     await page.getByRole("button", { name: /^(Share & export|Export)$/ }).click();
     await expect(page.getByRole("menuitem", { name: "Which one do I use?" })).toHaveCount(0);

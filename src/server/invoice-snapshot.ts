@@ -144,6 +144,7 @@ export async function buildInvoiceSnapshot(
   }
 
   const { credits, money, usedCreditIds } = await creditedMoney({ db, userId, input, totals, user });
+  // Printed even while invoiceTax is off: it is the seller's own number, which a VAT-registered seller must show.
   const taxNumber = user.tax_number ? { label: taxNumberLabel(user.tax_name), value: user.tax_number } : null;
 
   const sellerLogoHash = await logoHash(user.logo);
