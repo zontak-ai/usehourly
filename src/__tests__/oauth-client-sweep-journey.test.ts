@@ -1,0 +1,71 @@
+import { PrismaD1 } from "@prisma/adapter-d1";
+import { PrismaClient } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+
+import { runHousekeeping } from "@/server/housekeeping";
+
+import { fakeD1 } from "./helpers/fake-d1";
+
+const DAY = 86400;
+const now = 1_800_000_000;
+const at = (daysAgo: number) => new Date((now - daysAgo * DAY) * 1000);
+
+async function world() {
+  const { DB } = fakeD1();
+  const prisma = new PrismaClient({ adapter: new PrismaD1(DB as never) });
+  await prisma.authUser.create({ data: { id: "u1", email: "jo@x.invalid", password_hash: "x" } });
+  const client = (id: string, daysAgo = 31) =>
+    prisma.oauthClient.create({ data: { id, name: id, redirect_uris: "[]", created_at: at(daysAgo) } });
+  const token = (id: string, clientId: string, extra: { revoked_at?: number; expires_at?: number }) =>
+    prisma.apiToken.create({
+      data: { id, user_id: "u1", name: id, token_hash: id, prefix: "uh_", oauth_client_id: clientId, ...extra },
+    });
+  const code = (id: string, clientId: string, extra: { used_at?: number; expires_at: number }) =>
+    prisma.oauthCode.create({
+      data: {
+        id,
+        code_hash: id,
+        client_id: clientId,
+        user_id: "u1",
+        redirect_uri: "x",
+        code_challenge: "c",
+        access: "read",
+        ...extra,
+      },
+    });
+  return { prisma, client, token, code };
+}
+
+describe("hourly sweep of idle OAuth clients", () => {
+  it("deletes only clients over 30 days old with no live token and no pending code", async () => {
+    const { prisma, client, token, code } = await world();
+    for (const id of ["bare", "live", "forever", "revoked", "expired", "pending", "used"]) await client(id);
+    await client("young", -21); // 10 days old on the day of the run
+    const later = now + 31 * DAY;
+    await token("t1", "live", { expires_at: later + 100 });
+    await token("t2", "forever", {});
+    await token("t3", "revoked", { revoked_at: now - DAY });
+    await token("t4", "expired", { expires_at: later - 100 });
+    await code("c1", "pending", { expires_at: later + 100 });
+    await code("c2", "used", { expires_at: later + 100, used_at: now });
+
+    const done = await runHousekeeping(prisma, later);
+
+    const left = (await prisma.oauthClient.findMany()).map((c) => c.id).sort();
+    expect(left).toEqual(["forever", "live", "pending", "young"]);
+    expect(done.oauthClients).toBe(4);
+    expect(await prisma.oauthCode.findUnique({ where: { id: "c2" } })).toBeNull();
+    expect(await prisma.oauthCode.findUnique({ where: { id: "c1" } })).not.toBeNull();
+  });
+
+  it("returns the other counts and logs when the client sweep throws", async () => {
+    const { prisma } = await world();
+    vi.spyOn(prisma, "$queryRawUnsafe").mockRejectedValue(new Error("boom"));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const done = await runHousekeeping(prisma, now);
+    expect(done.oauthClients).toBe(0);
+    expect(done.rateLimits).toBe(0);
+    expect(quiet.mock.calls.flat().join(" ")).toContain("housekeeping_sweep_failed");
+    quiet.mockRestore();
+  });
+});
