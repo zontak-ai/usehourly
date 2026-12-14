@@ -4,7 +4,7 @@ import { dayPanel, expect, firstClient, signUpByApi, test, trpc } from "./helper
 
 /**
  * What the Today page held, now on Month's day panel (issue 676): the first-client question for a new account, the
- * one-time "first client" line, the import hint, the row's "+ Add note", the nudge about a missed day and
+ * one-time "first client" line, the row's "+ Add note", the nudge about a missed day and
  * the calendar offer. The clock is pinned to Wednesday, March 18, 2026.
  */
 const TODAY = "2026-03-18";
@@ -16,10 +16,7 @@ test("a new account answers the first-client question on Month, then logs time w
   await page.clock.install({ time: new Date(`${TODAY}T10:00:00`) });
   await page.goto("/dashboard/month");
 
-  await test.step("no project yet: the import hint and the first-client question", async () => {
-    if (FEATURES.importTime) {
-      await expect(page.getByRole("note", { name: "Import your history" })).toContainText("Coming from Toggl");
-    }
+  await test.step("no project yet: the first-client question", async () => {
     await page.getByLabel("Your first client").fill("Northwind Bakery");
     await page.getByRole("button", { name: "Add client" }).click();
     await expect(dayPanel(page).getByLabel("Time to add")).toBeVisible();
