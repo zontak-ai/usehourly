@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Login with the robot check</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #f6f6f7; margin: 0; padding: 32px; color: #18181b; }
+      form { max-width: 360px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; display: flex; flex-direction: column; gap: 16px; }
+      label { font-size: 14px; font-weight: 500; }
+      .field { display: grid; gap: 6px; }
+      input { height: 40px; padding: 0 12px; border: 1px solid #d4d4d8; border-radius: 8px; font-size: 14px; }
+      .alert { color: #dc2626; font-size: 14px; margin: 0; }
+      .box { height: 65px; border: 1px dashed #a1a1aa; border-radius: 4px; display: grid; place-items: center; color: #71717a; font-size: 13px; }
+      button { height: 44px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 16px; }
+      button:disabled { opacity: 0.5; }
+      a { text-align: center; color: #71717a; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <form>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" value="sam@example.com" /></div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" value="••••••••••" />
+        <p class="alert" role="alert">Please confirm you are a person, then log in again.</p>
+      </div>
+      <div class="box">Turnstile check (Cloudflare)</div>
+      <button type="button" disabled>Log in</button>
+      <a href="/auth/v2/forgot-password">Forgot your password?</a>
+    </form>
+  </body>
+</html>
