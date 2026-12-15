@@ -5,7 +5,7 @@ import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 
-import { clientIpFrom } from "@/lib/client-ip";
+import { clientBucketFrom } from "@/lib/client-ip";
 import { logError } from "@/lib/log";
 import { getPrisma } from "@/lib/prisma";
 import type { VerifiedEmail } from "@/lib/social-login";
@@ -53,7 +53,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           providerId = String(profile.sub);
           emails = [{ email: profile.email, primary: true, verified: profile.email_verified === true }];
         }
-        const ip = clientIpFrom(await headers());
+        const ip = clientBucketFrom(await headers());
         const result = await resolveSocialUser(await getPrisma(), {
           provider,
           providerId,
@@ -89,7 +89,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials, request) {
         try {
           const today = typeof credentials?.today === "string" ? credentials.today : null;
-          const made = await createDemoUser(await getPrisma(), { ip: clientIpFrom(request?.headers), today });
+          const made = await createDemoUser(await getPrisma(), { ip: clientBucketFrom(request?.headers), today });
           if (!made.ok) return null;
           const { id, name, email, token_version } = made.user;
           return { id, name, email, tv: token_version, demo: true };
