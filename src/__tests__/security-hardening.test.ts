@@ -127,7 +127,7 @@ describe("changes are throttled per account and per connection", () => {
       message: expect.stringContaining("a little fast"),
     });
 
-    // someone else, on the same connection, is not held back; reads are never counted
+    // someone else, on the same connection, is not held back; reads have their own budget
     await expect(
       enforceRequestLimits(db as never, { method: "POST", userId: "u2", ip: "203.0.113.1" }),
     ).resolves.toBeUndefined();

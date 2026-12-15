@@ -94,7 +94,7 @@ describe("limits count every call, not every HTTP request", () => {
     await expect(
       enforceRequestLimits(db as never, { method: "POST", userId: "u1", calls: MAX_BATCH }),
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
-    // Reads are never counted, and another account has its own allowance.
+    // Reads have their own budget, and another account has its own allowance.
     await enforceRequestLimits(db as never, { method: "GET", userId: "u1", calls: MAX_BATCH });
     await enforceRequestLimits(db as never, { method: "POST", userId: "u2", calls: MAX_BATCH });
   });

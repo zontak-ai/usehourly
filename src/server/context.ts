@@ -22,8 +22,8 @@ export async function createContext(req?: Request) {
   }
   // The edge sets the real client address; clientIpFrom reads it safely.
   const ip = clientIpFrom(req?.headers);
-  // Throttle changes per account (or per connection before sign-in); see lib/request-limits.ts. The swarm pass
-  // (staging only, test accounts only, lib/swarm.ts) skips it for the Performance Check.
+  // Throttle reads and writes, each with its own budget, per account (or per connection before sign-in); see
+  // lib/request-limits.ts. The swarm pass (staging only, test accounts only, lib/swarm.ts) skips both.
   if (req && !(session && (await swarmPass(req.headers, email)))) {
     await enforceRequestLimits(prisma, {
       method: req.method,
