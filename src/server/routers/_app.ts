@@ -19,6 +19,7 @@ import { syncRouter } from "./sync";
 import { teamRouter } from "./team";
 import { timeImportRouter } from "./time-import";
 import { timesheetShareRouter } from "./timesheet-share";
+import { totalsRouter } from "./totals";
 
 export const appRouter = router({
   account: accountRouter,
@@ -31,6 +32,7 @@ export const appRouter = router({
   help: helpRouter,
   invoice: invoiceRouter,
   report: reportRouter,
+  totals: totalsRouter,
   timeImport: timeImportRouter,
   oauth: oauthRouter,
   insights: insightsRouter,
