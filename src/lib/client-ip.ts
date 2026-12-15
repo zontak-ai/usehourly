@@ -85,8 +85,8 @@ export const clientNetwork48From = (headers: Pick<Headers, "get"> | null | undef
   clientNetwork48(headers?.get("cf-connecting-ip"));
 
 /**
- * The key a sign-up ceiling uses: the /48 for IPv6, because a provider can hand one customer a whole /48.
- * IPv4, IPv4-mapped IPv6 and unparseable values get the clientIpFrom key. Null when there is no address.
+ * The key for the sign-up ceilings, the login throttle and the signed-out write limit: the /48 for IPv6, as one
+ * customer can get a whole /48. IPv4, IPv4-mapped IPv6 and unparseable values get the clientIpFrom key; null if none.
  */
 export const clientBucketFrom = (headers: Pick<Headers, "get"> | null | undefined): string | null =>
   clientNetwork48From(headers) ?? clientIpFrom(headers);
