@@ -18,6 +18,7 @@ import { reportRouter } from "./report";
 import { syncRouter } from "./sync";
 import { teamRouter } from "./team";
 import { timeImportRouter } from "./time-import";
+import { timeStripRouter } from "./time-strip";
 import { timesheetShareRouter } from "./timesheet-share";
 import { totalsRouter } from "./totals";
 
@@ -43,6 +44,7 @@ export const appRouter = router({
   member: memberRouter,
   sync: syncRouter,
   pace: paceRouter,
+  timeStrip: timeStripRouter,
 });
 
 export type AppRouter = typeof appRouter;
