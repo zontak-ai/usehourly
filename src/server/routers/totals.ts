@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CURRENCY_CODES } from "@/lib/money";
 
 import { dateSchema } from "../schemas/dates";
-import { totalsFor } from "../totals";
+import { projectsFor, totalsFor } from "../totals";
 import { protectedProcedure, router } from "../trpc";
 
 const summaryInput = z.object({
@@ -14,7 +14,13 @@ const summaryInput = z.object({
   currency: z.enum(CURRENCY_CODES).optional(),
 });
 
+const clientProjectsInput = summaryInput.extend({ clientId: z.string().min(1).max(64) });
+
 export const totalsRouter = router({
   /** The caller's hours, earned, paid, unpaid and not invoiced for this month, this year or all time, per client. */
   summary: protectedProcedure.input(summaryInput).query(({ ctx, input }) => totalsFor(ctx.prisma, ctx.userId, input)),
+  /** The same figures for one of the caller's clients, per project; NOT_FOUND for a client that is not theirs. */
+  clientProjects: protectedProcedure
+    .input(clientProjectsInput)
+    .query(({ ctx, input }) => projectsFor(ctx.prisma, ctx.userId, input)),
 });
