@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { signIn } from "next-auth/react";
 
+import { useIsHydrated } from "@/components/use-is-hydrated";
 import { toISODate } from "@/lib/dates";
-
-const noSubscription = () => () => undefined;
 
 /**
  * "Try the demo": makes a throwaway account with sample data and goes straight to the app. No sign-up.
@@ -14,11 +13,7 @@ const noSubscription = () => () => undefined;
  * nothing. So the button says it is unavailable (aria-disabled) until the page has hydrated; it looks the same.
  */
 export function TryDemoButton({ className, children }: { className?: string; children: React.ReactNode }) {
-  const isHydrated = useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  );
+  const isHydrated = useIsHydrated();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 

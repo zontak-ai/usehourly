@@ -128,6 +128,7 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
     await expect(page.getByText(/Not confirmed yet\./)).toBeVisible();
 
     await page.goto(link);
+    await expect(confirmButton).toBeEnabled(); // enabled once hydrated, so the click runs the confirm, not a bare POST
     await confirmButton.click();
     await expect(confirmed).toBeVisible();
     await page.goto("/dashboard/account#account");
