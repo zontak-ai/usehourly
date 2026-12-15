@@ -6,6 +6,7 @@ import { appRouter } from "@/server/routers/_app";
 import { resolveSocialUser } from "@/server/social-signin";
 import { createCallerFactory } from "@/server/trpc";
 
+import { claimWipeStubs } from "./helpers/claim-wipe-stubs";
 import { memoryRateLimit } from "./helpers/memory-rate-limit";
 
 type U = {
@@ -26,6 +27,7 @@ function fakeDb(seed: U[] = []) {
   const limiter = memoryRateLimit();
   let n = 0;
   const prisma = {
+    ...claimWipeStubs(),
     rateLimit: limiter.rateLimit,
     authUser: {
       findUnique: vi.fn(
