@@ -87,7 +87,10 @@ test("sample account: every main page loads, and an entry can be added, edited a
 
   await test.step("Month: a picked day shows beside the calendar, and Whole month lists the month", async () => {
     await page.goto("/dashboard/month");
-    const day = page.getByRole("button", { name: /^\d{4}-\d\d-15: / }); // the 15th is always in the month
+    // The 15th is always in the month. Today's own address carries no date, so on the 15th pick the 14th.
+    const dayOf = (n: number) => page.getByRole("button", { name: new RegExp(`^\\d{4}-\\d\\d-${n}: `) });
+    const isTodayThe15th = (await dayOf(15).getAttribute("aria-current")) === "date";
+    const day = dayOf(isTodayThe15th ? 14 : 15);
     await day.click();
     await expect(day).toHaveAttribute("aria-pressed", "true");
     await expect(page).toHaveURL(/date=\d{4}-\d\d-\d\d/);
