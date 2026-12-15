@@ -40,8 +40,9 @@ async function deleteIdleOauthClients(prisma: PrismaClient, nowSeconds: number):
 /**
  * Sweeps rows that are only useful for a short time and that anyone can create for free: spent
  * throttle counters (a made-up key per request would otherwise pile up for ever), email links that
- * expired a week ago, authorization codes that expired a day ago, and OAuth clients older than 30 days
- * with no live token (matched as the grant matches it) and no pending code. Called by the hourly cron job.
+ * expired a week ago, authorization codes that expired a day ago, and OAuth clients older than a day
+ * (OAUTH_CLIENT_IDLE_DAYS) with no live token (matched as the grant matches it) and no pending code.
+ * Called by the hourly cron job.
  * Each sweep stands alone, so one failing never stops the others.
  */
 export async function runHousekeeping(
