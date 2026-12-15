@@ -132,7 +132,8 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
     await confirmButton.click();
     await expect(confirmed).toBeVisible();
     await page.goto("/dashboard/account#account");
-    await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+    // The account has loaded (not the skeleton) before its absent lines are counted, so a count of 0 means something.
+    await expect(page.getByText("Email confirmed.", { exact: true })).toBeVisible();
     await expect(page.getByText(/Not confirmed yet\./)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /send me a confirmation email/i })).toHaveCount(0);
 
