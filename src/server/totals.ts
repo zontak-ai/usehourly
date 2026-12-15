@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
 
 import { amountCents } from "@/lib/invoice";
 import { type CurrencyCode, effectiveCurrency } from "@/lib/money";
@@ -18,8 +19,10 @@ type Figures = {
   notInvoicedCents: number;
 };
 type ClientLine = Figures & { clientId: string; client: string };
+type ProjectLine = Figures & { projectId: string; project: string };
 type TotalsProject = {
   id: string;
+  name: string;
   hourly_rate: number;
   billable: boolean;
   client: { id: string; name: string; currency: string | null };
@@ -103,17 +106,10 @@ function clientLines(projects: TotalsProject[], minutesByProject: Map<string, St
     .sort((a, b) => b.earnedCents - a.earnedCents || b.minutes - a.minutes || a.client.localeCompare(b.client));
 }
 
-/**
- * The caller's totals for this month, this year or all time (taken from the browser's `today`), in ONE currency: hours
- * logged, what they earned at today's project rates, and how that splits into paid, unpaid (invoiced) and not yet
- * invoiced, overall and per client. Time on non-billable days is left out, as in the year summary. Returns integer
- * minutes and whole cents; everything is read for `userId` only.
- */
-export async function totalsFor(
-  prisma: PrismaClient,
-  userId: string,
-  input: { period: Period; today: string; currency?: CurrencyCode },
-) {
+type TotalsInput = { period: Period; today: string; currency?: CurrencyCode };
+
+/** The period's counted minutes per project and status, in the one chosen currency, leaving out non-billable days. */
+async function countedMinutes(prisma: PrismaClient, userId: string, input: TotalsInput) {
   const range = periodRange(input.period, input.today);
   const { entries, skipDays, projects, paidIds, accountCurrency } = await readTotalsRows(prisma, userId, range);
   const projectCurrency = new Map(projects.map((p) => [p.id, effectiveCurrency(p.client.currency, accountCurrency)]));
@@ -132,8 +128,50 @@ export async function totalsFor(
     minutes[entryStatus(e.invoice_id, paidIds)] += e.minutes;
     minutesByProject.set(e.project_id, minutes);
   }
+  return { range, projects, minutesByProject, currency, currencies };
+}
 
+/**
+ * The caller's totals for this month, this year or all time (taken from the browser's `today`), in ONE currency: hours
+ * logged, what they earned at today's project rates, and how that splits into paid, unpaid (invoiced) and not yet
+ * invoiced, overall and per client. Time on non-billable days is left out, as in the year summary. Returns integer
+ * minutes and whole cents; everything is read for `userId` only.
+ */
+export async function totalsFor(prisma: PrismaClient, userId: string, input: TotalsInput) {
+  const { range, projects, minutesByProject, currency, currencies } = await countedMinutes(prisma, userId, input);
   const clients = clientLines(projects, minutesByProject);
   const figures = clients.reduce<Figures>(addFigures, zeroFigures());
   return { period: input.period, from: range?.from, to: range?.to, currency, currencies, figures, clients };
+}
+
+/** One row per project of `clientId` with counted time; biggest earner first, the same order as the client lines. */
+function projectRows(projects: TotalsProject[], minutesByProject: Map<string, StatusMinutes>, clientId: string) {
+  const rows: ProjectLine[] = [];
+  for (const project of projects) {
+    const minutes = minutesByProject.get(project.id);
+    if (project.client.id !== clientId || !minutes) continue;
+    rows.push({ projectId: project.id, project: project.name, ...projectFigures(project, minutes) });
+  }
+  return rows
+    .filter((row) => row.minutes > 0)
+    .sort((a, b) => b.earnedCents - a.earnedCents || b.minutes - a.minutes || a.project.localeCompare(b.project));
+}
+
+/**
+ * One client's projects for this month, this year or all time, with the same figures as `totalsFor` and in the same
+ * currency, so the rows add up to that client's line. Returns no rows and zero figures when the client has no counted
+ * time in the period or works in another currency than the chosen one. Throws NOT_FOUND when the client is not the
+ * caller's own.
+ */
+export async function projectsFor(prisma: PrismaClient, userId: string, input: TotalsInput & { clientId: string }) {
+  const client = await prisma.client.findFirst({
+    where: { id: input.clientId, user_id: userId },
+    select: { id: true, name: true },
+  });
+  if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+  const { range, projects, minutesByProject, currency, currencies } = await countedMinutes(prisma, userId, input);
+  const rows = projectRows(projects, minutesByProject, client.id);
+  const figures = rows.reduce<Figures>(addFigures, zeroFigures());
+  const where = { period: input.period, from: range?.from, to: range?.to, currency, currencies };
+  return { ...where, clientId: client.id, client: client.name, figures, projects: rows };
 }
