@@ -73,7 +73,7 @@ describe("the release workflow", () => {
       "name: Open the release PR",
       "name: Merge the release PR",
       "name: Open the sync PR",
-      "name: Fast-forward next to the sync commit",
+      "name: Merge the sync PR into next",
     ]);
     const asGhToken = /GH_TOKEN: \$\{\{ secrets\.RELEASE_TOKEN \}\}/;
     expect(stepNamed("Open the release PR")).toMatch(asGhToken);
@@ -93,7 +93,7 @@ describe("the release workflow", () => {
       "Merge the release PR",
       "Read the merge commit",
       "Open the sync PR",
-      "Fast-forward next to the sync commit",
+      "Merge the sync PR into next",
       "Roll back to the recorded version",
       "Open the issue",
     ]) {
@@ -135,8 +135,8 @@ describe("the release workflow's sync steps", () => {
     ]);
   });
 
-  it("fast-forwards next after the release is live, right before the final issue step", () => {
-    const at = names.indexOf("name: Fast-forward next to the sync commit");
+  it("merges the sync PR into next after the release is live, right before the final issue step", () => {
+    const at = names.indexOf("name: Merge the sync PR into next");
     expect(at).toBe(names.indexOf("name: Release is live") + 1);
     expect(at).toBe(names.length - 2);
   });
