@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { clientIpFrom } from "@/lib/client-ip";
+import { clientBucketFrom, clientIpFrom } from "@/lib/client-ip";
 import { appUrl, createMailer } from "@/lib/mailer";
 import { getPrisma } from "@/lib/prisma";
 import { enforceRequestLimits } from "@/lib/request-limits";
@@ -22,13 +22,14 @@ export async function createContext(req?: Request) {
   }
   // The edge sets the real client address; clientIpFrom reads it safely.
   const ip = clientIpFrom(req?.headers);
-  // Throttle reads and writes, each with its own budget, per account (or per connection before sign-in); see
+  // Throttle reads and writes, each with its own budget, per account (or per connection before sign-in; that
+  // connection key is the IPv6 /48, so one customer cannot hop across its 65,536 /64s for fresh budgets); see
   // lib/request-limits.ts. The swarm pass (staging only, test accounts only, lib/swarm.ts) skips both.
   if (req && !(session && (await swarmPass(req.headers, email)))) {
     await enforceRequestLimits(prisma, {
       method: req.method,
       userId: session?.user?.id,
-      ip,
+      ip: clientBucketFrom(req?.headers),
       calls: callsInTrpcRequest(req.url),
     });
   }

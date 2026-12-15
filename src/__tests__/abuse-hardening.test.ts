@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { clientIp, clientIpFrom } from "@/lib/client-ip";
+import { clientBucketFrom, clientIp, clientIpFrom } from "@/lib/client-ip";
 import { isRealDate, spanDays } from "@/lib/dates";
 import { loginAllowed, loginSucceeded } from "@/lib/login-throttle";
 import { cleanClientName, parseRegistration, redirectUriProblem } from "@/lib/oauth";
-import { hitRateLimit } from "@/lib/rate-limit";
-import { enforceRequestLimits, WRITES_PER_USER } from "@/lib/request-limits";
+import { enforceRequestLimits, WRITES_PER_ANON_IP, WRITES_PER_USER } from "@/lib/request-limits";
 import { callsInTrpcRequest, MAX_BATCH } from "@/lib/trpc-limits";
 import { runHousekeeping } from "@/server/housekeeping";
 import { appRouter } from "@/server/routers/_app";
@@ -47,15 +46,19 @@ describe("an IPv6 visitor cannot rotate addresses to dodge the limits", () => {
     expect(clientIpFrom(new Headers())).toBeNull();
   });
 
-  it("stops 80 sign-ups, each from a fresh address in one /64, at the per-connection limit", async () => {
+  it("stops 80 signed-out writes, each from a different /64 of one /48, at the per-connection limit", async () => {
     const db = memoryRateLimit();
-    const results: boolean[] = [];
+    const codes: string[] = [];
+    const codeOf = (err: { code: string }) => err.code;
     for (let i = 0; i < 80; i++) {
-      const ip = clientIpFrom(new Headers({ "cf-connecting-ip": `2001:db8:abcd:1:${i.toString(16)}::${i + 1}` }));
-      results.push((await hitRateLimit(db as never, `register:${ip}`, 5, 3600)).allowed);
+      const ip = clientBucketFrom(new Headers({ "cf-connecting-ip": `2001:db8:abcd:${(i + 1).toString(16)}::1` }));
+      codes.push(
+        await enforceRequestLimits(db as never, { method: "POST", userId: null, ip }).then(() => "OK", codeOf),
+      );
     }
-    expect(results.filter(Boolean)).toHaveLength(5);
-    expect([...db.rows.keys()]).toEqual(["register:2001:db8:abcd:1::/64"]); // one key, not 80
+    expect(codes.filter((code) => code === "OK")).toHaveLength(WRITES_PER_ANON_IP.limit);
+    expect(codes.slice(WRITES_PER_ANON_IP.limit)).toEqual(Array(20).fill("TOO_MANY_REQUESTS"));
+    expect([...db.rows.keys()]).toEqual(["write:ip:2001:db8:abcd::/48"]); // one key, not 80
   });
 
   it("never reads the raw address header outside the helper (a new call site would reopen the hole)", () => {
