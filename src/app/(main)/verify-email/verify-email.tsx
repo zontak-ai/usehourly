@@ -1,38 +1,44 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import Link from "next/link";
 
 import { Notice } from "@/components/notice";
+import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 
-/** Confirms the address as soon as the page opens, then says so (or says why not). */
+/**
+ * Shows a "Confirm my email" button and confirms the address only when the person clicks it. Mail scanners open links
+ * (some even run scripts) but never submit forms, so loading the page must never confirm anything.
+ */
 export function VerifyEmail({ token }: { token: string }) {
   const verify = trpc.account.verifyEmail.useMutation();
-  const [state, setState] = useState<"working" | "done" | "failed">(token ? "working" : "failed");
-  const [message, setMessage] = useState(token ? "" : "This page needs the link from your email.");
-  const started = useRef(false);
+  const [isDone, setIsDone] = useState(false);
+  const [message, setMessage] = useState("Click the button to confirm this email address.");
 
-  useEffect(() => {
-    if (!token || started.current) return;
-    started.current = true;
-    verify
-      .mutateAsync({ token })
-      .then(() => setState("done"))
-      .catch((err) => {
-        setState("failed");
-        setMessage(err instanceof Error ? err.message : "Couldn't confirm your email.");
-      });
-  }, [token, verify]);
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    try {
+      await verify.mutateAsync({ token });
+      setIsDone(true);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Couldn't confirm your email.");
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <Notice className="p-4">
-        {state === "working" && "Confirming your email…"}
-        {state === "done" && "Thank you. Your email address is confirmed."}
-        {state === "failed" && message}
-      </Notice>
+      {!token && <Notice className="p-4">This page needs the link from your email.</Notice>}
+      {token && isDone && <Notice className="p-4">Thank you. Your email address is confirmed.</Notice>}
+      {token && !isDone && (
+        <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
+          <Notice className="p-4">{message}</Notice>
+          <Button type="submit" className="w-full" disabled={verify.isPending}>
+            {verify.isPending ? "Confirming…" : "Confirm my email"}
+          </Button>
+        </form>
+      )}
       <Link className="block text-center text-sm underline" href="/dashboard/account">
         Go to your account
       </Link>

@@ -117,8 +117,27 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
     const mail = await mailTo(user.email, /Confirm your email/);
     expect(mail.html).toContain("<!doctype html>"); // styled version
     expect(mail.text).toContain("Please confirm this email address"); // plain-text version
-    await page.goto(linkIn(mail.text, "/verify-email?token="));
-    await expect(page.getByText(/confirmed|verified/i).first()).toBeVisible();
+    const link = linkIn(mail.text, "/verify-email?token=");
+    const confirmButton = page.getByRole("button", { name: "Confirm my email" });
+    const confirmed = page.getByText("Thank you. Your email address is confirmed.");
+    // Mail scanners open links: loading the page (a GET) must neither confirm the address nor use up the token.
+    await page.goto(link);
+    await expect(confirmButton).toBeVisible();
+    await expect(confirmed).toHaveCount(0);
+    await page.goto("/dashboard/account#account");
+    await expect(page.getByText(/Not confirmed yet\./)).toBeVisible();
+
+    await page.goto(link);
+    await confirmButton.click();
+    await expect(confirmed).toBeVisible();
+    await page.goto("/dashboard/account#account");
+    await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+    await expect(page.getByText(/Not confirmed yet\./)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /send me a confirmation email/i })).toHaveCount(0);
+
+    await page.goto("/verify-email");
+    await expect(page.getByText("This page needs the link from your email.")).toBeVisible();
+    await expect(confirmButton).toHaveCount(0);
   });
 
   await test.step("each page is named like its menu entry", async () => {
