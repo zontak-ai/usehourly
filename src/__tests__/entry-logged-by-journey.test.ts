@@ -41,6 +41,21 @@ function world() {
 }
 
 type Logged = { logged: { id: string; logged_by: string | null } };
+type Origin = ReturnType<ReturnType<typeof world>["origin"]>;
+type Token = Awaited<ReturnType<ReturnType<typeof world>["makeToken"]>>;
+
+/** Who wrote each of the account's entries on DAY, as entry.list (the app) and list_entries (MCP) show it. */
+async function listedOrigins(w: ReturnType<typeof world>, reader: Token) {
+  const pick = (rows: (Origin & { id: string })[]) =>
+    new Map(rows.map((e) => [e.id, { logged_by: e.logged_by, logged_by_token_id: e.logged_by_token_id }]));
+  const app = await w.as("u1").entry.list({ from: DAY, to: DAY });
+  const mcp = (await reader.call("list_entries", { from: DAY, to: DAY })).structuredContent as {
+    entries: (Origin & { id: string })[];
+  };
+  return { app: pick(app), mcp: pick(mcp.entries) };
+}
+
+const NOBODY = { logged_by: null, logged_by_token_id: null };
 
 describe("who logged an entry", () => {
   it("stores null for the app and the token's name for an assistant, and shows both in the list", async () => {
@@ -152,5 +167,62 @@ describe("who logged an entry", () => {
     };
     expect(origin(logged.logged.id)).toEqual({ logged_by: "Flow", logged_by_token_id: flow.id });
     expect(origin(app.id)).toEqual({ logged_by: null, logged_by_token_id: null });
+  });
+
+  it("keeps the name and token id after the token is revoked", async () => {
+    const w = world();
+    const flow = await w.makeToken("u1", "Flow");
+    const reader = await w.makeToken("u1", "Reader");
+    const app = await w.as("u1").entry.create({ projectId: "p1", date: DAY, minutes: 60 });
+    const agent = (await flow.call("log_time", { project: "p1", date: DAY, minutes: 30 })).structuredContent as Logged;
+
+    await w.as("u1").account.revokeApiToken({ id: flow.id });
+    const token = w.db.prepare("SELECT revoked_at FROM api_tokens WHERE id = ?").get(flow.id) as {
+      revoked_at: unknown;
+    };
+    expect(token.revoked_at).not.toBeNull();
+
+    const byFlow = { logged_by: "Flow", logged_by_token_id: flow.id };
+    expect(w.origin(agent.logged.id)).toEqual(byFlow);
+    const listed = await listedOrigins(w, reader);
+    for (const shown of [listed.app, listed.mcp]) {
+      expect(shown.get(agent.logged.id)).toEqual(byFlow);
+      expect(shown.get(app.id)).toEqual(NOBODY);
+    }
+  });
+
+  it("an entry from before the writer mark lists with no writer", async () => {
+    const w = world();
+    w.db.exec(
+      `INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, created_at, updated_at)
+         VALUES ('old1', 'u1', 'p1', '${DAY}', 45, 'old', '2026-10-09T09:00:00.000Z', '2026-10-09T09:00:00.000Z');`,
+    );
+    expect(w.origin("old1")).toEqual(NOBODY);
+    const listed = await listedOrigins(w, await w.makeToken("u1", "Flow"));
+    expect(listed.app.get("old1")).toEqual(NOBODY);
+    expect(listed.mcp.get("old1")).toEqual(NOBODY);
+  });
+
+  it("invoice and totals are the same whoever logged the time", async () => {
+    const w = world();
+    const flow = await w.makeToken("u1", "Flow");
+    await w.as("u1").entry.create({ projectId: "p1", date: DAY, minutes: 60 });
+    const agent = (await flow.call("log_time", { project: "p1", date: DAY, minutes: 30 })).structuredContent as Logged;
+    const invoiceInput = { clientId: "c1", from: DAY, to: DAY, number: "INV-2026-005", issueDate: "2026-11-02" };
+    const figures = async () => ({
+      preview: (await w.as("u1").invoice.preview(invoiceInput)).snapshot,
+      totals: await w.as("u1").totals.summary({ period: "month", today: "2026-10-15" }),
+    });
+
+    const tagged = await figures();
+    w.db
+      .prepare("UPDATE time_entries SET logged_by = NULL, logged_by_token_id = NULL WHERE id = ?")
+      .run(agent.logged.id);
+    expect(w.origin(agent.logged.id)).toEqual(NOBODY);
+    const untagged = await figures();
+
+    expect(tagged.preview.totalMinutes).toBe(90);
+    expect(untagged.preview).toEqual(tagged.preview);
+    expect(untagged.totals).toEqual(tagged.totals);
   });
 });
