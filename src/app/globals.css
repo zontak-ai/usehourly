@@ -69,9 +69,9 @@
      for good news, red only for problems. The token is still called "amber" so every screen follows without renaming:
      it is the accent, whatever its hue. */
   --radius: 0.75rem;
-  --background: #f4f3ef;
+  --background: #ebe9e3;
   --foreground: #15181f;
-  --card: #fcfbf8;
+  --card: #fdfcfa;
   --card-foreground: #15181f;
   --popover: #fdfcfa;
   --popover-foreground: #15181f;
@@ -83,11 +83,21 @@
   --muted-foreground: #585d66; /* 6.2:1 on the sheet, 5.2:1 on muted */
   --accent: #ecebe5;
   --accent-foreground: #15181f;
-  --destructive: #c8442f;
+  --destructive: #b8402c;
   --amber: #2563c9;
   --amber-soft: #e8eefa;
   /* Big accent surfaces (the main button, the latest month bar) and small marks (today's date, a dot) share one hue. */
-  --amber-fill: color-mix(in oklab, var(--amber) 94%, var(--background));
+  --amber-fill: var(--amber);
+  /* Layers: page < card < control, so each step reads apart. A control edge keeps 3:1 against the card it sits on.
+     Colours carry a meaning: pale blue = quick add (the minute buttons), neutral grey = Cancel. */
+  --control: #ffffff;
+  --control-edge: #8b8f97;
+  --field: #f3f2ee;
+  --chip-bg: #e4ecfa;
+  --chip-edge: #6a8cd2;
+  --chip-ink: #1d4fa6;
+  --cancel-bg: #dddbd3;
+  --cancel-ink: #15181f;
   /* Success is Bright Optimistic Green #50B83C. On white it is only 2.5:1, too pale for words, so it is used for icons,
      bars and fills (--success-bright) and the same hue, darker, writes the words (--success, 7:1). */
   --success-bright: #50b83c;
@@ -118,7 +128,7 @@
   --band-2: color-mix(in oklab, var(--foreground) 3%, var(--card));
   --band-3: color-mix(in oklab, var(--foreground) 4%, var(--card));
 
-  /* A soft tint of the accent (default buttons, a selected day or chip). A coloured accent can carry a strong tint; a
+  /* A soft tint of the accent (a picked day, a selected pill, a few plain links styled as buttons). A coloured accent can carry a strong tint; a
      near-black or black one turns it heavy grey, so the neutral palettes use a much weaker mix (set just below). */
   --tint-strength: 18%;
   --tint-hover-strength: 28%;
@@ -149,11 +159,11 @@
   /* Night Shift (v5, 2026-11-08): the owner's own night palette (the Lens board): a blue-grey page, never black,
      panels one step up, thin lines close to the panel, a soft blue accent, and bright white text that lights up the
      dark (not a dim grey). */
-  --background: #16181d;
+  --background: #111317;
   --foreground: #f2f4f8;
-  --card: #1b1e24;
+  --card: #1f232a;
   --card-foreground: #f2f4f8;
-  --popover: #1e2128;
+  --popover: #232730;
   --popover-foreground: #f2f4f8;
   --primary: #f2f4f8;
   --primary-foreground: #16181d;
@@ -163,14 +173,22 @@
   --muted-foreground: #a7afbc; /* 7.6:1 on the panel */
   --accent: #23272e;
   --accent-foreground: #f2f4f8;
-  --destructive: #ff7d6b;
+  --destructive: #ff8a78;
   --amber: #7aa2f7;
   --amber-soft: #1d2433;
-  --amber-fill: color-mix(in oklab, var(--amber) 92%, var(--background));
+  --amber-fill: var(--amber);
+  --control: #2a2f38;
+  --control-edge: #68717f;
+  --field: #15181d;
+  --chip-bg: #26334d;
+  --chip-edge: #5b7fc9;
+  --chip-ink: #b9cdfb;
+  --cancel-bg: #474e5b;
+  --cancel-ink: #ffffff;
   --success-bright: #50b83c;
   --success: oklch(0.8 0.17 141);
   --success-soft: oklch(0.3 0.07 141);
-  --border: #2e333c;
+  --border: #343a45;
   --input: #333843;
   --ring: #7aa2f7;
   --chart-1: #f2f4f8;
@@ -327,6 +345,14 @@ textarea,
   --success: oklch(0.45 0.13 141);
   --success-soft: oklch(0.955 0.05 141);
   --shadow-sheet: 0 1px 2px rgb(27 31 39 / 0.04);
+  --control: #ffffff;
+  --control-edge: #8b8f97;
+  --field: #f3f2ee;
+  --chip-bg: #e4ecfa;
+  --chip-edge: #6a8cd2;
+  --chip-ink: #1d4fa6;
+  --cancel-bg: #dddbd3;
+  --cancel-ink: #15181f;
   color: var(--foreground);
   color-scheme: light;
 }

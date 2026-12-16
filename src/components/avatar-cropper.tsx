@@ -157,7 +157,7 @@ function CropBody({ src, onSave, onCancel, busy }: CropRequest) {
       </div>
 
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
+        <Button type="button" variant="cancel" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
         <Button

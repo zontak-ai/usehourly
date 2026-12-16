@@ -307,7 +307,7 @@ export function NewInvoiceView() {
                       (totals.lines.length === 0 && !runningEntry)
                     }
                   />
-                  <Button type="button" variant="outline" asChild>
+                  <Button type="button" variant="cancel" asChild>
                     <Link href="/dashboard/invoices">Cancel</Link>
                   </Button>
                 </div>
