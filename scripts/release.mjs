@@ -100,12 +100,12 @@ export function syncMessage(prNumber) {
 
 /**
  * The one-line hand fix for a failed sync. The message is in double quotes: the apostrophe in `next's` breaks single quotes.
- * Returns the line; run it in a clone, then open a PR into next, wait for green checks and push the same SHA to next.
+ * Returns the line; run it in a clone, then open a PR into next and merge it with a merge commit once the checks are green.
  */
 export function syncHandFix(prNumber) {
   const make = `sha=$(git commit-tree origin/next^{tree} -p origin/next -p origin/main -m "${syncMessage(prNumber)}")`;
   const push = `git push origin $sha:refs/heads/release-sync/${prNumber}`;
-  return `git fetch && ${make} && git diff --quiet origin/next $sha && ${push}; then open a PR into next, wait for green checks, and run: git push origin $sha:refs/heads/next`;
+  return `git fetch && ${make} && git diff --quiet origin/next $sha && ${push}; then open a PR from release-sync/${prNumber} into next and, once its checks are green, merge it with a merge commit (never a squash)`;
 }
 
 const nonEmptyLines = (text) => text.split("\n").filter((line) => line.trim() !== "");
