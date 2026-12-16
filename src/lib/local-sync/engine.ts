@@ -4,6 +4,7 @@ import { needsFullResync } from "@/lib/entry-sync";
 import { NOTE_MAX } from "@/lib/notes";
 
 import { addOp, listView, withOps } from "./ops";
+import { stripToRow } from "./strip-row";
 import type {
   CreateInput,
   EntryPatch,
@@ -366,23 +367,4 @@ export class SyncEngine {
       throw err;
     }
   }
-}
-
-/** The server answers writes with the entry plus its project; the copy keeps only the entry's own fields. */
-function stripToRow(saved: EntryRow & Record<string, unknown>): EntryRow {
-  const { id, user_id, project_id, date, minutes, note, started_at, created_at, updated_at, author_id, invoice_id } =
-    saved;
-  return {
-    id,
-    user_id,
-    project_id,
-    date,
-    minutes,
-    note,
-    started_at,
-    created_at,
-    updated_at,
-    author_id: author_id ?? null,
-    invoice_id: invoice_id ?? null,
-  };
 }
