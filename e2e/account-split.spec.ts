@@ -54,7 +54,12 @@ test("each section opens from the list, keeps its address on a reload, and the p
 
   await test.step("a reload keeps the section; Back returns to the screen before", async () => {
     await page.goto("/dashboard/account#data");
+    // The page is already on /dashboard/account, so this goto only changes the #part: wait until it has landed, or
+    // the reload can load the address from before.
+    await expect(page).toHaveURL(/\/dashboard\/account#data$/);
+    await expect(heading(page, "Your data")).toBeVisible();
     await page.reload();
+    await expect(page).toHaveURL(/\/dashboard\/account#data$/);
     await expect(heading(page, "Your data")).toBeVisible();
     // On a phone the list is a screen of its own: go back to it first.
     if (isPhone) await page.getByRole("link", { name: "Account", exact: true }).click();
@@ -81,6 +86,27 @@ test("each section opens from the list, keeps its address on a reload, and the p
     await expect(support).toHaveAttribute("href", /^https:\/\//);
     await expect(support).toHaveAccessibleName(/opens in a new tab/);
   });
+});
+
+/** How long the account request is held, so the page shows its loading state while it starts up after a reload. */
+const SLOW_ME_MS = 2_000;
+
+test("a reload of a #section address opens it on a phone, even when the account loads slowly", async ({
+  page,
+  isPhone,
+}) => {
+  test.skip(!isPhone, "a phone shows the list and the section as two screens; a wide screen shows both");
+  await startFreshAccount(page);
+  await page.goto("/dashboard/account#data");
+  await expect(heading(page, "Your data")).toBeVisible();
+  await page.route("**/api/trpc/**account.me**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, SLOW_ME_MS));
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page).toHaveURL(/\/dashboard\/account#data$/);
+  await expect(heading(page, "Your data")).toBeVisible();
+  await expect(sections(page)).toBeHidden();
 });
 
 test("Your data: Download everything loads its zip code on the click and downloads every entry", async ({ page }) => {
