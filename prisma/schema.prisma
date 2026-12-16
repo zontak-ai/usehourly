@@ -157,8 +157,10 @@ model TimeEntry {
   retry_key  String?
 
   // Where it was logged. null = in the app. Otherwise the access token's name at that time (a copy, so it survives
-  // the token being deleted). Set on insert only (migration 0043).
-  logged_by  String?
+  // the token being deleted). Set on insert only (migration 0043). logged_by_token_id holds the id of that same token,
+  // so two tokens with the same name can be told apart: a plain copy with no relation, so a deleted token leaves it.
+  logged_by          String?
+  logged_by_token_id String?
 
   // The invoice this time was billed on; null = not invoiced yet (migration 0035). Deleting the invoice frees it.
   invoice_id String?
