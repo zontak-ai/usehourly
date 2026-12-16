@@ -8,8 +8,10 @@ import { join } from "node:path";
  * 5 seconds each, and the "chip in" spec, which runs alone while the other workers wait, made five of them).
  *
  * The file is the one Wrangler and the app use (`<persist>/v3/d1/miniflare-D1DatabaseObject/<id>.sqlite`); SQLite's own
- * locking makes a second process safe, exactly as it is for `wrangler d1 execute`. When the file cannot be found or
- * this Node has no built-in SQLite, it falls back to Wrangler.
+ * locking makes a second process safe, exactly as it is for `wrangler d1 execute`. This side waits for the app's lock
+ * (busy_timeout below). The app's local D1 does not wait for ours: a statement of the app that meets our lock fails at
+ * once, and src/lib/d1-retry.ts sends it again (issue 850). So keep each call here one short statement, never a long
+ * transaction. When the file cannot be found or this Node has no built-in SQLite, it falls back to Wrangler.
  */
 type Sqlite = {
   exec(sql: string): void;

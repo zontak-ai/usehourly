@@ -15,6 +15,7 @@ import { useListPage } from "@/components/use-page-size";
 import { DateBlock, ProjectGroups, WorkToolbar } from "@/components/work-filter";
 import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
+import { savedId } from "@/lib/optimistic-entries";
 import type { SheetEntry } from "@/lib/timesheet";
 import { groupByDay, groupByProject, orderByProject, searchWorkItems, WORK_ITEMS_PAGE_SIZE } from "@/lib/work-items";
 
@@ -50,7 +51,7 @@ export function WorkItems({
   // follow the day: an entry is open when its day is open and it was not closed on its own (Save, Cancel, Done).
   const [openDays, setOpenDays] = useState<ReadonlySet<string>>(new Set());
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const isOpen = (e: SheetEntry) => editInPlace && !e.started_at && openDays.has(e.date) && !closed.has(e.id);
+  const isOpen = (e: SheetEntry) => editInPlace && !e.started_at && openDays.has(e.date) && !closed.has(savedId(e.id));
   const editing: ReadonlySet<string> = new Set(entries.filter(isOpen).map((e) => e.id));
   // Every editable entry of the day is open: the day's button then shows "Done editing" and closes them.
   const dayEditing = (items: SheetEntry[]) => {
@@ -58,7 +59,7 @@ export function WorkItems({
     return editable.length > 0 && editable.every(isOpen);
   };
   const toggleDay = (date: string, items: SheetEntry[]) => {
-    const ids = items.map((e) => e.id);
+    const ids = items.map((e) => savedId(e.id));
     if (dayEditing(items)) {
       setOpenDays((prev) => new Set([...prev].filter((d) => d !== date)));
     } else {
@@ -66,7 +67,7 @@ export function WorkItems({
       setClosed((prev) => new Set([...prev].filter((id) => !ids.includes(id)))); // the ones closed earlier open again
     }
   };
-  const stopEditing = (id: string) => setClosed((prev) => new Set([...prev, id]));
+  const stopEditing = (id: string) => setClosed((prev) => new Set([...prev, savedId(id)]));
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   // The list is by day (the default) or by project; both are the same entries, grouped differently.
@@ -171,7 +172,9 @@ export function WorkItems({
                       <EntryRow
                         // The card reads "start in edit mode" only when it is first shown, so a change of that flag (the
                         // day's Edit day button) must show a fresh card, or the button would do nothing.
-                        key={`${e.id}-${editInPlace && editing.has(e.id) ? "edit" : "view"}`}
+                        // The key is the saved id, also while the entry is pending: the swap to the real id must not
+                        // show a fresh card, or what was typed into its form in that moment is lost (issue 850).
+                        key={`${savedId(e.id)}-${editInPlace && editing.has(e.id) ? "edit" : "view"}`}
                         entry={e}
                         bare
                         initialEditing={editInPlace && editing.has(e.id)}

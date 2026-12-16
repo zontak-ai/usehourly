@@ -6,6 +6,7 @@ import { useProjectShade } from "@/components/project-logo";
 import { SegmentedSwitch } from "@/components/segmented-switch";
 import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
+import { savedId } from "@/lib/optimistic-entries";
 import type { SheetEntry } from "@/lib/timesheet";
 import type { ProjectGroup } from "@/lib/work-items";
 
@@ -115,7 +116,7 @@ export function ProjectGroups({
       <ul className="divide-y divide-foreground/10">
         {g.items.map((e) => (
           <EntryRow
-            key={`${e.id}-${editInPlace && editing.has(e.id) ? "edit" : "view"}`}
+            key={`${savedId(e.id)}-${editInPlace && editing.has(e.id) ? "edit" : "view"}`}
             entry={e}
             bare
             lead="date"

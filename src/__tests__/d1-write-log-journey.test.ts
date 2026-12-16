@@ -71,6 +71,44 @@ describe("a failed D1 write is logged with its real message (R-78)", () => {
     expect(lines("d1_write_conflict").length).toBe(0);
   });
 
+  // Issue 850: the local D1 does not wait for a lock. While the browser tests' own SQL wrote to the same file, the
+  // app's rate-limit UPDATE failed at once with this text and making an invoice answered 500.
+  const LOCKED = "D1_ERROR: database is locked: SQLITE_BUSY";
+
+  it("a write refused because the database is locked is sent again and succeeds; nothing is applied twice", async () => {
+    const { prisma, run, sent, failNext } = await signedIn();
+    await run(() => prisma.rateLimit.create({ data: { key: "k", count: 1, reset_at: 9_999_999_999 } }));
+    failNext(LOCKED, 2);
+    const row = await run(() => prisma.rateLimit.update({ where: { key: "k" }, data: { count: { increment: 1 } } }));
+    expect(row.count).toBe(2); // counted once, not once per try
+    expect(sent.filter((s) => /^\s*UPDATE/i.test(s.sql)).length).toBe(3);
+    const retries = lines("d1_retry");
+    expect(retries.map((r) => r.attempt)).toEqual([1, 2]);
+    expect(retries[0].message).toContain("database is locked");
+    expect(writeLines().length).toBe(0);
+  });
+
+  it("a database that stays locked fails the write after 3 more tries, logged once as d1_write_failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const { DB, sent, failNext } = fakeD1();
+      const wrapped = retryTransientD1(DB as unknown as D1Database);
+      failNext(LOCKED, 10);
+      const outcome = wrapped
+        .prepare(INSERT_USER)
+        .bind()
+        .run()
+        .catch((e: unknown) => e);
+      await vi.runAllTimersAsync();
+      expect(String(await outcome)).toContain("database is locked");
+      expect(sent.length).toBe(4);
+      expect(lines("d1_retry").length).toBe(3);
+      expect(lines("d1_write_failed").length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rethrows the very same error object from run()", async () => {
     const { DB, db } = fakeD1();
     db.exec(INSERT_USER);

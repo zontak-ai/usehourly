@@ -11,6 +11,7 @@ import {
   projectWithClient,
   rangeOfKey,
   removeEntry,
+  savedId,
   withNonBillableDay,
 } from "@/lib/optimistic-entries";
 
@@ -104,6 +105,9 @@ describe("showing a change before the server confirms it", () => {
     expect(made && "projects" in made.project.client).toBe(false); // the client carries no project list
     expect(isPendingId(made?.id ?? "")).toBe(true);
     expect(isPendingId("0b4c-real-id")).toBe(false);
+    // the row keeps one identity before and after the server's answer (a list keys it by this)
+    expect(savedId(made?.id ?? "")).toBe("abc");
+    expect(savedId("abc")).toBe("abc");
     // a project that is not in the list cannot be shown, so nothing is invented
     expect(
       pendingEntry({

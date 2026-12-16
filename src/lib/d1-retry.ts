@@ -8,6 +8,11 @@ import { logError, logWarn } from "@/lib/log";
  * applied, and a retry could double it. A failed `run` or non-read `raw` is logged once (`d1_write_conflict` for a
  * unique-key clash, else `d1_write_failed`) and rethrown, because Prisma's adapter line never holds the D1 text.
  *
+ * One write failure IS retried, with the same waits: "database is locked" (SQLITE_BUSY). SQLite gives it when it could
+ * not take the write lock, so the statement never started and nothing was applied; sending it again cannot double it.
+ * The local D1 (workerd) does not wait for a lock at all, so a second program writing to the same file for a moment
+ * (the browser tests' own setup SQL, issue 850) failed the app's write at once.
+ *
  * D1 also says "D1_ERROR: Failed to get session commit token: internal error; reference = …" (issue 410), so any
  * "D1_ERROR: … internal error" counts. A read that fails for good logs `d1_read_failed` with the D1 text, because
  * Prisma's own line only says "Error in performIO: %O" in the live logs. Never log the bind values.
@@ -23,6 +28,7 @@ const TRANSIENT = [
   "Failed to get session commit token",
 ];
 const INTERNAL = /D1_ERROR:.*internal error/i;
+const LOCKED = /database is locked|SQLITE_BUSY/i;
 const WAITS_MS = [100, 300, 900];
 const READ = /^\s*(SELECT|WITH)\b/i;
 const LOG_MESSAGE_CHARS = 300;
@@ -65,26 +71,38 @@ function logWriteFailure(err: unknown, sql: string) {
 }
 
 async function writeLogged(send: () => Promise<unknown>, sql: string): Promise<unknown> {
-  try {
-    return await send();
-  } catch (err) {
-    logWriteFailure(err, sql);
-    throw err;
-  }
+  return retried(
+    send,
+    (err) => LOCKED.test(messageOf(err)),
+    (err) => logWriteFailure(err, sql),
+  );
 }
 
-async function rawWithRetry(stmt: Statement, args: unknown[]): Promise<unknown> {
+function rawWithRetry(stmt: Statement, args: unknown[]): Promise<unknown> {
   const raw = stmt.raw as (...a: unknown[]) => Promise<unknown>;
+  return retried(
+    () => raw.apply(stmt, args),
+    isTransient,
+    (err, attempts) =>
+      logError("d1_read_failed", err, { message: messageOf(err).slice(0, LOG_MESSAGE_CHARS), attempts }),
+  );
+}
+
+/** Sends a statement; while it fails in a way `again` accepts, waits and sends it again (3 times at most). */
+async function retried(
+  send: () => Promise<unknown>,
+  again: (err: unknown) => boolean,
+  failed: (err: unknown, attempts: number) => void,
+): Promise<unknown> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await raw.apply(stmt, args);
+      return await send();
     } catch (err) {
-      const message = messageOf(err).slice(0, LOG_MESSAGE_CHARS);
-      if (attempt >= WAITS_MS.length || !isTransient(err)) {
-        logError("d1_read_failed", err, { message, attempts: attempt + 1 });
+      if (attempt >= WAITS_MS.length || !again(err)) {
+        failed(err, attempt + 1);
         throw err;
       }
-      logWarn("d1_retry", { attempt: attempt + 1, message });
+      logWarn("d1_retry", { attempt: attempt + 1, message: messageOf(err).slice(0, LOG_MESSAGE_CHARS) });
       await new Promise((resolve) => setTimeout(resolve, WAITS_MS[attempt]));
     }
   }

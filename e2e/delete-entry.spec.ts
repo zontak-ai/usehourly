@@ -115,7 +115,7 @@ test("Edit day in the Whole month list opens that day's entries for editing, and
   await expect(day.getByRole("button", { name: "Save" })).toHaveCount(0); // back to reading
 });
 
-test("Edit day clicked while the new entry is still being saved keeps its form open when the server's answer arrives", async ({
+test("Edit day clicked while the new entry is still being saved keeps its form, and what was typed, when the server's answer arrives", async ({
   page,
 }) => {
   await startFreshAccount(page);
@@ -132,13 +132,19 @@ test("Edit day clicked while the new entry is still being saved keeps its form o
   const list = page.getByRole("region", { name: "All entries this month" });
   const day = list.getByRole("region").filter({ hasText: "edit me while saving" });
   await day.getByRole("button", { name: /^Edit .*\d/ }).click(); // "Edit day", before the entry has its real id
+  // A quick person types the new time before the answer is back (issue 850: the swap of the temporary row for the saved
+  // one showed a fresh form with the old time, and Save then sent 1:30). Save waits for the entry to be saved.
+  const time = day.getByLabel("Time", { exact: true });
+  await expect(day.locator("[aria-busy]")).toHaveCount(1); // still the temporary row
+  await time.fill("2");
+  await expect(day.getByRole("button", { name: "Save" })).toBeDisabled();
   // The server's answer, then the refetch of the list that swaps the temporary row for the saved one.
   const refetched = page.waitForResponse((r) => r.url().includes("entry.list"));
   release();
   await refetched;
   await expect(day.locator("[aria-busy]")).toHaveCount(0); // the saved row has replaced the temporary one
-  await expect(day.getByRole("button", { name: "Save" })).toBeVisible(); // still a form with the real entry
-  await day.getByLabel("Time", { exact: true }).fill("2");
+  await expect(time).toHaveValue("2"); // still the same form, with what was typed
   await day.getByRole("button", { name: "Save" }).click();
   await expect(day.getByText("2:00").first()).toBeVisible();
+  await expect(day.getByRole("button", { name: "Save" })).toHaveCount(0); // back to reading
 });
