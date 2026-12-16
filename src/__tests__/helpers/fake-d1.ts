@@ -2,12 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-/** An in-memory SQLite database with every migration in migrations/ applied, in order. */
-export function migratedDb(): DatabaseSync {
+/**
+ * An in-memory SQLite database with the migrations in migrations/ applied, in order: all of them, or with `before`
+ * (e.g. "0048") only those whose file name sorts before it, so a test can run the next migration on older rows.
+ */
+export function migratedDb({ before }: { before?: string } = {}): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   const dir = path.join(process.cwd(), "migrations");
   for (const f of readdirSync(dir)
-    .filter((n) => n.endsWith(".sql"))
+    .filter((n) => n.endsWith(".sql") && (before === undefined || n < before))
     .sort())
     db.exec(readFileSync(path.join(dir, f), "utf8"));
   return db;
