@@ -71,13 +71,14 @@ function fillOf(c: Colours, what: string): Rgba {
 async function read(page: Page, control: Locator): Promise<Colours> {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  // A colour mid-fade (a focus edge after the blur, the theme switch) is neither state, and Chrome reports it as oklab():
-  // wait until every CSS transition on the page has ended (a cancelled one counts as ended).
+  // A colour mid-fade is neither state, and Chrome reports it as oklab(): a focus edge after the blur, the theme switch,
+  // and the glow a just-logged entry row plays on its background (glowEntry). Wait until every animation that ends has
+  // ended (a cancelled one counts as ended); a looping one (a spinner) never ends, so it is left out.
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter((a) => a instanceof CSSTransition)
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
