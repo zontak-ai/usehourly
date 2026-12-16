@@ -97,8 +97,10 @@ jobs:
           path: e2e/report
           retention-days: 14
 
-  # Pushing to main is the release: a D1 Time Travel bookmark, migrations, deploy, then a real browser looks at the live
-  # site (e2e/smoke: every main page, an entry added, edited and deleted, with a throwaway sample account). If the smoke
+  # Pushing to main is the release: a D1 Time Travel bookmark, migrations, deploy, a wait until the live pages ask for
+  # this build's script files and each answers 200 (just after a deploy they can 404, which once rolled a good release
+  # back), then a real browser looks at the live site (e2e/smoke: every main page, an entry added, edited and deleted,
+  # with a throwaway sample account). If the smoke
   # test fails twice (the spec retries once), production goes back to the previous version
   # (scripts/rollback-previous.mjs) when SMOKE_ROLLBACK is 1, and the job stays red so it is noticed. A Worker rollback
   # never undoes a migration: a database a migration damaged needs a Time Travel restore to the bookmark in this log.
@@ -162,6 +164,9 @@ jobs:
             sleep 10
           done
           echo "The site did not answer its health check in 5 minutes"; exit 1
+      # Never fails the job: it warns after 5 minutes and the smoke test decides.
+      - name: Wait for the new version's script files
+        run: node scripts/wait-for-new-scripts.mjs
       - name: Smoke test the live site
         run: E2E_BASE_URL="$APP_URL" npx playwright test e2e/smoke --project=desktop --project=phone
       # Only after a deploy that went out (a failed migration or deploy leaves the old version live: nothing to undo).
