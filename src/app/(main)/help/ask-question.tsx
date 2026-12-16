@@ -145,7 +145,7 @@ export function AskQuestion({ signedIn }: { signedIn: boolean }) {
             <Button type="submit" variant="primary" disabled={!text.trim()} busy={ask.isPending} busyLabel="Sending">
               {ask.isPending ? "Sending…" : "Send"}
             </Button>
-            <Button type="button" variant="ghost" onClick={close}>
+            <Button type="button" variant="cancel" onClick={close}>
               Cancel
             </Button>
           </div>

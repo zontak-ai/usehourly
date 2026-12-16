@@ -423,7 +423,7 @@ export function ImportTime() {
                   ? "Nothing new to import"
                   : `Import ${formatCount(c?.entries ?? p.rows.length)} ${word(c?.entries ?? p.rows.length, "entry", "entries")}`}
             </Button>
-            <Button variant="ghost" className="h-11" disabled={progress !== null} onClick={reset}>
+            <Button variant="cancel" className="h-11" disabled={progress !== null} onClick={reset}>
               Cancel
             </Button>
           </div>

@@ -169,7 +169,7 @@ export function AuthorizeView() {
         <Button onClick={() => answer(true)} disabled={decide.isPending || leaving}>
           {leaving ? "Sending you back…" : "Allow"}
         </Button>
-        <Button variant="outline" onClick={() => answer(false)} disabled={decide.isPending || leaving}>
+        <Button variant="cancel" onClick={() => answer(false)} disabled={decide.isPending || leaving}>
           Cancel
         </Button>
       </div>

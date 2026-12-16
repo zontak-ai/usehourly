@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Today at 390 px: layers and edges, pale-blue minute buttons, grey Cancel (dark and light)</title>
+    <style>
+      .light {
+        --background: #ebe9e3;
+        --foreground: #15181f;
+        --muted-foreground: #585d66;
+        --card: #fdfcfa;
+        --border: #dcd9d1;
+        --amber: #2563c9;
+        --amber-fill: var(--amber);
+        --on-amber: #ffffff;
+        --destructive: #b8402c;
+        --on-destructive: #ffffff;
+        --control: #ffffff;
+        --control-edge: #8b8f97;
+        --field: #f3f2ee;
+        --chip-bg: #e4ecfa;
+        --chip-edge: #6a8cd2;
+        --chip-ink: #1d4fa6;
+        --cancel-bg: #dddbd3;
+        --cancel-ink: #15181f;
+      }
+      .dark {
+        --background: #111317;
+        --foreground: #f2f4f8;
+        --muted-foreground: #a7afbc;
+        --card: #1f232a;
+        --border: #343a45;
+        --amber: #7aa2f7;
+        --amber-fill: var(--amber);
+        --on-amber: #111317;
+        --destructive: #ff8a78;
+        --on-destructive: #111317;
+        --control: #2a2f38;
+        --control-edge: #68717f;
+        --field: #15181d;
+        --chip-bg: #26334d;
+        --chip-edge: #5b7fc9;
+        --chip-ink: #b9cdfb;
+        --cancel-bg: #474e5b;
+        --cancel-ink: #ffffff;
+      }
+      body { margin: 0; padding: 24px; background: #888; font: 15px/1.4 system-ui, sans-serif; }
+      .row { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; }
+      .label { margin: 0 0 8px; font-weight: 600; color: #fff; text-align: center; }
+      .phone { width: 390px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 12px; background: var(--background); color: var(--foreground); border-radius: 20px; }
+      h1 { font-size: 22px; margin: 4px 0; }
+      .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+      .field { height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; border: 1px solid var(--control-edge); border-radius: 12px; background: var(--field); color: var(--muted-foreground); }
+      .chips, .actions { display: flex; gap: 8px; }
+      .chips > *, .actions > .grow { flex: 1; }
+      button { font: inherit; font-weight: 500; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; }
+      .quick { border-radius: 999px; border-color: var(--chip-edge); background: var(--chip-bg); color: var(--chip-ink); }
+      .quick[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--chip-edge); }
+      .main { height: 48px; border-radius: 16px; background: var(--amber-fill); color: var(--on-amber); font-weight: 700; font-size: 17px; }
+      .main:disabled { opacity: 0.7; }
+      .plain { border-color: var(--control-edge); background: var(--control); color: var(--foreground); }
+      .cancel { background: var(--cancel-bg); color: var(--cancel-ink); }
+      .delete { border-color: var(--destructive); background: transparent; color: var(--destructive); }
+      .danger { background: var(--destructive); color: var(--on-destructive); }
+      .foot { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+      .confirm { border-radius: 8px; padding: 12px; background: color-mix(in oklab, var(--destructive) 5%, var(--card)); display: flex; flex-direction: column; gap: 8px; }
+      .note { color: var(--muted-foreground); font-size: 13px; }
+      .legend { max-width: 820px; margin: 24px auto 0; color: #fff; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <div>
+        <p class="label">Dark · Log time form (nothing typed)</p>
+        <div class="phone dark">
+          <h1>Today</h1>
+          <section class="card">
+            <div class="field">Time: 2, 1,5, 1:30 or 90m</div>
+            <div class="chips">
+              <button type="button" class="quick" aria-pressed="false">+ 30m</button>
+              <button type="button" class="quick" aria-pressed="false">+ 1h</button>
+              <button type="button" class="quick" aria-pressed="false">+ 2h</button>
+            </div>
+            <button type="button" class="main" disabled>Log time</button>
+            <p class="note">Log time keeps its blue when off, only softer (70%).</p>
+          </section>
+        </div>
+      </div>
+      <div>
+        <p class="label">Light · Log time form (1:00 typed)</p>
+        <div class="phone light">
+          <h1>Today</h1>
+          <section class="card">
+            <div class="field">1:00</div>
+            <div class="chips">
+              <button type="button" class="quick" aria-pressed="false">+ 30m</button>
+              <button type="button" class="quick" aria-pressed="true">+ 1h</button>
+              <button type="button" class="quick" aria-pressed="false">+ 2h</button>
+            </div>
+            <button type="button" class="main">Log 1:00</button>
+            <button type="button" class="plain">Start timer</button>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 24px">
+      <div>
+        <p class="label">Dark · an entry in edit, then the final Delete</p>
+        <div class="phone dark">
+          <section class="card">
+            <div class="field">1:00</div>
+            <div class="chips">
+              <button type="button" class="quick">− 15 min</button>
+              <button type="button" class="quick">+ 15 min</button>
+              <button type="button" class="quick">+ 30 min</button>
+            </div>
+            <div class="foot">
+              <button type="button" class="delete">Delete</button>
+              <div class="actions">
+                <button type="button" class="cancel grow">Cancel</button>
+                <button type="button" class="main grow" style="height: 40px; font-size: 15px">Save</button>
+              </div>
+            </div>
+            <div class="confirm">
+              <strong>Delete this entry?</strong>
+              <button type="button" class="danger">Delete entry</button>
+              <button type="button" class="cancel">Cancel</button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div>
+        <p class="label">Light · an entry in edit, then the final Delete</p>
+        <div class="phone light">
+          <section class="card">
+            <div class="field">1:00</div>
+            <div class="chips">
+              <button type="button" class="quick">− 15 min</button>
+              <button type="button" class="quick">+ 15 min</button>
+              <button type="button" class="quick">+ 30 min</button>
+            </div>
+            <div class="foot">
+              <button type="button" class="delete">Delete</button>
+              <div class="actions">
+                <button type="button" class="cancel grow">Cancel</button>
+                <button type="button" class="main grow" style="height: 40px; font-size: 15px">Save</button>
+              </div>
+            </div>
+            <div class="confirm">
+              <strong>Delete this entry?</strong>
+              <button type="button" class="danger">Delete entry</button>
+              <button type="button" class="cancel">Cancel</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <p>
+        Solid blue = do it (Log time, Save). Pale blue = quick add (the minute buttons). Neutral grey = Cancel (a fill, no
+        edge). Red outline = the first Delete. Solid red = the final "Delete entry".
+      </p>
+      <p>
+        Page &lt; card &lt; control: every control edge is at least 3:1 against the card it sits on; every button label is at
+        least 4.5:1. Button heights stay as they are (40 px on a phone).
+      </p>
+    </div>
+  </body>
+</html>

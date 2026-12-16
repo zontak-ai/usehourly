@@ -1,0 +1,194 @@
+import type { Locator, Page } from "@playwright/test";
+
+import { dayPanel, expect, openEntryEdit, setTheme, startDemo, test } from "./helpers";
+
+// Today on a phone, in dark and in light: the page, the cards and the controls are told apart by contrast, measured the
+// WCAG way. A control's edge is measured against the surface it sits on (its parent's background), never its own fill.
+test.use({ viewport: { width: 390, height: 844 } });
+
+type Rgba = { r: number; g: number; b: number; a: number };
+type Colours = { fill: string; edge: string; text: string; surfaces: string[]; opacity: number; height: number };
+
+const EDGE_MIN = 3;
+const TEXT_MIN = 4.5;
+const PHONE_BUTTON_MIN_HEIGHT = 40; // the least a phone button may be; a default-size Button measures 45 px in CI, unchanged by this restyle
+const CANCEL_APART = 1.2; // Cancel has no edge: its grey fill alone must step away from the card
+
+/** Reads a computed colour. Only the sRGB forms are accepted, so a class that yields oklab or oklch fails by name. */
+function parseColour(raw: string, what: string): Rgba {
+  const legacy = raw.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+  if (legacy) {
+    const [r, g, b] = [legacy[1], legacy[2], legacy[3]].map((n) => Number(n) / 255);
+    return { r, g, b, a: alphaOf(legacy[4]) };
+  }
+  const srgb = raw.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+  if (srgb) return { r: Number(srgb[1]), g: Number(srgb[2]), b: Number(srgb[3]), a: alphaOf(srgb[4]) };
+  throw new Error(`${what}: unsupported colour format "${raw}" (expected rgb(), rgba() or color(srgb ...))`);
+}
+
+function alphaOf(raw: string | undefined): number {
+  if (raw === undefined) return 1;
+  return raw.endsWith("%") ? Number(raw.slice(0, -1)) / 100 : Number(raw);
+}
+
+/** Lays a translucent colour over an opaque one. */
+function blend(top: Rgba, under: Rgba): Rgba {
+  const mix = (t: number, u: number) => t * top.a + u * (1 - top.a);
+  return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+}
+
+function luminance({ r, g, b }: Rgba): number {
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrast(a: Rgba, b: Rgba): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** The surface a control sits on: its ancestors' backgrounds, from the parent up, blended down to the first opaque one. */
+function surfaceOf(c: Colours, what: string): Rgba {
+  const layers: Rgba[] = [];
+  for (const raw of c.surfaces) {
+    const layer = parseColour(raw, `${what} surface`);
+    if (layer.a === 0) continue;
+    layers.push(layer);
+    if (layer.a === 1) break;
+  }
+  const base = layers.pop();
+  if (base?.a !== 1) throw new Error(`${what}: no opaque surface under it (${c.surfaces.join(", ")})`);
+  return layers.reduceRight((under, top) => blend(top, under), base);
+}
+
+/** A control's own fill, laid over its surface when it is translucent. */
+function fillOf(c: Colours, what: string): Rgba {
+  const fill = parseColour(c.fill, `${what} fill`);
+  return fill.a === 1 ? fill : blend(fill, surfaceOf(c, what));
+}
+
+/** Base state only: no hover (the mouse is in the corner) and no focus, then the computed colours. */
+async function read(page: Page, control: Locator): Promise<Colours> {
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // A colour mid-fade is neither state, and Chrome reports it as oklab(): a focus edge after the blur, the theme switch,
+  // and the glow a just-logged entry row plays on its background (glowEntry). Wait until every animation that ends has
+  // ended (a cancelled one counts as ended); a looping one (a spinner) never ends, so it is left out.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+  await expect(control).toBeVisible();
+  return control.evaluate((el) => {
+    const s = getComputedStyle(el);
+    const surfaces: string[] = [];
+    for (let p = el.parentElement; p; p = p.parentElement) surfaces.push(getComputedStyle(p).backgroundColor);
+    return {
+      fill: s.backgroundColor,
+      edge: s.borderTopColor,
+      text: s.color,
+      surfaces,
+      opacity: Number(s.opacity),
+      height: el.getBoundingClientRect().height,
+    };
+  });
+}
+
+function edgeRatio(c: Colours, what: string): number {
+  return contrast(parseColour(c.edge, `${what} edge`), surfaceOf(c, what));
+}
+
+function textOnFill(c: Colours, what: string): number {
+  return contrast(blend(parseColour(c.text, `${what} text`), fillOf(c, what)), fillOf(c, what));
+}
+
+function textOnSurface(c: Colours, what: string): number {
+  return contrast(blend(parseColour(c.text, `${what} text`), surfaceOf(c, what)), surfaceOf(c, what));
+}
+
+for (const theme of ["dark", "light"] as const) {
+  test(`Today at 390 px in ${theme}: Log time, minute buttons, the time field, Cancel and Delete meet contrast`, async ({
+    page,
+  }) => {
+    await startDemo(page);
+    await page.goto("/dashboard/today"); // Today opens the day in Month
+    await setTheme(page, theme);
+    const day = dayPanel(page);
+    const log = day.getByRole("button", { name: /^Log time/ });
+    const time = day.getByLabel("Time to add");
+
+    await test.step("Log time stays blue when off, and its words read on it when on", async () => {
+      await time.fill("");
+      await expect(log).toBeDisabled();
+      const off = await read(page, log);
+      expect(off.opacity, `Log time opacity when off ${theme}`).toBeGreaterThanOrEqual(0.7);
+      await time.fill("1:00");
+      await expect(log).toBeEnabled();
+      const on = await read(page, log);
+      expect(on.fill, `Log time keeps its fill when off ${theme}`).toBe(off.fill);
+      expect(textOnFill(on, "Log time"), `Log time text ${theme}`).toBeGreaterThanOrEqual(TEXT_MIN);
+    });
+
+    await test.step("the minute buttons and the time field have edges that read on the card", async () => {
+      for (const name of ["30 min", "1 hour", "2 hours"]) {
+        const chip = await read(page, day.getByRole("button", { name, exact: true }));
+        expect(edgeRatio(chip, name), `minute edge ${name} ${theme}`).toBeGreaterThanOrEqual(EDGE_MIN);
+        expect(textOnFill(chip, name), `minute text ${name} ${theme}`).toBeGreaterThanOrEqual(TEXT_MIN);
+      }
+      const field = await read(page, time);
+      expect(edgeRatio(field, "time field"), `time field edge ${theme}`).toBeGreaterThanOrEqual(EDGE_MIN);
+    });
+
+    const card = await test.step("log 1:00 and open it for editing", async () => {
+      await log.click();
+      await expect(time).toHaveValue("");
+      return openEntryEdit(day);
+    });
+
+    await test.step("in the edit form: minute buttons, Cancel, Save and Delete", async () => {
+      const plus = card.getByRole("button", { name: "+ 15 min", exact: true });
+      for (const name of ["− 15 min", "+ 15 min", "+ 30 min"]) {
+        const chip = await read(page, card.getByRole("button", { name, exact: true }));
+        expect(edgeRatio(chip, name), `minute edge ${name} ${theme}`).toBeGreaterThanOrEqual(EDGE_MIN);
+        expect(textOnFill(chip, name), `minute text ${name} ${theme}`).toBeGreaterThanOrEqual(TEXT_MIN);
+      }
+      // Below 768 px the Button's own max-md:h-10 outranks the chip's h-9, so on a phone the chip is never under 40 px.
+      // Its row may stretch it taller (45 px in CI), and this restyle does not change its size.
+      expect((await read(page, plus)).height, `minute button height ${theme}`).toBeGreaterThanOrEqual(
+        PHONE_BUTTON_MIN_HEIGHT,
+      );
+
+      const cancel = await read(page, card.getByRole("button", { name: "Cancel", exact: true }));
+      expect(textOnFill(cancel, "Cancel"), `Cancel text ${theme}`).toBeGreaterThanOrEqual(TEXT_MIN);
+      const cancelFill = fillOf(cancel, "Cancel");
+      const cancelSurface = surfaceOf(cancel, "Cancel");
+      expect(contrast(cancelFill, cancelSurface), `Cancel fill differs from the card ${theme}`).toBeGreaterThan(
+        CANCEL_APART,
+      );
+      expect(cancel.height, `Cancel height ${theme}`).toBeGreaterThanOrEqual(PHONE_BUTTON_MIN_HEIGHT);
+
+      const save = await read(page, card.getByRole("button", { name: "Save", exact: true }));
+      expect(textOnFill(save, "Save"), `Save text ${theme}`).toBeGreaterThanOrEqual(TEXT_MIN);
+
+      const remove = await read(page, card.getByRole("button", { name: "Delete", exact: true }));
+      expect(edgeRatio(remove, "Delete"), `Delete edge ${theme}`).toBeGreaterThanOrEqual(EDGE_MIN);
+      expect(textOnSurface(remove, "Delete"), `Delete text ${theme}`).toBeGreaterThanOrEqual(TEXT_MIN);
+    });
+
+    await test.step("the final Delete entry is solid red with readable words, and Cancel keeps the entry", async () => {
+      const edits = day.getByRole("button", { name: "Edit", exact: true });
+      const entries = await edits.count();
+      await card.getByRole("button", { name: "Delete", exact: true }).click();
+      const ask = day.getByRole("region", { name: "Delete this entry?" });
+      const final = await read(page, ask.getByRole("button", { name: "Delete entry" }));
+      expect(textOnFill(final, "Delete entry"), `Delete entry text ${theme}`).toBeGreaterThanOrEqual(TEXT_MIN);
+      await ask.getByRole("button", { name: "Cancel" }).click();
+      await expect(ask).toBeHidden();
+      await expect(edits).toHaveCount(entries); // the entry is still listed
+    });
+  });
+}

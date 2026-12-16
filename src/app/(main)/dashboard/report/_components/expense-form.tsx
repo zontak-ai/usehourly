@@ -220,7 +220,7 @@ export function ExpenseForm({
             Delete
           </Button>
         )}
-        <Button type="button" variant="outline" className="h-10" onClick={onCancel}>
+        <Button type="button" variant="cancel" className="h-10" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" className="h-10 px-5" disabled={pending}>

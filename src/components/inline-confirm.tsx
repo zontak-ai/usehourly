@@ -39,10 +39,10 @@ export function InlineConfirm({
         {children && <div className="mt-1 text-foreground/75 text-sm">{children}</div>}
       </div>
       <div className="flex justify-end gap-2 max-sm:flex-col-reverse">
-        <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={onCancel} autoFocus>
+        <Button type="button" variant="cancel" className="h-11 sm:h-10" onClick={onCancel} autoFocus>
           Cancel
         </Button>
-        <Button type="button" variant="destructive" className="h-11 sm:h-10" disabled={pending} onClick={onConfirm}>
+        <Button type="button" variant="danger" className="h-11 sm:h-10" disabled={pending} onClick={onConfirm}>
           {confirmIcon} {pending ? "Working…" : confirmLabel}
         </Button>
       </div>

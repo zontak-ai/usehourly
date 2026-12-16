@@ -63,7 +63,7 @@ export function MergeEntriesBar({ entries }: { entries: Entry[] }) {
                 {merge.isPending ? "Merging…" : "Merge"}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(null)}>
+            <Button size="sm" variant="cancel" onClick={() => setConfirming(null)}>
               {"error" in plan ? "OK" : "Cancel"}
             </Button>
           </Notice>

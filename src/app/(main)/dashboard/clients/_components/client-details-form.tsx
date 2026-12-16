@@ -271,7 +271,7 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
       </div>
 
       <div className="flex items-center justify-end gap-2 border-foreground/10 border-t pt-4 max-sm:flex-col-reverse max-sm:items-stretch">
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="cancel" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={update.isPending}>
