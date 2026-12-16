@@ -483,6 +483,10 @@
                   "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
                   "type": ["string", "null"]
                 },
+                "logged_by_token_id": {
+                  "description": "Id of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                  "type": ["string", "null"]
+                },
                 "project": {
                   "type": "object",
                   "properties": {
@@ -523,6 +527,7 @@
                 "running",
                 "started_at",
                 "logged_by",
+                "logged_by_token_id",
                 "project",
                 "client",
                 "billed"
@@ -658,6 +663,10 @@
                     "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
                     "type": ["string", "null"]
                   },
+                  "logged_by_token_id": {
+                    "description": "Id of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                    "type": ["string", "null"]
+                  },
                   "project": {
                     "type": "object",
                     "properties": {
@@ -697,6 +706,7 @@
                   "running",
                   "started_at",
                   "logged_by",
+                  "logged_by_token_id",
                   "project",
                   "client",
                   "elapsed_minutes"
@@ -1680,6 +1690,10 @@
                 "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
                 "type": ["string", "null"]
               },
+              "logged_by_token_id": {
+                "description": "Id of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -1716,6 +1730,7 @@
               "running",
               "started_at",
               "logged_by",
+              "logged_by_token_id",
               "project",
               "client"
             ],
@@ -1943,6 +1958,10 @@
                 "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
                 "type": ["string", "null"]
               },
+              "logged_by_token_id": {
+                "description": "Id of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -1979,6 +1998,7 @@
               "running",
               "started_at",
               "logged_by",
+              "logged_by_token_id",
               "project",
               "client"
             ],
@@ -2094,6 +2114,10 @@
                 "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
                 "type": ["string", "null"]
               },
+              "logged_by_token_id": {
+                "description": "Id of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -2130,6 +2154,7 @@
               "running",
               "started_at",
               "logged_by",
+              "logged_by_token_id",
               "project",
               "client"
             ],
@@ -2193,6 +2218,10 @@
                 "description": "Name of the access token that logged this entry, or null when it was logged in the UseHourly app",
                 "type": ["string", "null"]
               },
+              "logged_by_token_id": {
+                "description": "Id of the access token that logged this entry, or null when it was logged in the UseHourly app",
+                "type": ["string", "null"]
+              },
               "project": {
                 "type": "object",
                 "properties": {
@@ -2229,6 +2258,7 @@
               "running",
               "started_at",
               "logged_by",
+              "logged_by_token_id",
               "project",
               "client"
             ],

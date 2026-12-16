@@ -16,6 +16,10 @@ export const entry = obj({
     .string()
     .nullable()
     .describe("Name of the access token that logged this entry, or null when it was logged in the UseHourly app"),
+  logged_by_token_id: z
+    .string()
+    .nullable()
+    .describe("Id of the access token that logged this entry, or null when it was logged in the UseHourly app"),
   project: obj({ id: z.string(), name: z.string() }),
   client: obj({ id: z.string(), name: z.string() }),
 });
