@@ -1,9 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
 
 import { buildAnnualReport } from "@/lib/annual-report";
-import { CURRENCY_CODES, type CurrencyCode, effectiveCurrency } from "@/lib/money";
+import { type CurrencyCode, effectiveCurrency } from "@/lib/money";
 
 import { nonBillableDates } from "./non-billable";
+import { chooseCurrency } from "./report-currency";
 
 /**
  * One calendar year of an account's time and invoices, summarized for tax time, in ONE currency (amounts in different
@@ -57,9 +58,7 @@ export async function yearReport(
     if (c) used.add(c);
   }
   for (const i of invoices) used.add(effectiveCurrency(i.currency, accountCurrency));
-  const currencies = CURRENCY_CODES.filter((c) => used.has(c));
-  const currency: CurrencyCode =
-    input.currency ?? (used.size === 0 || used.has(accountCurrency) ? accountCurrency : currencies[0]);
+  const { currency, currencies } = chooseCurrency(used, accountCurrency, input.currency);
 
   // Days marked non-billable are left out of the year summary entirely.
   const entries = allEntries.filter((e) => !skipDays.has(e.date) && projectCurrency.get(e.project_id) === currency);
@@ -79,5 +78,5 @@ export async function yearReport(
       })),
     invoices: invoices.filter((i) => effectiveCurrency(i.currency, accountCurrency) === currency),
   });
-  return { ...report, currency, currencies: currencies.length > 0 ? currencies : [currency] };
+  return { ...report, currency, currencies };
 }

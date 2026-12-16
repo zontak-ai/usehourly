@@ -6,7 +6,8 @@ import { runHousekeeping } from "@/server/housekeeping";
 
 import { fakeD1 } from "./helpers/fake-d1";
 
-const DAY = 86400;
+const HOUR = 3600;
+const DAY = 24 * HOUR;
 const now = 1_800_000_000;
 const at = (daysAgo: number) => new Date((now - daysAgo * DAY) * 1000);
 
@@ -41,11 +42,11 @@ async function world() {
 }
 
 describe("hourly sweep of idle OAuth clients", () => {
-  it("deletes only clients over 30 days old with no live token and no pending code", async () => {
+  it("deletes only clients over a day old with no live token and no pending code", async () => {
     const { prisma, client, token, code } = await world();
     for (const id of ["bare", "live", "forever", "revoked", "expired", "pending", "used"]) await client(id);
-    await client("young", -21); // 10 days old on the day of the run
     const later = now + 31 * DAY;
+    await client("young", (now - (later - 23 * HOUR)) / DAY); // 23 hours old on the day of the run
     await token("t1", "live", { expires_at: later + 100 });
     await token("t2", "forever", {});
     await token("t3", "revoked", { revoked_at: now - DAY });
@@ -60,6 +61,21 @@ describe("hourly sweep of idle OAuth clients", () => {
     expect(done.oauthClients).toBe(4);
     expect(await prisma.oauthCode.findUnique({ where: { id: "c2" } })).toBeNull();
     expect(await prisma.oauthCode.findUnique({ where: { id: "c1" } })).not.toBeNull();
+  });
+
+  it("deletes an app registered 25 hours ago and never used, and keeps one with a live token", async () => {
+    const { prisma, client, token } = await world();
+    const run = now + 25 * HOUR;
+    await client("bare", 0);
+    await client("kept", 0);
+    await client("fresh", (now - (run - 23 * HOUR)) / DAY);
+    await token("t1", "kept", { expires_at: run + 100 });
+
+    const done = await runHousekeeping(prisma, run);
+
+    const left = (await prisma.oauthClient.findMany()).map((c) => c.id).sort();
+    expect(left).toEqual(["fresh", "kept"]);
+    expect(done.oauthClients).toBe(1);
   });
 
   it("keeps a client whose only live token is an old one with no client id, matched by name", async () => {

@@ -1,9 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { needsFullResync, SYNC_RESYNC_AFTER_DAYS } from "@/lib/entry-sync";
 import { pullEntries } from "@/server/entry-sync";
 
 import { sqliteSyncDb } from "./helpers/sqlite-sync-db";
+
+const switches = vi.hoisted(() => ({ localFirst: true }));
+vi.mock("@/lib/features", async (orig) => {
+  const real = await orig<typeof import("@/lib/features")>();
+  return { ...real, feature: (name: never) => (name === "localFirst" ? switches.localFirst : real.feature(name)) };
+});
 
 const DAY = 24 * 3600 * 1000;
 
@@ -120,7 +126,11 @@ describe("entry change log and pull (real SQLite, real migrations)", () => {
 });
 
 describe("sync.pull as a procedure", () => {
-  it("refuses a signed-out caller and answers a signed-in one with their own entries only", async () => {
+  beforeEach(() => {
+    switches.localFirst = true;
+  });
+
+  const world = async () => {
     const { createCallerFactory } = await import("@/server/trpc");
     const { appRouter } = await import("@/server/routers/_app");
     const env = sqliteSyncDb();
@@ -133,6 +143,35 @@ describe("sync.pull as a procedure", () => {
         session: userId ? { user: { id: userId }, expires: "" } : null,
         prisma: env.prisma as never,
       });
+    return { sql: (q: string) => env.db.exec(q), as };
+  };
+
+  it("refuses sync.pull while local-first sync is switched off", async () => {
+    switches.localFirst = false;
+    const { as } = await world();
+    await expect(as("u1").sync.pull({ cursor: null })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Not found.",
+    });
+    // The sign-in check runs before the switch check.
+    await expect(as(null).sync.pull({ cursor: null })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("a cursor taken from another account shows nothing of theirs", async () => {
+    const { as, sql } = await world();
+    const u2Head = (await as("u2").sync.pull({ cursor: null })).head;
+    sql("UPDATE time_entries SET minutes = 5 WHERE id = 'theirs'");
+    sql(`INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, created_at, updated_at)
+      VALUES ('theirs2','u2','p2','2026-10-21',30,'',0,0)`);
+    const delta = await as("u1").sync.pull({ cursor: u2Head });
+    expect(delta.upserts).toEqual([]);
+    expect(delta.deletes).toEqual([]);
+    const full = await as("u1").sync.pull({ cursor: null });
+    expect(full.upserts.map((e) => e.id)).toEqual(["mine"]);
+  });
+
+  it("refuses a signed-out caller and answers a signed-in one with their own entries only", async () => {
+    const { as } = await world();
     await expect(as(null).sync.pull({ cursor: null })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await expect(as("u1").sync.pull({ cursor: -1 })).rejects.toThrow(); // bad input is refused
     const mine = await as("u1").sync.pull({ cursor: null });
