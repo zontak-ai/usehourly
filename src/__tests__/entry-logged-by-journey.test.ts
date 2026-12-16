@@ -134,4 +134,23 @@ describe("who logged an entry", () => {
     expect(row).toEqual({ minutes: 75 });
     expect(w.origin(agent.logged.id)).toEqual({ logged_by: "Flow", logged_by_token_id: flow.id });
   });
+
+  it("list_entries shows the token id on an agent's entry and null on the app's", async () => {
+    const w = world();
+    const flow = await w.makeToken("u1", "Flow");
+    const app = await w.as("u1").entry.create({ projectId: "p1", date: DAY, minutes: 60 });
+    const logged = (await flow.call("log_time", { project: "p1", date: DAY, minutes: 30 })).structuredContent as {
+      logged: { id: string; logged_by_token_id: string | null };
+    };
+    expect(logged.logged.logged_by_token_id).toBe(flow.id);
+
+    type Listed = { id: string; logged_by: string | null; logged_by_token_id: string | null };
+    const listed = (await flow.call("list_entries", { from: DAY, to: DAY })).structuredContent as { entries: Listed[] };
+    const origin = (id: string) => {
+      const e = listed.entries.find((x) => x.id === id);
+      return { logged_by: e?.logged_by, logged_by_token_id: e?.logged_by_token_id };
+    };
+    expect(origin(logged.logged.id)).toEqual({ logged_by: "Flow", logged_by_token_id: flow.id });
+    expect(origin(app.id)).toEqual({ logged_by: null, logged_by_token_id: null });
+  });
 });
