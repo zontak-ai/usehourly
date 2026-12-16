@@ -31,7 +31,7 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 - Migrations are additive and run BEFORE the new code (CI does this). They must work with both the old and the new code (expand now, remove later), so a code rollback never touches the database.
 - Locally after a migration: `npm run d1:migrate:local`, restart the dev server, `npx prisma generate`.
 - `getPrisma()` builds one client per request, never one per isolate. Never cache a client, a promise or an I/O object across requests (concurrent requests hang).
-- Only reads are retried on short-lived D1 errors (`lib/d1-retry.ts`). Never retry writes: a failed write may have been applied.
+- Only reads are retried on short-lived D1 errors (`lib/d1-retry.ts`). Never retry writes: a failed write may have been applied. The one exception is "database is locked" (SQLITE_BUSY): the write never started, so it is sent again.
 - On D1 the cost is queries in sequence, not rows. A busy page sends ONE batched request (`e2e/request-batches.spec.ts`). D1 allows 100 bound values per query. Measure with `PRISMA_QUERY_LOG=1 npm run dev`.
 - D1 counts trigger rows in `meta.changes` (an entry insert reports 2). Never trust a write count; read the rows back.
 - Limits are checked inside the insert (`insertWithinQuota` / `insertIfRoom`, `server/quota-insert.ts`), never count-then-insert. Limit constants live in `lib/quotas.ts`, `lib/rate-limit.ts`, `lib/request-limits.ts`: change the constants, not the call sites.

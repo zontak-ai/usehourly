@@ -10,6 +10,11 @@ export type DayRange = { from: string; to: string };
 /** An entry shown before the server has confirmed it: its id starts with this, and it cannot be edited or deleted yet. */
 export const PENDING_PREFIX = "pending-";
 export const isPendingId = (id: string) => id.startsWith(PENDING_PREFIX);
+/**
+ * The id the entry is saved under: a pending row carries it behind the prefix (`pendingEntry`). A list keys its rows by
+ * this, so the row (and an edit form open in it) stays the same row when the server's answer swaps the pending id.
+ */
+export const savedId = (id: string) => (isPendingId(id) ? id.slice(PENDING_PREFIX.length) : id);
 
 export const inRange = (date: string, range: DayRange) => date >= range.from && date <= range.to;
 

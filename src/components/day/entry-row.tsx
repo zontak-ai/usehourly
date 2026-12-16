@@ -119,7 +119,7 @@ export function EntryRow({
   async function save() {
     // Nothing is sent while the box cannot be logged; the line under it already says why.
     const { minutes } = durationRead;
-    if (minutes === undefined) return;
+    if (minutes === undefined || unconfirmed) return; // not saved yet: there is no entry to change (Save is off too)
     if (!DATE_RE.test(date)) return toast.error("Pick a day for this entry.");
     const moved = date !== entry.date;
     // Show the change and close the form at once; the server's answer confirms it, or the form opens again.
@@ -372,7 +372,12 @@ export function EntryRow({
               <Button variant="ghost" onClick={() => setEditing(false)} className="max-sm:flex-1">
                 Cancel
               </Button>
-              <Button variant="primary" onClick={save} disabled={update.isPending} className="max-sm:flex-1">
+              <Button
+                variant="primary"
+                onClick={save}
+                disabled={update.isPending || unconfirmed}
+                className="max-sm:flex-1"
+              >
                 <Check /> Save
               </Button>
             </div>
