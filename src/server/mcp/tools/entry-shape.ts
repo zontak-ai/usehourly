@@ -12,6 +12,8 @@ export type EntryRow = {
   started_at: Date | null;
   /** The access token's name, or null/absent for an entry logged in the app. */
   logged_by?: string | null;
+  /** The id of the access token that logged it, or null/absent for an entry logged in the app. */
+  logged_by_token_id?: string | null;
   project: { id: string; name: string; client: { id: string; name: string } };
   /** Set by `entry.list` only: the number of the invoice the entry is on, or null. Other calls do not look it up. */
   invoice_number?: string | null;
@@ -27,6 +29,7 @@ export function shapeEntry(e: EntryRow) {
     running: Boolean(e.started_at),
     started_at: e.started_at ? e.started_at.toISOString() : null,
     logged_by: e.logged_by ?? null,
+    logged_by_token_id: e.logged_by_token_id ?? null,
     project: { id: e.project.id, name: e.project.name },
     client: { id: e.project.client.id, name: e.project.client.name },
     ...(e.invoice_number !== undefined && { billed: e.invoice_number }),
