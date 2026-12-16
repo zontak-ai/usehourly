@@ -13,8 +13,8 @@ const issue = readFileSync("scripts/release-issue.sh", "utf8");
 const syncScript = readFileSync("scripts/release-sync.mjs", "utf8");
 
 const OPEN = "Open the sync PR";
-const FORWARD = "Fast-forward next to the sync commit";
-const syncSteps = [OPEN, FORWARD];
+const MERGE_SYNC = "Merge the sync PR into next";
+const syncSteps = [OPEN, MERGE_SYNC];
 const runOf = (name: string) => (stepNamed(name).split("\n        run: |\n")[1] ?? "").replace(/^ {10}/gm, "");
 const guardOf = (name: string) =>
   stepNamed(name)
@@ -42,13 +42,13 @@ describe("both sync steps never fail the step", () => {
   it.each(syncSteps)("%s gives every git, gh and release-sync call its own `|| fail_sync`", (name) => {
     const calls = runOf(name)
       .split("\n")
-      .filter((line) => /git fetch|gh pr create|gh pr view|scripts\/release-sync\.mjs/.test(line));
+      .filter((line) => /git fetch|gh pr create|gh pr view|gh pr merge|scripts\/release-sync\.mjs/.test(line));
     expect(calls.length).toBeGreaterThan(0);
     for (const line of calls) expect(line, line).toContain("|| fail_sync");
   });
 
-  it.each(syncSteps)("%s sets up the token for git before its first git command", (name) => {
-    const run = runOf(name);
+  it("Open the sync PR sets up the token for git before its first git command", () => {
+    const run = runOf(OPEN);
     const useToken = run.indexOf("\nuse_release_token_for_git");
     expect(run).toContain("source scripts/release-git-auth.sh");
     expect(useToken).toBeGreaterThan(0);
@@ -90,27 +90,38 @@ describe("Open the sync PR", () => {
   });
 });
 
-describe(FORWARD, () => {
-  const run = runOf(FORWARD);
+describe(MERGE_SYNC, () => {
+  const run = runOf(MERGE_SYNC);
 
   it("also runs after a failed deploy: its guard reads SYNC_SHA, not STOP", () => {
-    const guard = guardOf(FORWARD);
+    const guard = guardOf(MERGE_SYNC);
     expect(guard).toBe("!cancelled() && env.DRY_RUN != 'true' && env.SYNC_SHA != ''");
     expect(guard).not.toContain("STOP");
   });
 
-  it("polls the sync PR's checks and head, then fast-forwards the same SHA", () => {
+  it("polls the sync PR's checks and head, then merges exactly that SHA with a merge commit, as the release token", () => {
     expect(run).toContain("SYNC_CHECKS_TIMEOUT_MINUTES");
     expect(run).toContain("release.mjs verdict");
     expect(run).toContain("headRefOid");
-    expect(run).toContain('release-sync.mjs fast-forward --sync "$SYNC_SHA" --next "$NEXT_SHA"');
-    expect(run).toContain('echo "Synced next with main: $SYNC_SHA"');
+    expect(run).toContain(
+      'GH_TOKEN="$RELEASE_TOKEN" gh pr merge "$SYNC_PR_NUMBER" --merge --match-head-commit "$SYNC_SHA"',
+    );
+    expect(run).not.toContain("--squash");
+    expect(run).not.toContain("refs/heads/next");
+  });
+});
+
+describe("Merge the release PR", () => {
+  it("squashes (main requires linear history and refuses merge commits) and merges only the checked head", () => {
+    expect(stepNamed("Merge the release PR")).toContain(
+      'run: gh pr merge "$PR_NUMBER" --squash --match-head-commit "$NEXT_SHA"',
+    );
   });
 });
 
 describe("no force push, no leaked token", () => {
   it("never forces a push in the sync steps or in release-sync.mjs", () => {
-    for (const code of [runOf(OPEN), runOf(FORWARD), syncScript]) {
+    for (const code of [runOf(OPEN), runOf(MERGE_SYNC), syncScript]) {
       expect(code).not.toContain("--force");
       expect(code).not.toContain("--force-with-lease");
       expect(code).not.toMatch(/\+refs|\+\$\{?\w+\}?:|\+<sha>:/);
@@ -126,7 +137,7 @@ describe("no force push, no leaked token", () => {
   });
 
   it("never traces or prints the token", () => {
-    const texts = [runOf(OPEN), runOf(FORWARD), fail, auth, issue];
+    const texts = [runOf(OPEN), runOf(MERGE_SYNC), fail, auth, issue];
     for (const text of texts) {
       for (const banned of ["set -x", "GIT_TRACE", "GIT_CURL_VERBOSE"]) expect(text).not.toContain(banned);
       const printed = text

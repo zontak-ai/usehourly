@@ -1,10 +1,10 @@
-// The sync that follows a squash release (.github/workflows/release.yml, "Open the sync PR" and "Fast-forward next").
-// A squash commit on main is not an ancestor of next, so the next release PR would conflict. The sync is one merge
-// commit with next's exact tree and the parents next and main. It goes to a branch first (next's ruleset needs checks
-// on the pushed SHA), then next is fast-forwarded to that same SHA. Nothing here forces a push.
-//   node scripts/release-sync.mjs prepare      --next <sha> --main <sha> --pr <number> [--remote origin]
-//   node scripts/release-sync.mjs fast-forward --sync <sha> --next <sha> [--remote origin]
-// Prints `prepared <sha>` or `synced <sha>` (exit 0), `refused: <reason>` (exit 2); any other error exits 1.
+// The sync that follows a squash release (.github/workflows/release.yml, "Open the sync PR" and "Merge the sync PR
+// into next"). A squash commit on main is not an ancestor of next, so the next release PR would conflict. The sync is
+// one merge commit with next's exact tree and the parents next and main. It goes to a branch and a PR into next (next's
+// ruleset needs checks on the PR); the workflow then merges that PR with a merge commit, which works even when next
+// moved meanwhile. Nothing here forces a push.
+//   node scripts/release-sync.mjs prepare --next <sha> --main <sha> --pr <number> [--remote origin]
+// Prints `prepared <sha>` (exit 0), `refused: <reason>` (exit 2); any other error exits 1.
 
 import { syncMessage } from "./release.mjs";
 import { execFileSync } from "node:child_process";
@@ -41,42 +41,15 @@ export function prepareSync({ next, main, pr, remote, cwd }) {
   }
 }
 
-/** The SHA the remote's next points to now, or an empty string when it cannot be read. */
-function remoteNext({ remote, cwd }) {
-  try {
-    return git(["ls-remote", remote, "refs/heads/next"], cwd).split(/\s+/)[0] ?? "";
-  } catch {
-    return "";
-  }
-}
-
-/**
- * Fast-forwards the remote's next to the sync commit with a plain push: git refuses it when next is not an ancestor.
- * Returns `{ status: "synced", commit }`, or `{ status: "refused", reason }` (`next moved` when next is no longer `next`).
- * @param {{ sync: string, next: string, remote: string, cwd?: string }} options
- */
-export function fastForwardNext({ sync, next, remote, cwd }) {
-  try {
-    git(["push", remote, `${sync}:refs/heads/next`], cwd);
-    return { status: "synced", commit: sync };
-  } catch (error) {
-    const now = remoteNext({ remote, cwd });
-    if (now && now !== next) return { status: "refused", reason: "next moved" };
-    return { status: "refused", reason: firstLine(error) };
-  }
-}
-
 const OPTIONS = {
   next: { type: "string" },
   main: { type: "string" },
   pr: { type: "string" },
-  sync: { type: "string" },
   remote: { type: "string", default: "origin" },
 };
 
 const COMMANDS = {
   prepare: { needs: ["next", "main", "pr"], run: prepareSync },
-  "fast-forward": { needs: ["sync", "next"], run: fastForwardNext },
 };
 
 function main(argv) {

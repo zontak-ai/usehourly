@@ -8,7 +8,7 @@ fail_sync() {
   local reason="${1:-unknown reason}" fix body
   trap - ERR
   if [ -n "${SYNC_PR_URL:-}" ]; then
-    fix="Sync PR: $SYNC_PR_URL, commit $SYNC_SHA. Fast-forward next to that commit once its checks are green, or make a new sync if next moved."
+    fix="Sync PR: $SYNC_PR_URL, commit $SYNC_SHA. Merge that PR into next with a merge commit (never a squash) once its checks are green."
   else
     fix=$(node scripts/release.mjs sync-hand-fix "${PR_NUMBER:-0}") || fix="see docs/operations.md, Staging and releases, Sync"
     fix="Hand fix: $fix"

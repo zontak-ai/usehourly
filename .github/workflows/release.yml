@@ -10,7 +10,7 @@ name: Release
 # Credentials:
 #   secret RELEASE_TOKEN          fine-grained token (this repo only; Contents and Pull requests read/write). Used to
 #                                 open and merge the release PR, and to push the sync branch, open the sync PR and
-#                                 fast-forward next: a GITHUB_TOKEN PR or merge starts no workflow, so neither the PR
+#                                 merge it into next: a GITHUB_TOKEN PR or merge starts no workflow, so neither the PR
 #                                 checks nor the deploy would run. Missing: no release, an issue opens.
 #   secret CLOUDFLARE_API_TOKEN   the production environment's deploy token, only for the wrangler steps.
 #   everything else uses the job's GITHUB_TOKEN.
@@ -264,12 +264,13 @@ jobs:
           echo "Saved the bookmark $bookmark on $PR_URL"
 
       # RELEASE_TOKEN, so the merge starts ci.yml's push run (a GITHUB_TOKEN merge starts no workflow). The head check
-      # makes sure exactly the commit the gates looked at goes out.
+      # makes sure exactly the commit the gates looked at goes out. Always a squash: main requires linear history, so
+      # GitHub refuses a merge commit there. next gets main's squash commit back through the sync PR below.
       - name: Merge the release PR
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: gh pr merge "$PR_NUMBER" --merge --match-head-commit "$NEXT_SHA"
+        run: gh pr merge "$PR_NUMBER" --squash --match-head-commit "$NEXT_SHA"
 
       - name: Read the merge commit
         if: env.STOP != '1' && env.DRY_RUN != 'true'
@@ -284,8 +285,8 @@ jobs:
           echo "Merged as $merge_sha"
 
       # The squash commit is not an ancestor of next, so the next release PR would conflict. One merge commit with next's
-      # exact tree and the parents next and main fixes that. next's ruleset needs checks on the pushed SHA: the commit
-      # goes to a branch and a PR first, and "Fast-forward next to the sync commit" moves next to the same SHA later.
+      # exact tree and the parents next and main fixes that. next's ruleset needs checks on the PR: the commit goes to a
+      # branch and a PR first, and "Merge the sync PR into next" merges that PR with a merge commit later.
       # A failure here (or there) opens its own issue and ends only the sync: the release is already merged, so the
       # deploy wait, the live check and the rollback must still run. Nothing here writes STOP or ISSUE_*.
       - name: Open the sync PR
@@ -308,7 +309,7 @@ jobs:
           sha="${out#prepared }"
           if [ "$sha" = "$out" ]; then fail_sync "unexpected answer from release-sync.mjs: $out"; fi
           title=$(node scripts/release.mjs sync-message "$PR_NUMBER") || fail_sync "could not write the sync PR title"
-          body="Brings the squash commit $MERGE_SHA of release PR #$PR_NUMBER into next and keeps next's content exactly. The Release workflow fast-forwards next to this commit once the checks are green. Do not merge it by hand: a squash would drop the main parent."
+          body="Brings the squash commit $MERGE_SHA of release PR #$PR_NUMBER into next and keeps next's content exactly. The Release workflow merges this PR into next with a merge commit once the checks are green. By hand, use a merge commit too, never a squash: a squash would drop the main parent."
           url=$(GH_TOKEN="$RELEASE_TOKEN" gh pr create --base next --head "release-sync/$PR_NUMBER" --title "$title" --body "$body") || fail_sync "gh pr create failed"
           echo "Opened the sync PR $url for $sha"
           {
@@ -407,8 +408,11 @@ jobs:
         run: echo "Released $PR_URL; the site and /api/health answer 200."
 
       # Not on STOP: the release is merged, so next is synced even when the deploy failed or rolled back. It waits for
-      # the sync PR's checks (they ran during the deploy wait), then moves next to the same SHA with a plain push.
-      - name: Fast-forward next to the sync commit
+      # the sync PR's checks (they ran during the deploy wait), then merges the PR with a merge commit. A merge commit
+      # still works when next moved meanwhile (a fast-forward would be refused): the sync commit has next's old tree,
+      # so the merge keeps next's newest content exactly and only adds main's squash commit as an ancestor.
+      # RELEASE_TOKEN, so the push to next starts ci.yml (a GITHUB_TOKEN merge starts no workflow).
+      - name: Merge the sync PR into next
         if: "!cancelled() && env.DRY_RUN != 'true' && env.SYNC_SHA != ''"
         continue-on-error: true
         env:
@@ -416,8 +420,6 @@ jobs:
         run: |
           source scripts/release-sync-fail.sh
           trap 'fail_sync "unexpected error on line $LINENO"' ERR
-          source scripts/release-git-auth.sh
-          use_release_token_for_git
           deadline=$(( $(date +%s) + SYNC_CHECKS_TIMEOUT_MINUTES * 60 ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             pr=$(gh pr view "$SYNC_PR_NUMBER" --json headRefOid,statusCheckRollup) || fail_sync "could not read the sync PR"
@@ -426,8 +428,8 @@ jobs:
             echo "Sync PR checks: $verdict"
             if [ "$verdict" = "red" ]; then fail_sync "a check on the sync PR failed"; fi
             if [ "$verdict" = "green" ]; then
-              out=$(node scripts/release-sync.mjs fast-forward --sync "$SYNC_SHA" --next "$NEXT_SHA" --remote origin) || fail_sync "${out#refused: }"
-              echo "Synced next with main: $SYNC_SHA"
+              GH_TOKEN="$RELEASE_TOKEN" gh pr merge "$SYNC_PR_NUMBER" --merge --match-head-commit "$SYNC_SHA" || fail_sync "the sync PR could not be merged into next"
+              echo "Synced next with main: merged $SYNC_PR_URL ($SYNC_SHA) into next"
               exit 0
             fi
             sleep "$POLL_SECONDS"

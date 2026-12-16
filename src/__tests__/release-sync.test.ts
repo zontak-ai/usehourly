@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The sync after a squash release (scripts/release-sync.mjs), against real git repos in a temp folder: a bare
 // "GitHub" and a clone, local paths only.
-import { fastForwardNext, prepareSync } from "../../scripts/release-sync.mjs";
+import { prepareSync } from "../../scripts/release-sync.mjs";
 import { gitVariableNames } from "./helpers/git-env";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -52,6 +52,23 @@ function setUpSquashRelease() {
 
 const remoteRef = (ref: string) => git(["rev-parse", ref], bare);
 
+/** What GitHub does when the workflow merges the sync PR with a merge commit: next gets a merge of itself and the sync. */
+function mergeSyncIntoNext(sync: string) {
+  git(["fetch", "origin"]);
+  git(["checkout", "-B", "next", "origin/next"]);
+  git(["merge", "--no-ff", "--no-edit", sync]);
+  git(["push", "origin", "next"]);
+  return git(["rev-parse", "HEAD"]);
+}
+
+/** A squash release of next into main, as the workflow does it: true when git merges main and next with no conflict. */
+function squashReleaseIsClean() {
+  git(["fetch", "origin"]);
+  git(["checkout", "-B", "main", "origin/main"]);
+  const merged = spawnSync("git", ["merge", "--squash", "origin/next"], { cwd: clone, encoding: "utf8" });
+  return merged.status === 0;
+}
+
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "release-sync-"));
   bare = join(root, "origin.git");
@@ -72,7 +89,7 @@ afterEach(() => {
 });
 
 describe("sync after squash", () => {
-  it("pushes a merge commit with next's tree and the parents next, main, then fast-forwards next to it", () => {
+  it("pushes a merge commit with next's tree and the parents next, main; merged into next, it brings main in", () => {
     const { next, main } = setUpSquashRelease();
     const prepared = prepareSync({ next, main, pr: 599, remote: "origin", cwd: clone }) as Result;
     expect(prepared.status).toBe("prepared");
@@ -82,12 +99,10 @@ describe("sync after squash", () => {
     expect(git(["rev-list", "--parents", "-n1", commit])).toBe(`${commit} ${next} ${main}`);
     expect(git(["log", "-1", "--format=%B", commit])).toBe(MESSAGE);
 
-    expect(fastForwardNext({ sync: commit, next, remote: "origin", cwd: clone })).toEqual({
-      status: "synced",
-      commit,
-    });
-    expect(remoteRef("refs/heads/next")).toBe(commit);
-    expect(git(["merge-base", "--is-ancestor", main, commit])).toBe("");
+    const synced = mergeSyncIntoNext(commit);
+    expect(remoteRef("refs/heads/next")).toBe(synced);
+    expect(git(["rev-parse", `${synced}^{tree}`])).toBe(git(["rev-parse", `${next}^{tree}`]));
+    expect(git(["merge-base", "--is-ancestor", main, synced])).toBe("");
   });
 
   it("refuses and pushes nothing when git cannot build the commit", () => {
@@ -110,34 +125,32 @@ describe("next moved", () => {
     return { next, commit: commit as string, moved };
   }
 
-  it("refuses the fast-forward and leaves the moved next alone", () => {
-    const { next, commit, moved } = moveNextAfterPrepare();
-    expect(fastForwardNext({ sync: commit, next, remote: "origin", cwd: clone })).toEqual({
-      status: "refused",
-      reason: "next moved",
-    });
-    expect(remoteRef("refs/heads/next")).toBe(moved);
+  it("merging the sync PR still works: next keeps its newest content and gains main as an ancestor", () => {
+    const { commit, moved } = moveNextAfterPrepare();
+    const main = remoteRef("refs/heads/main");
+    const synced = mergeSyncIntoNext(commit);
+    expect(git(["rev-list", "--parents", "-n1", synced])).toBe(`${synced} ${moved} ${commit}`);
+    expect(git(["rev-parse", `${synced}^{tree}`])).toBe(git(["rev-parse", `${moved}^{tree}`]));
+    expect(git(["merge-base", "--is-ancestor", main, synced])).toBe("");
   });
 
-  it("prints `refused: next moved` and exits 2 through the CLI", () => {
-    const { next, commit, moved } = moveNextAfterPrepare();
-    const run = spawnSync(
-      process.execPath,
-      [
-        join(process.cwd(), "scripts/release-sync.mjs"),
-        "fast-forward",
-        "--sync",
-        commit,
-        "--next",
-        next,
-        "--remote",
-        "origin",
-      ],
-      { cwd: clone, encoding: "utf8" },
-    );
-    expect(run.stdout).toBe("refused: next moved\n");
-    expect(run.status).toBe(2);
-    expect(remoteRef("refs/heads/next")).toBe(moved);
+  it("the next squash release merges with no conflict after the sync, and conflicts without it", () => {
+    const { commit } = moveNextAfterPrepare();
+    // A later ticket on next edits the same line the last release shipped.
+    const laterTicket = (text: string) => {
+      git(["fetch", "origin"]);
+      git(["checkout", "-B", "next", "origin/next"]);
+      commitFile("docs/operations.md", text, "later ticket");
+      git(["push", "origin", "next"]);
+    };
+
+    laterTicket("changed again\n");
+    expect(squashReleaseIsClean()).toBe(false);
+    git(["reset", "--hard", "origin/main"]);
+
+    mergeSyncIntoNext(commit);
+    laterTicket("changed a third time\n");
+    expect(squashReleaseIsClean()).toBe(true);
   });
 
   it("exits 1 with a message when an option is missing", () => {
@@ -162,7 +175,8 @@ describe("the sync texts in release.mjs", () => {
     expect(fix).not.toContain("\n");
     expect(fix).toContain(`-m "${MESSAGE}"`);
     expect(fix).toContain("release-sync/599");
-    expect(fix).toContain("refs/heads/next");
+    expect(fix).toContain("merge it with a merge commit (never a squash)");
+    expect(fix).not.toContain("refs/heads/next");
     expect(fix).not.toContain("-m 'Sync");
   });
 });
