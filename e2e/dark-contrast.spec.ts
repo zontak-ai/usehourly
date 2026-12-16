@@ -71,6 +71,16 @@ function fillOf(c: Colours, what: string): Rgba {
 async function read(page: Page, control: Locator): Promise<Colours> {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // A colour mid-fade (a focus edge after the blur, the theme switch) is neither state, and Chrome reports it as oklab():
+  // wait until every CSS transition on the page has ended (a cancelled one counts as ended).
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   await expect(control).toBeVisible();
   return control.evaluate((el) => {
     const s = getComputedStyle(el);
