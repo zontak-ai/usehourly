@@ -1,14 +1,18 @@
 import { addDays } from "../src/lib/dates";
-import { dayPanel, expect, monthCell, startFreshAccount, test, today } from "./helpers";
+import { dayPanel, expect, monthCell, startFreshAccount, test } from "./helpers";
 
 /*
- * Walking between days on Month's day panel (issue 687; this was Today's arrows, day calendar and "No time:" buttons):
- * a grid day opens in the panel, ‹ › walk one day, "Back to today" returns, and missed working days are dashed in the
- * grid. Today stays out of the address, so it follows the clock (issue 686).
+ * Walking between days on Month's day panel: a grid day opens in the panel, ‹ › walk one day, "Back to today" returns,
+ * and missed working days are dashed in the grid. Today stays out of the address, so it follows the clock. The browser
+ * clock is pinned to Wednesday March 18, 2026, 10:00 local, so no date depends on the real today and a run that crosses
+ * midnight sees the same days.
  */
+const TODAY = "2026-03-18";
+
 test("Month: grid days, the arrows and Back to today all open the right day", async ({ page }) => {
   await startFreshAccount(page);
-  const now = today();
+  await page.clock.install({ time: new Date(`${TODAY}T10:00:00`) });
+  const now = TODAY;
   const weekAgo = addDays(now, -7);
 
   await test.step("today is open by default, with no Back to today", async () => {
