@@ -74,6 +74,7 @@ describe("daily time entry journey", () => {
           minutes: 90,
           note: "homepage",
           logged_by: null,
+          logged_by_token_id: null,
         },
       }),
     );
@@ -223,6 +224,7 @@ describe("daily time entry journey", () => {
         minutes: 120,
         note: "weekly retainer work",
         logged_by: null,
+        logged_by_token_id: null,
       },
       {
         user_id: "u1",
@@ -231,6 +233,7 @@ describe("daily time entry journey", () => {
         minutes: 120,
         note: "weekly retainer work",
         logged_by: null,
+        logged_by_token_id: null,
       },
     ]);
   });
