@@ -205,27 +205,42 @@ test("a send that fails says so plainly under the box and keeps the text; an end
   page,
 }) => {
   await signUpReady(page);
+  // Set once before the page opens, so no Send can go out before the mocked answer is in place.
+  let answer = refuse("PRECONDITION_FAILED", "Email isn't set up on this server yet.");
+  let asked = 0;
+  await page.route("**/api/trpc/help.ask*", (route) => {
+    asked += 1;
+    return route.fulfill(answer);
+  });
   await page.goto("/help");
   const aside = page.getByRole("complementary", { name: "Still stuck?" });
   const box = aside.getByRole("textbox", { name: LABEL });
+  const send = aside.getByRole("button", { name: "Send" });
   await aside.getByRole("button", { name: "Ask a question" }).click();
   await box.fill(QUESTION);
+  const sendAndCount = async (times: number) => {
+    await expect(box).toHaveValue(QUESTION);
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect.poll(() => asked, { message: "help.ask reached the mocked route" }).toBe(times);
+  };
 
-  for (const [code, message, shown] of [
+  for (const [times, code, message, shown] of [
     [
+      1,
       "PRECONDITION_FAILED",
       "Email isn't set up on this server yet.",
       "Email isn't set up on this server yet. Please write to denis@zontak.ai.",
     ],
     [
+      2,
       "INTERNAL_SERVER_ERROR",
       "Something went wrong. Please try again.", // what the server's error formatter leaves of a failed send
       "Couldn't send it right now. Please try again in a minute, or write to denis@zontak.ai.",
     ],
-  ]) {
-    await page.unroute("**/api/trpc/help.ask*");
-    await page.route("**/api/trpc/help.ask*", (route) => route.fulfill(refuse(code, message)));
-    await aside.getByRole("button", { name: "Send" }).click();
+  ] as const) {
+    answer = refuse(code, message);
+    await sendAndCount(times);
     await expect(aside.getByRole("alert")).toHaveText(shown);
     await expect(aside.getByRole("alert").getByRole("link", { name: "denis@zontak.ai" })).toHaveAttribute(
       "href",
@@ -234,9 +249,8 @@ test("a send that fails says so plainly under the box and keeps the text; an end
     await expect(box).toHaveValue(QUESTION);
   }
 
-  await page.unroute("**/api/trpc/help.ask*");
-  await page.route("**/api/trpc/help.ask*", (route) => route.fulfill(refuse("UNAUTHORIZED", "Please sign in.")));
-  await aside.getByRole("button", { name: "Send" }).click();
+  answer = refuse("UNAUTHORIZED", "Please sign in.");
+  await sendAndCount(3);
   await expect(aside.getByRole("link", { name: "Sign in to ask a question" })).toHaveAttribute(
     "href",
     "/auth/v2/login?next=/help",
