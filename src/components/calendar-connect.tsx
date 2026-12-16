@@ -120,7 +120,7 @@ export function CalendarConnect() {
             <Button type="submit" size="sm" variant="outline" className="h-11" disabled={cal.busy || !address.trim()}>
               {cal.busy ? "Connecting…" : "Connect"}
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="h-11" onClick={() => setTyping(false)}>
+            <Button type="button" size="sm" variant="cancel" className="h-11" onClick={() => setTyping(false)}>
               Cancel
             </Button>
           </div>

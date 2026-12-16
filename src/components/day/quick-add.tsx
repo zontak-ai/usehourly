@@ -324,7 +324,7 @@ export function QuickAdd({
               <Button
                 key={c.minutes}
                 type="button"
-                variant={parsed === c.minutes ? "secondary" : "outline"}
+                variant="quick"
                 aria-pressed={parsed === c.minutes}
                 className="h-9 flex-1 gap-1 rounded-full px-3 text-sm sm:flex-none"
                 onClick={(e) => {
@@ -547,17 +547,16 @@ function LogTimeButton({
       type="submit"
       disabled={disabled}
       aria-busy={busy || undefined}
-      // The main event: a calm amber fill with a clock-plus disc (time going in); no glow or lift since 2026-10-23. While no time is typed
-      // it is a plain grey "not ready yet" button with readable words and a thin edge (2026-10-26: the pale accent looked like a
-      // normal button in light mode and almost vanished in dark), and it comes alive when there
-      // is something to add. After a save it says what went in.
-      // Just after a save the field is empty (so the button is off), but it stays amber for the moment it says "Logged".
-      style={logged ? { backgroundColor: "var(--amber-fill)" } : undefined}
-      className="group relative flex h-12 w-full items-center justify-center gap-3 rounded-2xl bg-amber-fill px-6 font-bold font-display text-lg text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-[filter,transform] hover:brightness-105 active:scale-[0.99] disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:ring-1 disabled:ring-border disabled:ring-inset sm:col-start-2 sm:row-start-1 sm:h-11 sm:w-auto sm:text-base dark:text-[var(--background)] dark:disabled:text-muted-foreground"
+      // The main event: a calm accent fill with a clock-plus disc (time going in). It keeps its colour even when off (no
+      // time typed yet), only softer, so the main action never reads as a grey, ordinary button.
+      // After a save it says what went in; the field is empty by then (so the button is off), but it stays at full colour
+      // for the moment it says "Logged".
+      style={logged ? { opacity: 1 } : undefined}
+      className="group relative flex h-12 w-full items-center justify-center gap-3 rounded-2xl bg-amber-fill px-6 font-bold font-display text-lg text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-[filter,transform] hover:brightness-105 active:scale-[0.99] disabled:opacity-70 sm:col-start-2 sm:row-start-1 sm:h-11 sm:w-auto sm:text-base dark:text-[var(--background)]"
     >
       <span
         ref={iconRef}
-        className="grid size-7 place-items-center rounded-full bg-white/20 text-white transition-transform group-hover:-rotate-12 group-disabled:bg-foreground/10 group-disabled:text-foreground/60 sm:size-6 dark:bg-background/25 dark:text-background dark:group-disabled:bg-foreground/10 dark:group-disabled:text-muted-foreground"
+        className="grid size-7 place-items-center rounded-full bg-white/20 text-white transition-transform group-hover:-rotate-12 sm:size-6 dark:bg-background/25 dark:text-background"
       >
         {/* Only the disc's child changes, so `spin()` on the disc and its size stay as they are. */}
         {showSpinner ? (

@@ -334,7 +334,7 @@ export function EntryRow({
                 <Button
                   key={step}
                   type="button"
-                  variant="outline"
+                  variant="quick"
                   className="h-9 rounded-full px-1 text-sm"
                   onClick={() => setDuration(formatDuration(Math.max(1, (durationRead.minutes ?? 0) + step)))}
                 >
@@ -360,16 +360,11 @@ export function EntryRow({
           )}
           <div className="flex items-center justify-between gap-3 border-foreground/10 border-t pt-3 lg:col-span-2">
             {/* Delete lives here, away from Save, instead of in a separate menu on the row. */}
-            <Button
-              variant="ghost"
-              onClick={() => setConfirmingDelete(true)}
-              disabled={unconfirmed}
-              className="text-destructive hover:text-destructive"
-            >
+            <Button variant="destructive" onClick={() => setConfirmingDelete(true)} disabled={unconfirmed}>
               <Trash2 /> Delete
             </Button>
             <div className="flex gap-2 max-sm:w-full">
-              <Button variant="ghost" onClick={() => setEditing(false)} className="max-sm:flex-1">
+              <Button variant="cancel" onClick={() => setEditing(false)} className="max-sm:flex-1">
                 Cancel
               </Button>
               <Button

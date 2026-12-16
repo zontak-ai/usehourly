@@ -61,7 +61,7 @@ export function PaidPanel({
         <Button disabled={busy || !date} onClick={() => save(date)}>
           {busy ? "Saving…" : "Save"}
         </Button>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="cancel" onClick={onClose}>
           Cancel
         </Button>
         {invoice.paid_date && (

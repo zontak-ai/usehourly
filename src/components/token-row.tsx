@@ -68,10 +68,10 @@ export function TokenRow({
       {confirming ? (
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <span className="text-sm">Anything using it stops working right away.</span>
-          <Button size="sm" variant="destructive" disabled={busy} onClick={onDelete}>
+          <Button size="sm" variant="danger" disabled={busy} onClick={onDelete}>
             Yes, delete
           </Button>
-          <Button size="sm" variant="outline" onClick={onCancel}>
+          <Button size="sm" variant="cancel" onClick={onCancel}>
             Keep it
           </Button>
         </div>

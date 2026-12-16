@@ -21,7 +21,7 @@ test("a typed 2:00 is logged as 2:00, and the timer never replaces it", async ({
   await expect(card.getByRole("radio", { name: /Website/ })).toHaveAttribute("aria-checked", "true");
 
   await test.step("the main button says the typed time, and its name stays Log time", async () => {
-    await expect(log).toBeDisabled(); // nothing typed yet: the grey "Log time"
+    await expect(log).toBeDisabled(); // nothing typed yet: the softened "Log time"
     await expect(start).toBeEnabled();
     await time.fill("2");
     await expect(card.getByText("Log 2:00", { exact: true })).toBeVisible();

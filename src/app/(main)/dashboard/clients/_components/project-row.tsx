@@ -319,7 +319,7 @@ export function ProjectEditCard({
           >
             <Archive /> Archive project
           </Button>
-          <Button type="button" variant="ghost" onClick={editing.stopEditing}>
+          <Button type="button" variant="cancel" onClick={editing.stopEditing}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={editing.isSaving}>
