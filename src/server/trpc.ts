@@ -19,6 +19,8 @@ export type Context = {
   baseUrl?: string;
   /** Name of the access token making the call (MCP only); new entries store it as `logged_by`. Browser requests leave it unset. */
   loggedBy?: string;
+  /** Id of the access token making the call (MCP only), stored as `logged_by_token_id`; browser requests leave it unset. */
+  loggedByTokenId?: string;
 };
 
 const t = initTRPC.context<Context>().create({

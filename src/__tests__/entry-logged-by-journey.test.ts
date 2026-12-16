@@ -23,12 +23,21 @@ function world() {
         .prepare("SELECT logged_by FROM time_entries WHERE user_id = ? AND id != 'e2' ORDER BY date, id")
         .all(userId) as { logged_by: string | null }[]
     ).map((r) => r.logged_by);
+  type Origin = { logged_by: string | null; logged_by_token_id: string | null };
+  const origin = (id: string) =>
+    db.prepare("SELECT logged_by, logged_by_token_id FROM time_entries WHERE id = ?").get(id) as Origin;
+  const tokenIds = (userId: string) =>
+    (
+      db
+        .prepare("SELECT logged_by_token_id FROM time_entries WHERE user_id = ? AND id != 'e2' ORDER BY date, id")
+        .all(userId) as Pick<Origin, "logged_by_token_id">[]
+    ).map((r) => r.logged_by_token_id);
   const makeToken = async (userId: string, name: string) => {
     const t = await as(userId).account.createApiToken({ name, access: "write", expires: "never" });
     const call = (tool: string, args: Record<string, unknown>) => callToolOverHttp(prisma, t.token, { tool, args });
     return { id: t.id, call };
   };
-  return { db, as, stored, loggedBy, makeToken };
+  return { db, as, stored, loggedBy, origin, tokenIds, makeToken };
 }
 
 type Logged = { logged: { id: string; logged_by: string | null } };
@@ -95,5 +104,34 @@ describe("who logged an entry", () => {
     expect(w.loggedBy("u1")).toEqual(["Claude"]);
     const list = await w.as("u1").entry.list({ from: DAY, to: DAY });
     expect(list.map((e) => e.logged_by)).toEqual(["Claude"]);
+  });
+
+  it("stores the token id next to its name", async () => {
+    const w = world();
+    const flow = await w.makeToken("u1", "Flow");
+    const agent = (await flow.call("log_time", { project: "p1", date: DAY, minutes: 30 })).structuredContent as Logged;
+    expect(w.origin(agent.logged.id)).toEqual({ logged_by: "Flow", logged_by_token_id: flow.id });
+
+    await flow.call("start_timer", { project: "p1", date: "2026-10-10" });
+    await flow.call("stop_timer", {});
+    await flow.call("log_time_on_days", { project: "p1", dates: ["2026-10-12", "2026-10-13"], minutes: 15 });
+    await flow.call("set_day_totals", { project: "p1", cells: [{ date: "2026-10-14", minutes: 45 }] });
+    expect(w.tokenIds("u1")).toEqual([flow.id, flow.id, flow.id, flow.id, flow.id]);
+  });
+
+  it("app entries store null in both columns", async () => {
+    const w = world();
+    const app = await w.as("u1").entry.create({ projectId: "p1", date: DAY, minutes: 60 });
+    expect(w.origin(app.id)).toEqual({ logged_by: null, logged_by_token_id: null });
+  });
+
+  it("editing an agent's entry in the app leaves both columns unchanged", async () => {
+    const w = world();
+    const flow = await w.makeToken("u1", "Flow");
+    const agent = (await flow.call("log_time", { project: "p1", date: DAY, minutes: 30 })).structuredContent as Logged;
+    await w.as("u1").entry.update({ id: agent.logged.id, minutes: 75 });
+    const row = w.db.prepare("SELECT minutes FROM time_entries WHERE id = ?").get(agent.logged.id);
+    expect(row).toEqual({ minutes: 75 });
+    expect(w.origin(agent.logged.id)).toEqual({ logged_by: "Flow", logged_by_token_id: flow.id });
   });
 });
