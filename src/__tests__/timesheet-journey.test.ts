@@ -50,7 +50,14 @@ describe("week grid: filling several days at once", () => {
     });
     expect(prisma.timeEntry.create).toHaveBeenCalledTimes(3);
     expect(prisma.timeEntry.create).toHaveBeenCalledWith({
-      data: { user_id: "u1", project_id: "p1", date: "2026-10-05", minutes: 480, logged_by: null },
+      data: {
+        user_id: "u1",
+        project_id: "p1",
+        date: "2026-10-05",
+        minutes: 480,
+        logged_by: null,
+        logged_by_token_id: null,
+      },
     });
     expect(prisma.timeEntry.update).toHaveBeenCalledWith({
       where: { id: "e-tue", user_id: "u1" },
@@ -81,6 +88,7 @@ describe("week grid: filling several days at once", () => {
         minutes: 180,
         note: "ISSUE-42 checkout bug",
         logged_by: null,
+        logged_by_token_id: null,
       },
     });
     expect(prisma.timeEntry.create).toHaveBeenCalledWith({
@@ -91,6 +99,7 @@ describe("week grid: filling several days at once", () => {
         minutes: 180,
         note: "ISSUE-42 checkout bug",
         logged_by: null,
+        logged_by_token_id: null,
       },
     });
     expect(prisma.timeEntry.update).not.toHaveBeenCalled();
@@ -319,8 +328,18 @@ describe("week grid: several entries on the same day", () => {
         minutes: 120,
         note: "Standup + planning",
         logged_by: null,
+        logged_by_token_id: null,
       },
-      { id, user_id: "u1", project_id: "p1", date: "2026-10-12", minutes: 90, note: "Code review", logged_by: null },
+      {
+        id,
+        user_id: "u1",
+        project_id: "p1",
+        date: "2026-10-12",
+        minutes: 90,
+        note: "Code review",
+        logged_by: null,
+        logged_by_token_id: null,
+      },
     ]);
     expect(prisma.timeEntry.update).not.toHaveBeenCalled();
     expect(prisma.timeEntry.deleteMany).not.toHaveBeenCalled();

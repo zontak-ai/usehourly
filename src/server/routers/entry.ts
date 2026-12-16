@@ -15,7 +15,7 @@ import { assertWithinQuota } from "@/lib/quotas";
 import { billedLockMessage, deleteUnbilledDay, deleteUnbilledEntry } from "../billed-entry";
 import { cursorArgs, cursorInput, toPage } from "../cursor-page";
 import { drillError, faultActive } from "../drill";
-import { entryOrigin } from "../entry-origin";
+import { type EntryOriginCtx, entryOrigin } from "../entry-origin";
 import { addKeyedDays, createDay, findKeyedEntry, isKeyClash, retryKeySchema } from "../entry-retry-key";
 import { localDate, MAX_ENTRY_MINUTES, stoppedMinutes } from "../entry-time";
 import { invoiceNumbersFor } from "../invoice-numbers";
@@ -39,7 +39,7 @@ const noteSchema = z.string().trim().max(NOTE_MAX).default("");
 /** "Started earlier?" moves a start back at most this far (and never to more than this long ago). */
 const MAX_SHIFT_MINUTES = 12 * 60;
 
-type EntryCtx = { prisma: PrismaClient; userId: string; session: Session | null; loggedBy?: string };
+type EntryCtx = EntryOriginCtx & { prisma: PrismaClient; userId: string; session: Session | null };
 
 /** Refuses a write that would take the account past its entry limit (see lib/quotas.ts). */
 async function assertEntryQuota(ctx: EntryCtx, adding: number) {

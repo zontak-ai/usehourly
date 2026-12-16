@@ -354,6 +354,7 @@ describe("an assistant tracks a day of work", () => {
           minutes: 90,
           note: "homepage hero",
           logged_by: "Claude Code",
+          logged_by_token_id: "t1",
         },
       }),
     );
