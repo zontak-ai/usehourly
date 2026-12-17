@@ -7,7 +7,8 @@ import type { NextAuthConfig } from "next-auth";
 export default {
   trustHost: true,
   providers: [],
-  pages: { signIn: "/auth/v2/login" },
+  // Without `error`, Auth.js draws its own error page, which answers 500 for a failed GitHub/Google callback.
+  pages: { signIn: "/auth/v2/login", error: "/auth/v2/login" },
   session: { strategy: "jwt" },
   callbacks: {
     async jwt({ token, user }) {
