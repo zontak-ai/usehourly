@@ -18,6 +18,17 @@ const snapshotSchema = z.object({
       z.object({ date: z.string(), client: z.string(), project: z.string(), minutes: z.number(), note: z.string() }),
     )
     .nullable(),
+  bill: z
+    .object({
+      currency: z.string(),
+      lines: z.array(
+        z.object({ project: z.string(), minutes: z.number(), rateCents: z.number(), amountCents: z.number() }),
+      ),
+      totalMinutes: z.number(),
+      totalCents: z.number(),
+    })
+    .nullable()
+    .optional(),
 });
 
 /** The stored JSON as a snapshot, or null if it is not one (never throws). */
