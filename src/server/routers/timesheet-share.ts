@@ -19,7 +19,7 @@ import {
 
 import { dateSchema } from "../schemas/dates";
 import { approvalSchema } from "../schemas/timesheet-share";
-import { findShareByToken } from "../timesheet-share";
+import { findShareByToken, shareBill } from "../timesheet-share";
 import { type Context, featureProcedure, protectedProcedure, publicProcedure, router } from "../trpc";
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -72,6 +72,7 @@ export const timesheetShareRouter = router({
    * Freezes the hours of a date range (optionally one client or project) into a private link for the client to
    * review and approve. Recomputed here from the account's own entries; the browser only says which range.
    * The link is returned once: only its hash is stored. Not found while sign-off is hidden; links already sent stay.
+   * Rates and amounts are frozen in only on request, and only for one client, so no client sees another's money.
    */
   create: featureProcedure("signOff")
     .input(
@@ -82,6 +83,7 @@ export const timesheetShareRouter = router({
           projectId: z.string().max(100).optional(),
           clientId: z.string().max(100).optional(),
           includeNotes: z.boolean().default(true),
+          includeAmounts: z.boolean().default(false),
           expiresInDays: z
             .number()
             .refine((n) => (SHARE_EXPIRY_DAYS as readonly number[]).includes(n), "Choose 7, 30 or 90 days.")
@@ -96,6 +98,12 @@ export const timesheetShareRouter = router({
     .mutation(async ({ ctx, input }) => {
       if (isDemoSession(ctx.session)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Create a free account to share timesheets with clients." });
+      }
+      if (input.includeAmounts && !input.clientId) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Amounts can only be shown on a link for one client. Choose a client.",
+        });
       }
       const now = nowSeconds();
       const live = await ctx.prisma.timesheetShare.count({
@@ -121,6 +129,15 @@ export const timesheetShareRouter = router({
         where: { id: ctx.userId },
         select: { name: true, business_name: true },
       });
+      const bill =
+        input.includeAmounts && input.clientId
+          ? await shareBill(ctx.prisma, ctx.userId, {
+              clientId: input.clientId,
+              from: input.from,
+              to: input.to,
+              projectId: input.projectId,
+            })
+          : null;
       const ownerName = owner?.business_name?.trim() || owner?.name?.trim() || "A UseHourly user";
       const clients = new Set(entries.map((e) => e.project.client.name));
       const scope = clients.size === 1 ? [...clients][0] : "All clients";
@@ -131,6 +148,7 @@ export const timesheetShareRouter = router({
         to: input.to,
         entries,
         includeNotes: input.includeNotes,
+        bill,
       });
       if (snapshot.total === 0) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "There is no logged time in that range to share." });
