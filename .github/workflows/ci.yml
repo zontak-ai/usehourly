@@ -89,6 +89,15 @@ jobs:
           # so only shard 1 keeps it (playwright.config.ts).
           E2E_SKIP_SERIAL: ${{ matrix.shard != 1 && '1' || '' }}
         run: npx playwright test --shard=${{ matrix.shard }}/4
+      # Green runs too: scripts/e2e-shard-weights.mjs turns these into the seconds each spec file takes.
+      - name: Keep the timings (every run)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-timings-${{ matrix.shard }}
+          path: e2e/report/results.json
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Keep the report (only when it failed)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
