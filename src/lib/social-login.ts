@@ -79,3 +79,23 @@ export const SOCIAL_REFUSAL: Record<"other-account" | "no-verified-email", strin
   "no-verified-email":
     "The sign-in didn't share a verified email address. Verify one with the provider, or create an account with email and password.",
 };
+
+const SIGN_IN_PROBLEMS: Record<string, string> = {
+  ...SOCIAL_REFUSAL,
+  limit: "Too many sign-ups from this connection. Please try again in a little while.",
+};
+const SIGN_IN_FALLBACK = "We couldn't sign you in. Please try again, or use your email and password.";
+/** The `error` values our own sign-in callback sends with a `why`; "github" is what an older link may carry. */
+const OWN_ERRORS = ["social", "github"];
+
+/**
+ * The message for a failed sign-in, read from the login page's `error` and `why` params. Returns undefined when
+ * there is no `error`; any error we have no own text for (such as Auth.js's "Configuration") gets one plain sentence.
+ */
+export function signInProblem(params: URLSearchParams): string | undefined {
+  const error = params.get("error");
+  if (!error) return undefined;
+  const why = params.get("why") ?? "";
+  const isKnown = OWN_ERRORS.includes(error) && Object.hasOwn(SIGN_IN_PROBLEMS, why);
+  return isKnown ? SIGN_IN_PROBLEMS[why] : SIGN_IN_FALLBACK;
+}

@@ -5,13 +5,8 @@ import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 
 import { safeNext } from "@/lib/safe-next";
-import { SOCIAL_REFUSAL } from "@/lib/social-login";
+import { signInProblem } from "@/lib/social-login";
 import { trpc } from "@/lib/trpc";
-
-const ERRORS: Record<string, string> = {
-  ...SOCIAL_REFUSAL,
-  limit: "Too many sign-ups from this connection. Please try again in a little while.",
-};
 
 type Provider = "github" | "google";
 
@@ -44,38 +39,32 @@ function Mark({ provider }: { provider: Provider }) {
   );
 }
 
-/** "Continue with GitHub / Google", each shown only when that provider is set up. Also explains a refused attempt. */
+/** "Continue with GitHub / Google", each shown only when that provider is set up. Also explains a failed attempt, even when none is. */
 export function SocialSignIn() {
   const enabled = trpc.account.socialEnabled.useQuery(undefined, { staleTime: Number.POSITIVE_INFINITY });
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState<Provider | null>(null);
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    // "github" is what an older link may carry
-    if (q.get("error") === "social" || q.get("error") === "github") {
-      setProblem(
-        ERRORS[q.get("why") ?? ""] ?? "We couldn't sign you in. Please try again, or use your email and password.",
-      );
-    }
+    setProblem(signInProblem(new URLSearchParams(window.location.search)));
   }, []);
 
   const providers = (["google", "github"] as const).filter((p) => enabled.data?.[p]);
   // While the answer is on its way, keep the room the two buttons and the "or with email" line will take, so the form
   // does not jump down under the person's cursor when they appear.
   if (enabled.isLoading) return <div aria-hidden className="h-32" />;
-  if (providers.length === 0) return null;
+
+  const alert = problem ? (
+    <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-destructive text-sm">
+      {problem}
+    </p>
+  ) : null;
+  // A failed sign-in is still explained when no provider is switched on.
+  if (providers.length === 0) return alert;
 
   return (
     <div className="space-y-3">
-      {problem && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-destructive text-sm"
-        >
-          {problem}
-        </p>
-      )}
+      {alert}
       {providers.map((provider) => (
         <button
           key={provider}
@@ -83,7 +72,7 @@ export function SocialSignIn() {
           disabled={busy !== null}
           onClick={async () => {
             setBusy(provider);
-            setProblem(null);
+            setProblem(undefined);
             try {
               await signIn(provider, { redirectTo: safeNext(new URLSearchParams(window.location.search).get("next")) });
             } catch {
