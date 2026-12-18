@@ -116,6 +116,8 @@ export function pendingEntry(input: {
     retry_key: null,
     logged_by: null,
     logged_by_token_id: null,
+    state: "confirmed",
+    proof: null,
     project,
     author: null,
     non_billable: input.nonBillable,

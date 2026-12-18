@@ -162,6 +162,11 @@ model TimeEntry {
   logged_by          String?
   logged_by_token_id String?
 
+  // "confirmed" or "draft": a draft waits for the owner to confirm it. proof is optional plain-text lines that back it
+  // up; the server caps their count and length when it writes, so the cap lives in code, not in the column.
+  state String  @default("confirmed")
+  proof String?
+
   // The invoice this time was billed on; null = not invoiced yet (migration 0035). Deleting the invoice frees it.
   invoice_id String?
 
@@ -344,6 +349,8 @@ model ApiToken {
   revoked_at    Int? // epoch seconds, null until revoked
   // The OAuth app this token was made for (null for tokens made by hand); a re-connect replaces by this id.
   oauth_client_id String?
+  // When on, time this token logs is saved as a draft for the owner to confirm, never straight onto the books.
+  drafts_only   Boolean   @default(false)
   created_at    DateTime  @default(now())
 
   user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)

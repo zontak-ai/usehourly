@@ -52,6 +52,8 @@ export const FEATURES = {
   weeklyReminder: false,
   /** Agent time saves at once, and an evening email lists it. */
   agentAutoLog: false,
+  /** Time from a drafts-only token waits as a draft until the owner confirms it. */
+  agentInbox: false,
   /** Swiping between pages and days on a phone. */
   swipe: false,
   /** Merging several entries of a day into one. */
