@@ -26,7 +26,8 @@ const STATUS_LABEL: Record<ShareStatus, string> = {
 
 /**
  * "Share for sign-off": freezes the hours of a range, plus a bill (rates and total) when Show amounts is ticked for
- * one client, into a private link the client can open without an account, check, print and approve. Lives next to the export buttons on Week and Month and starts on what the screen shows.
+ * one client, into a private link the client can open without an account, check, print and approve. Lives next to
+ * the export buttons on Week and Month and starts on what the screen shows.
  */
 export function ShareTimesheet({
   onClose,
