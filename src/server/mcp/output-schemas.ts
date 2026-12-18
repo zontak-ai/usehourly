@@ -109,6 +109,7 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
       from: z.string(),
       to: z.string(),
       includes_notes: z.boolean(),
+      includes_amounts: z.boolean(),
       expires_in_days: z.number(),
       note: z.string(),
     }),

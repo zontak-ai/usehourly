@@ -8,6 +8,32 @@ import { outputChecked, setup, week, withWeek } from "./helpers/mcp-world";
 // Tools are registered once when the module loads, so the switch has to be on before the import: a hoisted mock.
 vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["signOff"]));
 
+type World = Awaited<ReturnType<typeof withWeek>>;
+type LoggedRow = { project: { client: { id: string } } };
+
+/**
+ * The week, with the read an invoice would make (entries not on an invoice yet) answering Acme's rows with their
+ * project's rate, as the database would. Every other read still gets the whole week, Globex included.
+ */
+async function withWeekBilledToAcme(): Promise<World> {
+  const s = await withWeek();
+  const logged = (await s.prisma.timeEntry.findMany()) as LoggedRow[];
+  const billable = logged
+    .filter((row) => row.project.client.id === "c1")
+    .map((row) => ({
+      ...row,
+      project: { id: "p1", name: "Website", client_id: "c1", hourly_rate: 10000, billable: true },
+    }));
+  s.prisma.timeEntry.findMany.mockImplementation((async (query?: { where?: { invoice_id?: null } }) =>
+    query?.where?.invoice_id === null ? billable : logged) as never);
+  s.prisma.timeEntry.findMany.mockClear();
+  return s;
+}
+
+/** The snapshot the link froze, as stored. */
+const storedSnapshot = (s: World) =>
+  JSON.parse(s.prisma.timesheetShare.create.mock.calls[0][0].data.snapshot as string) as { bill: unknown };
+
 describe("an assistant shares a timesheet for sign-off", () => {
   it("is offered, with honest hints and an output schema", async () => {
     const { tools } = (await setup().rpc("tools/list")).result as {
@@ -27,7 +53,7 @@ describe("an assistant shares a timesheet for sign-off", () => {
     expect(outputChecked.has("share_timesheet")).toBe(true); // `call` matched it against OUTPUT_SCHEMAS
     const data = r.data as { url: string; includes_notes: boolean; expires_in_days: number };
     expect(data.url).toMatch(/\/timesheet\/[A-Za-z0-9_-]{20,}$/);
-    expect(data).toMatchObject({ includes_notes: false, expires_in_days: 7 });
+    expect(data).toMatchObject({ includes_notes: false, includes_amounts: false, expires_in_days: 7 });
     const token = data.url.split("/").pop() ?? "";
     const stored = s.prisma.timesheetShare.create.mock.calls[0][0].data as {
       token_hash: string;
@@ -59,6 +85,49 @@ describe("an assistant shares a timesheet for sign-off", () => {
     expect(empty.isError).toBe(true);
     expect(empty.text).toContain("no logged time");
     expect(s.prisma.timesheetShare.create).not.toHaveBeenCalled();
+  });
+
+  it("says in its input schema that include_amounts shows the client money and needs a client", async () => {
+    const { tools } = (await setup().rpc("tools/list")).result as {
+      tools: { name: string; inputSchema: { properties: Record<string, { type: string; description: string }> } }[];
+    };
+    const amounts = tools.find((t) => t.name === "share_timesheet")?.inputSchema.properties.include_amounts;
+    expect(amounts?.type).toBe("boolean");
+    expect(amounts?.description).toMatch(/rate/i);
+    expect(amounts?.description).toMatch(/total/i);
+    expect(amounts?.description).toMatch(/client/i);
+  });
+
+  it("freezes the client's bill into the link when include_amounts is on", async () => {
+    const s = await withWeekBilledToAcme();
+    const r = await s.call("share_timesheet", { ...week, client: "Acme", include_amounts: true });
+    expect(r.isError).toBe(false);
+    expect(outputChecked.has("share_timesheet")).toBe(true);
+    expect(r.data).toMatchObject({ includes_amounts: true });
+    expect(storedSnapshot(s).bill).toEqual({
+      currency: "USD",
+      lines: [{ project: "Website", minutes: 150, rateCents: 10000, amountCents: 25000 }],
+      totalMinutes: 150,
+      totalCents: 25000,
+    });
+  });
+
+  it("refuses include_amounts without a client and stores nothing", async () => {
+    const s = await withWeekBilledToAcme();
+    const refused = await s.call("share_timesheet", { ...week, include_amounts: true });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("Amounts can only be shown on a link for one client. Choose a client.");
+    expect(s.prisma.timesheetShare.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps the link to hours only when include_amounts is left out", async () => {
+    const s = await withWeekBilledToAcme();
+    const r = await s.call("share_timesheet", { ...week, client: "Acme" });
+    expect(r.isError).toBe(false);
+    expect(r.data).toMatchObject({ includes_amounts: false });
+    expect(storedSnapshot(s).bill).toBeNull();
+    const raw = s.prisma.timesheetShare.create.mock.calls[0][0].data.snapshot as string;
+    expect(raw).not.toMatch(/rate|amount|cents|currency/i);
   });
 
   it("offers a prompt that walks through building a client's timesheet and asks before sharing", async () => {
