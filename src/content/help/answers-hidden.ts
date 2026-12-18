@@ -44,22 +44,25 @@ A bar appears under the project on the Clients page and at the foot of the Log t
 
 Each **entry** is rounded on its own, then added up. A zero stays zero. The invoice, its PDF and the client's invoice page say that time was rounded and show your logged time.
 
-Your own records are **never** changed: entries, the week and month totals, and Excel exports keep the real minutes. Timesheets you share for sign-off also show the real time.`,
+Your own records are **never** changed: entries, the week and month totals, and Excel exports keep the real minutes. A timesheet you share for sign-off shows the real time; its Bill, when you show amounts, is rounded like the invoice.`,
   },
   {
     id: "sign-off",
     feature: "signOff",
     question: "How does a client sign off a timesheet?",
-    keywords: ["approve", "approval", "client", "timesheet", "link", "pdf", "print"],
+    keywords: ["approve", "approval", "client", "timesheet", "link", "pdf", "print", "amount", "bill", "rate"],
     answer: `Use **Share & export, Send to a client for sign-off**. Pick the dates, one client or project (or all), whether to include your descriptions, and how long the link works (7, 30 or 90 days).
 
-- The client sees **hours only**: no rates and no amounts. It is a frozen copy, so what they approve is exactly what they saw.
+- By default the client sees **hours only**: no rates and no amounts.
+- Tick **Show amounts** to add a **Bill**: each project's hours, rate and amount, and a total. It needs **one client** (all of it or one project); with all clients the box is off and says "Choose one client to show amounts".
+- The Bill's total is what a new invoice would bill for that client and those dates: billable time not yet invoiced, rounded like your invoices.
+- The page is a frozen copy, hours and Bill alike, so what they approve is exactly what they saw.
 - They type their name (and an optional note) and press **Approve**. You get an email saying so.
 - They can print the page or save it as a PDF.
 - You can turn a link off at any time. It then shows "isn't available any more".
 - The link is shown to you **once**. Copy it when it appears.
 
-It shows your real logged time, even if you round for invoices.`,
+The hours show your real logged time, even if you round for invoices. An AI assistant can do the same with the \`share_timesheet\` tool's \`include_amounts\` option; it also needs one client.`,
   },
   {
     id: "xero-quickbooks",
