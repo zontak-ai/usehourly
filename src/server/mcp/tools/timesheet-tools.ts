@@ -95,7 +95,7 @@ export const TIMESHEET_WRITE_TOOLS: McpTool[] = [
     name: "share_timesheet",
     title: "Create a timesheet link for a client",
     description:
-      "Freeze the hours of a date range (optionally one client or project) into a private link a client can open without an account, read, print and approve. The link shows hours and, unless include_notes is false, the work descriptions; never rates or amounts. Anyone with the link can read it until it expires, so confirm the range, the client and whether to include notes with the user before calling. The link is returned only once: pass it on to the user. Not available on demo accounts.",
+      "Freeze the hours of a date range (optionally one client or project) into a private link a client can open without an account, read, print and approve. The link shows hours and, unless include_notes is false, the work descriptions. It shows rates, amounts and the total only when include_amounts is true, and include_amounts works only with one client. Anyone with the link can read it until it expires, so confirm the range, the client, whether to include notes and whether to show amounts with the user before calling. The link is returned only once: pass it on to the user. Not available on demo accounts.",
     access: "write",
     idempotent: false,
     input: z
@@ -105,6 +105,12 @@ export const TIMESHEET_WRITE_TOOLS: McpTool[] = [
         client: clientRef.optional().describe("Only this client: id or exact name"),
         project: projectRef.optional().describe('Only this project: id or "Client / Project"'),
         include_notes: z.boolean().default(true).describe("Show the work descriptions to the client (default true)"),
+        include_amounts: z
+          .boolean()
+          .default(false)
+          .describe(
+            "Show the client each project's rate, the amounts and the total (default false). Needs `client`: amounts are shown only on a link for one client",
+          ),
         expires_in_days: z
           .number()
           .default(DEFAULT_SHARE_EXPIRY_DAYS)
@@ -126,6 +132,7 @@ export const TIMESHEET_WRITE_TOOLS: McpTool[] = [
         clientId,
         projectId,
         includeNotes: a.include_notes,
+        includeAmounts: a.include_amounts,
         expiresInDays: a.expires_in_days,
         title: a.title,
       });
@@ -134,6 +141,7 @@ export const TIMESHEET_WRITE_TOOLS: McpTool[] = [
         from: a.from,
         to: a.to,
         includes_notes: a.include_notes,
+        includes_amounts: a.include_amounts,
         expires_in_days: a.expires_in_days,
         note: "Give this link to the user to send to their client. It is not shown again. It can be turned off under Month > Share & export.",
       };
