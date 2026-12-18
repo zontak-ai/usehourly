@@ -10,6 +10,7 @@ import { taxNumberLabel } from "@/lib/tax";
 
 import { resolvePendingCredits } from "./client-credits";
 import { nonBillableDates } from "./non-billable";
+import { CONFIRMED_ONLY } from "./unbilled";
 
 const MAX_SNAPSHOT_CHARS = 200_000; // D1 rows top out at 2 MB; keep well under
 
@@ -59,8 +60,8 @@ export function clientRounding(client: Pick<Client, "round_step" | "round_mode" 
 
 /**
  * The entries an invoice for this client and period draws from: stopped timers only (a running one is billed once it
- * is stopped), minus days marked non-billable, and minus time already on an invoice unless `includeInvoiced`.
- * Reads only, always filtered by the account.
+ * is stopped) and drafts (only confirmed time is billed, even with `includeInvoiced`), minus days marked non-billable,
+ * and minus time already on an invoice unless `includeInvoiced`. Reads only, always filtered by the account.
  */
 export async function invoiceableEntries(
   db: Db,
@@ -75,6 +76,7 @@ export async function invoiceableEntries(
         project: { client_id: opts.client.id },
         ...(opts.includeInvoiced ? {} : { invoice_id: null }),
         started_at: null,
+        ...CONFIRMED_ONLY,
       },
       include: { project: true },
     }),

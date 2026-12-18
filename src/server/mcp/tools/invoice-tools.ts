@@ -90,7 +90,7 @@ export const INVOICE_READ_TOOLS: McpTool[] = [
     name: "unbilled_time",
     title: "Unbilled time and what the invoice would be",
     description:
-      "The unbilled billable time for one client in a period, per project, with the amount an invoice would come to and the entry ids behind each line. Worked out with the same rules as create_invoice: time already on an invoice, running timers, non-billable projects and non-billable days are left out, and the client's rounding applies. It creates nothing. Use it to answer 'what would I bill this client?' before create_invoice.",
+      "The unbilled billable time for one client in a period, per project, with the amount an invoice would come to and the entry ids behind each line. Worked out with the same rules as create_invoice: time already on an invoice, drafts not yet confirmed, running timers, non-billable projects and non-billable days are left out, and the client's rounding applies. It creates nothing. Use it to answer 'what would I bill this client?' before create_invoice.",
     access: "read",
     idempotent: true,
     input: z

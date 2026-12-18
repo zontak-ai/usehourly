@@ -165,12 +165,11 @@ describe("'not invoiced yet' costs one round of queries, and never reads the who
     expect(rows).toEqual([{ clientId: "c1", minutes: 180, cents: 30000, from: "2026-10-01", to: "2026-10-20" }]);
   });
 
-  it("asks only for the caller's stopped, unbilled time", async () => {
+  it("asks only for the caller's stopped, unbilled, confirmed time", async () => {
     const { prisma, caller } = billWorld();
     await caller.invoice.unbilled();
-    expect(prisma.timeEntry.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { user_id: "u1", invoice_id: null, started_at: null, minutes: { gt: 0 } } }),
-    );
+    const where = { user_id: "u1", invoice_id: null, started_at: null, minutes: { gt: 0 }, state: "confirmed" };
+    expect(prisma.timeEntry.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where }));
   });
 });
 
