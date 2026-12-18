@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share form: Show amounts (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for the "Send hours to a client" panel (src/components/share-timesheet.tsx) with the new "Show amounts"
+  box (src/components/share-amounts-field.tsx). The box sits directly under "Include my descriptions of what I did",
+  in the same label and checkbox style. Three states: all clients (box disabled, with the hint), one client with the
+  box unticked, one client with the box ticked and the warning line. Colours are the app's tokens from
+  src/app/globals.css (light only here; dark uses the same tokens).
+-->
+<style>
+  :root { --background: #eef2f7; --foreground: #1c2434; --card: #ffffff; --border: #dbe2ec; --muted-fg: #586377; --primary: #2563c9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: var(--background); color: var(--foreground);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { margin: 0 0 24px; max-width: 75ch; color: var(--muted-fg); }
+  .state { font: 11px/1 ui-monospace, monospace; color: var(--muted-fg); margin-bottom: 6px; }
+  .frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .frame { width: 343px; max-width: 100%; }
+  .panel { display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 12px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .intro { margin: 0; opacity: 0.75; }
+  .field { display: grid; gap: 6px; }
+  .field > span { font-weight: 500; }
+  select { height: 36px; width: 100%; padding: 0 12px; font: inherit; color: inherit; background: var(--card);
+    border: 1px solid var(--border); border-radius: 8px; }
+  .check { display: flex; align-items: center; gap: 8px; }
+  .amounts { display: grid; gap: 4px; }
+  .amounts p { margin: 0; }
+  .hint { color: var(--muted-fg); }
+  .make { height: 36px; border: 0; border-radius: 8px; background: var(--primary); color: #ffffff; font: inherit; font-weight: 500; }
+</style>
+</head>
+<body>
+<h1>Send hours to a client: Show amounts</h1>
+<p class="note">A new "Show amounts" box under "Include my descriptions of what I did". It is off by default and can be ticked only when the link is for one client (all of a client, or one of their projects). Ticking it shows the warning before the link is made. The intro line no longer says "(no rates or money)". The date boxes, "Link works for" and the list of links stay as they are and are left out here.</p>
+<div class="frames">
+  <div class="frame">
+    <div class="state">1. ALL CLIENTS: BOX DISABLED, WITH THE HINT</div>
+    <div class="panel">
+      <div>
+        <h2>Send hours to a client</h2>
+        <p class="intro">Makes a private link to a frozen copy of these hours. Your client can print it and approve it.</p>
+      </div>
+      <label class="field"><span>Which work</span>
+        <select><option>Everything (every client)</option></select>
+      </label>
+      <label class="check"><input type="checkbox" checked> Include my descriptions of what I did</label>
+      <div class="amounts">
+        <label class="check"><input type="checkbox" disabled> Show amounts</label>
+        <p class="hint">Choose one client to show amounts</p>
+      </div>
+      <button type="button" class="make">Make a link</button>
+    </div>
+  </div>
+  <div class="frame">
+    <div class="state">2. ONE CLIENT: BOX UNTICKED (AS IT STARTS)</div>
+    <div class="panel">
+      <div>
+        <h2>Send hours to a client</h2>
+        <p class="intro">Makes a private link to a frozen copy of these hours. Your client can print it and approve it.</p>
+      </div>
+      <label class="field"><span>Which work</span>
+        <select><option>All of Acme</option></select>
+      </label>
+      <label class="check"><input type="checkbox" checked> Include my descriptions of what I did</label>
+      <div class="amounts">
+        <label class="check"><input type="checkbox"> Show amounts</label>
+      </div>
+      <button type="button" class="make">Make a link</button>
+    </div>
+  </div>
+  <div class="frame">
+    <div class="state">3. ONE CLIENT: BOX TICKED, WITH THE WARNING</div>
+    <div class="panel">
+      <div>
+        <h2>Send hours to a client</h2>
+        <p class="intro">Makes a private link to a frozen copy of these hours. Your client can print it and approve it.</p>
+      </div>
+      <label class="field"><span>Which work</span>
+        <select><option>All of Acme</option></select>
+      </label>
+      <label class="check"><input type="checkbox" checked> Include my descriptions of what I did</label>
+      <div class="amounts">
+        <label class="check"><input type="checkbox" checked> Show amounts</label>
+        <p>Your client will see your rates and the total.</p>
+      </div>
+      <button type="button" class="make">Make a link</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
