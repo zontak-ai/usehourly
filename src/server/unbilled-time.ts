@@ -19,8 +19,9 @@ export const unbilledTimeInput = z
 
 /**
  * What `invoice.create` would bill for a client and period, without making an invoice: the lines per project (the
- * client's rounding applied), the ids of the entries each line holds, and the total. It uses the same entry read, rounding
- * and invoice math as the invoice, so the two agree to the cent. No tax: an MCP invoice never adds any.
+ * client's rounding applied), the ids of the entries each line holds, and the total; drafts are left out. It uses the
+ * same entry read, rounding and invoice math as the invoice, so the two agree to the cent. No tax: an MCP invoice never
+ * adds any.
  * Nothing to bill is not an error: it returns no lines and 0. Only reads. Throws NOT_FOUND for a client that is not the caller's.
  */
 export async function unbilledTime(db: PrismaClient, userId: string, input: z.infer<typeof unbilledTimeInput>) {
