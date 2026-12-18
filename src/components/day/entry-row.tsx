@@ -328,14 +328,14 @@ export function EntryRow({
               autoFocus
             />
             <DurationHint boxId={`${uid}-time`} read={durationRead} empty={TYPED_UNREADABLE} />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-wrap gap-2">
               {/* Corrections go both ways, so the chips take time off as well as add it. */}
               {[-15, 15, 30].map((step) => (
                 <Button
                   key={step}
                   type="button"
                   variant="quick"
-                  className="h-9 rounded-full px-1 text-sm"
+                  className="h-9 min-w-fit flex-1 rounded-full px-3 text-sm"
                   onClick={() => setDuration(formatDuration(Math.max(1, (durationRead.minutes ?? 0) + step)))}
                 >
                   {step < 0 ? "−" : "+"} {Math.abs(step)} min
