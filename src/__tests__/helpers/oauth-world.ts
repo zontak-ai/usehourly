@@ -82,6 +82,11 @@ export function fakeDb(userOver: Partial<{ is_demo: boolean; token_version: numb
         const t = tokens.find((x) => x.token_hash === where.token_hash);
         return t ? { ...t, user: { id: user.id, token_version: user.token_version } } : null;
       }),
+      // the guarded insert drops created_at, so the last match by insertion stands in for "newest first"
+      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        const hit = tokens.filter((t) => match(t, where)).at(-1);
+        return hit ? { drafts_only: hit.drafts_only } : null;
+      }),
       update: vi.fn(async () => ({})),
     },
   };

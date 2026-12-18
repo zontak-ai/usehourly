@@ -20,6 +20,7 @@ import {
 import { hitRateLimit } from "@/lib/rate-limit";
 
 import { type RegisterCaller, registrationRefused } from "./oauth-register-limit";
+import { connectDraftsOnly, connectMine } from "./oauth-token-drafts";
 import { countRows, insertIfRoom, liveTokens } from "./quota-insert";
 
 export type OAuthError = { error: string; error_description: string; status?: number };
@@ -243,13 +244,7 @@ export async function exchangeCode(
   if (!user || user.is_demo || user.token_version !== row.token_version) return grantFail();
 
   const name = `${row.client.name} (OAuth)`.slice(0, 60);
-  // This app's earlier token: matched by the app's id (two apps can pick the same display name). A token made before
-  // the id was kept has none, so it is matched the old way, by name.
-  const mine = {
-    user_id: user.id,
-    revoked_at: null,
-    OR: [{ oauth_client_id: row.client_id }, { oauth_client_id: null, name }],
-  };
+  const mine = connectMine(user.id, row.client_id, name);
   // The limit is checked BEFORE anything is revoked, counting the earlier token as replaced, so a refusal never costs
   // the person the connection they already had. The count and the insert are one statement (two grants at once cannot
   // both take the last place); the second count is `mine` above in SQL.
@@ -270,6 +265,7 @@ export async function exchangeCode(
       access: row.access,
       token_version: user.token_version,
       expires_at: nowSeconds + OAUTH_TOKEN_SECONDS,
+      drafts_only: await connectDraftsOnly(prisma, mine),
     },
     { used: Prisma.sql`${liveTokens(user.id)} - ${replaced}`, limit: MAX_TOKENS_PER_USER },
   );

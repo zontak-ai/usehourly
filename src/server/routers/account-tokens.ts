@@ -11,9 +11,10 @@ import {
   tokenState,
 } from "@/lib/api-token";
 import { isDemoSession } from "@/lib/demo";
+import { feature } from "@/lib/features";
 
 import { insertWithinQuota, liveTokens } from "../quota-insert";
-import { protectedProcedure } from "../trpc";
+import { featureProcedure, protectedProcedure } from "../trpc";
 import { nowSeconds } from "./account-shared";
 
 // Access tokens for the MCP server (/api/mcp). Only a signed-in browser session can reach
@@ -33,9 +34,10 @@ export const tokenProcedures = {
         last_used_at: true,
         revoked_at: true,
         created_at: true,
+        drafts_only: true,
       },
     });
-    return rows.map((r) => ({ ...r, state: tokenState(r) }));
+    return rows.map(({ drafts_only, ...rest }) => ({ ...rest, draftsOnly: drafts_only, state: tokenState(rest) }));
   }),
 
   /** Make a token. The returned `token` is shown once and only its hash is kept. */
@@ -74,6 +76,7 @@ export const tokenProcedures = {
           access: input.access,
           token_version: user.token_version,
           expires_at: expiryToEpoch(input.expires as (typeof EXPIRY_CHOICES)[number]["key"]),
+          drafts_only: feature("agentInbox"),
         },
         {
           used: liveTokens(ctx.userId),
@@ -101,6 +104,18 @@ export const tokenProcedures = {
     if (count === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Token not found." });
     return { ok: true };
   }),
+
+  /** Turns drafts-only on or off for one of the caller's own live tokens. Throws NOT_FOUND for any other id. */
+  setDraftsOnly: featureProcedure("agentInbox")
+    .input(z.object({ id: z.string().min(1).max(64), draftsOnly: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const { count } = await ctx.prisma.apiToken.updateMany({
+        where: { id: input.id, user_id: ctx.userId, revoked_at: null },
+        data: { drafts_only: input.draftsOnly },
+      });
+      if (count === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Token not found." });
+      return { ok: true };
+    }),
 
   // Deleting is the one action the token list offers: the row goes, so the token stops working at once (the MCP check
   // finds no row for its hash) and the list keeps only tokens worth keeping. Only the caller's own tokens.
