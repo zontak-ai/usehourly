@@ -11,6 +11,7 @@ import { parseSnapshot } from "@/server/schemas/timesheet-share";
 import { findShareByToken } from "@/server/timesheet-share";
 
 import { ApproveForm } from "./_components/approve-form";
+import { BillTable } from "./_components/bill-table";
 import { NotesTable } from "./_components/notes-table";
 import { PrintButton } from "./_components/print-button";
 
@@ -165,6 +166,8 @@ export default async function SharedTimesheetPage({ params }: { params: Promise<
 
       <Grid s={snapshot} />
 
+      {snapshot.bill && <BillTable bill={snapshot.bill} />}
+
       {snapshot.notes && snapshot.notes.length > 0 && <NotesTable notes={snapshot.notes} />}
 
       {share.approved_at !== null ? (
@@ -179,7 +182,7 @@ export default async function SharedTimesheetPage({ params }: { params: Promise<
       )}
 
       <p className="text-muted-foreground text-xs print:hidden">
-        Shared with UseHourly. This page shows hours only, and works until{" "}
+        Shared with UseHourly. This page shows {snapshot.bill ? "hours and amounts" : "hours only"}, and works until{" "}
         {formatInstant(share.expires_at * 1000, "full", "UTC")}.
       </p>
     </Frame>
