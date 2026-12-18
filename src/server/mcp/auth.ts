@@ -6,7 +6,13 @@ import { hitRateLimit } from "@/lib/rate-limit";
 import { sessionStillValid } from "@/lib/session-version";
 import { TimeLimitError, withTimeout } from "@/lib/time-limit";
 
-export type McpAuth = { userId: string; access: TokenAccess; tokenId: string; tokenName: string };
+export type McpAuth = {
+  userId: string;
+  access: TokenAccess;
+  tokenId: string;
+  tokenName: string;
+  draftsOnly: boolean;
+};
 
 export type AuthOutcome =
   | { ok: true; auth: McpAuth }
@@ -109,6 +115,7 @@ export async function authenticateMcp(
       access: row.access === "write" ? "write" : "read", // anything unexpected is read-only
       tokenId: row.id,
       tokenName: row.name,
+      draftsOnly: row.drafts_only,
     },
   };
 }

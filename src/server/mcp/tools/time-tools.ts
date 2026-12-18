@@ -3,10 +3,10 @@ import { z } from "zod";
 import { readDuration } from "@/lib/duration";
 
 import { retryKeySchema } from "../../entry-retry-key";
-import { defineTool, type McpTool } from "./core";
+import { type Caller, callerFor, defineTool, type McpTool, type ToolContext } from "./core";
 import { type EntryRow, minutesFromArgs, needsDuration, shapeEntry } from "./entry-shape";
 import { hours } from "./format";
-import { date, durationText, minutesInt, noteText, projectRef } from "./inputs";
+import { date, durationText, minutesInt, noteText, projectRef, proofInput } from "./inputs";
 import { logConfirmStep } from "./log-confirm";
 import { previewDays, previewEntry } from "./log-preview";
 import { resolveProject } from "./lookup";
@@ -15,6 +15,10 @@ const previewInput = z.boolean().default(false).describe("true = check and show 
 const retryKey = retryKeySchema.describe(
   "Optional retry key, max 100 characters: calling again with the same key returns the first entry instead of adding another",
 );
+
+/** The caller that writes the entry: the tool's own, or one that also stores the proof lines when some are given. */
+const withProof = (c: Caller, x: ToolContext, proof: readonly string[] | undefined) =>
+  proof ? callerFor(x.prisma, x.userId, { ...x, proof }) : c;
 
 export const TIME_TOOLS: McpTool[] = [
   defineTool({
@@ -47,12 +51,13 @@ export const TIME_TOOLS: McpTool[] = [
         note: noteText.default("").describe("What was done (max 2,000 characters)"),
         preview: previewInput,
         key: retryKey,
+        proof: proofInput,
       })
       .refine(needsDuration, { message: "Give minutes or a duration." }),
-    run: async (c, a) => {
+    run: async (c, a, x) => {
       const p = await resolveProject(c, a.project);
       if (a.preview) return previewEntry(p, a);
-      const created = (await c.entry.create({
+      const created = (await withProof(c, x, a.proof).entry.create({
         projectId: p.id,
         date: a.date,
         minutes: a.minutes,
@@ -82,13 +87,14 @@ export const TIME_TOOLS: McpTool[] = [
           .describe("Skip days that already have time for this project (default true)"),
         preview: previewInput,
         key: retryKey,
+        proof: proofInput,
       })
       .refine(needsDuration, { message: "Give minutes or a duration." }),
-    run: async (c, a) => {
+    run: async (c, a, x) => {
       const p = await resolveProject(c, a.project);
       if (a.preview) return previewDays(c, p, { ...a, skipExisting: a.skip_existing });
       const minutes = minutesFromArgs(a) as number;
-      const r = await c.entry.createMany({
+      const r = await withProof(c, x, a.proof).entry.createMany({
         projectId: p.id,
         dates: a.dates,
         minutes,
