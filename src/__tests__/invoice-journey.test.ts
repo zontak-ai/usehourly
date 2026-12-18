@@ -117,6 +117,7 @@ describe("client invoice journey", () => {
           project: { client_id: "c1" },
           invoice_id: null,
           started_at: null,
+          state: "confirmed",
         },
       }),
     );

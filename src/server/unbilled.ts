@@ -9,6 +9,9 @@ import { nonBillableDates } from "./non-billable";
 /** D1 allows 100 bound values per query; ids go in groups well under that. */
 export const CHUNK = 80;
 
+/** Money is billed only on approved time: a draft waits until its owner confirms it. */
+export const CONFIRMED_ONLY = { state: "confirmed" } as const;
+
 /**
  * Marks unbilled entries as billed on `invoiceId`. An entry already on an invoice (billed again on purpose, or taken by
  * another invoice made at the same moment) keeps its first invoice. Use `countMarked` to tell a clash: the write count
@@ -22,7 +25,7 @@ export async function markInvoiced(
 ): Promise<void> {
   for (let i = 0; i < ids.length; i += CHUNK) {
     await prisma.timeEntry.updateMany({
-      where: { user_id: userId, id: { in: ids.slice(i, i + CHUNK) }, invoice_id: null },
+      where: { user_id: userId, id: { in: ids.slice(i, i + CHUNK) }, invoice_id: null, ...CONFIRMED_ONLY },
       data: { invoice_id: invoiceId },
     });
   }
@@ -80,6 +83,7 @@ async function dueInvoices(
           minutes: { gt: 0 },
           date: { gte: from, lte: to },
           project: { client_id: { in: group } },
+          ...CONFIRMED_ONLY,
         },
         select: { project_id: true, date: true, minutes: true },
       }),
@@ -122,7 +126,7 @@ async function dueInvoices(
 }
 
 /**
- * Per client: the billable time not invoiced yet (running timers left out). One grouped read over the entries plus the
+ * Per client: the billable time not invoiced yet (running timers and drafts left out). One grouped read over the entries plus the
  * account's projects; the account filter on both is the isolation boundary. With the browser's `today`, each row also
  * says whether an invoice is due under the client's schedule (`due`).
  */
@@ -132,7 +136,7 @@ export async function unbilledByClient(prisma: PrismaClient, userId: string, tod
   const [groups, projects, offDays, scheduled] = await Promise.all([
     prisma.timeEntry.groupBy({
       by: ["project_id"],
-      where: { user_id: userId, invoice_id: null, started_at: null, minutes: { gt: 0 } },
+      where: { user_id: userId, invoice_id: null, started_at: null, minutes: { gt: 0 }, ...CONFIRMED_ONLY },
       _sum: { minutes: true },
       _min: { date: true },
       _max: { date: true },
@@ -160,6 +164,7 @@ export async function unbilledByClient(prisma: PrismaClient, userId: string, tod
         started_at: null,
         minutes: { gt: 0 },
         date: { in: days.slice(i, i + CHUNK) },
+        ...CONFIRMED_ONLY,
       },
       select: { project_id: true, minutes: true },
     });
