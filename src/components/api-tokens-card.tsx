@@ -23,6 +23,7 @@ export function ApiTokensCard() {
   const tokens = trpc.account.listApiTokens.useQuery();
   const create = trpc.account.createApiToken.useMutation();
   const remove = trpc.account.deleteApiToken.useMutation();
+  const setDrafts = trpc.account.setDraftsOnly.useMutation();
   const [fresh, setFresh] = useState<{ token: string; name: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   // A long list is paged like the invoices: 3 to a page on a phone, 10 on a wide screen.
@@ -52,6 +53,15 @@ export function ApiTokensCard() {
       toast.success(live ? "Token deleted. Anything using it stopped working." : "Token deleted.");
     } catch (err) {
       toastError(err, "Couldn't delete the token.");
+    }
+  }
+
+  async function changeDraftsOnly(id: string, draftsOnly: boolean) {
+    try {
+      await setDrafts.mutateAsync({ id, draftsOnly });
+      await utils.account.listApiTokens.invalidate();
+    } catch (err) {
+      toastError(err, "Couldn't change Drafts only.");
     }
   }
 
@@ -88,6 +98,8 @@ export function ApiTokensCard() {
               onAsk={() => setConfirming(t.id)}
               onCancel={() => setConfirming(null)}
               onDelete={() => drop(t.id, t.state === "active")}
+              onDraftsOnly={(on) => changeDraftsOnly(t.id, on)}
+              draftsBusy={setDrafts.isPending}
             />
           ))}
         </ul>

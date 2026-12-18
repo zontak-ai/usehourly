@@ -2,6 +2,7 @@
 
 import { KeyRound, Trash2 } from "lucide-react";
 
+import { TokenDraftsSwitch } from "@/components/token-drafts-switch";
 import { Button } from "@/components/ui/button";
 
 type Token = {
@@ -12,6 +13,7 @@ type Token = {
   state: string;
   last_used_at: number | null;
   expires_at: number | null;
+  draftsOnly: boolean;
 };
 
 function when(epoch: number | null): string {
@@ -23,6 +25,7 @@ function when(epoch: number | null): string {
 /**
  * One access token as a row: a key icon, its name and fingerprint, what it may do, when it was last used, and Delete.
  * Deleting an active token asks once in the row (anything using it stops working); a revoked or expired one goes at once.
+ * With onDraftsOnly given, an active row also shows the "Drafts only" box while the agentInbox switch is on.
  */
 export function TokenRow({
   token: t,
@@ -31,6 +34,8 @@ export function TokenRow({
   onAsk,
   onCancel,
   onDelete,
+  onDraftsOnly,
+  draftsBusy = false,
 }: {
   token: Token;
   confirming: boolean;
@@ -38,6 +43,8 @@ export function TokenRow({
   onAsk: () => void;
   onCancel: () => void;
   onDelete: () => void;
+  onDraftsOnly?: (draftsOnly: boolean) => void;
+  draftsBusy?: boolean;
 }) {
   const live = t.state === "active";
   return (
@@ -64,6 +71,7 @@ export function TokenRow({
         <span className="text-muted-foreground text-xs">
           Last used {when(t.last_used_at)} · {t.expires_at ? `expires ${when(t.expires_at)}` : "never expires"}
         </span>
+        {onDraftsOnly && <TokenDraftsSwitch token={t} busy={draftsBusy} onChange={onDraftsOnly} />}
       </div>
       {confirming ? (
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
