@@ -34,6 +34,7 @@ export const QUOTA_TABLES = {
     "token_version",
     "expires_at",
     "oauth_client_id",
+    "drafts_only",
     "created_at",
   ],
 } as const;
