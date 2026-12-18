@@ -21,6 +21,10 @@ export type Context = {
   loggedBy?: string;
   /** Id of the access token making the call (MCP only), stored as `logged_by_token_id`; browser requests leave it unset. */
   loggedByTokenId?: string;
+  /** Whether the calling access token is drafts-only (MCP only); browser requests leave it unset. */
+  draftsOnly?: boolean;
+  /** Proof lines an assistant sent with the entry (MCP only), stored as `proof`; browser requests leave it unset. */
+  proof?: readonly string[];
 };
 
 const t = initTRPC.context<Context>().create({

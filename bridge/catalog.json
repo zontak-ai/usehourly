@@ -1647,6 +1647,18 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "proof": {
+            "description": "Optional proof, up to 5 short plain-text lines of at most 200 characters (a commit, a ticket, what was checked)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\r\\n]*$"
+            },
+            "minItems": 1,
+            "maxItems": 5
           }
         },
         "required": ["project", "date"]

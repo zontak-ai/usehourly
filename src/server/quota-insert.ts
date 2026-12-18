@@ -21,6 +21,8 @@ export const QUOTA_TABLES = {
     "retry_key",
     "logged_by",
     "logged_by_token_id",
+    "state",
+    "proof",
     "created_at",
     "updated_at",
   ],
