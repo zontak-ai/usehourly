@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { DATE_RE } from "@/lib/dates";
 
+import { PROOF_LINE_MAX, PROOF_MAX_LINES } from "../../entry-origin";
+
 export const date = z.string().regex(DATE_RE, "Use YYYY-MM-DD").describe("Local calendar date, YYYY-MM-DD");
 export const projectRef = z
   .string()
@@ -22,4 +24,19 @@ export const dollars = z
   .min(0)
   .max(10_000)
   .describe("Amount per hour in the account's currency, e.g. 85 or 62.5");
+export const proofInput = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(PROOF_LINE_MAX)
+      .regex(/^[^\r\n]*$/, "One proof line per item, no line breaks."),
+  )
+  .min(1)
+  .max(PROOF_MAX_LINES)
+  .optional()
+  .describe(
+    `Optional proof, up to ${PROOF_MAX_LINES} short plain-text lines of at most ${PROOF_LINE_MAX} characters (a commit, a ticket, what was checked)`,
+  );
 export const invoiceRef = z.string().trim().min(1).describe("Invoice id or invoice number, e.g. INV-2026-004");

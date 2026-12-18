@@ -7,14 +7,24 @@ import { createCallerFactory } from "../../trpc";
 const makeCaller = createCallerFactory(appRouter);
 export type Caller = ReturnType<typeof makeCaller>;
 
-/** A tRPC caller acting as `userId`; with a token, new entries store that token's name and id. */
+/**
+ * A tRPC caller acting as `userId`. With a token, new entries store that token's name and id, are drafts when the
+ * token is drafts-only (while agentInbox is on), and keep the proof lines given.
+ */
 export function callerFor(
   prisma: PrismaClient,
   userId: string,
-  token?: { tokenId: string; tokenName: string },
+  token?: { tokenId: string; tokenName: string; draftsOnly?: boolean; proof?: readonly string[] },
 ): Caller {
   const session = { user: { id: userId }, expires: "" };
-  return makeCaller({ session, prisma, loggedBy: token?.tokenName, loggedByTokenId: token?.tokenId });
+  return makeCaller({
+    session,
+    prisma,
+    loggedBy: token?.tokenName,
+    loggedByTokenId: token?.tokenId,
+    draftsOnly: token?.draftsOnly,
+    proof: token?.proof,
+  });
 }
 
 export type ToolContext = {
@@ -23,6 +33,7 @@ export type ToolContext = {
   access: "read" | "write";
   tokenId: string;
   tokenName: string;
+  draftsOnly: boolean;
 };
 
 export type McpTool = {
