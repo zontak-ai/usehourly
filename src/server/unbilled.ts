@@ -126,9 +126,9 @@ async function dueInvoices(
 }
 
 /**
- * Per client: the billable time not invoiced yet (running timers and drafts left out). One grouped read over the entries plus the
- * account's projects; the account filter on both is the isolation boundary. With the browser's `today`, each row also
- * says whether an invoice is due under the client's schedule (`due`).
+ * Per client: the billable time not invoiced yet (running timers and drafts left out). One grouped read over the
+ * entries plus the account's projects; the account filter on both is the isolation boundary. With the browser's
+ * `today`, each row also says whether an invoice is due under the client's schedule (`due`).
  */
 export async function unbilledByClient(prisma: PrismaClient, userId: string, today?: string): Promise<Unbilled[]> {
   // Independent reads started together (one round trip); the grouped sum is served by the partial index on
