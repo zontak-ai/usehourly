@@ -21,6 +21,7 @@ import { dateSchema } from "../schemas/dates";
 import { approvalSchema } from "../schemas/timesheet-share";
 import { findShareByToken, shareBill } from "../timesheet-share";
 import { type Context, featureProcedure, protectedProcedure, publicProcedure, router } from "../trpc";
+import { CONFIRMED_ONLY } from "../unbilled";
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const UNAVAILABLE = "This link isn't available any more.";
@@ -121,6 +122,8 @@ export const timesheetShareRouter = router({
           date: { gte: input.from, lte: input.to },
           ...(input.projectId ? { project_id: input.projectId } : {}),
           ...(input.clientId ? { project: { client_id: input.clientId } } : {}),
+          // A client never sees or signs hours the owner has not approved yet.
+          ...CONFIRMED_ONLY,
         },
         include: forSheet,
         orderBy: [{ date: "asc" }, { created_at: "asc" }],
