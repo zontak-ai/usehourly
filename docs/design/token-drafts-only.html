@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>API tokens: Drafts only (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup for the API tokens card on Account (src/components/api-tokens-card.tsx). Each active token row
+  (src/components/token-row.tsx) gains the "Drafts only" box (src/components/token-drafts-switch.tsx) under its
+  "Last used ... · expires ..." line, with a muted line under it. Revoked and expired rows have no box. The box shows
+  only while the agentInbox switch is on; with it off the card stays as it is today. Shown at 1440 wide and at 360.
+  Colours are the app's tokens from src/app/globals.css (light only here; dark uses the same tokens).
+-->
+<style>
+  :root { --background: #eef2f7; --foreground: #1c2434; --card: #ffffff; --border: #dbe2ec; --muted: #eef1f6;
+    --muted-fg: #586377; --success: #1f8a4c; --success-soft: #e3f4ea; --destructive: #c8312b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: var(--background); color: var(--foreground);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { margin: 0 0 24px; max-width: 75ch; color: var(--muted-fg); }
+  .state { font: 11px/1 ui-monospace, monospace; color: var(--muted-fg); margin: 24px 0 6px; }
+  .wide { width: 1440px; max-width: 100%; }
+  .narrow { width: 360px; max-width: 100%; }
+  ul { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  li:first-child { border-top: 0; }
+  .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--muted); flex-shrink: 0; color: var(--success); }
+  .icon.off { color: #1c243480; }
+  .body { display: grid; gap: 2px; flex: 1; min-width: 0; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .name { font-weight: 700; font-size: 16px; }
+  .pill { border-radius: 999px; background: var(--muted); padding: 2px 8px; font: 12px ui-monospace, monospace; }
+  .live { background: var(--success-soft); color: var(--success); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+  .gone { background: #c8312b1a; color: var(--destructive); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+  .small { font-size: 12px; color: var(--muted-fg); }
+  .drafts { display: grid; margin-top: 4px; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  .check input { width: 16px; height: 16px; margin: 0; }
+  .hint { margin: 0; font-size: 12px; color: var(--muted-fg); }
+  .delete { height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font: inherit; }
+</style>
+</head>
+<body>
+<h1>API tokens: Drafts only</h1>
+<p class="note">Each active token gets a "Drafts only" box under its "Last used" line. Ticked, time sent with that token waits for your OK as a draft. Revoked and expired tokens have no box. While the agentInbox switch is off, the card stays as it is today.</p>
+
+<div class="state">1440 WIDE: BOX ON, BOX OFF, REVOKED</div>
+<div class="wide">
+  <ul>
+    <li>
+      <span class="icon" aria-hidden="true">&#128273;</span>
+      <div class="body">
+        <div class="top"><span class="name">Claude Code</span><span class="pill">uh_4f2a…</span><span class="pill live">Active</span><span class="small">Read and change</span></div>
+        <span class="small">Last used Dec 18, 2026, 9:40 AM · never expires</span>
+        <div class="drafts">
+          <label class="check"><input type="checkbox" checked aria-describedby="h1"> Drafts only</label>
+          <p class="hint" id="h1">Time from this token waits for your OK</p>
+        </div>
+      </div>
+      <button type="button" class="delete">Delete</button>
+    </li>
+    <li>
+      <span class="icon" aria-hidden="true">&#128273;</span>
+      <div class="body">
+        <div class="top"><span class="name">Flow</span><span class="pill">uh_9c01…</span><span class="pill live">Active</span><span class="small">Read and change</span></div>
+        <span class="small">Last used Dec 17, 2026, 6:12 PM · expires Mar 17, 2027, 6:12 PM</span>
+        <div class="drafts">
+          <label class="check"><input type="checkbox" aria-describedby="h2"> Drafts only</label>
+          <p class="hint" id="h2">Time from this token waits for your OK</p>
+        </div>
+      </div>
+      <button type="button" class="delete">Delete</button>
+    </li>
+    <li>
+      <span class="icon off" aria-hidden="true">&#128273;</span>
+      <div class="body">
+        <div class="top"><span class="name">Old script</span><span class="pill">uh_77be…</span><span class="pill gone">Revoked</span><span class="small">Read only</span></div>
+        <span class="small">Last used Nov 2, 2026, 8:05 AM · never expires</span>
+      </div>
+      <button type="button" class="delete">Delete</button>
+    </li>
+  </ul>
+</div>
+
+<div class="state">360 WIDE (PHONE): THE ROW WRAPS, THE BOX SITS UNDER THE META LINE</div>
+<div class="narrow">
+  <ul>
+    <li>
+      <span class="icon" aria-hidden="true">&#128273;</span>
+      <div class="body">
+        <div class="top"><span class="name">Claude Code</span><span class="pill">uh_4f2a…</span><span class="pill live">Active</span><span class="small">Read and change</span></div>
+        <span class="small">Last used Dec 18, 2026, 9:40 AM · never expires</span>
+        <div class="drafts">
+          <label class="check"><input type="checkbox" checked aria-describedby="h3"> Drafts only</label>
+          <p class="hint" id="h3">Time from this token waits for your OK</p>
+        </div>
+      </div>
+      <button type="button" class="delete">Delete</button>
+    </li>
+    <li>
+      <span class="icon" aria-hidden="true">&#128273;</span>
+      <div class="body">
+        <div class="top"><span class="name">Flow</span><span class="pill">uh_9c01…</span><span class="pill live">Active</span><span class="small">Read and change</span></div>
+        <span class="small">Last used Dec 17, 2026, 6:12 PM · expires Mar 17, 2027, 6:12 PM</span>
+        <div class="drafts">
+          <label class="check"><input type="checkbox" aria-describedby="h4"> Drafts only</label>
+          <p class="hint" id="h4">Time from this token waits for your OK</p>
+        </div>
+      </div>
+      <button type="button" class="delete">Delete</button>
+    </li>
+    <li>
+      <span class="icon off" aria-hidden="true">&#128273;</span>
+      <div class="body">
+        <div class="top"><span class="name">Old script</span><span class="pill">uh_77be…</span><span class="pill gone">Revoked</span><span class="small">Read only</span></div>
+        <span class="small">Last used Nov 2, 2026, 8:05 AM · never expires</span>
+      </div>
+      <button type="button" class="delete">Delete</button>
+    </li>
+  </ul>
+</div>
+</body>
+</html>
