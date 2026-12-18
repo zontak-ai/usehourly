@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { shareCreateInput } from "@/lib/share-create-input";
 import { shareBillFrom } from "@/lib/timesheet-share";
 import { appRouter } from "@/server/routers/_app";
 import { parseSnapshot } from "@/server/schemas/timesheet-share";
@@ -80,6 +81,38 @@ describe("a sign-off link that also shows amounts", () => {
       expect(share.raw).not.toMatch(/rate|amount|cents|currency/i);
     }
     expect(off.snapshot?.total).toBe(255);
+  });
+
+  it("makes the link the share form asks for: a bill only when Show amounts is ticked", async () => {
+    const w = world();
+    const rows = await w.prisma.client.findMany({ select: { id: true, projects: { select: { id: true } } } });
+    const clients = rows.map((client) => ({ id: client.id, projects: client.projects }));
+    expect(
+      clients
+        .find((client) => client.id === "c1")
+        ?.projects.map((p) => p.id)
+        .sort(),
+    ).toEqual(["p1", "p2", "p3"]);
+    expect(clients.find((client) => client.id === "c2")?.projects).toEqual([{ id: "p4" }]);
+    const made = async (scope: string, includeAmounts: boolean) => {
+      const input = shareCreateInput({
+        ...WEEK,
+        scope,
+        includeAmounts,
+        includeNotes: true,
+        expiresInDays: 30,
+        clients,
+      });
+      return w.stored((await w.c.timesheetShare.create(input)).id);
+    };
+
+    expect((await made("c:c1", true)).snapshot?.bill?.totalCents).toBe(25000);
+    const oneProject = (await made("p:p1", true)).snapshot?.bill;
+    expect(oneProject?.lines).toEqual([{ project: "Website", minutes: 90, rateCents: 10000, amountCents: 15000 }]);
+    expect(oneProject?.totalCents).toBe(15000);
+    for (const scope of ["c:c1", "p:p1"]) {
+      expect((await made(scope, false)).raw).not.toMatch(/rate|amount|cents|currency/i);
+    }
   });
 
   it("refuses amounts on a link that is not for one client, and stores nothing", async () => {

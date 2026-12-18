@@ -6,10 +6,12 @@ import { Check, Copy, Send, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Notice } from "@/components/notice";
+import { ShareAmountsField } from "@/components/share-amounts-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkRange, describeRange } from "@/lib/export-range";
+import { amountsClientId, shareCreateInput } from "@/lib/share-create-input";
 import { DEFAULT_SHARE_EXPIRY_DAYS, SHARE_EXPIRY_DAYS, type ShareStatus } from "@/lib/timesheet-share";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
@@ -45,6 +47,7 @@ export function ShareTimesheet({
   // "" = nothing chosen yet, "all" = everything, "c:<id>" = one client, "p:<id>" = one project
   const [scope, setScope] = useState(initialProject ? `p:${initialProject}` : "");
   const [includeNotes, setIncludeNotes] = useState(true);
+  const [includeAmounts, setIncludeAmounts] = useState(false);
   const [expiresInDays, setExpiresInDays] = useState<number>(DEFAULT_SHARE_EXPIRY_DAYS);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -54,18 +57,15 @@ export function ShareTimesheet({
   // With several clients the page must not start on "Everything": that link names every client to each of them.
   const many = (clients.data?.length ?? 0) > 1;
   const needsChoice = many && scope === "";
+  // A bill belongs to one client, so amounts can be shown only when the chosen work is all one client's.
+  const canShowAmounts = amountsClientId(scope, clients.data ?? []) !== undefined;
 
   async function make() {
     if (!check.ok || needsChoice) return;
     try {
-      const out = await create.mutateAsync({
-        from,
-        to,
-        includeNotes,
-        expiresInDays,
-        ...(scope.startsWith("c:") ? { clientId: scope.slice(2) } : {}),
-        ...(scope.startsWith("p:") ? { projectId: scope.slice(2) } : {}),
-      });
+      const out = await create.mutateAsync(
+        shareCreateInput({ from, to, scope, includeNotes, includeAmounts, expiresInDays, clients: clients.data ?? [] }),
+      );
       setLink(`${window.location.origin}/timesheet/${out.token}`);
       setCopied(false);
       await utils.timesheetShare.list.invalidate();
@@ -100,8 +100,7 @@ export function ShareTimesheet({
         <div className="min-w-0">
           <h2 className="font-semibold text-base">Send hours to a client</h2>
           <p className="text-foreground/75 text-sm">
-            Makes a private link to a frozen copy of these hours (no rates or money). Your client can print it and
-            approve it.
+            Makes a private link to a frozen copy of these hours. Your client can print it and approve it.
           </p>
         </div>
         <Button
@@ -182,6 +181,12 @@ export function ShareTimesheet({
             <input type="checkbox" checked={includeNotes} onChange={(e) => setIncludeNotes(e.target.checked)} />
             Include my descriptions of what I did
           </label>
+
+          <ShareAmountsField
+            canShow={canShowAmounts}
+            checked={canShowAmounts && includeAmounts}
+            onCheckedChange={setIncludeAmounts}
+          />
 
           <div className="grid gap-1.5">
             <Label htmlFor="share-expiry">Link works for</Label>
