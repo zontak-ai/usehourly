@@ -4,12 +4,16 @@ import { amountCents } from "@/lib/invoice";
 import { type CurrencyCode, currencyOrDefault, effectiveCurrency } from "@/lib/money";
 
 import { nonBillableDates } from "./non-billable";
+import { CONFIRMED_ONLY } from "./unbilled";
 
 /** The Time page strip's figures for one month, in the account currency. */
 export type TimeStrip = {
   minutes: number;
   readyCents: number;
+  /** Money on unpaid invoices issued in the month; draft time is `waitingMinutes`, not this. */
   waitingCents: number;
+  /** Draft minutes in the month, waiting for the person to confirm them; never in minutes or readyCents. */
+  waitingMinutes: number;
   currency: CurrencyCode;
   hasRates: boolean;
 };
@@ -36,6 +40,7 @@ function unbilledByProject(prisma: PrismaClient, userId: string, range: MonthRan
       started_at: null,
       minutes: { gt: 0 },
       date: { gte: range.from, lte: range.to },
+      ...CONFIRMED_ONLY,
     },
     _sum: { minutes: true },
   });
@@ -47,11 +52,27 @@ async function offDayMinutes(prisma: PrismaClient, userId: string, range: MonthR
   const out = new Map<string, number>();
   if (days.length === 0) return out;
   const rows = await prisma.timeEntry.findMany({
-    where: { user_id: userId, invoice_id: null, started_at: null, minutes: { gt: 0 }, date: { in: days } },
+    where: {
+      user_id: userId,
+      invoice_id: null,
+      started_at: null,
+      minutes: { gt: 0 },
+      date: { in: days },
+      ...CONFIRMED_ONLY,
+    },
     select: { project_id: true, minutes: true },
   });
   for (const r of rows) out.set(r.project_id, (out.get(r.project_id) ?? 0) + r.minutes);
   return out;
+}
+
+/** Draft minutes in the month, running timers included as in the logged hours: they wait for the person to confirm. */
+async function draftMinutes(prisma: PrismaClient, userId: string, range: MonthRange): Promise<number> {
+  const drafts = await prisma.timeEntry.aggregate({
+    where: { user_id: userId, state: "draft", date: { gte: range.from, lte: range.to } },
+    _sum: { minutes: true },
+  });
+  return drafts._sum.minutes ?? 0;
 }
 
 /** Prices each billable project's unbilled minutes; projects billed in another currency are left out, not converted. */
@@ -73,18 +94,20 @@ function readyCents(
 }
 
 /**
- * The month's hours logged, billable money not yet on an invoice, and money on unpaid invoices issued in the month,
- * for `userId` only (that filter is the isolation boundary). `month` is `YYYY-MM`. Only reads, all started together.
+ * The month's confirmed hours logged, draft minutes waiting for confirmation, billable money not yet on an invoice,
+ * and money on unpaid invoices issued in the month, for `userId` only (that filter is the isolation boundary).
+ * `month` is `YYYY-MM`. Only reads, all started together.
  * Returns whole minutes and cents in the account currency; throws the database error if a read fails.
  */
 export async function readTimeStrip(prisma: PrismaClient, userId: string, month: string): Promise<TimeStrip> {
   const range = monthRange(month);
-  const [user, logged, groups, offMinutes, projects, waiting, ratedProject] = await Promise.all([
+  const [user, logged, waitingMinutes, groups, offMinutes, projects, waiting, ratedProject] = await Promise.all([
     prisma.authUser.findUnique({ where: { id: userId }, select: { currency: true, hourly_rate: true } }),
     prisma.timeEntry.aggregate({
-      where: { user_id: userId, date: { gte: range.from, lte: range.to } },
+      where: { user_id: userId, date: { gte: range.from, lte: range.to }, ...CONFIRMED_ONLY },
       _sum: { minutes: true },
     }),
+    draftMinutes(prisma, userId, range),
     unbilledByProject(prisma, userId, range),
     offDayMinutes(prisma, userId, range),
     prisma.project.findMany({
@@ -104,6 +127,7 @@ export async function readTimeStrip(prisma: PrismaClient, userId: string, month:
     minutes: logged._sum.minutes ?? 0,
     readyCents: readyCents(groups, projects, offMinutes, currency),
     waitingCents: waiting.find((g) => g.currency === currency)?._sum.total_cents ?? 0,
+    waitingMinutes,
     currency,
     hasRates: (user?.hourly_rate ?? 0) > 0 || ratedProject !== null,
   };

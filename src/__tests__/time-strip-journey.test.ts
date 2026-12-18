@@ -7,7 +7,7 @@ import { createCallerFactory } from "@/server/trpc";
 
 import { fakeD1 } from "./helpers/fake-d1";
 
-/** A seeded time entry; `invoice` is the invoice it is billed on, `started` a running timer's start. */
+/** A seeded time entry; `invoice` is the invoice it is billed on, `started` a running timer's start, `state` a draft. */
 type EntryRow = {
   id: string;
   user: string;
@@ -16,6 +16,7 @@ type EntryRow = {
   minutes: number;
   invoice?: string;
   started?: string;
+  state?: "draft";
 };
 /** A seeded invoice; `paid` is the date the money arrived. */
 type InvoiceRow = {
@@ -32,12 +33,13 @@ const sqlOrNull = (value?: string) => (value ? `'${value}'` : "NULL");
 
 /** One INSERT for the given time entries. */
 const insertEntries = (rows: EntryRow[]) =>
-  `INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, invoice_id, started_at, created_at, updated_at)
+  `INSERT INTO time_entries
+     (id, user_id, project_id, date, minutes, note, invoice_id, started_at, state, created_at, updated_at)
    VALUES ${rows
      .map(
        (e) =>
          `('${e.id}', '${e.user}', '${e.project}', '${e.date}', ${e.minutes}, '', ${sqlOrNull(e.invoice)},
-           ${sqlOrNull(e.started)}, '${e.date}T10:00:00.000Z', '${e.date}T10:00:00.000Z')`,
+           ${sqlOrNull(e.started)}, '${e.state ?? "confirmed"}', '${e.date}T10:00:00.000Z', '${e.date}T10:00:00.000Z')`,
      )
      .join(", ")};`;
 
@@ -55,6 +57,8 @@ const insertInvoices = (rows: InvoiceRow[]) =>
 
 const u1p1 = { user: "u1", project: "p1" };
 const u1c1Usd = { user: "u1", client: "c1", currency: "USD" };
+/** u1's December 2026 figures from the seed below: 60 hours, $2,831.25 ready, $4,961.25 on unpaid invoices. */
+const u1December = { minutes: 3600, readyCents: 283125, waitingCents: 496125 };
 
 /**
  * u1 (USD, account rate 0) in December 2026:
@@ -110,7 +114,44 @@ function stripWorld() {
 describe("timeStrip.month: the Time page strip's month figures, only the caller's own", () => {
   it("u1's December 2026: 60 hours, $2,831.25 ready to invoice, $4,961.25 waiting for payment", async () => {
     const strip = await stripWorld().callerFor("u1").timeStrip.month({ month: "2026-12" });
-    expect(strip).toEqual({ minutes: 3600, readyCents: 283125, waitingCents: 496125, currency: "USD", hasRates: true });
+    expect(strip).toEqual({ ...u1December, waitingMinutes: 0, currency: "USD", hasRates: true });
+  });
+
+  it("draft time is waiting, not worked", async () => {
+    const w = stripWorld();
+    w.db.exec(
+      insertEntries([
+        { id: "d30", user: "u3", project: "p3", date: "2026-12-11", minutes: 180 },
+        { id: "d31", user: "u3", project: "p3", date: "2026-12-12", minutes: 120, state: "draft" },
+      ]),
+    );
+    const strip = await w.callerFor("u3").timeStrip.month({ month: "2026-12" });
+    expect(strip).toMatchObject({ minutes: 240, waitingMinutes: 120 });
+  });
+
+  it("an unbilled draft leaves u1's hours and money as they were and shows only as waiting minutes", async () => {
+    const w = stripWorld();
+    w.db.exec(insertEntries([{ ...u1p1, id: "d1", date: "2026-12-10", minutes: 120, state: "draft" }]));
+    const strip = await w.callerFor("u1").timeStrip.month({ month: "2026-12" });
+    expect(strip).toEqual({ ...u1December, waitingMinutes: 120, currency: "USD", hasRates: true });
+  });
+
+  it("u2's draft is u2's waiting time only", async () => {
+    const w = stripWorld();
+    w.db.exec(
+      insertEntries([{ id: "d20", user: "u2", project: "p9", date: "2026-12-12", minutes: 300, state: "draft" }]),
+    );
+    expect(await w.callerFor("u2").timeStrip.month({ month: "2026-12" })).toMatchObject({ waitingMinutes: 300 });
+    expect(await w.callerFor("u1").timeStrip.month({ month: "2026-12" })).toMatchObject({ waitingMinutes: 0 });
+  });
+
+  it("a draft dated 2026-11-30 waits in November, not in December", async () => {
+    const w = stripWorld();
+    w.db.exec(insertEntries([{ ...u1p1, id: "d8", date: "2026-11-30", minutes: 90, state: "draft" }]));
+    const december = await w.callerFor("u1").timeStrip.month({ month: "2026-12" });
+    expect(december).toMatchObject({ minutes: 3600, waitingMinutes: 0 });
+    const november = await w.callerFor("u1").timeStrip.month({ month: "2026-11" });
+    expect(november).toMatchObject({ minutes: 120, readyCents: 15000, waitingMinutes: 90 });
   });
 
   it("leaves out non-billable days, the EUR client and invoices issued in another month", async () => {
@@ -141,7 +182,14 @@ describe("timeStrip.month: the Time page strip's month figures, only the caller'
   it("u2 gets only their own totals, and u2's rows and non-billable day never change u1's", async () => {
     const w = stripWorld();
     const u2 = await w.callerFor("u2").timeStrip.month({ month: "2026-12" });
-    expect(u2).toEqual({ minutes: 600, readyCents: 100000, waitingCents: 70000, currency: "USD", hasRates: true });
+    expect(u2).toEqual({
+      minutes: 600,
+      readyCents: 100000,
+      waitingCents: 70000,
+      waitingMinutes: 0,
+      currency: "USD",
+      hasRates: true,
+    });
     w.db.exec(
       `${insertEntries([{ id: "e21", user: "u2", project: "p9", date: "2026-12-11", minutes: 900 }])}
        ${insertInvoices([{ id: "inv21", user: "u2", client: "c9", currency: "USD", issued: "2026-12-16", cents: 80000 }])}`,
@@ -152,7 +200,14 @@ describe("timeStrip.month: the Time page strip's month figures, only the caller'
 
   it("an account with no rate on itself or any project gets hasRates false and no ready money", async () => {
     const strip = await stripWorld().callerFor("u3").timeStrip.month({ month: "2026-12" });
-    expect(strip).toEqual({ minutes: 60, readyCents: 0, waitingCents: 0, currency: "USD", hasRates: false });
+    expect(strip).toEqual({
+      minutes: 60,
+      readyCents: 0,
+      waitingCents: 0,
+      waitingMinutes: 0,
+      currency: "USD",
+      hasRates: false,
+    });
   });
 
   it("an account rate alone is enough for hasRates", async () => {
@@ -164,7 +219,14 @@ describe("timeStrip.month: the Time page strip's month figures, only the caller'
 
   it("a month with nothing in it returns zeros", async () => {
     const strip = await stripWorld().callerFor("u1").timeStrip.month({ month: "2026-06" });
-    expect(strip).toEqual({ minutes: 0, readyCents: 0, waitingCents: 0, currency: "USD", hasRates: true });
+    expect(strip).toEqual({
+      minutes: 0,
+      readyCents: 0,
+      waitingCents: 0,
+      waitingMinutes: 0,
+      currency: "USD",
+      hasRates: true,
+    });
   });
 
   it("refuses a month that is not YYYY-MM, and a signed-out caller", async () => {
