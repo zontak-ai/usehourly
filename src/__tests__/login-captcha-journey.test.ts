@@ -43,7 +43,7 @@ describe("past the per-address ceiling with Turnstile on", () => {
     expect(url).toBe(TURNSTILE_VERIFY_URL);
     expect(url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
     expect(init.body.get("response")).toBe("good-token");
-    expect(init.body.get("remoteip")).toBe(HOME);
+    expect(init.body.get("remoteip")).toBeNull();
   });
 
   it("asks again when Cloudflare rejects the token", async () => {
@@ -61,6 +61,31 @@ describe("past the per-address ceiling with Turnstile on", () => {
     await clearEmailLoginCounter(db as never, OWNER);
     expect(db.rows.has(`login:email:${OWNER}`)).toBe(false);
     expect(await check(db, HOME)).toBe("ok");
+  });
+});
+
+describe("Turnstile gets the attempt's address, not its limit key", () => {
+  const BLOCK = "2001:db8:1::/48";
+
+  it("sends the full IPv6 address while the login:ip key stays the /48", async () => {
+    const cloudflare = turnstile("set");
+    const db = memoryRateLimit();
+    await reachCeiling(db, OWNER);
+    const attempt = { email: OWNER, ip: BLOCK, address: "2001:db8:1:2:3:4:5:6", captchaToken: "good-token" };
+    expect(await loginCheck(db as never, attempt)).toBe("ok");
+    expect(cloudflare).toHaveBeenCalledTimes(1);
+    expect(cloudflare.mock.calls[0][1].body.get("remoteip")).toBe("2001:db8:1:2:3:4:5:6");
+    expect(db.rows.has("login:ip:2001:db8:1::/48")).toBe(true);
+  });
+
+  it("sends no remoteip when the attempt has no address", async () => {
+    const cloudflare = turnstile("set");
+    const db = memoryRateLimit();
+    await reachCeiling(db, OWNER);
+    const attempt = { email: OWNER, ip: BLOCK, address: null, captchaToken: "good-token" };
+    expect(await loginCheck(db as never, attempt)).toBe("ok");
+    expect(cloudflare).toHaveBeenCalledTimes(1);
+    expect(cloudflare.mock.calls[0][1].body.get("remoteip")).toBeNull();
   });
 });
 

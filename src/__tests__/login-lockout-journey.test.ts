@@ -64,7 +64,7 @@ describe("100 wrong passwords for one address, then the owner signs in", () => {
     expect(cloudflare).toHaveBeenCalledTimes(1);
     const sent = cloudflare.mock.calls[0][1].body;
     expect(sent.get("response")).toBe("good-token");
-    expect(sent.get("remoteip")).toBe(HOME);
+    expect(sent.get("remoteip")).toBeNull();
   });
 
   it("starts the count at 0 after a password reset, so no robot check is needed", async () => {
