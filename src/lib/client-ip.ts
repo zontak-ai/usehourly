@@ -90,3 +90,27 @@ export const clientNetwork48From = (headers: Pick<Headers, "get"> | null | undef
  */
 export const clientBucketFrom = (headers: Pick<Headers, "get"> | null | undefined): string | null =>
   clientNetwork48From(headers) ?? clientIpFrom(headers);
+
+const V4_PART_MAX = 255;
+
+function isV4Address(text: string): boolean {
+  const parts = V4.exec(text)?.slice(1) ?? [];
+  return parts.length > 0 && parts.every((part) => Number(part) <= V4_PART_MAX);
+}
+
+/**
+ * The caller's real address, cleaned (trimmed, lower case, no IPv6 zone) and checked to be IPv4 or IPv6;
+ * null when it is neither. Meant for outside checks such as Turnstile's remoteip. Never use it as a limit
+ * key: an IPv6 caller can change it per request, so limits use clientIpFrom or clientBucketFrom.
+ */
+export function clientAddress(raw: string | null | undefined): string | null {
+  const text = cleanAddress(raw);
+  if (!text) return null;
+  if (isV4Address(text)) return text;
+  if (text.includes(":") && expandV6(text)) return text;
+  return null;
+}
+
+/** The caller's real address from a request's headers (see clientAddress); never a limit key. */
+export const clientAddressFrom = (headers: Pick<Headers, "get"> | null | undefined): string | null =>
+  clientAddress(headers?.get("cf-connecting-ip"));

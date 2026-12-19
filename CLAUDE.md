@@ -47,7 +47,7 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 
 ## Security
 - Multi-tenancy is per user: every procedure uses `protectedProcedure` and filters by `ctx.userId`. That filter is the isolation boundary. `procedure-contract.test.ts` checks every procedure.
-- Never read `cf-connecting-ip` directly: use `clientIpFrom(headers)` (`src/lib/client-ip.ts`). Sign-up ceilings (demo, social register), the login throttle and the signed-out tRPC write limit use `clientBucketFrom(headers)`, which keys IPv6 by /48.
+- Never read `cf-connecting-ip` directly: use `clientIpFrom(headers)` (`src/lib/client-ip.ts`); use `clientAddressFrom(headers)` when the full address itself is needed (for example Turnstile remoteip), never a limit key. Sign-up ceilings (demo, social register), the login throttle and the signed-out tRPC write limit use `clientBucketFrom(headers)`, which keys IPv6 by /48.
 - CSP is nonce-based, set per request in `src/proxy.ts`; no `'unsafe-inline'` for scripts. A new inline `<script>` needs `nonce={nonce}`; a script from another host goes into `script-src` in `src/lib/security-policy.mjs`.
 - `/` is a static file with a hash-based CSP (`npm run landing:static`). Every other page renders per request; the build fails if another page turns static. `next.config.mjs` must NOT redirect `/`.
 - Every `<form>` has `method="post"` (a GET form once put a password in the address bar). A page-level `<form action={serverAction}>` needs the proxy's stray-form guard changed first.
