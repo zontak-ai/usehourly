@@ -5,16 +5,23 @@ import { swarmPass } from "@/lib/swarm";
 import { turnstileEnabled, verifyTurnstile } from "@/lib/turnstile";
 
 type Db = Pick<PrismaClient, "rateLimit">;
-type LoginAttempt = { email: string; ip: string | null; headers?: Headers | null; captchaToken?: string };
+type LoginAttempt = {
+  email: string;
+  ip: string | null;
+  /** The caller's full address, for Turnstile; `ip` is the limit key (the /48 for IPv6), not a real address. */
+  address?: string | null;
+  headers?: Headers | null;
+  captchaToken?: string;
+};
 type LoginVerdict = "ok" | "refused" | "captcha";
 
 const pairKey = (email: string, ip: string | null) => `login:pair:${email}|${ip ?? "?"}`;
 const emailKey = (email: string) => `login:email:${email}`;
 
 /** Past the per-address ceiling only a passed robot check goes on; while the check is dormant nothing does. */
-async function pastEmailCeiling(token: string | undefined, ip: string | null): Promise<LoginVerdict> {
+async function pastEmailCeiling(token: string | undefined, address: string | null | undefined): Promise<LoginVerdict> {
   if (!turnstileEnabled()) return "refused";
-  return (await verifyTurnstile(token, ip)) ? "ok" : "captcha";
+  return (await verifyTurnstile(token, address)) ? "ok" : "captcha";
 }
 
 /**
@@ -29,7 +36,7 @@ async function pastEmailCeiling(token: string | undefined, ip: string | null): P
  * still runs.
  */
 export async function loginCheck(prisma: Db, attempt: LoginAttempt): Promise<LoginVerdict> {
-  const { email, ip, headers, captchaToken } = attempt;
+  const { email, ip, address, headers, captchaToken } = attempt;
   if (await swarmPass(headers, email)) return "ok";
   if (ip) {
     const byIp = await hitRateLimit(prisma, `login:ip:${ip}`, LOGIN_PER_IP.limit, LOGIN_PER_IP.windowSeconds);
@@ -43,7 +50,7 @@ export async function loginCheck(prisma: Db, attempt: LoginAttempt): Promise<Log
   );
   if (!byPair.allowed) return "refused";
   const byEmail = await hitRateLimit(prisma, emailKey(email), LOGIN_PER_EMAIL.limit, LOGIN_PER_EMAIL.windowSeconds);
-  return byEmail.allowed ? "ok" : pastEmailCeiling(captchaToken, ip);
+  return byEmail.allowed ? "ok" : pastEmailCeiling(captchaToken, address);
 }
 
 /** True only when loginCheck, given no Turnstile token, answers "ok". */
