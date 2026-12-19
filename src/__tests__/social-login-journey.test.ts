@@ -6,6 +6,7 @@ import { appRouter } from "@/server/routers/_app";
 import { resolveSocialUser } from "@/server/social-signin";
 import { createCallerFactory } from "@/server/trpc";
 
+import { emptyAccessTables } from "./helpers/email-world";
 import { memoryRateLimit } from "./helpers/memory-rate-limit";
 
 type U = {
@@ -27,6 +28,7 @@ function fakeDb(seed: U[] = []) {
   let n = 0;
   const prisma = {
     rateLimit: limiter.rateLimit,
+    ...emptyAccessTables(),
     authUser: {
       findUnique: vi.fn(
         async ({ where }: { where: { github_id?: string; google_id?: string; email?: string; id?: string } }) => {

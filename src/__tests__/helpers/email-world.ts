@@ -90,6 +90,7 @@ export function emailWorld(initial: User[] = []) {
       }),
     },
     rateLimit,
+    ...emptyAccessTables(),
   };
   const outbox: MailMessage[] = [];
   const mailer: Mailer = { send: async (m) => void outbox.push(m) };
@@ -103,6 +104,13 @@ export function emailWorld(initial: User[] = []) {
     });
   return { users, tokens, rateLimits, prisma, outbox, caller };
 }
+
+/** Returns the tables a claim revokes (`revokeUnconfirmedAccess`), empty: for worlds whose accounts own none of them. */
+export const emptyAccessTables = () => ({
+  apiToken: { updateMany: vi.fn(async () => ({ count: 0 })) },
+  oauthCode: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+  teamMember: { updateMany: vi.fn(async () => ({ count: 0 })) },
+});
 
 /** Returns the one-time token from the link in an email, or "" when there is none. */
 export const tokenIn = (m: MailMessage) => decodeURIComponent(/token=([^\s&]+)/.exec(m.text)?.[1] ?? "");
