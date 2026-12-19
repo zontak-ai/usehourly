@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkRange, describeRange } from "@/lib/export-range";
 import { amountsClientId, shareCreateInput } from "@/lib/share-create-input";
+import { shareIntroText } from "@/lib/share-intro";
 import { DEFAULT_SHARE_EXPIRY_DAYS, SHARE_EXPIRY_DAYS, type ShareStatus } from "@/lib/timesheet-share";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
@@ -24,8 +25,9 @@ const STATUS_LABEL: Record<ShareStatus, string> = {
 };
 
 /**
- * "Share for sign-off": freezes the hours of a range into a private link the client can open without an account,
- * check, print and approve. Lives next to the export buttons on Week and Month and starts on what the screen shows.
+ * "Share for sign-off": freezes the hours of a range, plus a bill (rates and total) when Show amounts is ticked for
+ * one client, into a private link the client can open without an account, check, print and approve. Lives next to
+ * the export buttons on Week and Month and starts on what the screen shows.
  */
 export function ShareTimesheet({
   onClose,
@@ -100,7 +102,7 @@ export function ShareTimesheet({
         <div className="min-w-0">
           <h2 className="font-semibold text-base">Send hours to a client</h2>
           <p className="text-foreground/75 text-sm">
-            Makes a private link to a frozen copy of these hours. Your client can print it and approve it.
+            {shareIntroText({ showsAmounts: canShowAmounts && includeAmounts })}
           </p>
         </div>
         <Button
