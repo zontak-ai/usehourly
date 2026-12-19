@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keep or start clean when claiming a never-confirmed account</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #e4e4e7; margin: 0; padding: 32px; color: #18181b; }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; color: #3f3f46; }
+      .row { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; margin-bottom: 40px; }
+      .frame { --bg: #f6f6f7; --card: #fff; --text: #18181b; --muted: #71717a; --border: #d4d4d8; --danger: #dc2626; }
+      .frame .screen { background: var(--bg); color: var(--text); padding: 24px 0; border: 1px solid #a1a1aa; }
+      .phone .screen { width: 360px; }
+      .desktop .screen { width: 960px; padding: 64px 0; }
+      .dark { --bg: #09090b; --card: #18181b; --text: #fafafa; --muted: #a1a1aa; --border: #3f3f46; --danger: #ef4444; }
+      form { max-width: 360px; margin: 0 auto; background: var(--card); padding: 24px; border-radius: 12px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; }
+      .phone form { border-radius: 0; }
+      form h3 { font-size: 20px; margin: 0; }
+      .lead { margin: 0; font-size: 14px; color: var(--muted); }
+      label { font-size: 14px; font-weight: 500; }
+      .field { display: grid; gap: 6px; }
+      .hint { margin: 0; font-size: 12px; color: var(--muted); }
+      input[type="password"] { height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--card); color: var(--text); }
+      fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 0; display: grid; gap: 10px; }
+      legend { font-size: 14px; font-weight: 500; padding: 0 4px; }
+      .choice { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+      .choice input { width: 18px; height: 18px; margin: 0; }
+      .warn { margin: 0 0 0 26px; font-size: 13px; color: var(--danger); }
+      button { height: 44px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 16px; }
+      button.danger { background: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <h1>Keep or start clean when claiming a never-confirmed account</h1>
+    <p class="lead">Keep my data is picked by default. Start clean names what it deletes and turns the button red.</p>
+
+    <h2>Panel 1: reset password (/reset-password?token=…)</h2>
+    <div class="row">
+      <section class="frame phone">
+        <h2>Reset · phone · light</h2>
+        <div class="screen">
+          <form>
+            <div class="field"><label for="r1-pw">New password</label><input id="r1-pw" type="password" value="••••••••••" /><p class="hint">At least 8 characters.</p></div>
+            <div class="field"><label for="r1-again">New password again</label><input id="r1-again" type="password" value="••••••••••" /></div>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="r1" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="r1" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Save new password</button>
+          </form>
+        </div>
+      </section>
+      <section class="frame phone dark">
+        <h2>Reset · phone · dark</h2>
+        <div class="screen">
+          <form>
+            <div class="field"><label for="r2-pw">New password</label><input id="r2-pw" type="password" value="••••••••••" /><p class="hint">At least 8 characters.</p></div>
+            <div class="field"><label for="r2-again">New password again</label><input id="r2-again" type="password" value="••••••••••" /></div>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="r2" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="r2" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Save new password</button>
+          </form>
+        </div>
+      </section>
+      <section class="frame phone">
+        <h2>Reset · phone · light · Start clean picked</h2>
+        <div class="screen">
+          <form>
+            <div class="field"><label for="r3-pw">New password</label><input id="r3-pw" type="password" value="••••••••••" /><p class="hint">At least 8 characters.</p></div>
+            <div class="field"><label for="r3-again">New password again</label><input id="r3-again" type="password" value="••••••••••" /></div>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="r3" value="keep" />Keep my data</label>
+              <label class="choice"><input type="radio" name="r3" value="clean" checked />Start clean</label>
+              <p class="warn">Deletes all clients, projects, time entries, invoices and invoice settings in this account. This can't be undone.</p>
+            </fieldset>
+            <button type="button" class="danger">Delete data and save password</button>
+          </form>
+        </div>
+      </section>
+    </div>
+    <div class="row">
+      <section class="frame desktop">
+        <h2>Reset · desktop · light</h2>
+        <div class="screen">
+          <form>
+            <div class="field"><label for="r4-pw">New password</label><input id="r4-pw" type="password" value="••••••••••" /><p class="hint">At least 8 characters.</p></div>
+            <div class="field"><label for="r4-again">New password again</label><input id="r4-again" type="password" value="••••••••••" /></div>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="r4" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="r4" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Save new password</button>
+          </form>
+        </div>
+      </section>
+      <section class="frame desktop dark">
+        <h2>Reset · desktop · dark</h2>
+        <div class="screen">
+          <form>
+            <div class="field"><label for="r5-pw">New password</label><input id="r5-pw" type="password" value="••••••••••" /><p class="hint">At least 8 characters.</p></div>
+            <div class="field"><label for="r5-again">New password again</label><input id="r5-again" type="password" value="••••••••••" /></div>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="r5" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="r5" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Save new password</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <h2>Panel 2: after Google or GitHub sign-in claims a never-confirmed account (route named in the build ticket)</h2>
+    <div class="row">
+      <section class="frame phone">
+        <h2>Social sign-in · phone · light</h2>
+        <div class="screen">
+          <form>
+            <h3>Welcome back</h3>
+            <p class="lead">You signed in with Google as sam@example.com.</p>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="s1" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="s1" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Continue</button>
+          </form>
+        </div>
+      </section>
+      <section class="frame phone dark">
+        <h2>Social sign-in · phone · dark</h2>
+        <div class="screen">
+          <form>
+            <h3>Welcome back</h3>
+            <p class="lead">You signed in with Google as sam@example.com.</p>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="s2" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="s2" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Continue</button>
+          </form>
+        </div>
+      </section>
+      <section class="frame phone dark">
+        <h2>Social sign-in · phone · dark · Start clean picked</h2>
+        <div class="screen">
+          <form>
+            <h3>Welcome back</h3>
+            <p class="lead">You signed in with Google as sam@example.com.</p>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="s3" value="keep" />Keep my data</label>
+              <label class="choice"><input type="radio" name="s3" value="clean" checked />Start clean</label>
+              <p class="warn">Deletes all clients, projects, time entries, invoices and invoice settings in this account. This can't be undone.</p>
+            </fieldset>
+            <button type="button" class="danger">Delete and start clean</button>
+          </form>
+        </div>
+      </section>
+    </div>
+    <div class="row">
+      <section class="frame desktop">
+        <h2>Social sign-in · desktop · light</h2>
+        <div class="screen">
+          <form>
+            <h3>Welcome back</h3>
+            <p class="lead">You signed in with Google as sam@example.com.</p>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="s4" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="s4" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Continue</button>
+          </form>
+        </div>
+      </section>
+      <section class="frame desktop dark">
+        <h2>Social sign-in · desktop · dark</h2>
+        <div class="screen">
+          <form>
+            <h3>Welcome back</h3>
+            <p class="lead">You signed in with Google as sam@example.com.</p>
+            <fieldset>
+              <legend>This account already has data from before the email was confirmed. Keep it, or start clean?</legend>
+              <label class="choice"><input type="radio" name="s5" value="keep" checked />Keep my data</label>
+              <label class="choice"><input type="radio" name="s5" value="clean" />Start clean</label>
+            </fieldset>
+            <button type="button">Continue</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
