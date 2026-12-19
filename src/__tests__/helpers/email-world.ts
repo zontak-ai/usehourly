@@ -4,6 +4,7 @@ import type { Mailer, MailMessage } from "@/lib/mailer";
 import { appRouter } from "@/server/routers/_app";
 import { createCallerFactory } from "@/server/trpc";
 
+import { claimWipeStubs } from "./claim-wipe-stubs";
 import { memoryRateLimit } from "./memory-rate-limit";
 
 type User = {
@@ -30,6 +31,7 @@ export function emailWorld(initial: User[] = []) {
   let n = 0;
   const { rows: rateLimits, rateLimit } = memoryRateLimit();
   const prisma = {
+    ...claimWipeStubs(),
     authUser: {
       findUnique: vi.fn(async ({ where }: { where: { id?: string; email?: string } }) => {
         if (where.id) return users.get(where.id) ?? null;

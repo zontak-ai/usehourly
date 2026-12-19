@@ -4,8 +4,8 @@
  * An account is matched first by the provider's account id, then by an email address the provider
  * itself has verified. The email match is the risky part: someone could have registered a password
  * account with another person's address before that person ever came along. So a match with an
- * account whose address was never confirmed takes that account over for the provider's owner: the
- * old password is made unusable and every old session is signed out.
+ * account whose address was never confirmed takes that account over for the provider's owner: it
+ * starts clean, the old password is made unusable and every old session is signed out.
  */
 
 export type SocialProvider = "github" | "google";

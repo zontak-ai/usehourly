@@ -16,6 +16,7 @@ import {
 } from "@/lib/rate-limit";
 import { NO_PASSWORD_HASH } from "@/lib/social-login";
 
+import { clearNeverConfirmedAccount } from "../never-confirmed-claim";
 import { protectedProcedure, publicProcedure } from "../trpc";
 import { claimLiveToken, issueEmailToken, LINK_PROBLEM } from "./account-shared";
 
@@ -123,6 +124,7 @@ export const passwordProcedures = {
       // The link is used up FIRST, in one step, so two requests with the same link cannot both change the password.
       const row = await claimLiveToken(ctx, input.token, "reset");
       if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: LINK_PROBLEM });
+      await clearNeverConfirmedAccount(ctx.prisma, row.user_id);
       const updated = await ctx.prisma.authUser.update({
         where: { id: row.user_id },
         data: {
