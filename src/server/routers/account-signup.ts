@@ -9,6 +9,7 @@ import { logError } from "@/lib/log";
 import { describeWait, hitRateLimit, REGISTER_PER_IP } from "@/lib/rate-limit";
 import { turnstileEnabled, turnstileSiteKey, verifyTurnstile } from "@/lib/turnstile";
 
+import { revokeUnconfirmedAccess } from "../account-claim";
 import { protectedProcedure, publicProcedure } from "../trpc";
 import { claimLiveToken, issueEmailToken, LINK_PROBLEM } from "./account-shared";
 
@@ -181,13 +182,21 @@ export const signupProcedures = {
     return { ok: true, alreadyVerified: false };
   }),
 
-  /** Confirm an address with a link from the email. Works whether or not the user is signed in. */
+  /**
+   * Confirm an address with a link from the email. Works whether or not the user is signed in. A first confirmation
+   * cuts off old access and signs every device out; the password stays as it is.
+   */
   verifyEmail: publicProcedure
     .input(z.object({ token: z.string().min(20).max(200) }))
     .mutation(async ({ ctx, input }) => {
       const row = await claimLiveToken(ctx, input.token, "verify");
       if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: LINK_PROBLEM });
-      await ctx.prisma.authUser.update({ where: { id: row.user_id }, data: { email_verified_at: new Date() } });
+      const wasUnconfirmed = await revokeUnconfirmedAccess(ctx.prisma, row.user_id);
+      const signOutEverywhere = wasUnconfirmed ? { token_version: { increment: 1 } } : {};
+      await ctx.prisma.authUser.update({
+        where: { id: row.user_id },
+        data: { email_verified_at: new Date(), ...signOutEverywhere },
+      });
       return { ok: true };
     }),
 };

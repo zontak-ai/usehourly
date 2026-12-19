@@ -134,6 +134,6 @@ describe("the deploy job and its runbook", () => {
       "then waits (up to 5 minutes) until the public pages ask for this build's script files and each answers 200",
     );
     expect(docs).toContain("then for this build's script files, and runs the smoke test");
-    expect(docs.split("\n").length).toBe(345);
+    expect(docs.split("\n").length).toBe(347);
   });
 });

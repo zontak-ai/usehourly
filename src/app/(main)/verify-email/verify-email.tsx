@@ -33,7 +33,12 @@ export function VerifyEmail({ token }: { token: string }) {
   return (
     <div className="space-y-4">
       {!token && <Notice className="p-4">This page needs the link from your email.</Notice>}
-      {token && isDone && <Notice className="p-4">Thank you. Your email address is confirmed.</Notice>}
+      {token && isDone && (
+        <Notice className="p-4">
+          Thank you. Your email address is confirmed. To keep your account safe we signed it out everywhere, so please
+          sign in again. If you did not create this account, reset your password now.
+        </Notice>
+      )}
       {token && !isDone && (
         <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
           <Notice className="p-4">{message}</Notice>
@@ -42,8 +47,9 @@ export function VerifyEmail({ token }: { token: string }) {
           </Button>
         </form>
       )}
-      <Link className="block text-center text-sm underline" href="/dashboard/account">
-        Go to your account
+      {/* A confirmation signs every device out, this one too. */}
+      <Link className="block text-center text-sm underline" href={isDone ? "/auth/v2/login" : "/dashboard/account"}>
+        {isDone ? "Sign in" : "Go to your account"}
       </Link>
     </div>
   );
