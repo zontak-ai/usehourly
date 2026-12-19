@@ -131,6 +131,24 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
     await expect(confirmButton).toBeEnabled(); // enabled once hydrated, so the click runs the confirm, not a bare POST
     await confirmButton.click();
     await expect(confirmed).toBeVisible();
+    await expect(
+      page.getByText(
+        "Thank you. Your email address is confirmed. To keep your account safe we signed it out everywhere, so please sign in again. If you did not create this account, reset your password now.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    // The first confirmation signs every device out, this one too: sign back in from the page's own link.
+    const signIn = page.getByRole("link", { name: "Sign in", exact: true });
+    await expect(signIn).toHaveAttribute("href", "/auth/v2/login");
+    await signIn.click();
+    await expect(page).toHaveURL(/\/auth\/v2\/login/);
+    await page.getByLabel("Email", { exact: true }).fill(user.email);
+    await page.getByLabel("Password", { exact: true }).fill(user.password);
+    await page
+      .getByRole("button", { name: /log in|sign in/i })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/dashboard/);
     await page.goto("/dashboard/account#account");
     // The account has loaded (not the skeleton) before its absent lines are counted, so a count of 0 means something.
     await expect(page.getByText("Email confirmed.", { exact: true })).toBeVisible();

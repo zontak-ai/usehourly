@@ -12,6 +12,8 @@ import {
   type VerifiedEmail,
 } from "@/lib/social-login";
 
+import { revokeUnconfirmedAccess } from "./account-claim";
+
 export type SocialSignInResult =
   | { ok: true; user: { id: string; name: string | null; email: string; token_version: number }; created: boolean }
   | { ok: false; reason: "other-account" | "no-verified-email" | "rate-limited" };
@@ -90,6 +92,7 @@ export async function resolveSocialUser(
       return { ok: true, user, created: false };
     }
     case "take-over": {
+      await revokeUnconfirmedAccess(prisma, decision.userId);
       const user = await prisma.authUser.update({
         where: { id: decision.userId },
         data: {
