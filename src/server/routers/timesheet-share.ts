@@ -26,7 +26,10 @@ import { CONFIRMED_ONLY } from "../unbilled";
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const UNAVAILABLE = "This link isn't available any more.";
 
-/** Hours only: the project and client names, never rates (hourly_rate is read only to satisfy the sheet's type). */
+/**
+ * Hours only: the sheet shows project and client names, not rates (hourly_rate is read only to satisfy its type).
+ * Rates reach the client only through shareBill, on a link made with includeAmounts.
+ */
 const forSheet = {
   project: {
     select: {
