@@ -136,6 +136,13 @@ describe("timeStrip.month: the Time page strip's month figures, only the caller'
     expect(strip).toEqual({ ...u1December, waitingMinutes: 120, currency: "USD", hasRates: true });
   });
 
+  it("an unbilled draft on a non-billable day leaves u1's ready money at 283125", async () => {
+    const w = stripWorld();
+    w.db.exec(insertEntries([{ ...u1p1, id: "d25", date: "2026-12-25", minutes: 120, state: "draft" }]));
+    const strip = await w.callerFor("u1").timeStrip.month({ month: "2026-12" });
+    expect(strip).toEqual({ ...u1December, waitingMinutes: 120, currency: "USD", hasRates: true });
+  });
+
   it("u2's draft is u2's waiting time only", async () => {
     const w = stripWorld();
     w.db.exec(
