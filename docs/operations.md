@@ -310,8 +310,8 @@ depend on a vulnerable package get no issue of their own. A failed audit or GitH
 nothing. The nightly run starts once `audit-watch.yml` is on main (the default branch); until then nothing runs.
 Known and accepted on 2026-10-18:
 
-- `effect` and `uuid` are forced to fixed versions through `overrides` in `package.json`, because `@prisma/config` pins
-  `effect` 3.20.0 and `exceljs` pins `uuid@8`. Remove each override once its parent package ships a fixed version.
+- `effect`, `uuid` and `mysql2` are forced to fixed versions through `overrides` in `package.json`, because
+  `@prisma/config` pins `effect` 3.20.0, `exceljs` pins `uuid@8` and the Prisma CLI pins `mysql2` 3.24.4. Remove each override once its parent package ships a fixed version.
 - Findings only in development tooling (the `shadcn` CLI, `glob`, `mysql2` inside the Prisma CLI) do not ship in the
   Worker; they are cleared by upgrading those tools when fixed versions appear (Dependabot opens the pull requests).
 
