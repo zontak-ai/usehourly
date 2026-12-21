@@ -1,7 +1,5 @@
 import { feature } from "@/lib/features";
 
-import { DRAFT_STATE } from "./unbilled";
-
 /** Most proof lines an entry keeps. */
 export const PROOF_MAX_LINES = 5;
 /** Most characters in one proof line. */
@@ -19,7 +17,7 @@ export type EntryOriginCtx = {
 };
 
 /** A new entry's state and proof; each is left out when it equals the column default ("confirmed", NULL). */
-type DraftState = { state?: typeof DRAFT_STATE; proof?: string };
+type DraftState = { state?: "draft"; proof?: string };
 
 type EntryOrigin = { logged_by: string | null; logged_by_token_id: string | null } & DraftState;
 
@@ -45,7 +43,7 @@ function entryDraftState(ctx: EntryOriginCtx): DraftState {
     .filter((line) => line !== "")
     .slice(0, PROOF_MAX_LINES)
     .map((line) => line.slice(0, PROOF_LINE_MAX));
-  return { ...(isDraft && { state: DRAFT_STATE }), ...(lines.length > 0 && { proof: lines.join("\n") }) };
+  return { ...(isDraft && { state: "draft" }), ...(lines.length > 0 && { proof: lines.join("\n") }) };
 }
 
 /** The stored proof text as its lines; [] when the entry has no proof. */

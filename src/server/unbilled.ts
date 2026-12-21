@@ -11,8 +11,6 @@ export const CHUNK = 80;
 
 /** Money is billed only on approved time: a draft waits until its owner confirms it. */
 export const CONFIRMED_ONLY = { state: "confirmed" } as const;
-/** time_entries.state of an assistant's entry that waits for its owner to confirm it (migration 0049). */
-export const DRAFT_STATE = "draft";
 
 /**
  * Marks unbilled entries as billed on `invoiceId`. An entry already on an invoice (billed again on purpose, or taken by

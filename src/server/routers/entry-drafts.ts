@@ -7,7 +7,10 @@ import { NOTE_MAX } from "@/lib/notes";
 import { MAX_ENTRY_MINUTES } from "../entry-time";
 import { dateSchema } from "../schemas/dates";
 import { featureProcedure } from "../trpc";
-import { CONFIRMED_ONLY, DRAFT_STATE } from "../unbilled";
+import { CONFIRMED_ONLY } from "../unbilled";
+
+/** time_entries.state of an assistant's entry that waits for the person (migration 0049). */
+const DRAFT_STATE = "draft";
 
 /** How far back `drafts` lists the person's decisions (owner answer Q3, issue 873). */
 const DECISION_WINDOW_DAYS = 14;
