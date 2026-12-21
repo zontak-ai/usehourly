@@ -39,6 +39,7 @@ describe("migration 0050: entry_decisions", () => {
       ["note", "TEXT", 1],
       ["minutes_before", "INTEGER", 0],
       ["note_before", "TEXT", 0],
+      ["batch_id", "TEXT", 1],
       ["decided_at", "DATETIME", 1],
     ]);
     expect(db.prepare("PRAGMA index_list(entry_decisions)").all()).toEqual(
@@ -51,8 +52,8 @@ describe("migration 0050: entry_decisions", () => {
     const db = migratedDb();
     db.exec("PRAGMA foreign_keys = ON");
     seedAccountAndEntry(db);
-    db.exec(`INSERT INTO entry_decisions (id, user_id, entry_id, decision, date, project_id, minutes, note)
-      VALUES ('k1', 'u1', 'gone', 'rejected', '2026-12-01', 'p1', 60, 'n');`);
+    db.exec(`INSERT INTO entry_decisions (id, user_id, entry_id, decision, date, project_id, minutes, note, batch_id)
+      VALUES ('k1', 'u1', 'gone', 'rejected', '2026-12-01', 'p1', 60, 'n', 'b1');`);
     expect(db.prepare("SELECT entry_id, decided_at IS NOT NULL AS dated FROM entry_decisions").get()).toEqual({
       entry_id: "gone",
       dated: 1,

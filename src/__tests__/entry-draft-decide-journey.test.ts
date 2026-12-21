@@ -90,6 +90,24 @@ describe("the person decides on drafts", () => {
     expect(await w.c.entry.approveAll()).toEqual({ approved: 0 });
   });
 
+  it("a draft logged between the decision's two statements stays a draft with no decision row", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+    const runStatement = w.prisma.$executeRaw.bind(w.prisma);
+    // The first statement is the decision INSERT; the agent logs d2 just before the second (the UPDATE) runs.
+    vi.spyOn(w.prisma, "$executeRaw")
+      .mockImplementationOnce((query, ...values) => runStatement(query, ...values))
+      .mockImplementationOnce((query, ...values) => {
+        w.draft({ id: "d2", date: "2026-10-09", minutes: 30 });
+        return runStatement(query, ...values);
+      });
+
+    expect(await w.c.entry.approveAll()).toEqual({ approved: 1 });
+
+    expect(["d1", "d2"].map(w.stateOf)).toEqual(["confirmed", "draft"]);
+    expect(w.decisions().map((d) => [d.entry_id, d.decision])).toEqual([["d1", "approved"]]);
+  });
+
   it("approve a day confirms only that day's drafts and skips a running one", async () => {
     const w = world();
     w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });

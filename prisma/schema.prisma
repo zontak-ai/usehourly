@@ -320,6 +320,7 @@ model EntryDecision {
   note           String
   minutes_before Int? // "changed" only
   note_before    String? // "changed" only
+  batch_id       String // the decision call that wrote this row
   decided_at     DateTime @default(now())
 
   user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)

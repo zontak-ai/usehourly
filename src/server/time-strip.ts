@@ -4,7 +4,7 @@ import { amountCents } from "@/lib/invoice";
 import { type CurrencyCode, currencyOrDefault, effectiveCurrency } from "@/lib/money";
 
 import { nonBillableDates } from "./non-billable";
-import { CONFIRMED_ONLY } from "./unbilled";
+import { CONFIRMED_ONLY, DRAFT_STATE } from "./unbilled";
 
 /** The Time page strip's figures for one month, in the account currency. */
 export type TimeStrip = {
@@ -69,7 +69,7 @@ async function offDayMinutes(prisma: PrismaClient, userId: string, range: MonthR
 /** Draft minutes in the month, running timers included as in the logged hours: they wait for the person to confirm. */
 async function draftMinutes(prisma: PrismaClient, userId: string, range: MonthRange): Promise<number> {
   const drafts = await prisma.timeEntry.aggregate({
-    where: { user_id: userId, state: "draft", date: { gte: range.from, lte: range.to } },
+    where: { user_id: userId, state: DRAFT_STATE, date: { gte: range.from, lte: range.to } },
     _sum: { minutes: true },
   });
   return drafts._sum.minutes ?? 0;
