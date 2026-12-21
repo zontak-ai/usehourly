@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { feature } from "@/lib/features";
 
+import { DECISIONS } from "../routers/entry-drafts";
 import { entry, obj } from "./output-schema-parts";
 import { INVOICE_OUTPUT_SCHEMAS, invoiceLine } from "./output-schemas-invoice";
 import { MULTI_DAY_OUTPUT_SCHEMAS, TIME_OUTPUT_SCHEMAS } from "./output-schemas-time";
@@ -260,6 +261,37 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
     }),
   }),
   delete_entry: ok,
+  ...(feature("agentInbox") && {
+    list_drafts: obj({
+      drafts: z
+        .array(
+          obj({
+            id: z.string().describe("Entry id"),
+            date: z.string().describe("Local calendar date, YYYY-MM-DD"),
+            project: z.string().nullable().describe('"Client / Project"'),
+            minutes: z.number(),
+            note: z.string(),
+            proof: z.array(z.string()).describe("The proof lines sent with the draft; empty when none"),
+          }),
+        )
+        .describe("Drafts that wait for the person, oldest day first"),
+      recent: z
+        .array(
+          obj({
+            entry_id: z.string(),
+            decision: z.enum(DECISIONS),
+            decided_at: z.string().describe("ISO time of the decision"),
+            date: z.string().describe("The entry's date after the decision, YYYY-MM-DD"),
+            project: z.string().nullable().describe('"Client / Project" after the decision; null if deleted since'),
+            minutes: z.number().describe("Minutes after the decision (as drafted, unless changed)"),
+            note: z.string().describe("Note after the decision"),
+            minutes_before: z.number().nullable().optional().describe("changed only: the drafted minutes"),
+            note_before: z.string().nullable().optional().describe("changed only: the drafted note"),
+          }),
+        )
+        .describe("The person's decisions of the last 14 days, newest first, at most 50"),
+    }),
+  }),
 
   // ---- timer
   start_timer: obj({ started: entry }),

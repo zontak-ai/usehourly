@@ -3,6 +3,7 @@ import { z } from "zod";
 import { scheduleOf } from "@/lib/invoice-schedule";
 import { currencyOrDefault, effectiveCurrency } from "@/lib/money";
 
+import { proofLines } from "../../entry-origin";
 import { defineTool, type McpTool } from "./core";
 import { type EntryRow, shapeEntry, summarize } from "./entry-shape";
 import { hours, round2 } from "./format";
@@ -199,5 +200,41 @@ export const READ_TOOLS: McpTool[] = [
     idempotent: true,
     input: z.object({ year: z.number().int().min(2000).max(2100).describe("Calendar year, e.g. 2026") }),
     run: (c, a) => c.report.annual(a),
+  }),
+];
+
+/** Reading the drafts that wait for the person, and the person's recent decisions on them (agentInbox only). */
+export const DRAFT_READ_TOOLS: McpTool[] = [
+  defineTool({
+    name: "list_drafts",
+    title: "List drafts and recent decisions",
+    description:
+      "Your drafts that wait for the person, and what the person decided on recent ones. Only the person approves or rejects drafts, in the UseHourly app; no tool can. 'recent' lists the last 14 days of decisions, newest first: approved as logged, changed (with the minutes and note before and after) or rejected (removed from the timesheet). Match later drafts to what was approved and changed.",
+    access: "read",
+    idempotent: true,
+    input: z.object({}),
+    run: async (c) => {
+      const { drafts, recent } = await c.entry.drafts();
+      return {
+        drafts: drafts.map((d) => ({
+          id: d.id,
+          date: d.date,
+          project: d.project,
+          minutes: d.minutes,
+          note: d.note,
+          proof: proofLines(d.proof),
+        })),
+        recent: recent.map((d) => ({
+          entry_id: d.entry_id,
+          decision: d.decision,
+          decided_at: d.decided_at.toISOString(),
+          date: d.date,
+          project: d.project,
+          minutes: d.minutes,
+          note: d.note,
+          ...(d.decision === "changed" && { minutes_before: d.minutes_before, note_before: d.note_before }),
+        })),
+      };
+    },
   }),
 ];

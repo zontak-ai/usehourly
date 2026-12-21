@@ -7,7 +7,7 @@ import type { Caller, McpTool, ToolContext } from "./tools/core";
 import { CLIENT_CREDIT_TOOLS } from "./tools/credit-tools";
 import { INVOICE_READ_TOOLS, INVOICE_WRITE_TOOLS } from "./tools/invoice-tools";
 import { listProjects } from "./tools/lookup";
-import { READ_TOOLS } from "./tools/read-tools";
+import { DRAFT_READ_TOOLS, READ_TOOLS } from "./tools/read-tools";
 import { MERGE_TOOLS, TIME_TOOLS } from "./tools/time-tools";
 import { TIMESHEET_READ_TOOLS, TIMESHEET_WRITE_TOOLS } from "./tools/timesheet-tools";
 
@@ -30,6 +30,7 @@ export { PROMPTS, RESOURCE_TEMPLATES, RESOURCES } from "./tools/resources";
 
 export const TOOLS: McpTool[] = [
   ...READ_TOOLS,
+  ...(feature("agentInbox") ? DRAFT_READ_TOOLS : []),
   ...INVOICE_READ_TOOLS,
   ...TIMESHEET_READ_TOOLS,
   ...TIME_TOOLS.filter((t) => t.name !== "log_time_on_days" || feature("multiDay")),

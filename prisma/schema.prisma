@@ -59,6 +59,7 @@ model AuthUser {
   invoices Invoice[]
   non_billable_days NonBillableDay[]
   expenses Expense[]
+  entry_decisions EntryDecision[]
   team_members_owned TeamMember[] @relation("TeamOwner")
   team_memberships   TeamMember[] @relation("TeamMemberOf")
   authored_entries   TimeEntry[]  @relation("EntryAuthor")
@@ -304,6 +305,27 @@ model EntryChange {
   @@index([user_id, seq])
   @@index([at])
   @@map("entry_changes")
+}
+
+// The person's decision on an assistant's draft (migration 0050), one row per decision, never updated. It keeps its own
+// copy of the entry's date, project, minutes and note, because a rejected draft's entry row is deleted.
+model EntryDecision {
+  id             String   @id
+  user_id        String
+  entry_id       String // no relation: a rejected entry is gone
+  decision       String // "approved" | "changed" | "rejected"
+  date           String // YYYY-MM-DD
+  project_id     String // a copy, no relation
+  minutes        Int
+  note           String
+  minutes_before Int? // "changed" only
+  note_before    String? // "changed" only
+  decided_at     DateTime @default(now())
+
+  user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, decided_at])
+  @@map("entry_decisions")
 }
 
 // Fixed-window counters used to throttle sign-in and register. `reset_at` is epoch seconds.
