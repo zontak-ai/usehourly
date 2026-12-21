@@ -23,6 +23,7 @@ import { nonBillableDates } from "../non-billable";
 import { accountQuota, insertWithinQuota, QuotaInsertDuplicate } from "../quota-insert";
 import { dateSchema } from "../schemas/dates";
 import { featureProcedure, protectedProcedure, router } from "../trpc";
+import { draftProcedures } from "./entry-drafts";
 
 /** Entries the global search shows. */
 const ENTRY_SEARCH_LIMIT = 8;
@@ -117,6 +118,7 @@ const listSchema = inRange(
 );
 
 export const entryRouter = router({
+  ...draftProcedures,
   /**
    * Entries in [from, to] inclusive, newest first. At most a year at a time (see `listAll` for everything). Each entry
    * carries `non_billable`: true when its day is marked non-billable (exports, reports and invoices skip those).

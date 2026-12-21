@@ -29,7 +29,7 @@ export { describeError } from "./tools/errors";
 export { PROMPTS, RESOURCE_TEMPLATES, RESOURCES } from "./tools/resources";
 
 export const TOOLS: McpTool[] = [
-  ...READ_TOOLS,
+  ...READ_TOOLS.filter((t) => t.name !== "list_drafts" || feature("agentInbox")),
   ...INVOICE_READ_TOOLS,
   ...TIMESHEET_READ_TOOLS,
   ...TIME_TOOLS.filter((t) => t.name !== "log_time_on_days" || feature("multiDay")),
