@@ -18,6 +18,8 @@ vi.mock("@/lib/features", async (orig) =>
 type Decision = { entry_id: string; decision: string; date: string; project_id: string; minutes: number; note: string };
 type ChangedDecision = Decision & { minutes_before: number | null; note_before: string | null };
 
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
 function world() {
   const w = sqliteWorld();
   w.db.exec(`INSERT INTO clients (id, user_id, name) VALUES ('c2', 'u1', 'Globex');
@@ -41,7 +43,8 @@ function world() {
       )
       .all(user) as ChangedDecision[];
   const token = { tokenId: "t1", tokenName: "Claude" };
-  const asToken = (userId: string) => mcpCallerFor(w.prisma, userId, token);
+  const asToken = (userId: string, settings: { draftsOnly?: boolean } = {}) =>
+    mcpCallerFor(w.prisma, userId, { ...token, ...settings });
   return { ...w, draft, stateOf, decisions, asToken };
 }
 
@@ -78,7 +81,7 @@ describe("the person decides on drafts", () => {
     w.draft({ id: "d3", date: "2026-10-12", minutes: 45 });
     w.draft({ id: "x1", user: "u2", project: "p9", date: "2026-10-09", minutes: 60 });
 
-    expect(await w.c.entry.approveAll()).toEqual({ approved: 3 });
+    expect(await w.c.entry.approveAll()).toEqual({ approved: 3, running: 0 });
 
     expect(["d1", "d2", "d3", "x1"].map(w.stateOf)).toEqual(["confirmed", "confirmed", "confirmed", "draft"]);
     expect(w.decisions().map((d) => [d.entry_id, d.decision])).toEqual([
@@ -87,22 +90,15 @@ describe("the person decides on drafts", () => {
       ["d3", "approved"],
     ]);
     expect(w.decisions("u2")).toEqual([]);
-    expect(await w.c.entry.approveAll()).toEqual({ approved: 0 });
+    expect(await w.c.entry.approveAll()).toEqual({ approved: 0, running: 0 });
   });
 
-  it("a draft logged between the decision's two statements stays a draft with no decision row", async () => {
+  it("a draft logged right after the decision's first write stays a draft with no decision row", async () => {
     const w = world();
     w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
-    const runStatement = w.prisma.$executeRaw.bind(w.prisma);
-    // The first statement is the decision INSERT; the agent logs d2 just before the second (the UPDATE) runs.
-    vi.spyOn(w.prisma, "$executeRaw")
-      .mockImplementationOnce((query, ...values) => runStatement(query, ...values))
-      .mockImplementationOnce((query, ...values) => {
-        w.draft({ id: "d2", date: "2026-10-09", minutes: 30 });
-        return runStatement(query, ...values);
-      });
+    w.afterNextWrite(() => w.draft({ id: "d2", date: "2026-10-09", minutes: 30 }));
 
-    expect(await w.c.entry.approveAll()).toEqual({ approved: 1 });
+    expect(await w.c.entry.approveAll()).toEqual({ approved: 1, running: 0 });
 
     expect(["d1", "d2"].map(w.stateOf)).toEqual(["confirmed", "draft"]);
     expect(w.decisions().map((d) => [d.entry_id, d.decision])).toEqual([["d1", "approved"]]);
@@ -116,7 +112,7 @@ describe("the person decides on drafts", () => {
     w.draft({ id: "d4", date: "2026-10-09", minutes: 0 });
     w.db.prepare("UPDATE time_entries SET started_at = '2026-10-09T09:00:00.000Z' WHERE id = 'd4'").run();
 
-    expect(await w.c.entry.approveDay({ date: "2026-10-09" })).toEqual({ approved: 2 });
+    expect(await w.c.entry.approveDay({ date: "2026-10-09" })).toEqual({ approved: 2, running: 1 });
 
     expect(["d1", "d2", "d3", "d4"].map(w.stateOf)).toEqual(["confirmed", "confirmed", "draft", "draft"]);
     await expect(w.c.entry.approveDraft({ id: "d4" })).rejects.toMatchObject({
@@ -204,6 +200,172 @@ describe("the person decides on drafts", () => {
     expect(w.stateOf("x1")).toBe("draft");
     expect(w.stateOf("e2")).toBe("confirmed");
     expect([...w.decisions("u1"), ...w.decisions("u2")]).toEqual([]);
+  });
+
+  it("a running draft can't be approved, is counted by approve all, and can be rejected", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 5 });
+    w.db.prepare("UPDATE time_entries SET started_at = '2026-10-09T09:00:00.000Z' WHERE id = 'd1'").run();
+    const refused = { code: "BAD_REQUEST", message: "Stop the timer first." };
+
+    await expect(w.c.entry.approveDraft({ id: "d1" })).rejects.toMatchObject(refused);
+    await expect(w.c.entry.editAndApprove({ id: "d1", minutes: 5 })).rejects.toMatchObject(refused);
+    expect(await w.c.entry.approveDay({ date: "2026-10-09" })).toEqual({ approved: 0, running: 1 });
+    expect(await w.c.entry.approveAll()).toEqual({ approved: 0, running: 1 });
+    expect(w.stateOf("d1")).toBe("draft");
+    expect(w.decisions()).toEqual([]);
+
+    expect(await w.c.entry.rejectDraft({ id: "d1" })).toEqual({ id: "d1", decision: "rejected" });
+    expect(w.stateOf("d1")).toBeUndefined();
+    expect(w.decisions().map((d) => [d.entry_id, d.decision])).toEqual([["d1", "rejected"]]);
+  });
+
+  it("deleting a draft, or its whole project, records no decision", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+    w.draft({ id: "d2", date: "2026-10-09", minutes: 60, project: "p2" });
+
+    await w.c.entry.delete({ id: "d1" });
+    w.db.exec("DELETE FROM projects WHERE id = 'p2'");
+
+    expect(["d1", "d2"].map(w.stateOf)).toEqual([undefined, undefined]);
+    expect(w.decisions()).toEqual([]);
+  });
+});
+
+describe("the record compares with the draft as first logged", () => {
+  it("a draft edited before it is approved is recorded as 'changed' with the values first logged", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 60, note: "logged" });
+    await w.c.entry.update({ id: "d1", minutes: 20 });
+
+    expect(await w.c.entry.approveDraft({ id: "d1" })).toEqual({ id: "d1", decision: "changed" });
+
+    expect(w.decisions()).toMatchObject([
+      { decision: "changed", minutes: 20, note: "logged", minutes_before: 60, note_before: "logged" },
+    ]);
+  });
+
+  it("an edit of only the date, project or note is 'changed', and an edit that changes nothing is 'approved'", async () => {
+    const w = world();
+    const edits = { d1: { date: "2026-10-08" }, d2: { projectId: "p2" }, d3: { note: "other" }, d4: { minutes: 60 } };
+    for (const id of Object.keys(edits)) w.draft({ id, date: "2026-10-09", minutes: 60, note: "logged" });
+
+    for (const [id, edit] of Object.entries(edits)) await w.c.entry.editAndApprove({ id, ...edit });
+
+    expect(w.decisions().map((d) => [d.entry_id, d.decision])).toEqual([
+      ["d1", "changed"],
+      ["d2", "changed"],
+      ["d3", "changed"],
+      ["d4", "approved"],
+    ]);
+  });
+
+  it("an assistant's timer draft approved untouched is recorded as 'approved'", async () => {
+    const w = world();
+    const agent = w.asToken("u1", { draftsOnly: true });
+    const { id } = await agent.entry.start({ projectId: "p1", date: "2026-10-09", note: "timer" });
+    // Started 25 minutes ago, so the stopped minutes differ from the 0 the draft was inserted with.
+    w.db.prepare("UPDATE time_entries SET started_at = ? WHERE id = ?").run(minutesAgo(25), id);
+    const { minutes } = await agent.entry.stop();
+    expect(w.stateOf(id)).toBe("draft");
+    expect(minutes).toBeGreaterThanOrEqual(25);
+
+    expect(await w.c.entry.approveDraft({ id })).toEqual({ id, decision: "approved" });
+
+    expect(w.decisions()).toMatchObject([{ decision: "approved", minutes, minutes_before: null }]);
+  });
+
+  it("a rejected draft is recorded with the minutes first logged, not with a later edit", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+    await w.c.entry.update({ id: "d1", minutes: 20 });
+
+    await w.c.entry.rejectDraft({ id: "d1" });
+
+    expect(w.decisions()).toMatchObject([{ decision: "rejected", minutes: 60, minutes_before: null }]);
+  });
+});
+
+describe("a decision and its record are one step", () => {
+  it("an assistant's edit right after the decision's first write never makes the record differ from the entry", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 30 });
+    w.afterNextWrite(() => w.db.exec("UPDATE time_entries SET minutes = 480 WHERE id = 'd1' AND state = 'draft'"));
+
+    await w.c.entry.approveDraft({ id: "d1" });
+
+    expect(await w.row("d1")).toMatchObject({ state: "confirmed", minutes: 30 });
+    expect(w.decisions()).toMatchObject([{ decision: "approved", minutes: 30 }]);
+  });
+
+  it("a timer resumed right after the decision's first write never leaves a confirmed, running entry", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 30 });
+    w.afterNextWrite(() =>
+      w.db.exec("UPDATE time_entries SET started_at = '2026-10-09T09:00:00.000Z' WHERE id = 'd1' AND state = 'draft'"),
+    );
+
+    await w.c.entry.approveDraft({ id: "d1" });
+
+    expect(await w.row("d1")).toMatchObject({ state: "confirmed", started_at: null });
+  });
+
+  it("two 'approve all' at once count and record each draft once", async () => {
+    const w = world();
+    for (const id of ["d1", "d2", "d3"]) w.draft({ id, date: "2026-10-09", minutes: 60 });
+
+    const [first, second] = await Promise.all([w.c.entry.approveAll(), w.c.entry.approveAll()]);
+
+    expect(first.approved + second.approved).toBe(3);
+    expect(w.decisions().map((d) => d.entry_id)).toEqual(["d1", "d2", "d3"]);
+  });
+
+  it.each(["approve first", "reject first"])(
+    "approve and reject at once (%s): one wins and is recorded",
+    async (order) => {
+      const w = world();
+      w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+      const approve = () => w.c.entry.approveDraft({ id: "d1" });
+      const reject = () => w.c.entry.rejectDraft({ id: "d1" });
+
+      const calls = order === "approve first" ? [approve, reject] : [reject, approve];
+      const results = await Promise.allSettled(calls.map((call) => call()));
+
+      const won = results.flatMap((r) => (r.status === "fulfilled" ? [r.value.decision] : []));
+      const lost = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+      expect(won).toHaveLength(1);
+      expect(lost).toEqual([expect.objectContaining({ code: "NOT_FOUND" })]);
+      expect(w.decisions().map((d) => d.decision)).toEqual(won);
+      expect(w.stateOf("d1")).toBe(won[0] === "approved" ? "confirmed" : undefined);
+    },
+  );
+
+  it("a database failure at any statement leaves no decision on a waiting draft, and a retry records one", async () => {
+    const LOST = "D1_ERROR: Network connection lost.";
+    for (const decision of ["approveDraft", "approveAll", "rejectDraft"] as const) {
+      for (const failure of ["first statement", "after the first write"]) {
+        const w = world();
+        w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+        const decide = () => (decision === "approveAll" ? w.c.entry.approveAll() : w.c.entry[decision]({ id: "d1" }));
+        if (failure === "first statement") w.failNext(LOST);
+        else w.afterNextWrite(() => w.failNext(LOST));
+
+        await Promise.allSettled([decide()]);
+        w.failNext("", 0); // drop a fault no statement met
+
+        const { drafts, recent } = await w.c.entry.drafts();
+        const waiting = drafts.map((d) => d.id);
+        expect(
+          recent.filter((d) => waiting.includes(d.entry_id)),
+          `${decision}, ${failure}`,
+        ).toEqual([]);
+
+        await Promise.allSettled([decide()]);
+        expect(w.decisions(), `${decision}, ${failure}`).toHaveLength(1);
+        expect(w.stateOf("d1")).toBe(decision === "rejectDraft" ? undefined : "confirmed");
+      }
+    }
   });
 });
 
