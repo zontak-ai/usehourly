@@ -201,10 +201,8 @@ export const READ_TOOLS: McpTool[] = [
     input: z.object({ year: z.number().int().min(2000).max(2100).describe("Calendar year, e.g. 2026") }),
     run: (c, a) => c.report.annual(a),
   }),
-];
 
-/** Reading the drafts that wait for the person, and the person's recent decisions on them (agentInbox only). */
-export const DRAFT_READ_TOOLS: McpTool[] = [
+  // Offered only with agentInbox (filtered in tools.ts); entry.drafts refuses without it too.
   defineTool({
     name: "list_drafts",
     title: "List drafts and recent decisions",
