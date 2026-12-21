@@ -19,7 +19,8 @@ const DECISION_LIST_LIMIT = 50;
 /** What the person can decide on a draft, as stored in entry_decisions.decision. */
 export const DECISIONS = ["approved", "changed", "rejected"] as const;
 const decisionSchema = z.enum(DECISIONS);
-type Decision = (typeof DECISIONS)[number];
+/** The rows a decision returns: each entry decided on, and what was recorded for it. */
+const decidedSchema = z.array(z.object({ id: z.string(), decision: decisionSchema }));
 
 const MS_PER_DAY = 86_400_000;
 
@@ -45,9 +46,9 @@ type DraftEdit = { projectId?: string; date?: string; minutes?: number; note?: s
 /** Which of the account's drafts one decision covers. */
 type DraftScope = { userId: string; scope: Prisma.Sql };
 
-/** Every decision covers stopped drafts only: a running timer's minutes are not final yet. */
-function stoppedDrafts({ userId, scope }: DraftScope): Prisma.Sql {
-  return Prisma.sql`user_id = ${userId} AND state = ${DRAFT_STATE} AND started_at IS NULL AND ${scope}`;
+/** The account's drafts in scope, running ones included. */
+function draftsIn({ userId, scope }: DraftScope): Prisma.Sql {
+  return Prisma.sql`user_id = ${userId} AND state = ${DRAFT_STATE} AND ${scope}`;
 }
 
 /** The entry's columns after the decision: the edit's value where set, else the draft's own. */
@@ -60,95 +61,69 @@ function editedColumns(edit: DraftEdit) {
   };
 }
 
-/** One decision call: `batchId` is written on every decision row it records, and `now` is its decided_at. */
-type DecisionWrite = DraftScope & { decision: Decision; now: Date; batchId: string; edit: DraftEdit };
+/** What the person does with the drafts in scope: reject them, or confirm them with these edits ({} = as they are). */
+type Verdict = "reject" | DraftEdit;
 
 /**
- * Appends one decision row per draft in scope, with a copy of its date, project, minutes and note after the decision
- * (and the minutes and note before it, for "changed"). Returns how many rows it wrote: entry_decisions has no trigger,
- * so the count is exact (unlike time_entries, where D1 also counts the entry_changes rows).
+ * The columns a confirmation sets. This is the only place that compares: the decision is "changed" when any value it
+ * confirms differs from the draft as first logged (drafted_*, migration 0051), so an earlier edit counts too.
  */
-function recordDecisions(prisma: PrismaClient, write: DecisionWrite): Promise<number> {
-  const after = editedColumns(write.edit);
-  const before = write.decision === "changed" ? Prisma.sql`minutes, note` : Prisma.sql`NULL, NULL`;
-  return prisma.$executeRaw`INSERT INTO entry_decisions
-    (id, user_id, entry_id, decision, date, project_id, minutes, note, minutes_before, note_before, batch_id, decided_at)
-    SELECT lower(hex(randomblob(16))), user_id, id, ${write.decision}, ${after.date}, ${after.projectId},
-      ${after.minutes}, ${after.note}, ${before}, ${write.batchId}, ${write.now}
-    FROM time_entries WHERE ${stoppedDrafts(write)}`;
+function confirmedColumns(edit: DraftEdit): Prisma.Sql {
+  const after = editedColumns(edit);
+  return Prisma.sql`date = ${after.date}, project_id = ${after.projectId}, minutes = ${after.minutes},
+    note = ${after.note}, state = ${CONFIRMED_ONLY.state},
+    decision = CASE WHEN ${after.date} IS NOT drafted_date OR ${after.projectId} IS NOT drafted_project_id
+      OR ${after.minutes} IS NOT drafted_minutes OR ${after.note} IS NOT drafted_note
+      THEN 'changed' ELSE 'approved' END`;
 }
 
 /**
- * The entries this call recorded a decision for. The draft filter is not run again: a draft logged or stopped after the
- * INSERT has no decision row in this batch, so it stays a draft.
+ * Decides on every draft in scope with one UPDATE and returns the rows it covered. The trigger time_entries_decision_log
+ * (migration 0051) records each decision, and deletes a rejected entry, inside that same statement, so the record and
+ * the entry can never differ. A running draft can only be rejected: its minutes are not final yet. Count the rows
+ * returned, never a write count (D1 adds the trigger rows), and never retry it.
  */
-function recordedEntries(write: DecisionWrite): Prisma.Sql {
-  return Prisma.sql`user_id = ${write.userId} AND id IN
-    (SELECT entry_id FROM entry_decisions WHERE user_id = ${write.userId} AND batch_id = ${write.batchId})`;
+async function decide(prisma: PrismaClient, target: DraftScope, verdict: Verdict) {
+  const isRejection = verdict === "reject";
+  const columns = isRejection ? Prisma.sql`decision = 'rejected'` : confirmedColumns(verdict);
+  const stopped = isRejection ? Prisma.empty : Prisma.sql`AND started_at IS NULL`;
+  const rows = await prisma.$queryRaw`UPDATE time_entries SET ${columns}, updated_at = ${new Date()}
+    WHERE ${draftsIn(target)} ${stopped} RETURNING id, decision`;
+  return decidedSchema.parse(rows);
 }
 
-/** Applies a recorded decision to the entries: "rejected" deletes them, the others confirm them with the edit. */
-function applyDecision(prisma: PrismaClient, write: DecisionWrite): Promise<number> {
-  const recorded = recordedEntries(write);
-  if (write.decision === "rejected") return prisma.$executeRaw`DELETE FROM time_entries WHERE ${recorded}`;
-  const after = editedColumns(write.edit);
-  return prisma.$executeRaw`UPDATE time_entries SET date = ${after.date}, project_id = ${after.projectId},
-    minutes = ${after.minutes}, note = ${after.note}, state = ${CONFIRMED_ONLY.state}, updated_at = ${write.now}
-    WHERE ${recorded}`;
-}
-
-/**
- * Records the decision, then applies it to exactly the recorded entries, and returns how many drafts it covered. The D1
- * adapter runs a Prisma `$transaction` as separate statements anyway (adapter-d1 `startTransaction`), so the fixed order
- * and the batch id are the guarantee: a draft never changes without its decision row.
- */
-async function decide(prisma: PrismaClient, write: DecisionWrite): Promise<number> {
-  const covered = await recordDecisions(prisma, write);
-  if (covered > 0) await applyDecision(prisma, write);
-  return covered;
+/** How many drafts in scope have a running timer. */
+async function countRunning(prisma: PrismaClient, target: DraftScope): Promise<number> {
+  const rows = await prisma.$queryRaw<unknown[]>`SELECT id FROM time_entries
+    WHERE ${draftsIn(target)} AND started_at IS NOT NULL`;
+  return rows.length;
 }
 
 /** Why a decision on one id covered nothing: a running draft is BAD_REQUEST, anything else NOT_FOUND. */
-async function oneDraftError(prisma: PrismaClient, userId: string, id: string): Promise<TRPCError> {
-  const running = await prisma.timeEntry.findFirst({
-    where: { id, user_id: userId, state: DRAFT_STATE, started_at: { not: null } },
-    select: { id: true },
-  });
-  return running
+async function oneDraftError(prisma: PrismaClient, target: DraftScope): Promise<TRPCError> {
+  return (await countRunning(prisma, target)) > 0
     ? new TRPCError({ code: "BAD_REQUEST", message: TIMER_RUNNING })
     : new TRPCError({ code: "NOT_FOUND", message: DRAFT_GONE });
 }
 
 type AccountCtx = { prisma: PrismaClient; userId: string };
 
-/** The scope of approveAll: no condition beyond the account's stopped drafts. */
+/** The scope of approveAll: no condition beyond the account's drafts. */
 const EVERY_DRAFT = Prisma.sql`1 = 1`;
 
-/** Confirms every stopped draft of the account in scope, as they are; returns how many. */
+/** Confirms every stopped draft of the account in scope, as they are; `running` counts those left with a running timer. */
 async function approveMany(ctx: AccountCtx, scope: Prisma.Sql) {
-  const write = {
-    userId: ctx.userId,
-    scope,
-    decision: "approved" as const,
-    now: new Date(),
-    batchId: crypto.randomUUID(),
-    edit: {},
-  };
-  return { approved: await decide(ctx.prisma, write) };
+  const target = { userId: ctx.userId, scope };
+  const approved = await decide(ctx.prisma, target, {});
+  return { approved: approved.length, running: await countRunning(ctx.prisma, target) };
 }
 
-/** Decides on one draft of the account; NOT_FOUND when it is not a stopped draft of this account. */
-async function decideOne(ctx: AccountCtx, write: { id: string; decision: Decision; edit?: DraftEdit }) {
-  const covered = await decide(ctx.prisma, {
-    userId: ctx.userId,
-    scope: Prisma.sql`id = ${write.id}`,
-    decision: write.decision,
-    now: new Date(),
-    batchId: crypto.randomUUID(),
-    edit: write.edit ?? {},
-  });
-  if (covered === 0) throw await oneDraftError(ctx.prisma, ctx.userId, write.id);
-  return { id: write.id, decision: write.decision };
+/** Decides on one draft of the account and answers with the decision as recorded; `oneDraftError` when none was covered. */
+async function decideOne(ctx: AccountCtx, id: string, verdict: Verdict) {
+  const target = { userId: ctx.userId, scope: Prisma.sql`id = ${id}` };
+  const [decided] = await decide(ctx.prisma, target, verdict);
+  if (!decided) throw await oneDraftError(ctx.prisma, target);
+  return decided;
 }
 
 /** The person's decisions on assistant drafts (approve, edit then approve, reject), and the draft list. */
@@ -170,7 +145,7 @@ export const draftProcedures = {
         where: { user_id: ctx.userId, decided_at: { gte: since } },
         orderBy: { decided_at: "desc" },
         take: DECISION_LIST_LIMIT,
-        // batch_id only ties a decision call to its own write; it is not part of what the agent reads.
+        // batch_id has no reader any more (migration 0051); it is not part of what the agent reads.
         select: {
           entry_id: true,
           decision: true,
@@ -201,20 +176,23 @@ export const draftProcedures = {
     };
   }),
 
-  /** Confirms one stopped draft as it is. */
+  /** Confirms one stopped draft as it is: "changed" when it was edited since the assistant logged it, else "approved". */
   approveDraft: personProcedure
     .input(z.object({ id: idSchema }))
-    .mutation(({ ctx, input }) => decideOne(ctx, { id: input.id, decision: "approved" })),
+    .mutation(({ ctx, input }) => decideOne(ctx, input.id, {})),
 
-  /** Confirms every stopped draft on one date; returns how many. */
+  /** Confirms every stopped draft on one date; returns how many, and how many still run. */
   approveDay: personProcedure
     .input(z.object({ date: dateSchema }))
     .mutation(({ ctx, input }) => approveMany(ctx, Prisma.sql`date = ${input.date}`)),
 
-  /** Confirms every stopped draft of the account; returns how many. */
+  /** Confirms every stopped draft of the account; returns how many, and how many still run. */
   approveAll: personProcedure.mutation(({ ctx }) => approveMany(ctx, EVERY_DRAFT)),
 
-  /** Changes one stopped draft (project of this account, date, minutes, note) and confirms it, as "changed". */
+  /**
+   * Changes one stopped draft (project of this account, date, minutes, note) and confirms it: "changed", or "approved"
+   * when the result equals what the assistant first logged.
+   */
   editAndApprove: personProcedure
     .input(
       z.object({
@@ -231,11 +209,14 @@ export const draftProcedures = {
         const project = await ctx.prisma.project.findFirst({ where: { id: edit.projectId, user_id: ctx.userId } });
         if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found." });
       }
-      return decideOne(ctx, { id, decision: "changed", edit });
+      return decideOne(ctx, id, edit);
     }),
 
-  /** Removes one stopped draft from the timesheet; its "rejected" decision row keeps a copy of it. */
+  /**
+   * Removes one draft from the timesheet, also while its timer runs; its "rejected" decision row keeps a copy of the
+   * draft as first logged.
+   */
   rejectDraft: personProcedure
     .input(z.object({ id: idSchema }))
-    .mutation(({ ctx, input }) => decideOne(ctx, { id: input.id, decision: "rejected" })),
+    .mutation(({ ctx, input }) => decideOne(ctx, input.id, "reject")),
 };

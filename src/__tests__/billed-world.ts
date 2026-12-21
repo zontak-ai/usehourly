@@ -11,7 +11,7 @@ import { fakeD1 } from "./helpers/fake-d1";
  * user u2 who owns nothing. Resume and bulkSet insert with raw SQL, so these journeys need a real database.
  */
 export function sqliteWorld(billedMinutes = 120) {
-  const { db, DB } = fakeD1();
+  const { db, DB, failNext, afterNextWrite } = fakeD1();
   const prisma = new PrismaClient({ adapter: new PrismaD1(DB as never) });
   db.exec(
     `INSERT INTO auth_users (id, name, email, password_hash) VALUES ('u1', 'Jo', 'jo@x.invalid', 'x');
@@ -29,5 +29,5 @@ export function sqliteWorld(billedMinutes = 120) {
     createCallerFactory(appRouter)({ prisma: client, session: { user: { id: userId }, expires: "" } } as never);
   const c = callerFor("u1");
   const row = (id = "e2") => prisma.timeEntry.findUniqueOrThrow({ where: { id } });
-  return { db, prisma, c, callerFor, row };
+  return { db, prisma, c, callerFor, row, failNext, afterNextWrite };
 }

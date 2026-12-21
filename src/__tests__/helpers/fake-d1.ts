@@ -26,6 +26,9 @@ export function migratedDb({ before }: { before?: string } = {}): DatabaseSync {
  *
  * `failNext(message, times)` makes the next `times` `raw()` or `run()` calls reject with `new Error(message)` before
  * any SQL runs, like a short-lived D1 error ("D1_ERROR: Network connection lost."). `sent` lists reads and writes.
+ *
+ * `afterNextWrite(work)` runs `work` once, right after the next statement that changes rows and before that statement
+ * answers, so a test can act between two statements of one request. `work` uses `db` directly.
  */
 export function fakeD1<R extends { canceled: boolean }>(requester: () => R | undefined = () => undefined) {
   const db = migratedDb();
@@ -34,6 +37,23 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
   const failNext = (message: string, times = 1) => {
     fault.message = message;
     fault.left = times;
+  };
+  let writeHook: (() => void) | undefined;
+  const afterNextWrite = (work: () => void) => {
+    writeHook = work;
+  };
+  const totalChanges = () => Number(db.prepare("SELECT total_changes() AS n").get()?.n);
+  /** Runs one statement and returns its answer with the rows it changed, trigger rows included (as D1 counts them). */
+  const execute = <T>(statement: () => T) => {
+    const before = totalChanges();
+    const answer = statement();
+    const changes = totalChanges() - before;
+    if (changes > 0 && writeHook) {
+      const work = writeHook;
+      writeHook = undefined;
+      work();
+    }
+    return { answer, changes };
   };
   const io = <T>(work: () => T, canFail = false): Promise<T> => {
     const by = requester();
@@ -64,7 +84,7 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
           sent.push({ sql, by: requester() });
           return io(() => {
             // column names from the first row: StatementSync.columns() needs Node 22.16+, CI runs 22.14
-            const objects = db.prepare(sql).all(...(args as never[]));
+            const objects = execute(() => db.prepare(sql).all(...(args as never[]))).answer;
             return [Object.keys(objects[0] ?? {}), ...objects.map((row) => Object.values(row))];
           }, true);
         },
@@ -73,9 +93,8 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
           // reports 2). node:sqlite's own `changes` leaves them out, which hid a bug once (PR #335).
           sent.push({ sql, by: requester() });
           return io(() => {
-            const before = Number(db.prepare("SELECT total_changes() AS n").get()?.n);
-            db.prepare(sql).run(...(args as never[]));
-            return { meta: { changes: Number(db.prepare("SELECT total_changes() AS n").get()?.n) - before } };
+            const { changes } = execute(() => db.prepare(sql).run(...(args as never[])));
+            return { meta: { changes } };
           }, true);
         },
       };
@@ -83,5 +102,5 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
     },
     exec: (sql: string) => io(() => db.exec(sql)),
   };
-  return { db, DB, sent, failNext };
+  return { db, DB, sent, failNext, afterNextWrite };
 }

@@ -105,6 +105,19 @@ describe("an assistant reads its drafts and the person's recent decisions", () =
     ]);
   });
 
+  it("shows 'changed' with the minutes first logged when the person edited the draft before approving it", async () => {
+    const w = world();
+    vi.setSystemTime(NOW);
+    w.draft({ id: "d1", date: "2026-12-20", minutes: 60 });
+    await w.c.entry.update({ id: "d1", minutes: 20 });
+
+    expect(await w.c.entry.approveDraft({ id: "d1" })).toEqual({ id: "d1", decision: "changed" });
+
+    expect((await w.listDrafts()).recent).toEqual([
+      expect.objectContaining({ entry_id: "d1", decision: "changed", minutes: 20, minutes_before: 60 }),
+    ]);
+  });
+
   it("shows a rejected draft as rejected, and at most 50 decisions", async () => {
     const w = world();
     vi.setSystemTime(daysAgo(2));
@@ -112,7 +125,7 @@ describe("an assistant reads its drafts and the person's recent decisions", () =
     await w.c.entry.rejectDraft({ id: "r1" });
     vi.setSystemTime(NOW);
     for (let day = 1; day <= 50; day++) w.draft({ id: `d${day}`, date: "2026-12-20", minutes: day });
-    expect(await w.c.entry.approveAll()).toEqual({ approved: 50 });
+    expect(await w.c.entry.approveAll()).toEqual({ approved: 50, running: 0 });
 
     const listed = await w.listDrafts();
 

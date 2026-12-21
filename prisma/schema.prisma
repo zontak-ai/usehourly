@@ -168,6 +168,15 @@ model TimeEntry {
   state String  @default("confirmed")
   proof String?
 
+  // The draft as the assistant first logged it, and the person's decision on it. Written by the 0051 triggers and the
+  // decision UPDATE (server/routers/entry-drafts.ts), read only by raw SQL, and ignored so that no entry list sends
+  // them to the browser.
+  drafted_date       String? @ignore
+  drafted_project_id String? @ignore
+  drafted_minutes    Int?    @ignore // null while a timer draft has not been stopped yet
+  drafted_note       String? @ignore
+  decision           String? @ignore
+
   // The invoice this time was billed on; null = not invoiced yet (migration 0035). Deleting the invoice frees it.
   invoice_id String?
 
@@ -307,8 +316,9 @@ model EntryChange {
   @@map("entry_changes")
 }
 
-// The person's decision on an assistant's draft (migration 0050), one row per decision, never updated. It keeps its own
-// copy of the entry's date, project, minutes and note, because a rejected draft's entry row is deleted.
+// The person's decision on an assistant's draft (migration 0050), one row per decision, never updated. The trigger
+// time_entries_decision_log (migration 0051) writes it inside the UPDATE that decides. It keeps its own copy of the
+// entry's date, project, minutes and note (a rejected row: as first logged), because a rejected draft's entry is deleted.
 model EntryDecision {
   id             String   @id
   user_id        String
@@ -318,9 +328,9 @@ model EntryDecision {
   project_id     String // a copy, no relation
   minutes        Int
   note           String
-  minutes_before Int? // "changed" only
-  note_before    String? // "changed" only
-  batch_id       String // the decision call that wrote this row
+  minutes_before Int? // "changed" only: as first logged
+  note_before    String? // "changed" only: as first logged
+  batch_id       String // no reader any more; filled only because migration 0050 made it NOT NULL
   decided_at     DateTime @default(now())
 
   user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)

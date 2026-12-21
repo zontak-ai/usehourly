@@ -498,6 +498,13 @@ export const entryRouter = router({
           message: "Some of these entries are already on an invoice and some are not, so they can't be merged.",
         });
       }
+      // Folding a draft into confirmed time would confirm it without the person's decision (entry-drafts.ts).
+      if (new Set(rows.map((r) => r.state)).size > 1) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Some of these entries are drafts and some are confirmed, so they can't be merged.",
+        });
+      }
       const plan = planMerge(ordered);
       if ("error" in plan) throw new TRPCError({ code: "BAD_REQUEST", message: plan.error });
       await ctx.prisma.timeEntry.update({
