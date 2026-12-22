@@ -1,7 +1,8 @@
 name: Browser tests
 
-# The normal Playwright suite runs on every pull request and push to main in ci.yml (the `e2e` job, 4 shards, and a
-# release waits for it). This workflow adds only what that run leaves out, nightly and on demand: it runs EVERY
+# The normal Playwright suite runs in ci.yml on pull requests and pushes to main and next (the `e2e` job, 4 shards, and
+# a release waits for it); ci.yml skips it when a green push run already tested the same git tree.
+# This workflow adds only what that run leaves out, nightly and on demand: it runs EVERY
 # spec on the phone too (E2E_FULL_PHONE=1). Nightly it also runs the slower sweep that
 # clicks every control on every page and fails on any that does nothing.
 # It starts its own copy of the app against a throwaway local database; nothing here touches production.

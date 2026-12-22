@@ -1,9 +1,10 @@
 name: CI
 
-# Every pull request and every push to main or next: the checks (`check`, the status branch protection requires) and the
-# browser tests (`e2e`, 4 shards). Only a push to main deploys: when both pass, `deploy` ships it and smoke-tests the
-# live site, and `report-live-failure` opens an urgent issue when that fails twice. A green run on next starts
-# release.yml.
+# Every pull request and every push to main or next: the checks (`check`, the status branch protection requires; it
+# always runs) and the browser tests (`e2e`, 4 shards; skipped when `e2e-proof` finds a green push run that already
+# tested the same git tree). Only a push to main deploys: when `check` passes and the browser tests pass or are skipped
+# for that reason, `deploy` ships it and smoke-tests the live site, and `report-live-failure` opens an urgent issue when
+# that fails twice. A green run on next starts release.yml.
 # Free: GitHub's standard runners cost nothing for a public repository (CircleCI was used until 2026-11).
 #
 # The deploy reads everything from the GitHub Environment `production` (Settings > Environments), whose deployment
@@ -44,11 +45,36 @@ jobs:
       # One definition of "the checks" (package.json): Biome, tsc, then the tests with the coverage floor.
       - run: npm run ci
 
+  # Looks for a finished green push run of this workflow that ran all browser tests on the same git tree. The log names
+  # the run it reuses, or says why the browser tests run. A lookup error means they run.
+  e2e-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reuse: ${{ steps.proof.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Look for a green run on the same code
+        id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/e2e-proof.mjs
+
   # The browser tests (Playwright, desktop and phone) in 4 shards: each starts its own copy of the app on a throwaway
   # local database and runs a quarter of the spec files (`--shard`). The "every control" sweep is left out, as in
   # `npm run e2e` (the nightly e2e.yml runs it).
+  # Skipped only when `e2e-proof` found a green push run on the same git tree; they also run when that job failed.
+  # scripts/e2e-proof.mjs expects these job names: change them together.
   e2e:
     name: e2e ${{ matrix.shard }}/4
+    needs: e2e-proof
+    if: ${{ !cancelled() && needs.e2e-proof.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -115,8 +141,9 @@ jobs:
   # goes back to an older version by itself: that never undoes a migration, so old code could run on a new schema. A
   # database a migration damaged needs a Time Travel restore to the bookmark in this log.
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, e2e]
+    # Without !cancelled() GitHub would skip the deploy whenever the browser tests are skipped.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled() && needs.check.result == 'success' && (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && needs.e2e-proof.result == 'success' && needs.e2e-proof.outputs.reuse == 'true'))
+    needs: [check, e2e-proof, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:

@@ -19,8 +19,9 @@ name: Release
 # nothing. Set dry_run to false to release by hand through the same steps.
 
 on:
-  # A green CI run from a push to `next` starts a release. The checks run twice before a deploy (on the release PR,
-  # then on main), 40–60 minutes together. No step depends on the hour, so a late run still releases.
+  # A green CI run from a push to `next` starts a release. Job `check` runs again on the release PR and on main; the
+  # browser suite's result is reused there when the git tree is the same (ci.yml, `e2e-proof`). No step depends on the
+  # hour, so a late run still releases.
   workflow_run:
     workflows: [CI]
     types: [completed]

@@ -60,6 +60,30 @@ describe("the release workflow", () => {
     expect(ci).toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/main'");
   });
 
+  it("makes ci.yml always run check, skip e2e only on a reused result, and deploy only when both are settled", () => {
+    const jobs = ci.split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
+    const jobNamed = (name: string) => jobs.find((job) => job.startsWith(`  ${name}:\n`)) ?? "";
+    const jobLevel = (name: string, key: string) =>
+      jobNamed(name).match(new RegExp(`^ {4}${key}: (.+)$`, "m"))?.[1] ?? "";
+
+    expect(jobNamed("check")).toContain("run: npm run ci");
+    expect(jobNamed("check")).not.toMatch(/^ {4}(needs|if):/m);
+
+    expect(jobLevel("e2e", "needs")).toBe("e2e-proof");
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
+    expect(jobLevel("e2e", "if")).toBe("${{ !cancelled() && needs.e2e-proof.outputs.reuse != 'true' }}");
+
+    expect(jobLevel("deploy", "needs")).toBe("[check, e2e-proof, e2e]");
+    expect(jobLevel("deploy", "if")).toBe(
+      "github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled() && needs.check.result == 'success' && (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && needs.e2e-proof.result == 'success' && needs.e2e-proof.outputs.reuse == 'true'))",
+    );
+
+    const proof = jobNamed("e2e-proof");
+    expect(proof).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n {4}\S/);
+    expect(proof).toMatch(/\n {6}reuse: \$\{\{ steps\.proof\.outputs\.reuse \}\}\n/);
+    expect(proof).toMatch(/id: proof\n[\s\S]*run: node scripts\/e2e-proof\.mjs/);
+  });
+
   it("has exactly the four job permissions", () => {
     const permissions = workflow
       .match(/ {4}permissions:\n((?: {6}.+\n)+)/)?.[1]
