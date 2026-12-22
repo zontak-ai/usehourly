@@ -5,8 +5,13 @@ import { usePathname } from "next/navigation";
 
 import { navLinks } from "@/navigation/sidebar/sidebar-items";
 
-/** The six tabs, in order. Account, Help (and Insights for the owner) live in the account menu at the top right. */
-export const TAB_IDS = ["month", "invoices", "clients", "report"] as const;
+import { InboxCount } from "./inbox-count";
+
+/**
+ * The tabs, in order: four, and Inbox before them while agentInbox is on. Account, Help (and Insights for the owner)
+ * live in the account menu at the top right.
+ */
+export const TAB_IDS = ["inbox", "month", "invoices", "clients", "report"] as const;
 
 /**
  * The pages used most, as flat tabs (2026-11-08: the open one is ink with a 1px accent line under its word,
@@ -43,7 +48,14 @@ export function MobileNav() {
               }`}
             >
               <item.icon className={`size-5 sm:size-4 sm:max-lg:hidden ${active ? "text-amber" : ""}`} aria-hidden />
-              {item.short ?? item.title}
+              {item.id === "inbox" ? (
+                <span className="flex items-center gap-1">
+                  {item.title}
+                  <InboxCount />
+                </span>
+              ) : (
+                (item.short ?? item.title)
+              )}
             </Link>
           );
         })}

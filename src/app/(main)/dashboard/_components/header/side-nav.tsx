@@ -6,12 +6,14 @@ import { usePathname } from "next/navigation";
 import { LogoMark } from "@/components/logo";
 import { adminLinks, type NavLink, navLinks } from "@/navigation/sidebar/sidebar-items";
 
+import { InboxCount } from "./inbox-count";
+
 // The menu is always in the page; CSS on <html> decides whether it shows (data-nav-position=left, from 1024px wide),
 // so the first paint is right and nothing flickers or mismatches.
 const SHOW = "hidden lg:[html[data-nav-position=left]_&]:flex";
 // Pages grouped by what they are for. The groups are only spaced apart: no headings (they were noise for nine links).
 const GROUPS = [
-  { title: "Track", ids: ["month"] },
+  { title: "Track", ids: ["inbox", "month"] },
   { title: "Bill", ids: ["invoices", "report"] },
   { title: "Manage", ids: ["clients", "team"] },
   { title: "Settings", ids: ["account", "help", "insights"] },
@@ -39,6 +41,7 @@ function Item({ item, active }: { item: NavLink; active: boolean }) {
         <item.icon className="size-4" />
       </span>
       <span className="truncate">{item.title}</span>
+      {item.id === "inbox" && <InboxCount />}
     </Link>
   );
 }
