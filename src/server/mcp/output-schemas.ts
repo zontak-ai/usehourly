@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { feature } from "@/lib/features";
 
-import { DECISIONS } from "../routers/entry-drafts";
+import { RECORDED_DECISIONS } from "../routers/entry-drafts";
 import { entry, obj } from "./output-schema-parts";
 import { INVOICE_OUTPUT_SCHEMAS, invoiceLine } from "./output-schemas-invoice";
 import { MULTI_DAY_OUTPUT_SCHEMAS, TIME_OUTPUT_SCHEMAS } from "./output-schemas-time";
@@ -279,17 +279,35 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
         .array(
           obj({
             entry_id: z.string(),
-            decision: z.enum(DECISIONS),
-            decided_at: z.string().describe("ISO time of the decision"),
-            date: z.string().describe("The entry's date after the decision, YYYY-MM-DD"),
-            project: z.string().nullable().describe('"Client / Project" after the decision; null if deleted since'),
-            minutes: z.number().describe("Minutes after the decision (as drafted, unless changed)"),
-            note: z.string().describe("Note after the decision"),
-            minutes_before: z.number().nullable().optional().describe("changed only: the drafted minutes"),
-            note_before: z.string().nullable().optional().describe("changed only: the drafted note"),
+            decision: z
+              .enum(RECORDED_DECISIONS)
+              .describe("reopened: an assistant changed approved time, so it waits for the person again"),
+            decided_at: z.string().describe("ISO time of the decision or the change"),
+            date: z.string().describe("The entry's date after it, YYYY-MM-DD"),
+            project: z.string().nullable().describe('"Client / Project" after it; null if deleted since'),
+            minutes: z.number().describe("Minutes after it (as drafted, unless changed or reopened)"),
+            note: z.string().describe("Note after it"),
+            date_before: z.string().nullable().optional().describe("reopened only: the date before the change"),
+            project_before: z
+              .string()
+              .nullable()
+              .optional()
+              .describe("reopened only: the project before the change; null if deleted since"),
+            minutes_before: z
+              .number()
+              .nullable()
+              .optional()
+              .describe("changed: the drafted minutes; reopened: the minutes before the change"),
+            note_before: z
+              .string()
+              .nullable()
+              .optional()
+              .describe("changed: the drafted note; reopened: the note before the change"),
           }),
         )
-        .describe("The person's decisions of the last 14 days, newest first, at most 50"),
+        .describe(
+          "The person's decisions, and assistants' changes to approved time, of the last 14 days, newest first, at most 50",
+        ),
     }),
   }),
 

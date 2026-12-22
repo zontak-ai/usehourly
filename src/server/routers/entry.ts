@@ -23,7 +23,7 @@ import { nonBillableDates } from "../non-billable";
 import { accountQuota, insertWithinQuota, QuotaInsertDuplicate } from "../quota-insert";
 import { dateSchema } from "../schemas/dates";
 import { featureProcedure, protectedProcedure, router } from "../trpc";
-import { draftProcedures } from "./entry-drafts";
+import { changeEntry, draftProcedures, mergeEntries } from "./entry-drafts";
 
 /** Entries the global search shows. */
 const ENTRY_SEARCH_LIMIT = 8;
@@ -58,6 +58,20 @@ function entryQuota(ctx: { userId: string; session: Session | null }) {
 }
 
 /**
+ * Changes a day's single entry for `bulkSet`. False when it is approved time on an invoice, which an access token may
+ * not change (the day is skipped, the others go on).
+ */
+async function changeDay(ctx: EntryCtx, id: string, change: { minutes: number; note?: string }): Promise<boolean> {
+  try {
+    await changeEntry(ctx, id, change);
+    return true;
+  } catch (e) {
+    if (e instanceof TRPCError && e.code === "BAD_REQUEST") return false;
+    throw e;
+  }
+}
+
+/**
  * Starts a new running entry. Any already-running timer is stopped first, so only one runs at a time. The quota check
  * refuses early without stopping anything; the one-statement guarded insert decides a race.
  */
@@ -68,10 +82,8 @@ async function startTimerEntry(ctx: EntryCtx, input: { projectId: string; date: 
     where: { user_id: ctx.userId, started_at: { not: null } },
   });
   if (running?.started_at) {
-    await ctx.prisma.timeEntry.update({
-      where: { id: running.id, user_id: ctx.userId },
-      data: { minutes: stoppedMinutes(running.minutes, running.started_at, now), started_at: null },
-    });
+    const minutes = stoppedMinutes(running.minutes, running.started_at, now);
+    await changeEntry(ctx, running.id, { minutes, stopTimer: true });
   }
   const origin = entryOrigin(ctx);
   try {
@@ -344,22 +356,8 @@ export const entryRouter = router({
           if (p.client_id !== oldProject?.client_id) throw new TRPCError({ code: "BAD_REQUEST", message: locked });
         }
       }
-      try {
-        return await ctx.prisma.timeEntry.update({
-          where: { id: input.id, user_id: ctx.userId },
-          data: {
-            ...(input.projectId && { project_id: input.projectId }),
-            ...(input.date && { date: input.date }),
-            ...(input.minutes && { minutes: input.minutes }),
-            ...(input.note !== undefined && { note: input.note }),
-          },
-          include: withProject,
-        });
-      } catch (e) {
-        // Deleted in another tab or on another device after the read above (Sentinel, 2026-11-08: a 500).
-        if (errorCode(e) === "P2025") throw new TRPCError({ code: "NOT_FOUND", message: ENTRY_GONE });
-        throw e;
-      }
+      const { date, minutes, note } = input;
+      return changeEntry(ctx, input.id, { projectId: input.projectId || undefined, date, minutes, note }, withProject);
     }),
 
   /**
@@ -425,11 +423,8 @@ export const entryRouter = router({
             result.skipped.push(date);
             continue;
           }
-          await ctx.prisma.timeEntry.update({
-            where: { id: rows[0].id, user_id: ctx.userId },
-            data: { minutes, ...(note && { note }) },
-          });
-          result.updated++;
+          if (await changeDay(ctx, rows[0].id, { minutes, note })) result.updated++;
+          else result.skipped.push(date);
         }
       }
       return result;
@@ -480,8 +475,9 @@ export const entryRouter = router({
 
   /**
    * Fold several entries (same project, same day) into the first one: hours summed, descriptions
-   * joined. All rows must belong to the caller. The kept entry is updated before the others are
-   * removed, so a failure part-way can only leave extra rows, never lose time.
+   * joined. All rows must belong to the caller. The person's merge updates the kept entry before it removes the
+   * others, so a failure part-way can only leave extra rows, never lose time. An access token's merge writes and
+   * removes in one statement (`mergeEntries` in entry-drafts.ts).
    */
   merge: featureProcedure("merge")
     .input(z.object({ ids: z.array(z.string()).min(2).max(20) }))
@@ -507,11 +503,7 @@ export const entryRouter = router({
       }
       const plan = planMerge(ordered);
       if ("error" in plan) throw new TRPCError({ code: "BAD_REQUEST", message: plan.error });
-      await ctx.prisma.timeEntry.update({
-        where: { id: plan.keepId, user_id: ctx.userId },
-        data: { minutes: plan.minutes, note: plan.note },
-      });
-      await ctx.prisma.timeEntry.deleteMany({ where: { id: { in: plan.deleteIds }, user_id: ctx.userId } });
+      await mergeEntries(ctx, plan, ordered[0].invoice_id);
       return { id: plan.keepId, minutes: plan.minutes, merged: plan.deleteIds.length + 1 };
     }),
 
@@ -609,11 +601,8 @@ export const entryRouter = router({
       if (end.getTime() <= running.started_at.getTime()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "The timer had not started then. Pick a later time." });
       }
-      return ctx.prisma.timeEntry.update({
-        where: { id: running.id, user_id: ctx.userId },
-        data: { minutes: stoppedMinutes(running.minutes, running.started_at, end), started_at: null },
-        include: withProject,
-      });
+      const minutes = stoppedMinutes(running.minutes, running.started_at, end);
+      return changeEntry(ctx, running.id, { minutes, stopTimer: true }, withProject);
     }),
 
   /**
