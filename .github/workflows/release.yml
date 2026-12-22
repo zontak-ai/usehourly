@@ -2,7 +2,7 @@ name: Release
 
 # After CI passes on a push to `next` (and once an hour as a fallback): when `next` has something `main` lacks and the
 # release PR's checks are green, merge next into main (squash, as a release by hand), so ci.yml's push run deploys it.
-# Then check the live site and roll back on failure. A release that adds a D1 migration first saves a Time Travel
+# Then check the live site and open an issue on failure: the fix is deployed forward. A release that adds a D1 migration first saves a Time Travel
 # bookmark in the release PR's comments, then merges like any other.
 # The rules live in scripts/release.mjs (unit-tested); this file only runs git, gh and wrangler.
 # Owner set-up and the whole flow: docs/operations.md, "Staging and releases".
@@ -15,8 +15,8 @@ name: Release
 #   secret CLOUDFLARE_API_TOKEN   the production environment's deploy token, only for the wrangler steps.
 #   everything else uses the job's GITHUB_TOKEN.
 #
-# Manual runs default to a dry run: it prints what would ship, the rollback version and whether a migration is in it,
-# and writes nothing. Set dry_run to false to release by hand through the same steps.
+# Manual runs default to a dry run: it prints what would ship and whether a migration is in it, and writes
+# nothing. Set dry_run to false to release by hand through the same steps.
 
 on:
   # A green CI run from a push to `next` starts a release. The checks run twice before a deploy (on the release PR,
@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     # The release PR's own CI run also has head branch `next` (event pull_request): only a push run starts a release.
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-    # Checks (60) + deploy run appearing (10) + deploy run (60) + sync checks (60) + the live check and set-up.
+    # Checks (60) + deploy run appearing (10) + deploy run (85) + sync checks (60) + the live check and set-up.
     timeout-minutes: 230
     # For CLOUDFLARE_API_TOKEN and the variables below. Its deployment branches are limited to main, where schedules and workflow_run runs use the workflow file.
     environment: production
@@ -59,13 +59,12 @@ jobs:
       POLL_SECONDS: 30
       CHECKS_TIMEOUT_MINUTES: 60
       RUN_APPEAR_TIMEOUT_MINUTES: 10
-      DEPLOY_TIMEOUT_MINUTES: 60
+      DEPLOY_TIMEOUT_MINUTES: 85
       SYNC_CHECKS_TIMEOUT_MINUTES: 60
       HEALTH_RETRIES: 4
       HEALTH_RETRY_SECONDS: 30
       SITE_URL: https://usehourly.app/
       APP_URL: ${{ vars.APP_URL || 'https://usehourly.app' }}
-      WORKER_NAME: ${{ vars.WORKER_NAME }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -120,7 +119,6 @@ jobs:
           pr=$(gh pr list --base main --head next --state open --json number,url --jq '.[0] // {}')
           echo "PR_NUMBER=$(jq -r '.number // empty' <<< "$pr")" >> "$GITHUB_ENV"
           echo "PR_URL=$(jq -r '.url // empty' <<< "$pr")" >> "$GITHUB_ENV"
-          echo "reused=$(jq '.number != null' <<< "$pr")" >> "$GITHUB_OUTPUT"
           action=$(jq -n --argjson hasChanges "$has_changes" \
             --rawfile added "$RUNNER_TEMP/migrations.txt" \
             '{hasChanges: $hasChanges, addedMigrations: ($added | split("\n") | map(select(. != "")))}' \
@@ -132,34 +130,6 @@ jobs:
             echo "STOP=1" >> "$GITHUB_ENV"
           fi
 
-      - name: Read the rollback version (the live Worker version)
-        if: env.STOP != '1'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACTION: ${{ steps.plan.outputs.action }}
-        run: |
-          version=""
-          if npx wrangler deployments list --name "${WORKER_NAME:-hourly}" --json > "$RUNNER_TEMP/deployments.json"; then
-            version=$(node --input-type=module -e '
-              import { readFileSync } from "node:fs";
-              import { currentVersionId } from "./scripts/rollback-previous.mjs";
-              console.log(currentVersionId(JSON.parse(readFileSync(0, "utf8"))) ?? "");
-            ' < "$RUNNER_TEMP/deployments.json") || version=""
-          fi
-          if [ -n "$version" ]; then
-            echo "ROLLBACK_VERSION=$version" >> "$GITHUB_ENV"
-            echo "Rollback version: $version"
-            exit 0
-          fi
-          echo "::warning::Could not read the live Worker version from wrangler deployments list."
-          echo "ROLLBACK_VERSION=unknown" >> "$GITHUB_ENV"
-          # Only a merge needs the version.
-          if [ "$DRY_RUN" != "true" ] && [ "$ACTION" = "release" ]; then
-            echo "ISSUE_TITLE=Release held: rollback version unknown" >> "$GITHUB_ENV"
-            echo "ISSUE_BODY=The live Worker version could not be read (wrangler deployments list), so nothing was merged: there would be no version to roll back to. Check the production environment's CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and WORKER_NAME." >> "$GITHUB_ENV"
-            echo "STOP=1" >> "$GITHUB_ENV"
-          fi
-
       - name: Dry run report (nothing is written)
         if: env.STOP != '1' && env.DRY_RUN == 'true'
         run: |
@@ -168,7 +138,6 @@ jobs:
           sed 's/^/  /' "$RUNNER_TEMP/files.txt"
           echo "Commits that would ship (newest first):"
           sed 's/^/  /' "$RUNNER_TEMP/commits.txt"
-          echo "Rollback version: $ROLLBACK_VERSION"
           if [ -s "$RUNNER_TEMP/migrations.txt" ]; then
             echo "Migration: $(paste -sd ' ' "$RUNNER_TEMP/migrations.txt") (a Time Travel bookmark is saved before the merge)"
           else
@@ -181,8 +150,7 @@ jobs:
         if: env.STOP != '1' && env.DRY_RUN != 'true' && env.PR_NUMBER == ''
         run: |
           jq -n --rawfile files "$RUNNER_TEMP/files.txt" --rawfile commits "$RUNNER_TEMP/commits.txt" \
-            --arg rollbackVersion "$ROLLBACK_VERSION" \
-            '{files: ($files | split("\n") | map(select(. != ""))), commits: ($commits | split("\n") | map(select(. != ""))), rollbackVersion: $rollbackVersion}' \
+            '{files: ($files | split("\n") | map(select(. != ""))), commits: ($commits | split("\n") | map(select(. != "")))}' \
             | node scripts/release.mjs body > "$RUNNER_TEMP/body.md"
 
       # RELEASE_TOKEN, so the PR's checks start (a GITHUB_TOKEN PR starts no workflow).
@@ -196,14 +164,6 @@ jobs:
           echo "Opened $url"
           echo "PR_URL=$url" >> "$GITHUB_ENV"
           echo "PR_NUMBER=${url##*/}" >> "$GITHUB_ENV"
-
-      - name: Put the rollback version on the open release PR
-        if: env.STOP != '1' && env.DRY_RUN != 'true' && steps.plan.outputs.reused == 'true'
-        run: |
-          echo "Reusing the open release PR $PR_URL"
-          gh pr view "$PR_NUMBER" --json body --jq .body \
-            | node scripts/release.mjs with-rollback "$ROLLBACK_VERSION" > "$RUNNER_TEMP/body.md"
-          gh pr edit "$PR_NUMBER" --body-file "$RUNNER_TEMP/body.md"
 
       # Next's own head may have no checks (ci.yml runs on PRs and pushes), so the gate reads the PR's checks.
       - name: Wait for the release PR's checks to be green
@@ -288,7 +248,7 @@ jobs:
       # exact tree and the parents next and main fixes that. next's ruleset needs checks on the PR: the commit goes to a
       # branch and a PR first, and "Merge the sync PR into next" merges that PR with a merge commit later.
       # A failure here (or there) opens its own issue and ends only the sync: the release is already merged, so the
-      # deploy wait, the live check and the rollback must still run. Nothing here writes STOP or ISSUE_*.
+      # deploy wait and the live check must still run. Nothing here writes STOP or ISSUE_*.
       - name: Open the sync PR
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         continue-on-error: true
@@ -335,10 +295,11 @@ jobs:
           done
           echo "::warning::No ci.yml push run for the merge within $RUN_APPEAR_TIMEOUT_MINUTES minutes."
           echo "ISSUE_TITLE=Release: deploy run not found" >> "$GITHUB_ENV"
-          echo "ISSUE_BODY=The release PR was merged ($PR_URL, merge commit ${MERGE_SHA:-unknown}) but no ci.yml push run started for it within $RUN_APPEAR_TIMEOUT_MINUTES minutes, so it may not be live. Nothing was rolled back." >> "$GITHUB_ENV"
+          echo "ISSUE_BODY=The release PR was merged ($PR_URL, merge commit ${MERGE_SHA:-unknown}) but no ci.yml push run started for it within $RUN_APPEAR_TIMEOUT_MINUTES minutes, so it may not be live." >> "$GITHUB_ENV"
           echo "STOP=1" >> "$GITHUB_ENV"
 
-      # A red deploy run is ci.yml's to handle (its smoke test rolls back); this only tells the owner.
+      # When the live site failed its check, ci.yml's own job opened the urgent issue, so this opens none. Any other red
+      # run (a check, a migration, the deploy itself, or that job) gets an issue here.
       - name: Wait for the deploy run
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
@@ -356,9 +317,15 @@ jobs:
             sleep "$POLL_SECONDS"
           done
           echo "::warning::The deploy run $outcome."
-          echo "ISSUE_TITLE=Release: deploy run failed" >> "$GITHUB_ENV"
-          echo "ISSUE_BODY=The deploy run $outcome: $RUN_URL (release PR $PR_URL). ci.yml's own smoke test rollback handles a failed deploy; check what is live." >> "$GITHUB_ENV"
           echo "STOP=1" >> "$GITHUB_ENV"
+          # Jobs that cannot be read count as "not reported": a second issue is better than none.
+          reported=$(gh run view "$RUN_ID" --json jobs --jq '.jobs[] | select(.name == "Report the broken live site") | .conclusion') || reported=""
+          if [ "$reported" = "success" ]; then
+            echo "::warning::The live site failed its check: ci.yml opened the urgent issue."
+            exit 0
+          fi
+          echo "ISSUE_TITLE=Release: deploy run failed" >> "$GITHUB_ENV"
+          echo "ISSUE_BODY=The deploy run $outcome: $RUN_URL (release PR $PR_URL). Check what is live, fix the fault and deploy again." >> "$GITHUB_ENV"
 
       - name: Check the live site and health
         id: live
@@ -374,40 +341,24 @@ jobs:
           done
           echo "healthy=$healthy" >> "$GITHUB_OUTPUT"
 
-      # Only a failed site or health check rolls back. A release that added a migration does not roll the Worker back
-      # (the old code may not fit the new data): the owner is asked instead, and the bookmark is in the release PR's comment.
-      - name: Roll back to the recorded version
+      # Runs only after a green ci.yml run, so it never repeats the urgent issue ci.yml opens.
+      - name: Report a failed live check
         if: env.STOP != '1' && env.DRY_RUN != 'true' && steps.live.outputs.healthy == 'false'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          # Written first, so the issue opens even if anything below fails.
-          details="Release PR: $PR_URL. Deploy run: $RUN_URL. Rollback version: $ROLLBACK_VERSION."
-          echo "ISSUE_TITLE=Release rolled back" >> "$GITHUB_ENV"
-          echo "ISSUE_BODY=The site or health check failed after the deploy, and the rollback step did not finish: check what is live now. $details" >> "$GITHUB_ENV"
+          echo "::error::The site or health check failed after the deploy."
+          echo "ISSUE_TITLE=Release: site or health check failed" >> "$GITHUB_ENV"
+          body="The site or health check failed after the deploy: fix the fault and deploy again. Release PR: $PR_URL. Deploy run: $RUN_URL."
           # The merge used --match-head-commit "$NEXT_SHA", so the plan's migrations are the ones that shipped.
           added=$(paste -sd ' ' "$RUNNER_TEMP/migrations.txt")
-          if [ -n "$added" ]; then
-            echo "::error::The site or health check failed after a release that added a migration ($added): not rolled back."
-            echo "ISSUE_TITLE=Release: site or health check failed after a migration" >> "$GITHUB_ENV"
-            echo "ISSUE_BODY=The site or health check failed after the deploy. This release added a migration ($added), so the Worker was NOT rolled back: look now, and roll back by hand only if the old code fits the new data. The D1 Time Travel bookmark is in the release PR's comment. $details" >> "$GITHUB_ENV"
-            exit 1
-          fi
-          if npx wrangler rollback "$ROLLBACK_VERSION" --name "${WORKER_NAME:-hourly}" \
-            --message "Release: site or health check failed" --yes; then
-            sleep 20
-            if curl -fsS --max-time 20 "${APP_URL%/}/api/health"; then after="Health after the rollback: OK."; else after="Health still fails after the rollback: look now."; fi
-            echo "ISSUE_BODY=The site or health check failed after the deploy, so production was rolled back to $ROLLBACK_VERSION. $after $details" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          echo "ISSUE_BODY=The site or health check failed after the deploy and the rollback to $ROLLBACK_VERSION FAILED: roll back by hand (npx wrangler rollback $ROLLBACK_VERSION). $details" >> "$GITHUB_ENV"
+          if [ -n "$added" ]; then body="$body This release added a migration ($added): the D1 Time Travel bookmark is in the release PR's comment."; fi
+          echo "ISSUE_BODY=$body" >> "$GITHUB_ENV"
           exit 1
 
       - name: Release is live
         if: env.STOP != '1' && env.DRY_RUN != 'true' && steps.live.outputs.healthy == 'true'
         run: echo "Released $PR_URL; the site and /api/health answer 200."
 
-      # Not on STOP: the release is merged, so next is synced even when the deploy failed or rolled back. It waits for
+      # Not on STOP: the release is merged, so next is synced even when the deploy or the live check failed. It waits for
       # the sync PR's checks (they ran during the deploy wait), then merges the PR with a merge commit. A merge commit
       # still works when next moved meanwhile (a fast-forward would be refused): the sync commit has next's old tree,
       # so the merge keeps next's newest content exactly and only adds main's squash commit as an ancestor.

@@ -1,6 +1,6 @@
 // Runs in the `deploy` job (ci.yml) after the health wait and before the smoke test. Right after a deploy the live
 // pages can still ask for script files that answer 404 (an old page asking for the old version's files, or this
-// version's files not served yet), and the smoke test would roll a good release back. This waits until every public
+// version's files not served yet), and the smoke test would fail a good release. This waits until every public
 // page asks only for this build's script files and each answers 200, and logs which of the two causes it saw.
 // It never fails the job: when time runs out it warns, and the smoke test decides.
 //

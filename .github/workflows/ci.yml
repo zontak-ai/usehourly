@@ -2,7 +2,8 @@ name: CI
 
 # Every pull request and every push to main or next: the checks (`check`, the status branch protection requires) and the
 # browser tests (`e2e`, 4 shards). Only a push to main deploys: when both pass, `deploy` ships it and smoke-tests the
-# live site. A green run on next starts release.yml.
+# live site, and `report-live-failure` opens an urgent issue when that fails twice. A green run on next starts
+# release.yml.
 # Free: GitHub's standard runners cost nothing for a public repository (CircleCI was used until 2026-11).
 #
 # The deploy reads everything from the GitHub Environment `production` (Settings > Environments), whose deployment
@@ -11,7 +12,7 @@ name: CI
 #   variable CLOUDFLARE_ACCOUNT_ID  the Cloudflare account id
 #   variable D1_DATABASE_ID         the id of the D1 database
 #   variable APP_URL                the public address, for example https://usehourly.app
-#   optional CUSTOM_DOMAIN, WORKER_NAME, D1_DATABASE_NAME (scripts/ci-wrangler-config.mjs), SMOKE_ROLLBACK=1
+#   optional CUSTOM_DOMAIN, WORKER_NAME, D1_DATABASE_NAME (scripts/ci-wrangler-config.mjs)
 # AUTH_SECRET is a Worker secret, set once with `npx wrangler secret put AUTH_SECRET`; CI never sees it.
 
 permissions:
@@ -23,8 +24,8 @@ on:
   pull_request:
 
 # One run at a time per branch. On main a running workflow is never cancelled, so two deploys (and their smoke tests
-# and rollbacks) never overlap and always go out in order; a newer push waits. On next or a pull request a newer push
-# cancels the older run: only the newest next is released.
+# and urgent issues) never overlap and always go out in order; a newer push waits. On next or a pull request a newer
+# push cancels the older run: only the newest next is released.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -107,18 +108,20 @@ jobs:
           retention-days: 14
 
   # Pushing to main is the release: a D1 Time Travel bookmark, migrations, deploy, a wait until the live pages ask for
-  # this build's script files and each answers 200 (just after a deploy they can 404, which once rolled a good release
-  # back), then a real browser looks at the live site (e2e/smoke: every main page, an entry added, edited and deleted,
-  # with a throwaway sample account). If the smoke
-  # test fails twice (the spec retries once), production goes back to the previous version
-  # (scripts/rollback-previous.mjs) when SMOKE_ROLLBACK is 1, and the job stays red so it is noticed. A Worker rollback
-  # never undoes a migration: a database a migration damaged needs a Time Travel restore to the bookmark in this log.
-  # One job, so the workflow's concurrency lock covers the deploy, the smoke test and the rollback together.
+  # this build's script files and each answers 200 (just after a deploy they can 404, which once failed a good release),
+  # then a real browser walks the live site (e2e/smoke: every main page, an entry added, edited and deleted, with a
+  # throwaway sample account). When the health check or the walk fails, the walk runs once more after 60 s. A second
+  # failure keeps the job red, and `report-live-failure` opens an urgent issue: fix the fault and deploy again. Nothing
+  # goes back to an older version by itself: that never undoes a migration, so old code could run on a new schema. A
+  # database a migration damaged needs a Time Travel restore to the bookmark in this log.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [check, e2e]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    outputs:
+      live_broken: ${{ steps.smoke.outputs.live_broken }}
+      failures: ${{ steps.smoke.outputs.failures }}
     environment:
       name: production
       url: ${{ vars.APP_URL }}
@@ -132,7 +135,6 @@ jobs:
       CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN }}
       WORKER_NAME: ${{ vars.WORKER_NAME }}
       D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
-      SMOKE_ROLLBACK: ${{ vars.SMOKE_ROLLBACK }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -149,24 +151,19 @@ jobs:
         run: |
           npx wrangler d1 time-travel info "${D1_DATABASE_NAME:-hourly-db}"
           echo "Restore point before this release's migrations is printed above. To restore: npx wrangler d1 time-travel restore ${D1_DATABASE_NAME:-hourly-db} --bookmark=<bookmark>"
-      - name: Check automatic rollback is on
-        run: |
-          if [ "$SMOKE_ROLLBACK" = "1" ]; then
-            echo "Automatic rollback is on (SMOKE_ROLLBACK=1)"
-          else
-            echo "::warning::Automatic rollback is OFF (SMOKE_ROLLBACK is not 1 in the production environment). A failed smoke test will not roll back the Worker."
-          fi
       - name: Apply database migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx wrangler d1 migrations apply DB --remote
       - name: Build and deploy to Cloudflare
-        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           NEXT_PUBLIC_APP_URL: ${{ vars.APP_URL }}
         run: npm run deploy
+      # A failure here does not end the job: it counts as the first failure of the smoke test step, which decides.
       - name: Wait for the new version to answer
+        id: health
+        continue-on-error: true
         run: |
           for _ in $(seq 1 30); do
             if curl -fsS "$APP_URL/api/health"; then echo; exit 0; fi
@@ -176,22 +173,12 @@ jobs:
       # Never fails the job: it warns after 5 minutes and the smoke test decides.
       - name: Wait for the new version's script files
         run: node scripts/wait-for-new-scripts.mjs
+      # Runs only after a deploy that went out: a failed migration or deploy ends the job before it.
       - name: Smoke test the live site
-        run: E2E_BASE_URL="$APP_URL" npx playwright test e2e/smoke --project=desktop --project=phone
-      # Only after a deploy that went out (a failed migration or deploy leaves the old version live: nothing to undo).
-      # Automatic rollback is switched on with the environment variable SMOKE_ROLLBACK=1. While it is off, the
-      # "Check automatic rollback is on" step warns on every release and a failure here only turns the job red.
-      - name: Roll back to the previous version
-        if: failure() && steps.deploy.outcome == 'success'
+        id: smoke
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          if [ "$SMOKE_ROLLBACK" = "1" ]; then
-            node scripts/rollback-previous.mjs
-            sleep 20 && curl -fsS "$APP_URL/api/health"
-          else
-            echo "The smoke test failed. Automatic rollback is OFF (set SMOKE_ROLLBACK=1 in the production environment). Roll back by hand: node scripts/rollback-previous.mjs"
-          fi
+          HEALTH_OUTCOME: ${{ steps.health.outcome }}
+        run: node scripts/live-walk.mjs walk
       - name: Keep the smoke report (only when it failed)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -200,3 +187,32 @@ jobs:
           path: e2e/report
           retention-days: 14
           if-no-files-found: ignore
+
+  # A job of its own, because permissions are per job: `npm ci`, the build and the Cloudflare steps never run with
+  # `issues: write`, and this job never has the Cloudflare token. release.yml looks for this job by its name.
+  report-live-failure:
+    name: Report the broken live site
+    if: failure() && needs.deploy.outputs.live_broken == 'true'
+    needs: [deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      # One issue per commit: a re-run that fails again comments on it, and reopens it when it is closed.
+      - name: Open the urgent issue, or comment on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILURES: ${{ needs.deploy.outputs.failures }}
+        run: |
+          title=$(node scripts/live-walk.mjs issue-title)
+          body=$(node scripts/live-walk.mjs issue-body)
+          bash scripts/release-issue.sh --urgent "$title" "$body"

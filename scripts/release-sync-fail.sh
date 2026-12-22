@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by the two sync steps of release.yml. A failed sync ends only the sync: the release is already merged, so
-# the deploy wait, live check and rollback must still run. It opens the issue itself and writes no STOP, ISSUE_TITLE
+# the deploy wait and the live check must still run. It opens the issue itself and writes no STOP, ISSUE_TITLE
 # or ISSUE_BODY, so the final step neither comments twice nor overwrites an earlier issue.
 
 # fail_sync <reason>: opens (or comments on) the sync issue, then ends the step with exit 0.
