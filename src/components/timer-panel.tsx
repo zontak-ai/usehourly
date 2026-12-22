@@ -124,7 +124,11 @@ export function TimerPanel() {
     if (!stopped || Date.now() < lockedUntil.current) return;
     try {
       await discard.mutateAsync({ id: stopped.id });
-      await Promise.all([utils.entry.list.invalidate(), utils.project.budgets.invalidate()]);
+      await Promise.all([
+        utils.entry.list.invalidate(),
+        utils.entry.drafts.invalidate(), // a timer an assistant started is a draft
+        utils.project.budgets.invalidate(),
+      ]);
       setStopped(null);
       toast.success("Timer discarded. Nothing was saved.");
     } catch (err) {

@@ -14,9 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { addDays, fromISODate, startOfWeek } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { ROW_FIGURE } from "@/lib/figures";
-import { approvable, draftsByDay, type InboxDraft, nextToApprove } from "@/lib/inbox";
+import { approvable, draftProjectName, draftsByDay, type InboxDraft, nextToApprove } from "@/lib/inbox";
 import { isNetworkError } from "@/lib/offline-queue";
-import { projectWithClient } from "@/lib/optimistic-entries";
+import { type ClientWithProjects, projectWithClient } from "@/lib/optimistic-entries";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
@@ -31,7 +31,15 @@ const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "lon
 /** What a decision did: read out politely, and shown as well when the person has to look again (`isWarning`). */
 type Outcome = { text: string; isWarning?: boolean };
 
-const approvedText = (d: InboxDraft, minutes = d.minutes) => `Approved ${d.project ?? ""} ${formatDuration(minutes)}.`;
+const approvedText = (project: string | null, minutes: number) =>
+  `Approved ${draftProjectName(project)} ${formatDuration(minutes)}.`;
+
+/** The "Client / Project" label of an edited draft. An unchanged project keeps the draft's own: an archived one is not listed. */
+function editedProjectLabel(draft: InboxDraft, projectId: string, clients: ClientWithProjects[] | undefined) {
+  if (projectId === draft.project_id) return draft.project;
+  const picked = projectWithClient(clients, projectId);
+  return picked && `${picked.client.name} / ${picked.name}`;
+}
 
 /**
  * Sends the person's decisions on the drafts the page shows, one at a time, and refreshes what they change. Afterwards
@@ -98,13 +106,14 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
       decide(async () => {
         const [shown] = approvable([draft]);
         await approveDraft.mutateAsync(shown);
-        return { text: approvedText(draft) };
+        return { text: approvedText(draft.project, draft.minutes) };
       }, draft.id),
-    saveAndApprove: (draft: InboxDraft, { projectId, date, minutes, note }: EntryFormValues) =>
+    /** `project` is the label of the project the draft is saved with. */
+    saveAndApprove: (id: string, { projectId, date, minutes, note }: EntryFormValues, project: string | null) =>
       decide(async () => {
-        await editAndApprove.mutateAsync({ id: draft.id, projectId, date, minutes, note });
-        return { text: approvedText(draft, minutes) };
-      }, draft.id),
+        await editAndApprove.mutateAsync({ id, projectId, date, minutes, note });
+        return { text: approvedText(project, minutes) };
+      }, id),
     approveEvery: (drafts: readonly InboxDraft[]) =>
       decide(async () => {
         const shown = approvable(drafts);
@@ -118,20 +127,7 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
   };
 }
 
-/** The current Monday to Sunday, confirmed and waiting. */
-function ThisWeek() {
-  const today = useToday();
-  const from = today ? startOfWeek(today) : "";
-  const week = trpc.entry.list.useQuery(
-    { from, to: from && addDays(from, 6) },
-    { enabled: from !== "", refetchOnMount: "always" },
-  );
-  if (week.data) return <InboxWeekCard entries={week.data} />;
-  if (week.isError) return <Notice tone="danger">Couldn't load this week's total.</Notice>;
-  return <Skeleton className="h-36 w-full rounded-3xl" />;
-}
-
-/** One list of the page that did not load, with its own Try again; the other list keeps working. */
+/** A part of the page that did not load, with its own Try again; the other parts keep working. */
 function LoadFailed({ children, onRetry }: { children: ReactNode; onRetry: () => void }) {
   return (
     <Notice tone="danger" role="alert" className="flex flex-wrap items-center justify-between gap-2">
@@ -141,6 +137,21 @@ function LoadFailed({ children, onRetry }: { children: ReactNode; onRetry: () =>
       </Button>
     </Notice>
   );
+}
+
+/** The current Monday to Sunday, confirmed and waiting. */
+function ThisWeek() {
+  const today = useToday();
+  const from = today ? startOfWeek(today) : "";
+  const week = trpc.entry.list.useQuery(
+    { from, to: from && addDays(from, 6) },
+    { enabled: from !== "", refetchOnMount: "always" },
+  );
+  if (week.data) return <InboxWeekCard entries={week.data} />;
+  if (week.isError) {
+    return <LoadFailed onRetry={() => void week.refetch()}>Couldn't load this week's total.</LoadFailed>;
+  }
+  return <Skeleton className="h-36 w-full rounded-3xl" />;
 }
 
 /**
@@ -235,7 +246,9 @@ export function InboxView() {
                         onEdit={() => form.setEditingId(d.id)}
                         onCancelEdit={() => form.setEditingId(null)}
                         onApprove={() => void approve(d)}
-                        onSave={(values) => void saveAndApprove(d, values)}
+                        onSave={(values) =>
+                          void saveAndApprove(d.id, values, editedProjectLabel(d, values.projectId, clients.data))
+                        }
                       />
                     ))}
                   </ul>

@@ -10,6 +10,9 @@ export type InboxDraft = inferRouterOutputs<AppRouter>["entry"]["drafts"]["draft
 /** An open question as `question.list` lists it. */
 export type InboxQuestion = inferRouterOutputs<AppRouter>["question"]["list"]["open"][number];
 
+/** How the page names a draft's project: its "Client / Project" label, which is null once the project is deleted. */
+export const draftProjectName = (project: string | null): string => project ?? "Deleted project";
+
 /** The drafts by day, newest day first, each day with its minutes; the order within a day stays. */
 export function draftsByDay<T extends { date: string; minutes: number }>(drafts: readonly T[]): DayGroup<T>[] {
   const newestFirst = [...drafts].sort((a, b) => b.date.localeCompare(a.date));

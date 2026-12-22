@@ -50,6 +50,7 @@ export function useProjectEditing() {
       await Promise.all([
         utils.clients.list.invalidate(),
         utils.entry.list.invalidate(),
+        utils.entry.drafts.invalidate(), // a draft's line names its client and project
         utils.project.budgets.invalidate(),
         utils.project.logos.invalidate(),
       ]);

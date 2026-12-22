@@ -1,0 +1,266 @@
+import { type ComponentProps, isValidElement, type ReactNode } from "react";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useProjectEditing } from "@/app/(main)/dashboard/clients/_components/use-project-editing";
+import { InboxDraftRow } from "@/app/(main)/dashboard/inbox/_components/inbox-draft-row";
+import { InboxView } from "@/app/(main)/dashboard/inbox/_components/inbox-view";
+import { EntryEditForm, entryFormText } from "@/components/day/entry-edit-form";
+import { MergeDaysPanel } from "@/components/merge-days-panel";
+import { MergeEntriesBar } from "@/components/merge-entries-bar";
+import { STOPPED_EVENT, type Stopped, TIMER_LOCK_MS, TimerPanel } from "@/components/timer-panel";
+import { useUndoEntry } from "@/components/use-undo-entry";
+import type { InboxDraft } from "@/lib/inbox";
+
+import { mount } from "./helpers/hook-runtime";
+
+/**
+ * The Inbox page and the actions elsewhere that change its drafts, with agentInbox on. The components run on the small
+ * stand-in for React's hooks (node has no DOM), over a stand-in for the tRPC client that records what is refreshed.
+ * The real focus and keyboard are in e2e/inbox.spec.ts.
+ */
+
+const api = vi.hoisted(() => ({
+  /** What each query answers, by procedure; a query not named here is still loading. */
+  queries: {} as Record<string, { data?: unknown; isError?: boolean }>,
+  /** Answers a mutation. */
+  answer: async (_procedure: string): Promise<unknown> => ({}),
+  invalidated: [] as string[],
+  refetched: [] as string[],
+}));
+
+vi.mock("react", async (real) => ({
+  ...(await real<object>()),
+  ...(await import("./helpers/hook-runtime")).hookRuntime,
+}));
+vi.mock("@/lib/features", async (orig) =>
+  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
+);
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/trpc", () => {
+  const procedure = (name: string) => ({
+    useQuery: () => ({
+      isPending: !api.queries[name],
+      isError: false,
+      refetch: async () => void api.refetched.push(name),
+      ...api.queries[name],
+    }),
+    useMutation: () => ({ isPending: false, mutateAsync: () => api.answer(name) }),
+    invalidate: async () => void api.invalidated.push(name),
+    getData: () => api.queries[name]?.data,
+  });
+  const router = (name: string) => new Proxy({}, { get: (_, key) => procedure(`${name}.${String(key)}`) });
+  const routers = new Proxy({}, { get: (_, key) => router(String(key)) });
+  return {
+    trpc: new Proxy({}, { get: (_, key) => (key === "useUtils" ? () => routers : router(String(key))) }),
+  };
+});
+
+type Drawn = { type: unknown; props: Record<string, unknown>; children: (Drawn | string)[] };
+
+/** What a component returned, with the components in it drawn as well; the edit form stays closed (it needs a browser). */
+function draw(node: ReactNode): (Drawn | string)[] {
+  if (Array.isArray(node)) return node.flatMap(draw);
+  if (typeof node === "string" || typeof node === "number") return [String(node)];
+  if (!isValidElement<Record<string, unknown>>(node)) return [];
+  const { type, props } = node;
+  if (type === EntryEditForm) return [{ type, props, children: [] }];
+  if (typeof type !== "function") return [{ type, props, children: draw(props.children as ReactNode) }];
+  const view = mount(type as (props: unknown) => ReactNode, props);
+  const children = draw(view.value);
+  view.unmount();
+  return [{ type, props, children }];
+}
+
+const all = (nodes: (Drawn | string)[]): Drawn[] =>
+  nodes.flatMap((n) => (typeof n === "string" ? [] : [n, ...all(n.children)]));
+const words = (nodes: (Drawn | string)[]): string =>
+  nodes
+    .map((n) => (typeof n === "string" ? n : words(n.children)))
+    .join("")
+    .trim();
+
+/** A drawn component as the person meets it: its text, its notices, its buttons by name and its open edit form. */
+function screen(view: { readonly value: ReactNode }) {
+  const nodes = () => all(draw(view.value));
+  const byRole = (role: string) =>
+    nodes()
+      .filter((n) => typeof n.type === "string" && n.props.role === role)
+      .map((n) => words(n.children));
+  return {
+    text: () => words(draw(view.value)),
+    alerts: () => byRole("alert"),
+    announced: () => byRole("status").join(""),
+    press(name: string) {
+      const button = nodes().find(
+        (n) => n.type === "button" && (n.props["aria-label"] ?? words(n.children)) === name && !n.props.disabled,
+      );
+      if (!button) throw new Error(`No enabled button "${name}"`);
+      (button.props.onClick as () => void)();
+    },
+    form() {
+      const form = nodes().find((n) => n.type === EntryEditForm);
+      if (!form) throw new Error("No edit form is open");
+      return form.props as ComponentProps<typeof EntryEditForm>;
+    },
+  };
+}
+
+const draft: InboxDraft = {
+  id: "d1",
+  date: "2026-10-20",
+  project_id: "p1",
+  project: "Acme / Website",
+  minutes: 90,
+  note: "login fix",
+  proof: [],
+  started_at: null,
+  updated_at: "2026-10-20T10:00:00.000Z",
+};
+const entry = (id: string, date = "2026-10-20") => ({
+  id,
+  project_id: "p1",
+  date,
+  minutes: 45,
+  note: id,
+  started_at: null,
+  project: { name: "Website" },
+});
+
+beforeEach(() => {
+  // The page watches the date and the timer on these two; nothing else of a browser is needed.
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible", title: "" }));
+  api.queries = {};
+  api.answer = async () => ({});
+  api.invalidated = [];
+  api.refetched = [];
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const LISTS = ["entry.list", "entry.drafts"];
+const listsRefreshed = () => LISTS.filter((name) => api.invalidated.includes(name));
+
+describe("the menu's count after an action elsewhere (issue 1043)", () => {
+  it("a merge on a day refreshes the drafts", async () => {
+    api.answer = async () => ({ merged: 2, minutes: 90 });
+    const bar = screen(mount(MergeEntriesBar, { entries: [entry("a"), entry("b")] }));
+    bar.press("Merge 2 Website entries into one");
+    bar.press("Merge");
+    await vi.waitFor(() => expect(listsRefreshed()).toEqual(LISTS));
+  });
+
+  it("a merge of several days refreshes the drafts, also when one day was refused", async () => {
+    const answers = [Promise.resolve({}), Promise.reject(new Error("No."))];
+    api.answer = () => answers.shift() ?? Promise.resolve({});
+    const days = ["2026-10-19", "2026-10-20"].flatMap((date) => [entry(`a ${date}`, date), entry(`b ${date}`, date)]);
+    screen(mount(MergeDaysPanel, { entries: days })).press("Merge all 2 days");
+    await vi.waitFor(() => expect(listsRefreshed()).toEqual(LISTS));
+    expect(answers).toEqual([]);
+  });
+
+  it("a saved project edit refreshes the drafts, whose lines name the project", async () => {
+    const Real = FormData;
+    // A form's fields, given as pairs: node's own FormData reads no form.
+    vi.stubGlobal(
+      "FormData",
+      class extends Real {
+        constructor(fields: [string, string][]) {
+          super();
+          for (const [name, value] of fields) this.set(name, value);
+        }
+      },
+    );
+    const fields = Object.entries({ name: "Renamed", clientId: "c1", rate: "100", website: "" });
+    const submit = { preventDefault: () => undefined, currentTarget: fields } as unknown;
+    await mount(useProjectEditing, undefined).value.saveProject(submit as React.FormEvent<HTMLFormElement>, "p1");
+    expect(listsRefreshed()).toEqual(LISTS);
+  });
+
+  it("Undo of time just saved refreshes the drafts", async () => {
+    expect(await mount(useUndoEntry, undefined).value.undo("d1")).toBe(true);
+    expect(listsRefreshed()).toEqual(LISTS);
+  });
+
+  it("Discard after a stopped timer refreshes the drafts", async () => {
+    vi.useFakeTimers();
+    const view = mount(TimerPanel, undefined);
+    const detail: Stopped = { id: "d1", minutes: 5, where: "Website · Acme" };
+    window.dispatchEvent(new CustomEvent(STOPPED_EVENT, { detail }));
+    await vi.advanceTimersByTimeAsync(TIMER_LOCK_MS);
+    screen(view).press("Discard");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listsRefreshed()).toEqual(LISTS);
+    view.unmount();
+  });
+});
+
+describe("the Inbox page", () => {
+  const clients = [
+    { id: "c1", name: "Acme", color: "#111111", projects: [{ id: "p1", name: "Website" }] },
+    { id: "c2", name: "Beta", color: "#222222", projects: [{ id: "p2", name: "App" }] },
+  ];
+  function open(drafts: InboxDraft[], listed = clients) {
+    api.queries["entry.drafts"] = { data: { drafts, recent: [] } };
+    api.queries["clients.list"] = { data: listed };
+    return screen(mount(InboxView, undefined));
+  }
+
+  it.each([
+    { isBusy: true, closed: 0 },
+    { isBusy: false, closed: 1 },
+  ])("cancel closes the edit form only while nothing is being sent (busy: $isBusy)", ({ isBusy, closed }) => {
+    const onCancelEdit = vi.fn();
+    const row = mount(InboxDraftRow, {
+      draft,
+      project: null,
+      isEditing: true,
+      isOtherEditing: false,
+      isBusy,
+      onEdit: vi.fn(),
+      onCancelEdit,
+      onApprove: vi.fn(),
+      onSave: vi.fn(),
+    });
+    screen(row).form().onCancel();
+    expect(onCancelEdit).toHaveBeenCalledTimes(closed);
+  });
+
+  it("a failed load of the drafts offers a retry and never says that nothing is waiting", () => {
+    api.queries["entry.drafts"] = { isError: true };
+    api.queries["question.list"] = { data: { open: [], closed: [] } };
+    const page = screen(mount(InboxView, undefined));
+    expect(page.alerts()).toEqual(["Couldn't load your drafts.Try again"]);
+    expect(page.text()).not.toContain("Nothing is waiting");
+    page.press("Try again");
+    expect(api.refetched).toEqual(["entry.drafts"]);
+  });
+
+  it("a failed load of the week offers a retry", () => {
+    api.queries["entry.list"] = { isError: true };
+    const page = open([]);
+    expect(page.alerts()).toEqual(["Couldn't load this week's total.Try again"]);
+    page.press("Try again");
+    expect(api.refetched).toEqual(["entry.list"]);
+  });
+
+  it("an approval of a draft whose project is deleted names it as its line does", async () => {
+    const page = open([{ ...draft, project: null }]);
+    page.press("Approve Deleted project 1:30");
+    await vi.waitFor(() => expect(page.announced()).toBe("Approved Deleted project 1:30."));
+  });
+
+  it.each([
+    { change: "another project", projectId: "p2", listed: clients, text: "Approved Beta / App 0:45." },
+    { change: "the same project", projectId: "p1", listed: clients, text: "Approved Acme / Website 0:45." },
+    { change: "the same, archived project", projectId: "p1", listed: [], text: "Approved Acme / Website 0:45." },
+  ])("Save and approve with $change announces the saved project and time", async ({ projectId, listed, text }) => {
+    const page = open([draft], listed);
+    page.press("Edit Acme / Website 1:30");
+    page.form().onSave({ ...entryFormText(draft), projectId, minutes: 45 });
+    await vi.waitFor(() => expect(page.announced()).toBe(text));
+  });
+});

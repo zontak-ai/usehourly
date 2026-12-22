@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import { Check } from "lucide-react";
 import { toast } from "sonner";
@@ -60,6 +60,8 @@ export function EntryEditForm({
   remove?: ReactNode;
 }) {
   const uid = useId();
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const [duration, setDuration] = useState(initial.duration);
   const durationRead = readTypedDuration(duration);
   const [note, setNote] = useState(initial.note);
@@ -75,6 +77,8 @@ export function EntryEditForm({
     const { minutes } = durationRead;
     if (minutes === undefined || busy) return;
     if (!DATE_RE.test(date)) return void toast.error("Pick a day for this entry.");
+    // Save is disabled while the request runs, and a disabled button loses the focus: Cancel, beside it, takes it.
+    if (saveButton.current?.matches(":focus")) cancelButton.current?.focus();
     onSave({ projectId, date, note, duration, minutes });
   }
 
@@ -173,10 +177,10 @@ export function EntryEditForm({
       <div className="flex items-center justify-between gap-3 border-foreground/10 border-t pt-3 lg:col-span-2">
         {remove}
         <div className="ml-auto flex gap-2 max-sm:w-full">
-          <Button variant="cancel" onClick={onCancel} className="max-sm:flex-1">
+          <Button ref={cancelButton} variant="cancel" onClick={onCancel} className="max-sm:flex-1">
             Cancel
           </Button>
-          <Button variant="primary" onClick={save} disabled={busy} className="max-sm:flex-1">
+          <Button ref={saveButton} variant="primary" onClick={save} disabled={busy} className="max-sm:flex-1">
             <Check /> {saveLabel}
           </Button>
         </div>

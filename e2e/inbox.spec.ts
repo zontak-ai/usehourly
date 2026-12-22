@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
 import { FEATURES } from "../src/lib/features";
-import { callToolWithToken, expect, logTimeWithToken, setTheme, signUpReady, test, today, trpc } from "./helpers";
+import { callToolWithToken, expect, hold, logTimeWithToken, setTheme, signUpReady, test, today, trpc } from "./helpers";
 
 test.skip(!FEATURES.agentInbox, "Inbox is hidden in this release (src/lib/features.ts)");
 
@@ -32,6 +32,21 @@ async function seedDrafts(page: Page) {
   await log(newest, 60, "Login fix", ["PR 12 merged", "CI green"]);
   await log(newest, 30, "Code review");
   return { log, newest, token };
+}
+
+/**
+ * Refuses every batch whose address matches `url`, until the returned function is called. Every call of the batch is
+ * refused with a 200, so the browser logs no failed request.
+ */
+async function refuseBatchesWith(page: Page, url: RegExp) {
+  await page.route(url, (route) => {
+    const calls = new URL(route.request().url()).pathname.split(",").length;
+    const refusal = {
+      error: { message: "No.", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } },
+    };
+    return route.fulfill({ status: 200, json: Array.from({ length: calls }, () => refusal) });
+  });
+  return () => page.unroute(url);
 }
 
 const lines = (page: Page) => page.locator("li[data-draft-id]");
@@ -157,29 +172,32 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(lines(page).filter({ hasText: "Standup" })).toContainText("0:20");
   await expect(lines(page).filter({ hasText: "Added late" })).toBeVisible();
 
-  // Every call of the batch is refused with a 200, so the browser logs no failed request.
-  const url = /\/api\/trpc\/[^?]*entry\.drafts/;
-  await page.route(url, (route) => {
-    const calls = new URL(route.request().url()).pathname.split(",").length;
-    const refusal = {
-      error: { message: "No.", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } },
-    };
-    return route.fulfill({ status: 200, json: Array.from({ length: calls }, () => refusal) });
-  });
+  // question.list is in the same batch, so both lists failed (the week's read can be in it too): each has its own notice
+  // and its own Try again.
+  const failure = (text: string) => page.getByRole("alert").filter({ hasText: text });
+  const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*entry\.drafts/);
   await page.reload();
-  // question.list is in the same batch, so both lists failed: each has its own notice and its own Try again.
-  const draftsFailed = page.getByRole("alert").filter({ hasText: "Couldn't load your drafts." });
-  const questionsFailed = page.getByRole("alert").filter({ hasText: "Couldn't load your questions." });
+  const draftsFailed = failure("Couldn't load your drafts.");
+  const questionsFailed = failure("Couldn't load your questions.");
   await expect(draftsFailed).toBeVisible();
   await expect(questionsFailed).toBeVisible();
   await expect(page.getByText("Nothing is waiting")).toHaveCount(0);
-  await page.unroute(url);
+  await allowDrafts();
   await draftsFailed.getByRole("button", { name: "Try again" }).click();
   await expect(lines(page)).toHaveCount(2);
   await expect(draftsFailed).toHaveCount(0);
   await expect(questionsFailed).toBeVisible();
   await questionsFailed.getByRole("button", { name: "Try again" }).click();
   await expect(questionsFailed).toHaveCount(0);
+
+  const allowWeek = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*entry\.list/);
+  await page.reload();
+  const weekFailed = failure("Couldn't load this week's total.");
+  await expect(weekFailed).toBeVisible();
+  await allowWeek();
+  await weekFailed.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("region", { name: "This week" })).toContainText("Confirmed");
+  await expect(weekFailed).toHaveCount(0);
 });
 
 test("an assistant's questions show above the drafts; an answer and a skip close them and the focus follows", async ({
@@ -228,4 +246,30 @@ test("an assistant's questions show above the drafts; an answer and a skip close
   await expect(announced(page, "Question skipped.")).toHaveCount(1);
   await expect(page.locator("[data-page-heading]")).toBeFocused();
   await expect(lines(page)).toHaveCount(4);
+});
+
+test("while Save and approve is being sent, the form stays open and keeps the focus", async ({ page }) => {
+  await seedDrafts(page);
+  await page.goto("/dashboard/inbox");
+  await edit(page, "0:30").click();
+  const sending = await hold(page, "entry.editAndApprove");
+  const save = page.getByRole("button", { name: "Save and approve" });
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await sending.arrived;
+
+  await expect(save).toBeDisabled();
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await expect(cancel).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Time", { exact: true }).press("Escape");
+  await page.getByLabel("Description").press("Escape");
+  await cancel.click();
+  await expect(save).toBeVisible();
+
+  sending.release();
+  await expect(lines(page)).toHaveCount(3);
+  await expect(save).toHaveCount(0);
+  await expect(announced(page, `Approved ${PROJECT} 0:30.`)).toHaveCount(1);
 });
