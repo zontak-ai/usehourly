@@ -2,6 +2,7 @@
 // e2e/shard-weights.json: how many seconds each spec file takes, so the CI shards can be planned by time, not by count.
 //   node scripts/e2e-shard-weights.mjs <results.json> [<results.json> ...]
 // To refresh the file, take five green runs of `next` (`gh run list --branch next --workflow CI --status success`),
+// whose shards really ran (a run that reused an earlier result has no `e2e-timings-*` artifacts),
 // download each one's timings into its own folder, then run the script on all of them:
 //   gh run download <id> -p 'e2e-timings-*' -D timings/<id>
 //   node scripts/e2e-shard-weights.mjs timings/*/e2e-timings-*/results.json
