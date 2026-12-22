@@ -12,7 +12,7 @@ import { billedLockMessage } from "../billed-entry";
 import { type EntryOriginCtx, proofLines } from "../entry-origin";
 import { MAX_ENTRY_MINUTES } from "../entry-time";
 import { dateSchema } from "../schemas/dates";
-import { featureProcedure } from "../trpc";
+import { featureProcedure, personProcedure } from "../trpc";
 import { CONFIRMED_ONLY } from "../unbilled";
 
 /** time_entries.state of an assistant's entry that waits for the person (migration 0049). */
@@ -48,14 +48,8 @@ const idSchema = z.string().min(1).max(64);
 const updatedAtSchema = z.iso.datetime();
 const minutesSchema = z.number().int().min(1).max(MAX_ENTRY_MINUTES);
 
-/**
- * A decision procedure: agentInbox on, and a signed-in person only. Every MCP call carries its access token's id
- * (mcp/tools/core.ts `callerFor`) and a browser call never does, so an assistant can never confirm its own work.
- */
-const personProcedure = featureProcedure("agentInbox").use(({ ctx, next }) => {
-  if (ctx.loggedByTokenId !== undefined) throw new TRPCError({ code: "FORBIDDEN", message: PERSON_ONLY });
-  return next();
-});
+/** A decision on drafts: only the signed-in person makes one, so an assistant can never confirm its own work. */
+const decisionProcedure = personProcedure(PERSON_ONLY);
 
 type AccountCtx = { prisma: PrismaClient; userId: string };
 
@@ -373,12 +367,12 @@ export const draftProcedures = {
    * Confirms one stopped draft as it is: "changed" when it was edited since the assistant logged it, else "approved".
    * `updatedAt` is the draft's `updated_at` as the person saw it: a draft changed since then answers CONFLICT.
    */
-  approveDraft: personProcedure
+  approveDraft: decisionProcedure
     .input(z.object({ id: idSchema, updatedAt: updatedAtSchema.optional() }))
     .mutation(({ ctx, input }) => decideOne(ctx, input, {})),
 
   /** Confirms every stopped draft on one date; returns how many, and how many still run. */
-  approveDay: personProcedure
+  approveDay: decisionProcedure
     .input(z.object({ date: dateSchema }))
     .mutation(({ ctx, input }) => approveMany(ctx, Prisma.sql`date = ${input.date}`)),
 
@@ -386,7 +380,7 @@ export const draftProcedures = {
    * Confirms every stopped draft of the account; returns how many, and how many still run. With `drafts` (what the person
    * saw, each with its `updated_at`) it covers only those that did not change since; an empty list confirms nothing.
    */
-  approveAll: personProcedure
+  approveAll: decisionProcedure
     .input(
       z
         .object({
@@ -400,7 +394,7 @@ export const draftProcedures = {
    * Changes one stopped draft (project of this account, date, minutes, note) and confirms it: "changed", or "approved"
    * when the result equals what the assistant first logged.
    */
-  editAndApprove: personProcedure
+  editAndApprove: decisionProcedure
     .input(
       z.object({
         id: idSchema,
@@ -423,7 +417,7 @@ export const draftProcedures = {
    * Removes one draft from the timesheet, also while its timer runs; its "rejected" decision row keeps a copy of the
    * draft as first logged.
    */
-  rejectDraft: personProcedure
+  rejectDraft: decisionProcedure
     .input(z.object({ id: idSchema }))
     .mutation(({ ctx, input }) => decideOne(ctx, input, "reject")),
 };

@@ -2,17 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { feature } from "@/lib/features";
 import { OUTPUT_SCHEMAS } from "@/server/mcp/output-schemas";
-import { TOOLS } from "@/server/mcp/tools";
+import { callerFor, TOOLS } from "@/server/mcp/tools";
 
 import { sqliteWorld } from "./billed-world";
 
 /**
- * While agentInbox is off (its real value), the draft list and every decision procedure answer NOT_FOUND and change
- * nothing, and no MCP client is offered list_drafts. The "on" journeys live in entry-draft-decide-journey.test.ts and
- * list-drafts-journey.test.ts, because a hoisted vi.mock covers a whole file.
+ * While agentInbox is off (its real value), the draft list, every decision procedure and every question procedure answer
+ * NOT_FOUND and change nothing, and no MCP client is offered their tools. The "on" journeys live in
+ * entry-draft-decide-journey.test.ts, list-drafts-journey.test.ts and agent-questions-journey.test.ts, because a hoisted
+ * vi.mock covers a whole file.
  */
 
-describe("draft decisions while agentInbox is off", () => {
+describe("draft decisions and questions while agentInbox is off", () => {
   it("answers NOT_FOUND on every procedure and leaves the draft a draft", async () => {
     expect(feature("agentInbox")).toBe(false);
     const { db, c } = sqliteWorld();
@@ -31,8 +32,25 @@ describe("draft decisions while agentInbox is off", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM entry_decisions").get()).toEqual({ n: 0 });
   });
 
-  it("offers no list_drafts tool and no output schema for it", () => {
-    expect(TOOLS.map((t) => t.name)).not.toContain("list_drafts");
-    expect(Object.keys(OUTPUT_SCHEMAS)).not.toContain("list_drafts");
+  it("answers NOT_FOUND on every question procedure and saves or closes nothing", async () => {
+    const { db, prisma, c } = sqliteWorld();
+    db.exec(`INSERT INTO agent_questions (id, user_id, asked_by, question, answers, created_at)
+      VALUES ('q1', 'u1', 'Claude', 'Which project?', '["Website"]', '2026-10-01T10:00:00.000Z')`);
+    const notFound = { code: "NOT_FOUND", message: "Not found." };
+    const asToken = callerFor(prisma, "u1", { tokenId: "t1", tokenName: "Claude" });
+
+    await expect(asToken.question.ask({ question: "Which client?", answers: ["Acme"] })).rejects.toMatchObject(
+      notFound,
+    );
+    await expect(asToken.question.list()).rejects.toMatchObject(notFound);
+    await expect(c.question.answer({ id: "q1", answer: "Website" })).rejects.toMatchObject(notFound);
+    await expect(c.question.skip({ id: "q1" })).rejects.toMatchObject(notFound);
+
+    expect(db.prepare("SELECT id, closed_at FROM agent_questions").all()).toEqual([{ id: "q1", closed_at: null }]);
+  });
+
+  it.each(["list_drafts", "ask_owner", "list_questions"])("offers no %s tool and no output schema for it", (name) => {
+    expect(TOOLS.map((t) => t.name)).not.toContain(name);
+    expect(Object.keys(OUTPUT_SCHEMAS)).not.toContain(name);
   });
 });

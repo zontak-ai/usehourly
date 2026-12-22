@@ -36,6 +36,15 @@ const reportInvoice = obj({
   total_minutes: z.number(),
 });
 
+const question = obj({
+  id: z.string(),
+  question: z.string(),
+  answers: z.array(z.string()).describe("The answers the person can choose from"),
+  date: z.string().nullable().describe("The day the question is about, YYYY-MM-DD, or null"),
+  asked_by: z.string().describe("Name of the access token that asked"),
+  asked_at: z.string().describe("ISO time it was asked"),
+});
+
 const ok = obj({ ok: z.literal(true) });
 
 export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
@@ -308,6 +317,19 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
         .describe(
           "The person's decisions, and assistants' changes to approved time, of the last 14 days, newest first, at most 50",
         ),
+    }),
+    ask_owner: obj({ id: z.string().describe("The question's id, as list_questions shows it") }),
+    list_questions: obj({
+      open: z.array(question).describe("Questions that wait for the person, oldest first"),
+      closed: z
+        .array(
+          question.extend({
+            status: z.enum(["answered", "skipped"]),
+            answer: z.string().nullable().describe("The answer the person chose; null when skipped"),
+            closed_at: z.string().describe("ISO time the person answered or skipped it"),
+          }),
+        )
+        .describe("The most recently answered or skipped questions, newest first"),
     }),
   }),
 

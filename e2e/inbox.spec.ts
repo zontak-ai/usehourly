@@ -2,14 +2,15 @@ import type { Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
 import { FEATURES } from "../src/lib/features";
-import { expect, logTimeWithToken, setTheme, signUpReady, test, today, trpc } from "./helpers";
+import { callToolWithToken, expect, logTimeWithToken, setTheme, signUpReady, test, today, trpc } from "./helpers";
 
 test.skip(!FEATURES.agentInbox, "Inbox is hidden in this release (src/lib/features.ts)");
 
 /**
  * Inbox: an assistant's drafts by day with their proof, approved one by one, after an edit, or all at once. Four drafts
  * over two days, logged through the MCP endpoint with a drafts-only token, as an assistant does. What an approval
- * confirms when an assistant writes at the same moment is in src/__tests__/inbox-journey.test.ts.
+ * confirms when an assistant writes at the same moment is in src/__tests__/inbox-journey.test.ts. An assistant's
+ * questions show above the drafts; their rules are in src/__tests__/agent-questions-journey.test.ts.
  */
 
 const PROJECT = "Shared Co / General";
@@ -30,7 +31,7 @@ async function seedDrafts(page: Page) {
   await log(before, 15, "Standup");
   await log(newest, 60, "Login fix", ["PR 12 merged", "CI green"]);
   await log(newest, 30, "Code review");
-  return { log, newest };
+  return { log, newest, token };
 }
 
 const lines = (page: Page) => page.locator("li[data-draft-id]");
@@ -166,9 +167,65 @@ test("a draft added or changed after the page loaded stays; a failed load offers
     return route.fulfill({ status: 200, json: Array.from({ length: calls }, () => refusal) });
   });
   await page.reload();
-  await expect(page.getByText("Couldn't load your drafts.")).toBeVisible();
+  // question.list is in the same batch, so both lists failed: each has its own notice and its own Try again.
+  const draftsFailed = page.getByRole("alert").filter({ hasText: "Couldn't load your drafts." });
+  const questionsFailed = page.getByRole("alert").filter({ hasText: "Couldn't load your questions." });
+  await expect(draftsFailed).toBeVisible();
+  await expect(questionsFailed).toBeVisible();
   await expect(page.getByText("Nothing is waiting")).toHaveCount(0);
   await page.unroute(url);
-  await page.getByRole("button", { name: "Try again" }).click();
+  await draftsFailed.getByRole("button", { name: "Try again" }).click();
   await expect(lines(page)).toHaveCount(2);
+  await expect(draftsFailed).toHaveCount(0);
+  await expect(questionsFailed).toBeVisible();
+  await questionsFailed.getByRole("button", { name: "Try again" }).click();
+  await expect(questionsFailed).toHaveCount(0);
+});
+
+test("an assistant's questions show above the drafts; an answer and a skip close them and the focus follows", async ({
+  page,
+  isPhone,
+  audit,
+  a11y,
+  shot,
+}) => {
+  const { token, newest } = await seedDrafts(page);
+  const ask = (args: { question: string; answers: string[]; date?: string }) =>
+    callToolWithToken(page, { token, name: "ask_owner", args });
+  const longAnswer = "The long redesign of the customer account pages for Shared C"; // 60 characters, the most allowed
+  await ask({ question: "Which project for Tue 16:00 to 17:10?", answers: ["Website", longAnswer], date: newest });
+  await ask({ question: "Is <b>Friday</b> a day off?", answers: ["Yes", "No"] });
+  await page.goto("/dashboard/inbox");
+
+  const cards = page.locator("li[data-question-id]");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("Claude asks");
+  await expect(cards.first()).toContainText("Which project for Tue 16:00 to 17:10?");
+  await expect(cards.last()).toContainText("Is <b>Friday</b> a day off?");
+  const lastCard = await cards.last().boundingBox();
+  const firstDraft = await lines(page).first().boundingBox();
+  expect((lastCard?.y ?? 0) + (lastCard?.height ?? 0)).toBeLessThanOrEqual(firstDraft?.y ?? 0);
+
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    await audit(`Inbox with questions, ${theme}`);
+    await a11y(`inbox-questions-${theme}`);
+    await shot(`inbox-questions-${theme}`);
+  }
+  if (isPhone) {
+    for (const button of await cards.getByRole("button").all()) {
+      expect((await button.boundingBox())?.height ?? 0, await button.innerText()).toBeGreaterThanOrEqual(THUMB_PX);
+    }
+  }
+
+  await cards.first().getByRole("button", { name: "Website", exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(announced(page, "Answered: Website")).toHaveCount(1);
+  await expect(cards.first().getByRole("button", { name: "Yes", exact: true })).toBeFocused();
+
+  await cards.first().getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(cards).toHaveCount(0);
+  await expect(announced(page, "Question skipped.")).toHaveCount(1);
+  await expect(page.locator("[data-page-heading]")).toBeFocused();
+  await expect(lines(page)).toHaveCount(4);
 });

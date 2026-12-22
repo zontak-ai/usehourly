@@ -39,6 +39,7 @@ export const QUOTA_TABLES = {
     "drafts_only",
     "created_at",
   ],
+  agent_questions: ["id", "user_id", "asked_by", "question", "answers", "date", "created_at"],
 } as const;
 
 export type QuotaTable = keyof typeof QUOTA_TABLES;
