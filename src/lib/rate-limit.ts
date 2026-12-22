@@ -17,8 +17,9 @@ const verdict = (row: { count: number; reset_at: number }, limit: number, now: n
  *   1. a conditional UPDATE starts a fresh window once the old one has ended; of several racing
  *      requests only one matches it;
  *   2. otherwise `count = count + 1` counts this hit;
- *   3. a key's very first hit creates the row, and if another request created it first, counts
- *      itself with step 2 instead.
+ *   3. a key's very first hit is one INSERT ... ON CONFLICT DO UPDATE: it creates the row or, if
+ *      another request created it first, adds this hit to it. It cannot raise the unique-key error,
+ *      which Prisma's adapter would print as a database error.
  * Hits past the limit still add to the count, which is harmless inside a fixed window.
  *
  * `cost` is how many hits this call is worth (a batch of 20 calls costs 20).
@@ -38,19 +39,18 @@ export async function hitRateLimit(
   });
   if (fresh.count > 0) return verdict({ count: cost, reset_at: nowSeconds + windowSeconds }, limit, nowSeconds);
 
-  const bump = () => table.update({ where: { key }, data: { count: { increment: cost } } });
   try {
-    return verdict(await bump(), limit, nowSeconds);
+    const counted = await table.update({ where: { key }, data: { count: { increment: cost } } });
+    return verdict(counted, limit, nowSeconds);
   } catch (e) {
     if (errorCode(e) !== "P2025") throw e; // P2025: no row yet
   }
-  try {
-    await table.create({ data: { key, count: cost, reset_at: nowSeconds + windowSeconds } });
-    return verdict({ count: cost, reset_at: nowSeconds + windowSeconds }, limit, nowSeconds);
-  } catch (e) {
-    if (errorCode(e) !== "P2002") throw e; // P2002: someone created it a moment ago
-  }
-  return verdict(await bump(), limit, nowSeconds);
+  const first = await table.upsert({
+    where: { key },
+    create: { key, count: cost, reset_at: nowSeconds + windowSeconds },
+    update: { count: { increment: cost } },
+  });
+  return verdict(first, limit, nowSeconds);
 }
 
 /** Forget a counter, for example after a successful sign-in. */

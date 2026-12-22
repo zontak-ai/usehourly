@@ -17,9 +17,19 @@ export function memoryRateLimit(seed: Row[] = []) {
     rateLimit: {
       findUnique: vi.fn(async ({ where }: { where: { key: string } }) => rows.get(where.key) ?? null),
       upsert: vi.fn(
-        async ({ where, create, update }: { where: { key: string }; create: Row; update: Partial<Row> }) => {
+        async ({
+          where,
+          create,
+          update,
+        }: {
+          where: { key: string };
+          create: Row;
+          update: { count?: CountData; reset_at?: number };
+        }) => {
           const prev = rows.get(where.key);
-          rows.set(where.key, prev ? { ...prev, ...update } : create);
+          const next = prev ? apply(prev, update) : { ...create };
+          rows.set(where.key, next);
+          return next;
         },
       ),
       updateMany: vi.fn(
@@ -45,11 +55,6 @@ export function memoryRateLimit(seed: Row[] = []) {
           return next;
         },
       ),
-      create: vi.fn(async ({ data }: { data: Row }) => {
-        if (rows.has(data.key)) throw prismaError("P2002");
-        rows.set(data.key, { ...data });
-        return data;
-      }),
       deleteMany: vi.fn(async ({ where }: { where: { key: string } }) => ({ count: rows.delete(where.key) ? 1 : 0 })),
     },
   };
