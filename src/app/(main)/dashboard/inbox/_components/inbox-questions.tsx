@@ -10,8 +10,12 @@ import { isNetworkError } from "@/lib/offline-queue";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
-/** As high as the draft lines' buttons; a long answer wraps inside its button instead of leaving the card. */
-const BUTTON_CLASS = "h-auto min-h-10 max-w-full shrink whitespace-normal px-3 py-2 [overflow-wrap:anywhere]";
+/**
+ * At least as high as the draft lines' buttons; a long answer wraps inside its button, which grows with it and keeps its
+ * padding. `max-md:h-auto` is needed beside `h-auto`: Button's own size sets a fixed `max-md:h-10` on a phone.
+ */
+const BUTTON_CLASS =
+  "h-auto max-md:h-auto min-h-10 max-w-full shrink whitespace-normal px-3 py-2 [overflow-wrap:anywhere]";
 
 /** One open question: who asks, the day it is about, the question as plain text, its answers and Skip. */
 export function InboxQuestionCard({

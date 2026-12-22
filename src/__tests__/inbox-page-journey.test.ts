@@ -2,6 +2,7 @@ import { type ComponentProps, isValidElement, type ReactNode } from "react";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { InboxCount } from "@/app/(main)/dashboard/_components/header/inbox-count";
 import { useProjectEditing } from "@/app/(main)/dashboard/clients/_components/use-project-editing";
 import { InboxDraftRow } from "@/app/(main)/dashboard/inbox/_components/inbox-draft-row";
 import { InboxView } from "@/app/(main)/dashboard/inbox/_components/inbox-view";
@@ -9,8 +10,9 @@ import { EntryEditForm, entryFormText } from "@/components/day/entry-edit-form";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { MergeEntriesBar } from "@/components/merge-entries-bar";
 import { STOPPED_EVENT, type Stopped, TIMER_LOCK_MS, TimerPanel } from "@/components/timer-panel";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useUndoEntry } from "@/components/use-undo-entry";
-import type { InboxDraft } from "@/lib/inbox";
+import type { InboxDraft, InboxQuestion } from "@/lib/inbox";
 
 import { mount } from "./helpers/hook-runtime";
 
@@ -98,6 +100,7 @@ function screen(view: { readonly value: ReactNode }) {
     text: () => words(draw(view.value)),
     alerts: () => byRole("alert"),
     announced: () => byRole("status").join(""),
+    skeletons: () => nodes().filter((n) => n.type === Skeleton).length,
     press(name: string) {
       const button = nodes().find(
         (n) => n.type === "button" && (n.props["aria-label"] ?? words(n.children)) === name && !n.props.disabled,
@@ -304,5 +307,97 @@ describe("the Inbox page", () => {
     page.press("Edit Acme / Website 1:30");
     page.form().onSave({ ...entryFormText(draft), projectId, minutes: 45 });
     await vi.waitFor(() => expect(page.announced()).toBe(text));
+  });
+});
+
+describe("open questions in the count, while loading and in the empty state (issue 1046)", () => {
+  const question: InboxQuestion = {
+    id: "q1",
+    question: "Which project?",
+    answers: ["Website", "App"],
+    date: null,
+    asked_by: "Flow",
+    asked_at: "2026-10-20T15:10:00.000Z",
+  };
+  const draftsList = (...drafts: InboxDraft[]) => ({ data: { drafts, recent: [] } });
+  const questionList = (...open: InboxQuestion[]) => ({ data: { open, closed: [{ ...question, id: "closed" }] } });
+  const secondDraft = { ...draft, id: "d2" };
+  /** The pill's number, then what a screen reader hears; empty when nothing is shown. */
+  const menuCount = () => screen(mount(InboxCount, undefined)).text();
+  function openPage() {
+    // Loaded, so This week and the log draw no skeleton of their own.
+    api.queries["entry.list"] = { data: [] };
+    api.queries["agentLog.list"] = { data: { pages: [{ items: [] }] } };
+    return screen(mount(InboxView, undefined));
+  }
+
+  it.each([
+    { what: "2 drafts and 1 question", drafts: [draft, secondDraft], open: [question], shown: "33 waiting" },
+    { what: "1 question alone", drafts: [], open: [question], shown: "11 waiting" },
+    { what: "nothing, with a closed question", drafts: [], open: [], shown: "" },
+  ])("the menu counts $what", ({ drafts, open, shown }) => {
+    api.queries["entry.drafts"] = draftsList(...drafts);
+    api.queries["question.list"] = questionList(...open);
+    expect(menuCount()).toBe(shown);
+  });
+
+  it.each([
+    { missing: "questions", loaded: "entry.drafts", list: draftsList(draft) },
+    { missing: "drafts", loaded: "question.list", list: questionList(question) },
+  ])("the menu shows no partial count while the $missing are not loaded", ({ loaded, list }) => {
+    api.queries[loaded] = list;
+    expect(menuCount()).toBe("");
+  });
+
+  it.each([
+    { button: "Website", procedure: "question.answer" },
+    { button: "Skip", procedure: "question.skip" },
+  ])("$button closes the question and the menu counts one less", async ({ button, procedure }) => {
+    api.queries["entry.drafts"] = draftsList(draft, secondDraft);
+    api.queries["question.list"] = questionList(question);
+    const sent: string[] = [];
+    api.answer = async (name) => {
+      sent.push(name);
+      api.queries["question.list"] = questionList();
+      return {};
+    };
+    const page = openPage();
+    expect(menuCount()).toBe("33 waiting");
+    page.press(button);
+    await vi.waitFor(() => expect(api.invalidated).toContain("question.list"));
+    expect(sent).toEqual([procedure]);
+    expect(menuCount()).toBe("22 waiting");
+  });
+
+  it.each([
+    { pending: "questions", loaded: "entry.drafts", empty: draftsList(), drawn: draftsList(draft) },
+    { pending: "drafts", loaded: "question.list", empty: questionList(), drawn: questionList(question) },
+  ])("while the $pending load, a skeleton stands until something is drawn", ({ loaded, empty, drawn }) => {
+    api.queries[loaded] = empty;
+    const page = openPage();
+    expect(page.skeletons()).toBe(1);
+    expect(page.text()).not.toContain("Nothing is waiting");
+
+    api.queries[loaded] = drawn;
+    expect(openPage().skeletons()).toBe(0);
+  });
+
+  it.each([
+    { failed: "entry.drafts", notice: "Couldn't load your drafts.Try again" },
+    { failed: "question.list", notice: "Couldn't load your questions.Try again" },
+  ])("a failed $failed keeps the skeleton while the other list loads", ({ failed, notice }) => {
+    api.queries[failed] = { isError: true };
+    const page = openPage();
+    expect(page.alerts()).toEqual([notice]);
+    expect(page.skeletons()).toBe(1);
+  });
+
+  it("with both lists empty, the page says that questions show here too", () => {
+    api.queries["entry.drafts"] = draftsList();
+    api.queries["question.list"] = questionList();
+    const page = openPage();
+    expect(page.skeletons()).toBe(0);
+    expect(page.text()).toContain("Nothing is waiting");
+    expect(page.text()).toContain("Questions it asks you show here too.");
   });
 });
