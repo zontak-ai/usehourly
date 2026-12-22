@@ -1,8 +1,10 @@
 // The check of the live site after a production deploy (ci.yml, docs/operations.md "After a deploy") and the text of
 // the urgent issue a real failure opens. scripts/release-issue.sh posts that issue and keeps it to one per title.
 //   node scripts/live-walk.mjs walk          runs the smoke test, once more after 60 s when it or the health check
-//                                            failed. Reads APP_URL and HEALTH_OUTCOME. A second failure writes
-//                                            live_broken and failures to GITHUB_OUTPUT and exits 1
+//                                            failed. The second walk repeats only the tests that failed in the
+//                                            first (all when there was no first walk or it names none). Reads
+//                                            APP_URL and HEALTH_OUTCOME. A second failure writes live_broken and
+//                                            failures to GITHUB_OUTPUT and exits 1
 //   node scripts/live-walk.mjs issue-title   prints the issue's title. Reads GITHUB_SHA
 //   node scripts/live-walk.mjs issue-body    prints the issue's body. Reads FAILURES and the GITHUB_* variables
 // Node built-ins only: the two issue commands run without `npm ci`.
@@ -14,6 +16,8 @@ import { stripVTControlCharacters } from "node:util";
 const SECOND_TRY_WAIT_MS = 60_000;
 /** Written by the json reporter in playwright.config.ts. */
 const REPORT_PATH = "e2e/report/results.json";
+/** Written by Playwright itself in the config's outputDir; `--last-failed` reads it. */
+const LAST_RUN_PATH = "e2e/report/artifacts/.last-run.json";
 const WALK_ARGS = ["playwright", "test", "e2e/smoke", "--project=desktop", "--project=phone"];
 const MAX_ERROR_LENGTH = 200;
 const SHORT_SHA_LENGTH = 7;
@@ -89,15 +93,17 @@ function failuresIn(reportText) {
  * Walks the live site, and once more after SECOND_TRY_WAIT_MS when the health check or the first walk failed. The
  * site is broken when the second try fails too. A report that cannot be read never hides that: `failures` is then
  * empty and `reportError` has the cause.
- * @param {{ isHealthy: boolean, walk: () => Promise<boolean>, readReport: () => string,
- *   sleep: (ms: number) => Promise<void> }} options `walk` answers whether the smoke test passed; `readReport` gives
- *   the text of the last walk's Playwright report, and is called only when the site is broken
+ * @param {{ isHealthy: boolean, walk: (options: { isRepeat: boolean }) => Promise<boolean>, readReport: () => string,
+ *   sleep: (ms: number) => Promise<void> }} options `walk` answers whether the smoke test passed; `isRepeat` tells it
+ *   that a walk failed before it (after a failed health check none ran). `readReport` gives the text of the last
+ *   walk's Playwright report, and is called only when the site is broken
  * @returns {Promise<{ isBroken: boolean, tries: number, failures: Failure[], reportError?: string }>}
  */
 export async function walkLive({ isHealthy, walk, readReport, sleep }) {
-  if (isHealthy && (await walk())) return { isBroken: false, tries: 1, failures: [] };
+  if (isHealthy && (await walk({ isRepeat: false }))) return { isBroken: false, tries: 1, failures: [] };
   await sleep(SECOND_TRY_WAIT_MS);
-  if (await walk()) return { isBroken: false, tries: 2, failures: [] };
+  // Healthy here means that the first walk ran and failed.
+  if (await walk({ isRepeat: isHealthy })) return { isBroken: false, tries: 2, failures: [] };
   try {
     return { isBroken: true, tries: 2, failures: failuresIn(readReport()) };
   } catch (error) {
@@ -166,13 +172,32 @@ function failuresFromEnv() {
   }
 }
 
+/**
+ * The extra argument that repeats only the first walk's failed tests, so that a project that passed takes no sample
+ * account. None when no failed test is known: Playwright answers an empty list with "No tests found", a false alarm.
+ */
+function lastFailedArgs() {
+  try {
+    const lastRun = JSON.parse(readFileSync(LAST_RUN_PATH, "utf8"));
+    const failedTests = listOf(lastRun?.failedTests, "failedTests").map((id) => textOf(id, "failedTests"));
+    if (failedTests.length > 0) return ["--last-failed"];
+    console.log(`${LAST_RUN_PATH} names no failed test, so the second walk repeats every test`);
+  } catch (error) {
+    const cause = plainLine(String(error?.message ?? error));
+    console.log(`Could not read ${LAST_RUN_PATH}, so the second walk repeats every test: ${cause}`);
+  }
+  return [];
+}
+
 /** One run of the smoke test, its output in the log. Whether it passed. */
-function runSmokeTest(baseUrl) {
-  // A walk that crashes writes no report: without this, the previous walk's failures would be reported.
+function runSmokeTest(baseUrl, { isRepeat }) {
+  // A walk that crashes writes no report: without this, the previous walk's failures would be reported or repeated.
   rmSync(REPORT_PATH, { force: true });
-  const { error, status } = spawnSync("npx", WALK_ARGS, {
+  if (!isRepeat) rmSync(LAST_RUN_PATH, { force: true });
+  const { error, status } = spawnSync("npx", [...WALK_ARGS, ...(isRepeat ? lastFailedArgs() : [])], {
     stdio: "inherit",
-    env: { ...process.env, E2E_BASE_URL: baseUrl },
+    // E2E_SMOKE_REPEAT=1: the sample-account limit then fails the test (production.spec.ts). Undefined removes it.
+    env: { ...process.env, E2E_BASE_URL: baseUrl, E2E_SMOKE_REPEAT: isRepeat ? "1" : undefined },
   });
   if (error) throw new Error(`Could not start the smoke test: ${error.message}`);
   return status === 0;
@@ -183,7 +208,7 @@ async function walkCommand() {
   const outputPath = requiredEnv("GITHUB_OUTPUT");
   const result = await walkLive({
     isHealthy: isHealthyFromEnv(),
-    walk: async () => runSmokeTest(baseUrl),
+    walk: async (options) => runSmokeTest(baseUrl, options),
     readReport: () => {
       // First, so that the issue opens whatever happens to the report.
       appendFileSync(outputPath, "live_broken=true\n");

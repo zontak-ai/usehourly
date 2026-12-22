@@ -12,6 +12,13 @@ const IGNORED = [
   /\[Fast Refresh\]/i,
 ];
 
+/**
+ * Cloudflare's robot check (Turnstile) writes lines like `%c%d font-size:0;color:transparent NaN` as console errors.
+ * Matched by source, never by text: the same text from our own pages is a problem. The trailing slash keeps a
+ * look-alike host (`challenges.cloudflare.com.example`) out.
+ */
+const ROBOT_CHECK_ADDRESS = "https://challenges.cloudflare.com/";
+
 const SERVER_ERROR_TEXT = /status of 5\d\d/i;
 const MAX_CONSOLE_TEXT = 3500;
 
@@ -45,25 +52,31 @@ async function readServerError(response: Response): Promise<ServerError> {
   }
 }
 
-const isNoise = (m: ConsoleMessage) => IGNORED.some((r) => r.test(m.text())) || isDeliberateNotFound(m);
+const isNoise = (m: ConsoleMessage) =>
+  IGNORED.some((r) => r.test(m.text())) || isDeliberateNotFound(m) || m.location().url.startsWith(ROBOT_CHECK_ADDRESS);
 
 // A prefetch answered 5xx also logs "status of 503" in the console, with the prefetched address as its location.
 function isPrefetchEcho(error: ConsoleError, prefetchUrls: Set<string>): boolean {
   return SERVER_ERROR_TEXT.test(error.text) && prefetchUrls.has(error.url);
 }
 
+// The address is cut here and not when it is stored: isPrefetchEcho compares the full one.
+function consoleLine({ text, url }: ConsoleError): string {
+  const source = url ? `at ${url.replace(/[?#].*$/, "")}` : "(no source)";
+  return `console error ${source}: ${text.slice(0, MAX_CONSOLE_TEXT)}`;
+}
+
 function listProblems(serverErrors: ServerError[], consoleErrors: ConsoleError[], uncaught: string[]): string[] {
   const prefetchUrls = new Set(serverErrors.filter((e) => e.isPrefetch).map((e) => e.url));
   const http = serverErrors.filter((e) => !e.isPrefetch).map((e) => `HTTP ${e.status}: ${e.url}`);
-  const consoleLines = consoleErrors
-    .filter((e) => !isPrefetchEcho(e, prefetchUrls))
-    .map((e) => `console error: ${e.text.slice(0, MAX_CONSOLE_TEXT)}`);
+  const consoleLines = consoleErrors.filter((e) => !isPrefetchEcho(e, prefetchUrls)).map(consoleLine);
   return [...uncaught, ...consoleLines, ...http];
 }
 
 /**
  * Watches a page for uncaught errors, console errors and 5xx answers. Returns a reader that waits for every pending
- * header read, then lists the problems as lines. A 5xx answer to a speculative prefetch, and its console echo, are left out.
+ * header read, then lists the problems as lines, each console error with its source address (without the query string).
+ * Left out: a 5xx answer to a speculative prefetch with its console echo, and console errors from Cloudflare's robot check.
  */
 export function watchBrowserProblems(page: Page): () => Promise<string[]> {
   const uncaught: string[] = [];
