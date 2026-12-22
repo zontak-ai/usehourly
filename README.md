@@ -119,8 +119,8 @@ to `main`, so pull requests and other branches never see the token.
 | `D1_DATABASE_ID` | the id of your D1 database |
 | `APP_URL` | your public address, for example `https://app.example.com` |
 
-Optional variables: `WORKER_NAME`, `D1_DATABASE_NAME`, `CUSTOM_DOMAIN`, and `SMOKE_ROLLBACK=1` (roll back
-automatically when the smoke test fails). `AUTH_SECRET` stays a Worker secret
+Optional variables: `WORKER_NAME`, `D1_DATABASE_NAME` and `CUSTOM_DOMAIN`. When the smoke test fails twice, the
+workflow opens an urgent issue; it never rolls back. `AUTH_SECRET` stays a Worker secret
 (`npx wrangler secret put AUTH_SECRET`, once); CI never sees it. `scripts/ci-wrangler-config.mjs`
 writes `wrangler.jsonc` from these variables, so no account ids live in the repository.
 

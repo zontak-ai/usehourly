@@ -4,14 +4,14 @@ import { dayPanel, entryAction, expect, test } from "../helpers";
  * The after-deploy smoke test (docs/operations.md, "After a deploy"). It runs against the REAL site and touches nothing
  * of anyone's: it uses "Try it with sample data" (a throwaway account the app deletes itself within 24 hours) and does
  * a little of everything a person does: look at every main page, add a day entry, edit it, delete it. Any uncaught
- * error, console error or HTTP 5xx fails it (the shared `test` fixture watches for them). If it fails twice in a row
- * after a production deploy, the pipeline rolls the site back to the previous version.
+ * error, console error or HTTP 5xx fails it (the shared `test` fixture watches for them). After a production
+ * deploy, a failure is tried once more after 60 s; a repeated failure opens an urgent issue (scripts/live-walk.mjs).
  *
  *   E2E_BASE_URL=https://usehourly.app npx playwright test e2e/smoke --project=desktop --project=phone
  */
 test.describe.configure({ retries: 1 });
 // The real site can be slow on a first request (a cold Worker, a cold database): wait longer than the usual 5 seconds
-// before calling anything a failure, so a slow load never causes a rollback.
+// before calling anything a failure, so a slow load never opens an urgent issue.
 test.setTimeout(120_000);
 expect.configure({ timeout: 30_000 });
 
@@ -33,7 +33,7 @@ test("sample account: every main page loads, and an entry can be added, edited a
     .first()
     .click();
   // A shared connection (the CI runner) can hit the sample-account limit (5 an hour). That says nothing about the
-  // deploy, so it must never trigger a rollback: skip instead.
+  // deploy, so it must never open an urgent issue: skip instead.
   const started = await Promise.race([
     page.waitForURL(/dashboard/).then(() => "started"),
     page

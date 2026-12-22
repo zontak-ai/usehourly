@@ -1,7 +1,7 @@
 // Puts production back on the version that was live before the latest deploy.
 //   node scripts/rollback-previous.mjs [--dry-run]
-// Used by the after-deploy smoke job when the smoke test fails twice (docs/operations.md, "After a deploy"). It only
-// moves the Worker's code back: migrations are additive (expand, then remove later), so the database is not touched.
+// A manual tool: no workflow runs it (docs/operations.md, "Going back when a deploy goes wrong"). It only moves the
+// Worker's code back: a migration is not undone, so check first that the old code fits the new schema.
 // Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment. Prints what it did; exits 1 when it cannot.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -14,14 +14,6 @@ const oldestFirst = (deployments) =>
   [...deployments]
     .filter((d) => d?.versions?.[0]?.version_id)
     .sort((a, b) => String(a.created_on).localeCompare(String(b.created_on)));
-
-/**
- * From the output of `wrangler deployments list --json`, the version id live now (the newest deployment's), or
- * undefined when the list has none. The release records it before merging, as the version to roll back to.
- */
-export function currentVersionId(deployments) {
-  return oldestFirst(deployments).at(-1)?.versions[0].version_id;
-}
 
 /**
  * From the output of `wrangler deployments list --json`, the version that was live before the newest deployment, or
@@ -52,7 +44,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   console.log(`Rolling ${WORKER} back to version ${target}${dry ? " (dry run: nothing changed)" : ""}`);
   if (!dry) {
-    wrangler(["rollback", target, "--name", WORKER, "--message", "Automatic rollback: the smoke test failed", "--yes"]);
+    wrangler(["rollback", target, "--name", WORKER, "--message", "Manual rollback to the previous version", "--yes"]);
     console.log("Rolled back.");
   }
 }

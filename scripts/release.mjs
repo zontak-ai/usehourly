@@ -4,8 +4,7 @@
 //     added-migrations         stdin: `git diff --name-status` lines   prints the added migration files, one per line
 //     action                   stdin: JSON { hasChanges }   prints skip | release
 //     verdict                  stdin: JSON statusCheckRollup (from `gh pr view`)   prints green | red | pending
-//     body                     stdin: JSON { files, commits, rollbackVersion }   prints the release PR body
-//     with-rollback <version>  stdin: an existing PR body   prints it with its `Rollback version:` line set
+//     body                     stdin: JSON { files, commits }   prints the release PR body
 //     sync-message <pr>        prints the commit message of the sync that follows release PR <pr>
 //     sync-hand-fix <pr>       prints the one-line hand fix for a sync that failed
 // No disk or network: it only reads stdin and prints.
@@ -15,7 +14,6 @@ import { pathToFileURL } from "node:url";
 export const MAX_LISTED_COMMITS = 50;
 
 const MIGRATIONS_FOLDER = "migrations/";
-const ROLLBACK_PREFIX = "Rollback version: ";
 const GREEN_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 const PENDING_STATES = new Set(["pending", "expected"]);
 
@@ -63,11 +61,8 @@ export function checksVerdict(checkRuns) {
   return "green";
 }
 
-/**
- * The release PR body: the changed files, the commit subjects (newest first, at most MAX_LISTED_COMMITS), then the
- * `Rollback version:` line the after-deploy check rolls back to.
- */
-export function releaseBody({ files, commits, rollbackVersion }) {
+/** The release PR body: the changed files, then the commit subjects (newest first, at most MAX_LISTED_COMMITS). */
+export function releaseBody({ files, commits }) {
   const listed = commits.slice(0, MAX_LISTED_COMMITS);
   const hidden = commits.length - listed.length;
   const lines = [
@@ -80,17 +75,7 @@ export function releaseBody({ files, commits, rollbackVersion }) {
     ...listed.map((subject) => `- ${subject}`),
     ...(hidden > 0 ? [`(and ${hidden} more)`] : []),
   ];
-  return withRollbackLine(lines.join("\n"), rollbackVersion);
-}
-
-/** The PR body with exactly one `Rollback version:` line, at the end: an older one is replaced, not repeated. */
-export function withRollbackLine(body, rollbackVersion) {
-  const kept = body
-    .split("\n")
-    .filter((line) => !line.startsWith(ROLLBACK_PREFIX))
-    .join("\n")
-    .trimEnd();
-  return `${kept}\n\n${ROLLBACK_PREFIX}${rollbackVersion}\n`;
+  return `${lines.join("\n")}\n`;
 }
 
 /** The commit message (and sync PR title) of the merge that brings main's squash commit into next, for release PR `prNumber`. */
@@ -115,12 +100,10 @@ const COMMANDS = {
   action: (input) => releaseAction(JSON.parse(input)),
   verdict: (input) => checksVerdict(JSON.parse(input) ?? []),
   body: (input) => releaseBody(JSON.parse(input)),
-  "with-rollback": (input, version) => withRollbackLine(input, version),
   "sync-message": (_input, prNumber) => syncMessage(prNumber),
   "sync-hand-fix": (_input, prNumber) => syncHandFix(prNumber),
 };
 const NEEDS_ARGUMENT = {
-  "with-rollback": "the rollback version id",
   "sync-message": "the release PR number",
   "sync-hand-fix": "the release PR number",
 };

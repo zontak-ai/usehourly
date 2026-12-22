@@ -7,12 +7,10 @@ import { join } from "node:path";
 // bookmark, so a damaged database is restored to that exact point instead of a guessed timestamp.
 
 const BOOKMARK_STEP = "Record the database restore point (D1 Time Travel bookmark)";
-const ROLLBACK_CHECK_STEP = "Check automatic rollback is on";
 const MIGRATIONS_STEP = "Apply database migrations";
 /** A GitHub Actions expression as written in the workflow, e.g. `${{ vars.X }}`. */
 const actionsExpression = (expression: string) => `\${{ ${expression} }}`;
 const TOKEN_ENV = `CLOUDFLARE_API_TOKEN: ${actionsExpression("secrets.CLOUDFLARE_API_TOKEN")}`;
-const ROLLBACK_ENV = `SMOKE_ROLLBACK: ${actionsExpression("vars.SMOKE_ROLLBACK")}`;
 const STEP_START = "      - ";
 
 function readRepoFile(path: string): string {
@@ -75,20 +73,6 @@ describe("a release records a database restore point before it migrates", () => 
       expect(stepNamed(stepsOf(job), BOOKMARK_STEP), job).toBe(-1);
     }
     expect(countOf(workflow, BOOKMARK_STEP)).toBe(1);
-  });
-
-  it("warns, without failing, when automatic rollback is off", () => {
-    const checkIndex = stepNamed(deploySteps, ROLLBACK_CHECK_STEP);
-    expect(checkIndex, `index of "${ROLLBACK_CHECK_STEP}" in deploy`).toBeGreaterThanOrEqual(0);
-    expect(checkIndex).toBeLessThan(stepNamed(deploySteps, MIGRATIONS_STEP));
-    const step = deploySteps[checkIndex];
-    expect(step).toContain("SMOKE_ROLLBACK");
-    expect(step).toContain("::warning::Automatic rollback is OFF");
-    expect(step).not.toContain("exit 1");
-  });
-
-  it("the deploy job still reads SMOKE_ROLLBACK from the production environment", () => {
-    expect(jobLines("deploy").join("\n")).toContain(ROLLBACK_ENV);
   });
 
   it("migrations run from one step only, so none can run before the bookmark", () => {

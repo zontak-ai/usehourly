@@ -1,0 +1,364 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { issueBody, issueTitle, walkLive } from "../../scripts/live-walk.mjs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// After a production deploy: the walk of the live site, its second try, and the one urgent issue a real failure opens.
+const ROOT = join(__dirname, "../..");
+const LIVE_WALK = join(ROOT, "scripts/live-walk.mjs");
+const SHA = "abcdef1234567890abcdef1234567890abcdef12";
+const TITLE = "Live site broken after deploy abcdef1";
+const GITHUB = {
+  GITHUB_SHA: SHA,
+  GITHUB_SERVER_URL: "https://github.example",
+  GITHUB_REPOSITORY: "acme/app",
+  GITHUB_RUN_ID: "77",
+};
+
+const ESC = "\u001b";
+const UGLY_ERROR = [
+  "",
+  `${ESC}[31mError: page.goto: \`net::ERR_FAILED\` at https://app.example/dashboard?token=abc123&x=1${ESC}[39m`,
+  "Call log:",
+  "    at /work/e2e/smoke/production.spec.ts:23:28",
+].join("\n");
+const CLEAN_ERROR = "Error: page.goto: 'net::ERR_FAILED' at https://app.example/dashboard";
+
+const testResult = (projectName: string, status: string, ...messages: string[]) => ({
+  projectName,
+  status,
+  results: [{ errors: messages.map((message) => ({ message })) }],
+});
+/** A Playwright JSON report: a file suite with one spec, and a describe inside it with another. */
+const reportOf = (message: string) =>
+  JSON.stringify({
+    suites: [
+      {
+        specs: [{ title: "public pages answer", tests: [testResult("desktop", "expected")] }],
+        suites: [{ specs: [{ title: "sample account", tests: [testResult("phone", "unexpected", message)] }] }],
+      },
+    ],
+    errors: [],
+  });
+
+/** A live site whose walks end as listed, in order. */
+function fakeSite(options: { isHealthy?: boolean; walks: boolean[]; report?: string }) {
+  const sleeps: number[] = [];
+  const walks = [...options.walks];
+  const run = walkLive({
+    isHealthy: options.isHealthy ?? true,
+    walk: async () => walks.shift() ?? false,
+    readReport: () => {
+      if (options.report === undefined) throw new Error("ENOENT: no such file");
+      return options.report;
+    },
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
+  });
+  return { run, sleeps, walks };
+}
+
+describe("the walk of the live site", () => {
+  it("does not wait or walk again when the first walk passes after a good health check", async () => {
+    const site = fakeSite({ walks: [true, true] });
+    expect(await site.run).toEqual({ isBroken: false, tries: 1, failures: [] });
+    expect(site.sleeps).toEqual([]);
+    expect(site.walks).toHaveLength(1);
+  });
+
+  it("waits 60 s and walks once more after a failed walk; a pass then is good", async () => {
+    const site = fakeSite({ walks: [false, true] });
+    expect(await site.run).toEqual({ isBroken: false, tries: 2, failures: [] });
+    expect(site.sleeps).toEqual([60_000]);
+  });
+
+  it("counts a failed health check as the first failure, so only one walk follows", async () => {
+    const site = fakeSite({ isHealthy: false, walks: [true, true] });
+    expect(await site.run).toEqual({ isBroken: false, tries: 2, failures: [] });
+    expect(site.sleeps).toEqual([60_000]);
+    expect(site.walks).toHaveLength(1);
+  });
+
+  it("is broken when the second try fails too, with each failed test and one plain error line", async () => {
+    const site = fakeSite({ walks: [false, false, true], report: reportOf(UGLY_ERROR) });
+    expect(await site.run).toEqual({
+      isBroken: true,
+      tries: 2,
+      failures: [{ test: "sample account (phone)", error: CLEAN_ERROR }],
+    });
+    expect(site.sleeps).toEqual([60_000]);
+    expect(site.walks).toHaveLength(1);
+  });
+
+  it("shortens a long error, and reports an error outside any test", async () => {
+    const long = await fakeSite({ walks: [], report: reportOf(`Error: ${"x".repeat(500)}`) }).run;
+    expect(long.failures[0].error).toHaveLength(200);
+    const report = JSON.stringify({ suites: [], errors: [{ message: "SyntaxError: bad spec\n  at a.ts" }] });
+    const outside = await fakeSite({ walks: [], report }).run;
+    expect(outside.failures).toEqual([{ test: "Outside any test", error: "SyntaxError: bad spec" }]);
+  });
+
+  it.each([
+    ["missing", undefined, "ENOENT"],
+    ["not JSON", "<html>", "JSON"],
+    ["of another shape", JSON.stringify({ suites: [{ specs: "none" }] }), '"specs" is not a list'],
+    ["without a failed test", JSON.stringify({ suites: [], errors: [] }), "it names no failed test"],
+  ])("is still broken when the report is %s, and says why it could not be read", async (_case, report, cause) => {
+    const result = await fakeSite({ walks: [false, false], report }).run;
+    expect(result).toMatchObject({ isBroken: true, failures: [] });
+    expect(result.reportError).toContain("e2e/report/results.json");
+    expect(result.reportError).toContain(cause);
+  });
+});
+
+let folder = "";
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), "live-walk-"));
+});
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+/** Puts a fake command, written in Node, first on the PATH of what the test runs. */
+const fakeCommand = (name: string, code: string) =>
+  writeFileSync(join(folder, name), `#!/usr/bin/env node\n${code}`, { mode: 0o755 });
+
+function run(command: string, args: string[], options: { cwd: string; env: Record<string, string> }) {
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", ...options.env, PATH: `${folder}:${process.env.PATH}` };
+  return spawnSync(command, args, { cwd: options.cwd, env, encoding: "utf8" });
+}
+
+describe("the walk command of the deploy job", () => {
+  /** Runs the command with a fake Playwright: each walk ends with `status` and writes `report` when it has one. */
+  function walkCommand(walks: { status: number; report?: string }[], healthOutcome = "success") {
+    writeFileSync(join(folder, "walks.json"), JSON.stringify(walks));
+    fakeCommand(
+      "npx",
+      `const fs = require("node:fs");
+       fs.appendFileSync("calls.txt", process.env.E2E_BASE_URL + " " + process.argv.slice(2).join(" ") + "\\n");
+       const [walk, ...rest] = JSON.parse(fs.readFileSync("walks.json", "utf8"));
+       fs.writeFileSync("walks.json", JSON.stringify(rest));
+       fs.mkdirSync("e2e/report", { recursive: true });
+       if (walk.report) fs.writeFileSync("e2e/report/results.json", walk.report);
+       process.exit(walk.status);`,
+    );
+    // The wait itself is measured above; here it must not take a minute.
+    const noWait = join(folder, "no-wait.mjs");
+    writeFileSync(noWait, "const real = setTimeout; globalThis.setTimeout = (callback) => real(callback, 0);");
+    const output = join(folder, "output.txt");
+    const env = { APP_URL: "https://app.example", HEALTH_OUTCOME: healthOutcome, GITHUB_OUTPUT: output };
+    const result = run(process.execPath, ["--import", noWait, LIVE_WALK, "walk"], { cwd: folder, env });
+    const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+    const calls = read(join(folder, "calls.txt")).trimEnd().split("\n");
+    return { status: result.status, log: result.stdout, output: read(output), calls };
+  }
+
+  it("runs the smoke test against the live site, and writes nothing when the second try passes", () => {
+    const result = walkCommand([{ status: 1, report: reportOf("Error: slow") }, { status: 0 }]);
+    expect(result.status).toBe(0);
+    expect(result.output).toBe("");
+    expect(result.log).toContain("::warning::The first check of the live site failed");
+    const call = "https://app.example playwright test e2e/smoke --project=desktop --project=phone";
+    expect(result.calls).toEqual([call, call]);
+  });
+
+  it("stays red after a second failure and hands the failures on as one line", () => {
+    const result = walkCommand([{ status: 1, report: reportOf(UGLY_ERROR) }], "failure");
+    expect(result.status).toBe(1);
+    const failures = JSON.stringify([{ test: "sample account (phone)", error: CLEAN_ERROR }]);
+    expect(result.output).toBe(`live_broken=true\nfailures=${failures}\n`);
+    expect(result.calls).toHaveLength(1);
+  });
+
+  it("never reports the first walk's failures when the second walk crashes without a report", () => {
+    const result = walkCommand([{ status: 1, report: reportOf("Error: first walk") }, { status: 1 }]);
+    expect(result.status).toBe(1);
+    expect(result.output).toBe("live_broken=true\nfailures=[]\n");
+    expect(result.log).toContain("::warning::Could not read e2e/report/results.json");
+  });
+
+  it("fails without a verdict on the site when the health outcome is unknown", () => {
+    const result = walkCommand([{ status: 0 }], "skipped");
+    expect(result.status).toBe(1);
+    expect(result.output).toBe("");
+  });
+});
+
+const ciWorkflow = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+/** Each job of ci.yml by its key, as text. */
+const ciJobs = new Map(
+  ciWorkflow
+    .slice(ciWorkflow.indexOf("\njobs:\n") + "\njobs:".length)
+    .split(/\n(?= {2}[\w-]+:\n)/)
+    .slice(1)
+    .map((job) => [job.trim().split(":")[0], job]),
+);
+const reportJob = ciJobs.get("report-live-failure") ?? "";
+
+interface FakeIssue {
+  number: number;
+  title: string;
+  state: "OPEN" | "CLOSED";
+  body: string;
+  labels: string[];
+  assignee: string;
+  comments: string[];
+}
+
+describe("the urgent issue", () => {
+  const issues = (): FakeIssue[] => JSON.parse(readFileSync(join(folder, "issues.json"), "utf8"));
+  const labels = (): string[] => JSON.parse(readFileSync(join(folder, "labels.json"), "utf8"));
+  const saveIssues = (list: FakeIssue[]) => writeFileSync(join(folder, "issues.json"), JSON.stringify(list));
+
+  beforeEach(() => {
+    saveIssues([]);
+    writeFileSync(join(folder, "labels.json"), JSON.stringify(["security"]));
+    fakeCommand(
+      "gh",
+      `const fs = require("node:fs");
+       const [group, action, ...args] = process.argv.slice(2);
+       const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : "");
+       const path = (file) => ${JSON.stringify(folder)} + "/" + file;
+       const load = (file) => JSON.parse(fs.readFileSync(path(file), "utf8"));
+       const save = (file, value) => fs.writeFileSync(path(file), JSON.stringify(value));
+       const issues = load("issues.json");
+       const labels = load("labels.json");
+       const issue = issues.find(({ number }) => String(number) === args[0]);
+       const commands = {
+         "issue list": () => {
+           const isListed = ({ state }) => option("--state") === "all" || state === "OPEN";
+           console.log(JSON.stringify(issues.filter(isListed).reverse()));
+         },
+         "issue comment": () => issue.comments.push(option("--body")),
+         "issue reopen": () => { issue.state = "OPEN"; },
+         "issue create": () => {
+           const label = option("--label");
+           if (label && !labels.includes(label)) throw new Error("label not found: " + label);
+           issues.push({ number: issues.length + 1, title: option("--title"), state: "OPEN", body: option("--body"),
+             labels: label ? [label] : [], assignee: option("--assignee"), comments: [] });
+         },
+         "label list": () => console.log(JSON.stringify(labels.map((name) => ({ name })))),
+         "label create": () => {
+           if (labels.includes(args[0])) throw new Error("label exists: " + args[0]);
+           labels.push(args[0]);
+         },
+       };
+       commands[group + " " + action]();
+       save("issues.json", issues);
+       save("labels.json", labels);`,
+    );
+  });
+
+  /** Runs the issue step of ci.yml exactly as written there. */
+  function reportFailure(failures: string) {
+    const script = (reportJob.split("\n        run: |\n")[1] ?? "").replace(/^ {10}/gm, "");
+    return run("bash", ["-e", "-c", script], { cwd: ROOT, env: { ...GITHUB, FAILURES: failures } });
+  }
+  const FAILURES = JSON.stringify([{ test: "sample account (phone)", error: CLEAN_ERROR }]);
+
+  it("opens on the first failure, labelled and assigned, with the tests, the commit, the run and the artifact", () => {
+    expect(reportFailure(FAILURES).status).toBe(0);
+    expect(issues()).toHaveLength(1);
+    const [issue] = issues();
+    expect(issue).toMatchObject({ title: TITLE, labels: ["urgent"], assignee: "dzontak", state: "OPEN" });
+    expect(issue.body).toContain(`- sample account (phone): \`${CLEAN_ERROR}\``);
+    expect(issue.body).toContain(`https://github.example/acme/app/commit/${SHA}`);
+    expect(issue.body).toContain("https://github.example/acme/app/actions/runs/77");
+    expect(issue.body).toContain("`smoke-report`");
+    expect(labels()).toEqual(["security", "urgent"]);
+  });
+
+  it("only comments on a repeated failure, and reopens a closed issue instead of opening a second one", () => {
+    reportFailure(FAILURES);
+    expect(reportFailure(FAILURES).status).toBe(0);
+    expect(issues()).toHaveLength(1);
+    expect(issues()[0].comments).toHaveLength(1);
+
+    saveIssues(issues().map((issue) => ({ ...issue, state: "CLOSED" })));
+    expect(reportFailure(FAILURES).status).toBe(0);
+    expect(issues()).toHaveLength(1);
+    expect(issues()[0].state).toBe("OPEN");
+    expect(issues()[0].comments).toHaveLength(2);
+  });
+
+  it.each([
+    ["empty", ""],
+    ["not JSON", "{"],
+    ["of another shape", '[{"test":1}]'],
+  ])("still opens when the failures are %s, and says that the details could not be read", (_case, failures) => {
+    expect(reportFailure(failures).status).toBe(0);
+    expect(issues()[0].body).toContain("The test details could not be read");
+  });
+
+  it("is not labelled or reopened without --urgent: a closed issue is ignored", () => {
+    const post = () => run("bash", ["scripts/release-issue.sh", "Release held", "Why"], { cwd: ROOT, env: GITHUB });
+    expect(post().status).toBe(0);
+    expect(post().status).toBe(0);
+    expect(issues()).toHaveLength(1);
+    expect(issues()[0]).toMatchObject({ labels: [], assignee: "" });
+    expect(issues()[0].comments).toHaveLength(1);
+
+    saveIssues(issues().map((issue) => ({ ...issue, state: "CLOSED" })));
+    expect(post().status).toBe(0);
+    expect(issues().map(({ state }) => state)).toEqual(["CLOSED", "OPEN"]);
+  });
+
+  it("has a title per commit and lists no commits", () => {
+    expect(issueTitle(SHA)).toBe(TITLE);
+    const body = issueBody({ failures: [], sha: SHA, repositoryUrl: "https://github.example/acme/app" });
+    expect(body.match(/\/commit\//g)).toHaveLength(1);
+  });
+});
+
+describe("the workflow files", () => {
+  const workflows = readdirSync(join(ROOT, ".github/workflows"));
+
+  it.each(workflows)("%s runs no rollback", (file) => {
+    const text = readFileSync(join(ROOT, ".github/workflows", file), "utf8");
+    expect(text).not.toMatch(/wrangler rollback|rollback-previous|SMOKE_ROLLBACK/);
+  });
+
+  it("gives issues: write only to the job that reports, which has no Cloudflare token", () => {
+    expect([...ciJobs.keys()]).toEqual(["check", "e2e", "deploy", "report-live-failure"]);
+    const canWriteIssues = [...ciJobs].filter(([, job]) => /^\s*issues: write$/m.test(job)).map(([key]) => key);
+    expect(canWriteIssues).toEqual(["report-live-failure"]);
+    expect(ciWorkflow.match(/^\s*issues: write$/gm)).toHaveLength(1);
+    expect(ciWorkflow).not.toContain("write-all");
+    expect(reportJob).toContain("    permissions:\n      contents: read\n      issues: write\n    steps:");
+    expect(reportJob).not.toMatch(/CLOUDFLARE|environment:|secrets\./);
+  });
+
+  it("reports only when the smoke test step found the live site broken", () => {
+    expect(reportJob).toContain(
+      "    if: failure() && needs.deploy.outputs.live_broken == 'true'\n    needs: [deploy]\n",
+    );
+    const deploy = ciJobs.get("deploy") ?? "";
+    expect(deploy).toMatch(/\n {6}live_broken: \$\{\{ steps\.smoke\.outputs\.live_broken \}\}\n/);
+    expect(deploy).toMatch(/\n {6}failures: \$\{\{ steps\.smoke\.outputs\.failures \}\}\n/);
+    const steps = deploy.split(/\n {6}- /).slice(1);
+    const smoke = steps.find((step) => step.startsWith("name: Smoke test the live site")) ?? "";
+    expect(smoke).toContain("id: smoke\n");
+    expect(smoke).toMatch(/HEALTH_OUTCOME: \$\{\{ steps\.health\.outcome \}\}/);
+    expect(smoke).toContain("run: node scripts/live-walk.mjs walk");
+    // Without `if:` it is skipped after a failed migration or deploy; only the health check may fail before it.
+    expect(smoke).not.toMatch(/\bif:|TOKEN/);
+    const tolerated = steps.filter((step) => step.includes("continue-on-error: true"));
+    expect(tolerated.map((step) => step.split("\n")[0])).toEqual(["name: Wait for the new version to answer"]);
+    expect(tolerated[0]).toContain("id: health\n");
+  });
+});
+
+describe("the runbook", () => {
+  it("describes deploy, walk, second try, urgent issue and fix forward, and keeps the manual rollback", () => {
+    const docs = readFileSync(join(ROOT, "docs/operations.md"), "utf8");
+    const section = docs.split("\n## ").find((part) => part.startsWith("After a deploy: the smoke test")) ?? "";
+    for (const phrase of ["once more after 60 s", "Live site broken after deploy", "`urgent`", "deploy again"]) {
+      expect(section, phrase).toContain(phrase);
+    }
+    expect(section).toContain("node scripts/rollback-previous.mjs --dry-run");
+    expect(docs).toContain("npx wrangler rollback <version-id> --name hourly");
+    expect(docs).not.toContain("SMOKE_ROLLBACK");
+  });
+});
