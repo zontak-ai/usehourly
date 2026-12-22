@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { issueBody, issueTitle, walkLive } from "../../scripts/live-walk.mjs";
 import { spawnSync } from "node:child_process";
@@ -47,10 +47,14 @@ const reportOf = (message: string) =>
 /** A live site whose walks end as listed, in order. */
 function fakeSite(options: { isHealthy?: boolean; walks: boolean[]; report?: string }) {
   const sleeps: number[] = [];
+  const repeats: boolean[] = [];
   const walks = [...options.walks];
   const run = walkLive({
     isHealthy: options.isHealthy ?? true,
-    walk: async () => walks.shift() ?? false,
+    walk: async ({ isRepeat }) => {
+      repeats.push(isRepeat);
+      return walks.shift() ?? false;
+    },
     readReport: () => {
       if (options.report === undefined) throw new Error("ENOENT: no such file");
       return options.report;
@@ -59,7 +63,7 @@ function fakeSite(options: { isHealthy?: boolean; walks: boolean[]; report?: str
       sleeps.push(ms);
     },
   });
-  return { run, sleeps, walks };
+  return { run, sleeps, walks, repeats };
 }
 
 describe("the walk of the live site", () => {
@@ -68,12 +72,14 @@ describe("the walk of the live site", () => {
     expect(await site.run).toEqual({ isBroken: false, tries: 1, failures: [] });
     expect(site.sleeps).toEqual([]);
     expect(site.walks).toHaveLength(1);
+    expect(site.repeats).toEqual([false]);
   });
 
   it("waits 60 s and walks once more after a failed walk; a pass then is good", async () => {
     const site = fakeSite({ walks: [false, true] });
     expect(await site.run).toEqual({ isBroken: false, tries: 2, failures: [] });
     expect(site.sleeps).toEqual([60_000]);
+    expect(site.repeats).toEqual([false, true]);
   });
 
   it("counts a failed health check as the first failure, so only one walk follows", async () => {
@@ -81,6 +87,7 @@ describe("the walk of the live site", () => {
     expect(await site.run).toEqual({ isBroken: false, tries: 2, failures: [] });
     expect(site.sleeps).toEqual([60_000]);
     expect(site.walks).toHaveLength(1);
+    expect(site.repeats).toEqual([false]);
   });
 
   it("is broken when the second try fails too, with each failed test and one plain error line", async () => {
@@ -130,25 +137,54 @@ function run(command: string, args: string[], options: { cwd: string; env: Recor
   return spawnSync(command, args, { cwd: options.cwd, env, encoding: "utf8" });
 }
 
+/** How the fake Playwright ends one walk. */
+interface FakeWalk {
+  status: number;
+  report?: string;
+  /** Written to .last-run.json, as Playwright does for the tests that are not ok. */
+  failedTests?: string[];
+  /**
+   * The phone reaches the sample-account limit: that fails the walk only when it repeats the failed tests alone and the
+   * spec knows it is a repeat. Otherwise Playwright counts the skipped test as passed.
+   */
+  isLimited?: boolean;
+}
+
 describe("the walk command of the deploy job", () => {
-  /** Runs the command with a fake Playwright: each walk ends with `status` and writes `report` when it has one. */
-  function walkCommand(walks: { status: number; report?: string }[], healthOutcome = "success") {
+  const FIRST_WALK = "https://app.example repeat=no playwright test e2e/smoke --project=desktop --project=phone";
+  const FULL_REPEAT = FIRST_WALK.replace("repeat=no", "repeat=1");
+  const REPEAT_OF_FAILED = `${FULL_REPEAT} --last-failed`;
+
+  /** Runs the command with a fake Playwright: each walk ends as listed, and writes the files it has. */
+  function walkCommand(walks: FakeWalk[], healthOutcome = "success") {
     writeFileSync(join(folder, "walks.json"), JSON.stringify(walks));
     fakeCommand(
       "npx",
       `const fs = require("node:fs");
-       fs.appendFileSync("calls.txt", process.env.E2E_BASE_URL + " " + process.argv.slice(2).join(" ") + "\\n");
+       const args = process.argv.slice(2);
+       const repeat = process.env.E2E_SMOKE_REPEAT;
+       fs.appendFileSync("calls.txt", [process.env.E2E_BASE_URL, "repeat=" + (repeat ?? "no"), ...args].join(" ") + "\\n");
        const [walk, ...rest] = JSON.parse(fs.readFileSync("walks.json", "utf8"));
        fs.writeFileSync("walks.json", JSON.stringify(rest));
-       fs.mkdirSync("e2e/report", { recursive: true });
+       fs.mkdirSync("e2e/report/artifacts", { recursive: true });
        if (walk.report) fs.writeFileSync("e2e/report/results.json", walk.report);
-       process.exit(walk.status);`,
+       if (walk.failedTests) {
+         const lastRun = JSON.stringify({ status: "failed", failedTests: walk.failedTests });
+         fs.writeFileSync("e2e/report/artifacts/.last-run.json", lastRun);
+       }
+       const isSkipped = walk.isLimited && !(args.includes("--last-failed") && repeat === "1");
+       process.exit(isSkipped ? 0 : walk.status);`,
     );
     // The wait itself is measured above; here it must not take a minute.
     const noWait = join(folder, "no-wait.mjs");
     writeFileSync(noWait, "const real = setTimeout; globalThis.setTimeout = (callback) => real(callback, 0);");
     const output = join(folder, "output.txt");
-    const env = { APP_URL: "https://app.example", HEALTH_OUTCOME: healthOutcome, GITHUB_OUTPUT: output };
+    const env = {
+      APP_URL: "https://app.example",
+      HEALTH_OUTCOME: healthOutcome,
+      GITHUB_OUTPUT: output,
+      E2E_SMOKE_REPEAT: "1", // inherited: a first walk must not pass it on
+    };
     const result = run(process.execPath, ["--import", noWait, LIVE_WALK, "walk"], { cwd: folder, env });
     const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
     const calls = read(join(folder, "calls.txt")).trimEnd().split("\n");
@@ -156,12 +192,35 @@ describe("the walk command of the deploy job", () => {
   }
 
   it("runs the smoke test against the live site, and writes nothing when the second try passes", () => {
-    const result = walkCommand([{ status: 1, report: reportOf("Error: slow") }, { status: 0 }]);
+    const first = { status: 1, report: reportOf("Error: slow"), failedTests: ["sample-phone"] };
+    const result = walkCommand([first, { status: 0 }]);
     expect(result.status).toBe(0);
     expect(result.output).toBe("");
     expect(result.log).toContain("::warning::The first check of the live site failed");
-    const call = "https://app.example playwright test e2e/smoke --project=desktop --project=phone";
-    expect(result.calls).toEqual([call, call]);
+    expect(result.calls).toEqual([FIRST_WALK, REPEAT_OF_FAILED]);
+  });
+
+  it("is broken when the phone failed in walk 1 and reaches the sample-account limit in walk 2", () => {
+    const limit = "Error: This test failed before, and the sample-account limit prevents a new check";
+    // The desktop passed on its retry, so only the phone's test is listed as failed.
+    const result = walkCommand([
+      { status: 1, report: reportOf("Error: broken on the phone"), failedTests: ["sample-phone"] },
+      { status: 1, report: reportOf(limit), isLimited: true },
+    ]);
+    expect(result.calls).toEqual([FIRST_WALK, REPEAT_OF_FAILED]);
+    expect(result.status).toBe(1);
+    const failures = JSON.stringify([{ test: "sample account (phone)", error: limit }]);
+    expect(result.output).toBe(`live_broken=true\nfailures=${failures}\n`);
+  });
+
+  it.each([
+    ["names no failed test", [], "names no failed test"],
+    ["left no list of failed tests", undefined, "Could not read e2e/report/artifacts/.last-run.json"],
+  ])("repeats every test when the first walk %s, and says why", (_case, failedTests, reason) => {
+    const result = walkCommand([{ status: 1, failedTests }, { status: 0 }]);
+    expect(result.status).toBe(0);
+    expect(result.calls).toEqual([FIRST_WALK, FULL_REPEAT]);
+    expect(result.log).toContain(reason);
   });
 
   it("stays red after a second failure and hands the failures on as one line", () => {
@@ -169,7 +228,7 @@ describe("the walk command of the deploy job", () => {
     expect(result.status).toBe(1);
     const failures = JSON.stringify([{ test: "sample account (phone)", error: CLEAN_ERROR }]);
     expect(result.output).toBe(`live_broken=true\nfailures=${failures}\n`);
-    expect(result.calls).toHaveLength(1);
+    expect(result.calls).toEqual([FIRST_WALK]);
   });
 
   it("never reports the first walk's failures when the second walk crashes without a report", () => {
@@ -183,6 +242,100 @@ describe("the walk command of the deploy job", () => {
     const result = walkCommand([{ status: 0 }], "skipped");
     expect(result.status).toBe(1);
     expect(result.output).toBe("");
+  });
+
+  /** The smoke tests the real Playwright would run, as "[project] title". `--list` opens no page. */
+  function listedSmokeTests(env: Record<string, string>) {
+    const args = "playwright test e2e/smoke --project=desktop --project=phone --list --reporter=list".split(" ");
+    // Playwright keeps its compiled files in the temporary folder: use this test's own, not one shared on the machine.
+    const { stdout, stderr } = run("npx", args, { cwd: ROOT, env: { ...env, TMPDIR: folder } });
+    const lines = [...stdout.matchAll(/^\s*(\[\w+\]) › .*production\.spec\.ts:\d+:\d+ › (.*)$/gm)];
+    expect(lines, `${stdout}${stderr}`).not.toHaveLength(0);
+    return lines.map(([, project, title]) => `${project} ${title}`).sort();
+  }
+  const SMOKE_TITLES = [
+    "public pages and the health check answer",
+    "sample account: every main page loads, and an entry can be added, edited and deleted",
+  ];
+  const LIST_TIMEOUT_MS = 60_000;
+
+  it("walks the live site on the desktop and on the phone", { timeout: LIST_TIMEOUT_MS }, () => {
+    expect(listedSmokeTests({ E2E_BASE_URL: "https://app.example" })).toEqual([
+      ...SMOKE_TITLES.map((title) => `[desktop] ${title}`),
+      ...SMOKE_TITLES.map((title) => `[phone] ${title}`),
+    ]);
+  });
+
+  it("leaves the smoke test out of the phone's normal run on the test copy", { timeout: LIST_TIMEOUT_MS }, () => {
+    expect(listedSmokeTests({})).toEqual(SMOKE_TITLES.map((title) => `[desktop] ${title}`));
+  });
+});
+
+describe("the sample account test in the smoke test: its limit, and the phone", () => {
+  type TestBody = (fixtures: { page: unknown; isPhone: boolean }) => Promise<void>;
+  const SKIPPED = "skipped by Playwright";
+  const LIMIT_FAILURE = "the sample-account limit prevents a new check";
+  const LIVE_SITE = "https://app.example";
+  interface Attempt {
+    retry: number;
+    repeat?: string;
+    isPhone?: boolean;
+    baseUrl?: string;
+  }
+
+  afterEach(() => {
+    vi.doUnmock("../../e2e/helpers");
+    vi.resetModules();
+    vi.unstubAllEnvs();
+  });
+
+  /** Runs the real sample account test, with Playwright's `test` and a page that only shows the limit faked. */
+  async function reachLimit({ retry, repeat, isPhone = false, baseUrl }: Attempt) {
+    vi.stubEnv("E2E_SMOKE_REPEAT", repeat);
+    vi.stubEnv("E2E_BASE_URL", baseUrl);
+    const bodies = new Map<string, TestBody>();
+    const fakeTest = Object.assign((title: string, body: TestBody) => void bodies.set(title, body), {
+      describe: { configure: () => undefined },
+      setTimeout: () => undefined,
+      info: () => ({ retry }),
+      // Like Playwright's, it ends the test by throwing.
+      skip: (isSkipped: boolean) => {
+        if (isSkipped) throw new Error(SKIPPED);
+      },
+    });
+    vi.resetModules();
+    vi.doMock("../../e2e/helpers", () => ({ test: fakeTest, expect: { configure: () => undefined } }));
+    await import("../../e2e/smoke/production.spec");
+
+    const done = async () => undefined;
+    const never = () => new Promise(() => undefined);
+    const locator = { first: () => locator, filter: () => locator, click: done, waitFor: done };
+    const page = { goto: done, getByRole: () => locator, waitForURL: never };
+    const body = [...bodies].find(([title]) => title.startsWith("sample account"))?.[1];
+    if (!body) throw new Error("The smoke spec has no sample account test");
+    return body({ page, isPhone });
+  }
+
+  it("skips the test on a first try of a first walk", async () => {
+    await expect(reachLimit({ retry: 0 })).rejects.toThrow(SKIPPED);
+  });
+
+  it.each([
+    ["on a retry", { retry: 1 }],
+    ["in the second walk", { retry: 0, repeat: "1" }],
+    ["on a retry in the second walk", { retry: 1, repeat: "1" }],
+  ])("fails the test %s, because it failed before", async (_case, attempt) => {
+    await expect(reachLimit(attempt)).rejects.toThrow(LIMIT_FAILURE);
+  });
+
+  // On a retry the limit fails the test, so "skipped" here can only come from the phone's own rule.
+  it("does not run on the phone against a live site, only on the desktop", async () => {
+    await expect(reachLimit({ retry: 1, isPhone: true, baseUrl: LIVE_SITE })).rejects.toThrow(SKIPPED);
+    await expect(reachLimit({ retry: 1, isPhone: false, baseUrl: LIVE_SITE })).rejects.toThrow(LIMIT_FAILURE);
+  });
+
+  it("runs on the phone against the test copy", async () => {
+    await expect(reachLimit({ retry: 1, isPhone: true })).rejects.toThrow(LIMIT_FAILURE);
   });
 });
 
