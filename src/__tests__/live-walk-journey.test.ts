@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { issueBody, issueTitle, walkLive } from "../../scripts/live-walk.mjs";
 import { spawnSync } from "node:child_process";
@@ -268,6 +268,55 @@ describe("the walk command of the deploy job", () => {
 
   it("leaves the smoke test out of the phone's normal run on the test copy", { timeout: LIST_TIMEOUT_MS }, () => {
     expect(listedSmokeTests({})).toEqual(SMOKE_TITLES.map((title) => `[desktop] ${title}`));
+  });
+});
+
+describe("the sample-account limit in the smoke test", () => {
+  type TestBody = (fixtures: { page: unknown }) => Promise<void>;
+  const SKIPPED = "skipped by Playwright";
+
+  afterEach(() => {
+    vi.doUnmock("../../e2e/helpers");
+    vi.resetModules();
+    vi.unstubAllEnvs();
+  });
+
+  /** Runs the real sample account test, with Playwright's `test` and a page that only shows the limit faked. */
+  async function reachLimit({ retry, repeat }: { retry: number; repeat?: string }) {
+    vi.stubEnv("E2E_SMOKE_REPEAT", repeat);
+    const bodies = new Map<string, TestBody>();
+    const fakeTest = Object.assign((title: string, body: TestBody) => void bodies.set(title, body), {
+      describe: { configure: () => undefined },
+      setTimeout: () => undefined,
+      info: () => ({ retry }),
+      // Like Playwright's, it ends the test by throwing.
+      skip: (isSkipped: boolean) => {
+        if (isSkipped) throw new Error(SKIPPED);
+      },
+    });
+    vi.resetModules();
+    vi.doMock("../../e2e/helpers", () => ({ test: fakeTest, expect: { configure: () => undefined } }));
+    await import("../../e2e/smoke/production.spec");
+
+    const done = async () => undefined;
+    const never = () => new Promise(() => undefined);
+    const locator = { first: () => locator, filter: () => locator, click: done, waitFor: done };
+    const page = { goto: done, getByRole: () => locator, waitForURL: never };
+    const body = [...bodies].find(([title]) => title.startsWith("sample account"))?.[1];
+    if (!body) throw new Error("The smoke spec has no sample account test");
+    return body({ page });
+  }
+
+  it("skips the test on a first try of a first walk", async () => {
+    await expect(reachLimit({ retry: 0 })).rejects.toThrow(SKIPPED);
+  });
+
+  it.each([
+    ["on a retry", { retry: 1 }],
+    ["in the second walk", { retry: 0, repeat: "1" }],
+    ["on a retry in the second walk", { retry: 1, repeat: "1" }],
+  ])("fails the test %s, because it failed before", async (_case, attempt) => {
+    await expect(reachLimit(attempt)).rejects.toThrow("the sample-account limit prevents a new check");
   });
 });
 
