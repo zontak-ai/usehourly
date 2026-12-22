@@ -52,7 +52,7 @@ export type Invoice = {
 export type Where = {
   user_id: string;
   project?: { client_id: string | { in: string[] } };
-  invoice_id?: string | null;
+  invoice_id?: string | null | { not: null };
   started_at?: null;
   id?: { in: string[] };
   date?: { gte: string; lte: string } | { in: string[] };
@@ -126,7 +126,8 @@ export function memoryBillingDb() {
     (!w.date || ("in" in w.date ? w.date.in.includes(e.date) : e.date >= w.date.gte && e.date <= w.date.lte)) &&
     (!("started_at" in w) || e.started_at === null) &&
     inClient(e, w.project) &&
-    (!("invoice_id" in w) || e.invoice_id === w.invoice_id) &&
+    (!("invoice_id" in w) ||
+      (w.invoice_id && typeof w.invoice_id === "object" ? e.invoice_id !== null : e.invoice_id === w.invoice_id)) &&
     (!w.id || w.id.in.includes(e.id));
   const invoiceMatches = (i: Invoice, w: InvoiceWhere) =>
     i.user_id === w.user_id &&

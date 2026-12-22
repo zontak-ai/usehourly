@@ -31,7 +31,7 @@ import { assertNumberFree, buildInvoiceSnapshot, invoiceClient, numberUsedError 
 import { dateSchema } from "../schemas/dates";
 import { invoiceInput } from "../schemas/invoice-input";
 import { protectedProcedure, router } from "../trpc";
-import { countMarked, markInvoiced, unbilledByClient, undoInvoice } from "../unbilled";
+import { countMarked, countOnAnyInvoice, markInvoiced, unbilledByClient, undoInvoice } from "../unbilled";
 import { unbilledTime, unbilledTimeInput } from "../unbilled-time";
 
 const MAX_SEARCH_CHARS = 50_000;
@@ -217,10 +217,16 @@ export const invoiceRouter = router({
     const billed = entries.filter(isBilledEntry).map((e) => e.id);
     // Time billed again on purpose stays marked with the invoice it was first billed on. The marked count is read back
     // from the rows: D1's write count also holds the trigger rows logged to entry_changes, so it would hide a clash.
+    // With includeInvoiced the marked count cannot show a clash, because time billed again keeps its first invoice. An
+    // entry on no invoice at all, or gone, can: an assistant changed it after it was read, so this bills old minutes.
     let marked: number;
+    let isTimeMissing = false;
     try {
       await markInvoiced(ctx.prisma, ctx.userId, created.id, billed);
       marked = await countMarked(ctx.prisma, ctx.userId, created.id);
+      if (input.includeInvoiced) {
+        isTimeMissing = (await countOnAnyInvoice(ctx.prisma, ctx.userId, billed)) < billed.length;
+      }
     } catch (err) {
       // D1 has no real transactions, so this is the rollback: a half-saved invoice would bill its unmarked hours twice.
       // If the undo fails too (D1 fully down), the half-saved invoice is logged by id; the user still sees the first error.
@@ -234,6 +240,13 @@ export const invoiceRouter = router({
       throw new TRPCError({
         code: "CONFLICT",
         message: "Some of this time was just put on another invoice. Check the period and try again.",
+      });
+    }
+    if (isTimeMissing) {
+      await undoInvoice(ctx.prisma, ctx.userId, created.id);
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "Some of this time changed while the invoice was being made. Check the period and try again.",
       });
     }
     await settleCreditsOrUndo(ctx.prisma, ctx.userId, {

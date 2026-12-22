@@ -41,6 +41,19 @@ export function countMarked(prisma: PrismaClient, userId: string, invoiceId: str
 }
 
 /**
+ * How many of these entries still exist and are on an invoice, whichever one. Throws the database error if a read fails.
+ */
+export async function countOnAnyInvoice(prisma: PrismaClient, userId: string, ids: string[]): Promise<number> {
+  let found = 0;
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    found += await prisma.timeEntry.count({
+      where: { user_id: userId, id: { in: ids.slice(i, i + CHUNK) }, invoice_id: { not: null } },
+    });
+  }
+  return found;
+}
+
+/**
  * Undoes a new invoice that could not be saved whole: frees the time marked on it, then deletes it. Filters by invoice
  * and account (no id lists), so it stays under D1's bound-values limit for any size; time billed again on purpose keeps
  * its first invoice. Throws the database error if either write fails.

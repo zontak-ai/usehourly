@@ -164,13 +164,15 @@ model TimeEntry {
   logged_by_token_id String?
 
   // "confirmed" or "draft": a draft waits for the owner to confirm it. proof is optional plain-text lines that back it
-  // up; the server caps their count and length when it writes, so the cap lives in code, not in the column.
+  // up; the server caps their count and length when it writes, so the cap lives in code, not in the column. A third
+  // state, "merged", exists only inside the statement of a token's merge: its trigger deletes the row (migration 0052).
   state String  @default("confirmed")
   proof String?
 
   // The draft as the assistant first logged it, and the person's decision on it. Written by the 0051 triggers and the
   // decision UPDATE (server/routers/entry-drafts.ts), read only by raw SQL, and ignored so that no entry list sends
-  // them to the browser.
+  // them to the browser. When a token's change makes an approved entry a draft again, drafted_* take the token's values
+  // and decision is null again (migration 0052).
   drafted_date       String? @ignore
   drafted_project_id String? @ignore
   drafted_minutes    Int?    @ignore // null while a timer draft has not been stopped yet
@@ -320,18 +322,22 @@ model EntryChange {
 // time_entries_decision_log (migration 0051) writes it inside the UPDATE that decides. It keeps its own copy of the
 // entry's date, project, minutes and note (a rejected row: as first logged), because a rejected draft's entry is deleted.
 model EntryDecision {
-  id             String   @id
-  user_id        String
-  entry_id       String // no relation: a rejected entry is gone
-  decision       String // "approved" | "changed" | "rejected"
-  date           String // YYYY-MM-DD
-  project_id     String // a copy, no relation
-  minutes        Int
-  note           String
-  minutes_before Int? // "changed" only: as first logged
-  note_before    String? // "changed" only: as first logged
-  batch_id       String // no reader any more; filled only because migration 0050 made it NOT NULL
-  decided_at     DateTime @default(now())
+  id                String   @id
+  user_id           String
+  entry_id          String // no relation: a rejected entry is gone
+  // "approved" | "changed" | "rejected" by the person; "reopened" when an access token changed an approved entry, which
+  // made it a draft again (migration 0052). A "reopened" row has the token's values, and those it replaced in *_before.
+  decision          String
+  date              String // YYYY-MM-DD
+  project_id        String // a copy, no relation
+  minutes           Int
+  note              String
+  date_before       String? // "reopened" only
+  project_id_before String? // "reopened" only; a copy, no relation
+  minutes_before    Int? // "changed": as first logged; "reopened": before the token's change
+  note_before       String? // "changed": as first logged; "reopened": before the token's change
+  batch_id          String // no reader any more; filled only because migration 0050 made it NOT NULL
+  decided_at        DateTime @default(now())
 
   user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
