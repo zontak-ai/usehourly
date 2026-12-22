@@ -34,6 +34,7 @@ const SERIAL_SPECS = /support-notice\.spec\.ts$/;
 const NORMAL_IGNORE = [SERIAL_SPECS, ...(process.env.SWEEP ? [] : [/every-control/])];
 const PHONE_SPECS =
   /(first-day(-\d-[a-z-]+)?|clients-split|public|phone-dialogs|phone-header-controls|swipe-nav|left-nav|size-audit|persona-fixes|project-website|account-split|user-menu|team|invoice-actions-height|invoice-pages|month-project-rows|year-summary|year-split|work-items-pages|project-chips|project-search|landing-deck|landing-layout|slide-to-delete|page-descriptions|import-history|side-column|month-rebuild|month-progress|month-day-panel|month-phone|one-month-day|accounting-export-limit|log-button-phone|help|clients-bill-bar-phone|button-words|loading-spinner|typed-hours-not-lost|time-field-words|invoice-running-timer|today-after-midnight|invoices-all|lazy-panels|voice-entry|entry-logged-by|invoice-credits)\.spec\.ts$/;
+const SMOKE_SPECS = /\/e2e\/smoke\/[^/]+\.spec\.ts$/;
 
 // A shared CI machine is about twice as slow as a laptop (2 workers on a small machine), so the waits are doubled there.
 // A real regression still fails; a slow machine does not. GitHub Actions sets CI.
@@ -100,10 +101,11 @@ export default defineConfig({
     {
       // A phone runs the specs that look or behave differently on one (layout, touch, the on-screen keyboard); the
       // rest do the same thing on any screen, so running them twice only costs time. E2E_FULL_PHONE=1 (the nightly
-      // run) runs every spec on the phone as well.
+      // run) runs every spec on the phone as well. The smoke test joins only against an existing site (E2E_BASE_URL):
+      // the walk after a deploy must see the live site as a phone does, while on the test copy the phone specs cover it.
       name: "phone",
       dependencies: FIRST,
-      testMatch: process.env.E2E_FULL_PHONE ? /.*\.spec\.ts$/ : PHONE_SPECS,
+      testMatch: process.env.E2E_FULL_PHONE ? /.*\.spec\.ts$/ : [PHONE_SPECS, ...(external ? [SMOKE_SPECS] : [])],
       testIgnore: NORMAL_IGNORE,
       use: { ...devices["Pixel 7"] },
     },
