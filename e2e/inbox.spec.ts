@@ -203,10 +203,10 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(lines(page).filter({ hasText: "Standup" })).toContainText("0:20");
   await expect(lines(page).filter({ hasText: "Added late" })).toBeVisible();
 
-  // question.list and agentLog.list are in the same batch, so all three failed (the week's read can be in it too): each
-  // has its own notice and its own Try again.
+  // question.list is in the batch of entry.drafts. agentLog.list can be in that batch or in one of its own, so both are
+  // refused; the week's read can be in a refused batch too. Each part has its own notice and its own Try again.
   const failure = (text: string) => page.getByRole("alert").filter({ hasText: text });
-  const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*entry\.drafts/);
+  const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*(entry\.drafts|agentLog\.list)/);
   await page.reload();
   const draftsFailed = failure("Couldn't load your drafts.");
   const questionsFailed = failure("Couldn't load your questions.");

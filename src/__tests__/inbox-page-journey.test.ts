@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InboxCount } from "@/app/(main)/dashboard/_components/header/inbox-count";
 import { useProjectEditing } from "@/app/(main)/dashboard/clients/_components/use-project-editing";
 import { InboxDraftRow } from "@/app/(main)/dashboard/inbox/_components/inbox-draft-row";
+import { InboxQuestions } from "@/app/(main)/dashboard/inbox/_components/inbox-questions";
 import { InboxView } from "@/app/(main)/dashboard/inbox/_components/inbox-view";
 import { EntryEditForm, entryFormText } from "@/components/day/entry-edit-form";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
@@ -31,6 +32,8 @@ const api = vi.hoisted(() => ({
   /** Answers a mutation. */
   answer: async (_procedure: string): Promise<unknown> => ({}),
   invalidated: [] as string[],
+  /** Holds the reload that follows an invalidation, by procedure; a query not named here has reloaded at once. */
+  reloads: {} as Record<string, Promise<void>>,
   refetched: [] as string[],
   /** The paged queries whose next page was asked for. */
   nextPages: [] as string[],
@@ -55,7 +58,10 @@ vi.mock("@/lib/trpc", () => {
     useQuery: () => query(name),
     useInfiniteQuery: () => ({ ...query(name), fetchNextPage: async () => void api.nextPages.push(name) }),
     useMutation: () => ({ isPending: false, mutateAsync: () => api.answer(name) }),
-    invalidate: async () => void api.invalidated.push(name),
+    invalidate: async () => {
+      api.invalidated.push(name);
+      await api.reloads[name];
+    },
     getData: () => api.queries[name]?.data,
   });
   const router = (name: string) => new Proxy({}, { get: (_, key) => procedure(`${name}.${String(key)}`) });
@@ -127,6 +133,14 @@ const draft: InboxDraft = {
   started_at: null,
   updated_at: "2026-10-20T10:00:00.000Z",
 };
+const question: InboxQuestion = {
+  id: "q1",
+  question: "Which project?",
+  answers: ["Website", "App"],
+  date: null,
+  asked_by: "Flow",
+  asked_at: "2026-10-20T15:10:00.000Z",
+};
 const entry = (id: string, date = "2026-10-20") => ({
   id,
   project_id: "p1",
@@ -144,6 +158,7 @@ beforeEach(() => {
   api.queries = {};
   api.answer = async () => ({});
   api.invalidated = [];
+  api.reloads = {};
   api.refetched = [];
   api.nextPages = [];
 });
@@ -290,6 +305,32 @@ describe("the Inbox page", () => {
       open([draft]).press("Approve Acme / Website 1:30");
       await vi.waitFor(() => expect(api.invalidated).toContain("agentLog.list"));
     });
+
+    describe("while the log's reload never finishes (issue 1049)", () => {
+      beforeEach(() => {
+        api.reloads["agentLog.list"] = new Promise(() => undefined);
+      });
+
+      it("an approval is announced and the buttons are on again", async () => {
+        const page = open([draft]);
+        page.press("Approve Acme / Website 1:30");
+        await vi.waitFor(() => expect(page.announced()).toBe("Approved Acme / Website 1:30."));
+        expect(api.invalidated).toContain("agentLog.list");
+        page.press("Approve Acme / Website 1:30");
+      });
+
+      it.each([
+        { button: "Website", text: "Answered: Website" },
+        { button: "Skip", text: "Question skipped." },
+      ])("$button on a question is announced and the buttons are on again", async ({ button, text }) => {
+        // Mounted by itself: `screen` mounts nested components anew at each look, so inside InboxView their state is lost.
+        const card = screen(mount(InboxQuestions, { questions: [question], page: { current: null } }));
+        card.press(button);
+        await vi.waitFor(() => expect(card.announced()).toBe(text));
+        expect(api.invalidated).toContain("agentLog.list");
+        card.press(button);
+      });
+    });
   });
 
   it("an approval of a draft whose project is deleted names it as its line does", async () => {
@@ -311,14 +352,6 @@ describe("the Inbox page", () => {
 });
 
 describe("open questions in the count, while loading and in the empty state (issue 1046)", () => {
-  const question: InboxQuestion = {
-    id: "q1",
-    question: "Which project?",
-    answers: ["Website", "App"],
-    date: null,
-    asked_by: "Flow",
-    asked_at: "2026-10-20T15:10:00.000Z",
-  };
   const draftsList = (...drafts: InboxDraft[]) => ({ data: { drafts, recent: [] } });
   const questionList = (...open: InboxQuestion[]) => ({ data: { open, closed: [{ ...question, id: "closed" }] } });
   const secondDraft = { ...draft, id: "d2" };
