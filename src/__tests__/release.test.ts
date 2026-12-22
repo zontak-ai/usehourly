@@ -6,7 +6,6 @@ import {
   MAX_LISTED_COMMITS,
   releaseAction,
   releaseBody,
-  withRollbackLine,
 } from "../../scripts/release.mjs";
 
 const run = (status: string, conclusion: string | null = null) => ({ status, conclusion });
@@ -63,35 +62,21 @@ describe("the verdict on the release PR's checks", () => {
 });
 
 describe("the release PR body", () => {
-  it("lists the changed files, the commit subjects and the rollback version", () => {
-    const body = releaseBody({ files: ["src/a.ts"], commits: ["A", "B"], rollbackVersion: "v-123" });
+  it("lists the changed files, then the commit subjects, and ends with one newline", () => {
+    const body = releaseBody({ files: ["src/a.ts"], commits: ["A", "B"] });
     expect(body).toContain("src/a.ts");
-    expect(body).toMatch(/^- A$/m);
-    expect(body).toMatch(/^- B$/m);
-    expect(body).toMatch(/^Rollback version: v-123$/m);
+    expect(body).toMatch(/\n- A\n- B\n$/);
+    expect(body).not.toContain("Rollback version");
   });
 
   it(`lists at most ${MAX_LISTED_COMMITS} commits, newest first as given`, () => {
     const commits = Array.from({ length: 60 }, (_, i) => `commit-${i + 1}`);
-    const body = releaseBody({ files: ["src/a.ts"], commits, rollbackVersion: "v-1" });
+    const body = releaseBody({ files: ["src/a.ts"], commits });
     const listed = body.match(/^- commit-\d+$/gm) ?? [];
     expect(MAX_LISTED_COMMITS).toBe(50);
     expect(listed).toHaveLength(50);
     expect(listed[0]).toBe("- commit-1");
     expect(listed[49]).toBe("- commit-50");
     expect(body).toContain("(and 10 more)");
-  });
-});
-
-describe("setting the rollback version on a release PR opened earlier", () => {
-  it("adds the line when the body has none", () => {
-    expect(withRollbackLine("Opened by hand.", "v-9")).toBe("Opened by hand.\n\nRollback version: v-9\n");
-  });
-
-  it("replaces an older line instead of adding a second one", () => {
-    const body = withRollbackLine("Notes\n\nRollback version: v-old\n", "v-new");
-    expect(body.match(/^Rollback version: /gm)).toHaveLength(1);
-    expect(body).toContain("Rollback version: v-new");
-    expect(body).not.toContain("v-old");
   });
 });

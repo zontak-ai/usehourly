@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // The workflow itself only runs on GitHub; these pin the parts of it that keep a release safe, and the commands it
 // calls in scripts/release.mjs.
@@ -34,7 +36,7 @@ describe("the release workflow", () => {
   it("prints nothing to release and opens no PR when next equals main", () => {
     const plan = stepNamed("Decide what to release");
     expect(plan).toMatch(/if \[ "\$action" = "skip" \]; then\n\s+echo "nothing to release"\n\s+echo "STOP=1"/);
-    for (const name of ["Write the release PR body", "Open the release PR", "Put the rollback version"]) {
+    for (const name of ["Write the release PR body", "Open the release PR"]) {
       expect(stepNamed(name), name).toContain("env.STOP != '1'");
     }
   });
@@ -88,13 +90,12 @@ describe("the release workflow", () => {
     for (const name of [
       "Write the release PR body",
       "Open the release PR",
-      "Put the rollback version",
       "Save the D1 Time Travel bookmark",
       "Merge the release PR",
       "Read the merge commit",
       "Open the sync PR",
       "Merge the sync PR into next",
-      "Roll back to the recorded version",
+      "Report a failed live check",
       "Open the issue",
     ]) {
       expect(stepNamed(name), name).toContain("env.DRY_RUN != 'true'");
@@ -107,18 +108,100 @@ describe("the release workflow", () => {
     expect(plan).toContain("git diff --name-status --diff-filter=A origin/main origin/next -- migrations/");
   });
 
-  it("finds the deploy run by the merge commit, and rolls back only after a failed site or health check", () => {
+  it("finds the deploy run by the merge commit, and never mentions or runs a rollback", () => {
     const find = stepNamed("Find the deploy run");
     expect(find).toContain('--commit "$MERGE_SHA"');
     expect(steps.filter((step) => step.includes("mergeCommit"))).toEqual([stepNamed("Read the merge commit")]);
     expect(find).toContain("RUN_APPEAR_TIMEOUT_MINUTES * 60");
     expect(find).toContain("ISSUE_TITLE=Release: deploy run not found");
-    expect(find).not.toContain("wrangler rollback");
-    const rollback = stepNamed("Roll back to the recorded version");
-    expect(rollback).toContain("steps.live.outputs.healthy == 'false'");
-    expect(rollback).toContain("ISSUE_TITLE=Release rolled back");
-    expect(steps.filter((step) => step.includes("wrangler rollback"))).toEqual([rollback]);
+    expect(workflow).not.toMatch(/roll(s|ed|ing)?[ -]?back/i);
+    const report = stepNamed("Report a failed live check");
+    expect(report).toContain("steps.live.outputs.healthy == 'false'");
+    expect(report).not.toMatch(/CLOUDFLARE|wrangler/);
     expect(steps.at(-1)).toContain("if: always() && env.ISSUE_TITLE != ''");
+  });
+
+  it("gives the deploy run time for its second walk, within the job's own limit", () => {
+    expect(workflow).toContain("DEPLOY_TIMEOUT_MINUTES: 85");
+  });
+});
+
+describe("what the release writes when the deploy went wrong", () => {
+  const REPORT_JOB = "Report the broken live site";
+  let folder = "";
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), "release-step-"));
+  });
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+  /** Runs a step's script as GitHub does, with `gh` answering from a fixed run. Returns its exit code and GITHUB_ENV. */
+  function runStep(name: string, run: { conclusion?: string; jobs?: { name: string; conclusion: string }[] } = {}) {
+    const script = (stepNamed(name).split("\n        run: |\n")[1] ?? "").replace(/^ {10}/gm, "");
+    writeFileSync(join(folder, "run.json"), JSON.stringify({ status: "completed", ...run }));
+    // `gh run view <id> --json <field> --jq <filter>`; without that field the call fails, as an API error does.
+    const gh = `#!/usr/bin/env bash\njq -e --arg field "$5" 'has($field)' "${folder}/run.json" > /dev/null || exit 1\njq -r "$7" "${folder}/run.json"\n`;
+    writeFileSync(join(folder, "gh"), gh, { mode: 0o755 });
+    const env: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
+      PATH: `${folder}:${process.env.PATH}`,
+      GITHUB_ENV: join(folder, "env"),
+      RUNNER_TEMP: folder,
+      DEPLOY_TIMEOUT_MINUTES: "1",
+      POLL_SECONDS: "0",
+      RUN_ID: "7",
+      RUN_URL: "https://github.example/runs/7",
+      PR_URL: "https://github.example/pull/9",
+    };
+    const { status } = spawnSync("bash", ["-eo", "pipefail", "-c", script], { env, encoding: "utf8" });
+    return { status, written: existsSync(env.GITHUB_ENV ?? "") ? readFileSync(env.GITHUB_ENV ?? "", "utf8") : "" };
+  }
+
+  it("goes on after a green deploy run", () => {
+    expect(runStep("Wait for the deploy run", { conclusion: "success" })).toEqual({ status: 0, written: "" });
+  });
+
+  it("opens no second issue when ci.yml reported the broken live site", () => {
+    const jobs = [
+      { name: "deploy", conclusion: "failure" },
+      { name: REPORT_JOB, conclusion: "success" },
+    ];
+    const { status, written } = runStep("Wait for the deploy run", { conclusion: "failure", jobs });
+    expect(status).toBe(0);
+    expect(written).toBe("STOP=1\n");
+  });
+
+  it.each([
+    ["the report job was skipped", [{ name: REPORT_JOB, conclusion: "skipped" }]],
+    ["the report job failed", [{ name: REPORT_JOB, conclusion: "failure" }]],
+    ["the jobs cannot be read", undefined],
+  ])("opens its own issue for a red deploy run when %s", (_case, jobs) => {
+    const { status, written } = runStep("Wait for the deploy run", { conclusion: "failure", ...(jobs && { jobs }) });
+    expect(status).toBe(0);
+    expect(written).toContain("STOP=1\n");
+    expect(written).toContain("ISSUE_TITLE=Release: deploy run failed\n");
+    expect(written).toContain("The deploy run ended failure: https://github.example/runs/7");
+  });
+
+  it("looks for the report job by the name it has in ci.yml", () => {
+    expect(ci).toContain(`\n    name: ${REPORT_JOB}\n`);
+    expect(stepNamed("Wait for the deploy run")).toContain(`select(.name == "${REPORT_JOB}")`);
+  });
+
+  it("asks to fix a failed live check forward, and names the migrations of the release", () => {
+    writeFileSync(join(folder, "migrations.txt"), "");
+    const plain = runStep("Report a failed live check");
+    expect(plain.status).toBe(1);
+    expect(plain.written).toContain("ISSUE_TITLE=Release: site or health check failed\n");
+    expect(plain.written).toContain("fix the fault and deploy again");
+    expect(plain.written).toContain("https://github.example/pull/9");
+    expect(plain.written).toContain("https://github.example/runs/7");
+    expect(plain.written).not.toContain("migration");
+
+    writeFileSync(join(folder, "migrations.txt"), "migrations/0060_a.sql\nmigrations/0061_b.sql\n");
+    const migrated = runStep("Report a failed live check");
+    expect(migrated.status).toBe(1);
+    expect(migrated.written).toContain("(migrations/0060_a.sql migrations/0061_b.sql)");
+    expect(migrated.written).toContain("bookmark is in the release PR's comment");
   });
 });
 
@@ -159,9 +242,8 @@ describe("the commands the workflow calls", () => {
     expect(cli(["verdict"], JSON.stringify([{ status: "COMPLETED", conclusion: "SUCCESS" }]))).toBe("green\n");
   });
 
-  it("writes the PR body and replaces its rollback line", () => {
-    const body = cli(["body"], JSON.stringify({ files: ["src/a.ts"], commits: ["A"], rollbackVersion: "v-1" }));
-    expect(body).toMatch(/Rollback version: v-1\n$/);
-    expect(cli(["with-rollback", "v-2"], "Notes\nRollback version: v-1\n")).toBe("Notes\n\nRollback version: v-2\n");
+  it("writes the PR body, ending with one newline", () => {
+    const body = cli(["body"], JSON.stringify({ files: ["src/a.ts"], commits: ["A"] }));
+    expect(body).toMatch(/- `src\/a\.ts`\n\n## Commits\n- A\n$/);
   });
 });

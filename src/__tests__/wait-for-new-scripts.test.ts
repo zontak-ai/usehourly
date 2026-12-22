@@ -120,14 +120,6 @@ describe("the deploy job and its runbook", () => {
     expect(step).not.toContain("if:");
   });
 
-  it("keeps the rollback step and its switch as they were", () => {
-    const rollback = stepOf(workflow, "Roll back to the previous version");
-    expect(rollback).toContain("if: failure() && steps.deploy.outcome == 'success'");
-    expect(rollback).toContain("node scripts/rollback-previous.mjs");
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
-    expect(workflow.slice(workflow.indexOf("\n  deploy:"))).toContain("SMOKE_ROLLBACK: ${{ vars.SMOKE_ROLLBACK }}");
-  });
-
   it("docs/operations.md describes the wait in place, without gaining a line", () => {
     const docs = readFileSync(join(ROOT, "docs/operations.md"), "utf8");
     expect(docs).toContain(

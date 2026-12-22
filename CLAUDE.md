@@ -23,7 +23,7 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 
 ## Branches and releases
 - Cut every change from `next` and open the PR into `next`. `main` takes changes only through PRs with a green `check` job, squash-merged.
-- `.github/workflows/release.yml` opens and merges the `next` → `main` release PR; a push to `main` is the release (`ci.yml` `deploy` job: migrations, deploy, smoke test, automatic rollback). Never run `npm run deploy` by hand.
+- `.github/workflows/release.yml` opens and merges the `next` → `main` release PR; a push to `main` is the release (`ci.yml` `deploy` job: migrations, deploy, smoke test; a failed smoke test opens an urgent issue: fix forward). Never run `npm run deploy` by hand.
 - Treat the site as production with real users: every safeguard stays. Never point e2e (`E2E_BASE_URL`), load checks or stress seeds at production without the owner's say-so.
 - Runbooks (rollback, D1 Time Travel, drills, staging, read-only tokens): `docs/operations.md`.
 
