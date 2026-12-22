@@ -100,17 +100,18 @@ export function InboxQuestions({
       const open = new Set(utils.question.list.getData()?.open.map((q) => q.id));
       setFocusOn({ questionId: ids.find((q) => q !== undefined && open.has(q)) });
     };
+    const refresh = () => Promise.all([utils.question.list.invalidate(), utils.agentLog.list.invalidate()]);
     setIsBusy(true);
     setOutcome("");
     try {
       await send();
-      await utils.question.list.invalidate();
+      await refresh();
       setOutcome(done);
       focusFirstOpen([next?.id]);
     } catch (err) {
       toastError(err, "Couldn't send that.");
       // The server refused: the question may be closed already. Without a connection nothing is new.
-      if (!isNetworkError(err)) await utils.question.list.invalidate();
+      if (!isNetworkError(err)) await refresh();
       focusFirstOpen([id, next?.id]);
     } finally {
       setIsBusy(false);

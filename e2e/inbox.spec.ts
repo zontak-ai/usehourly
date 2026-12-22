@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
 import { FEATURES } from "../src/lib/features";
@@ -10,7 +10,8 @@ test.skip(!FEATURES.agentInbox, "Inbox is hidden in this release (src/lib/featur
  * Inbox: an assistant's drafts by day with their proof, approved one by one, after an edit, or all at once. Four drafts
  * over two days, logged through the MCP endpoint with a drafts-only token, as an assistant does. What an approval
  * confirms when an assistant writes at the same moment is in src/__tests__/inbox-journey.test.ts. An assistant's
- * questions show above the drafts; their rules are in src/__tests__/agent-questions-journey.test.ts.
+ * questions show above the drafts; their rules are in src/__tests__/agent-questions-journey.test.ts. The log "What the
+ * agents did" shows under "This week"; its rules are in src/__tests__/agent-log-journey.test.ts.
  */
 
 const PROJECT = "Shared Co / General";
@@ -50,6 +51,14 @@ async function refuseBatchesWith(page: Page, url: RegExp) {
 }
 
 const lines = (page: Page) => page.locator("li[data-draft-id]");
+const agentLog = (page: Page) => page.getByRole("region", { name: "What the agents did" });
+const logLines = (page: Page) => agentLog(page).getByRole("listitem");
+/** The box of an element that must be on the page. */
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element is not on the page");
+  return box;
+}
 const approve = (page: Page, time: string) =>
   page.getByRole("button", { name: `Approve ${PROJECT} ${time}`, exact: true });
 const edit = (page: Page, time: string) => page.getByRole("button", { name: `Edit ${PROJECT} ${time}`, exact: true });
@@ -64,7 +73,7 @@ test("four drafts over two days: the layout fits, light and dark, and Approve al
   a11y,
   shot,
 }) => {
-  await seedDrafts(page);
+  const { log, newest } = await seedDrafts(page);
   await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   await page.goto("/dashboard/inbox");
 
@@ -79,7 +88,14 @@ test("four drafts over two days: the layout fits, light and dark, and Approve al
   await expect(lines(page).filter({ hasText: "Login fix" }).getByRole("list", { name: "Proof" })).toContainText(
     "PR 12 merged",
   );
-  await expect(page.getByRole("region", { name: "This week" })).toContainText("Confirmed");
+  const week = page.getByRole("region", { name: "This week" });
+  await expect(week).toContainText("Confirmed");
+  await expect(logLines(page)).toHaveCount(4);
+  await expect(logLines(page).filter({ hasText: "Claude drafted 2:00 for Shared Co" })).toContainText("Today");
+  const [logBox, weekBox, lastDay] = [await boxOf(agentLog(page)), await boxOf(week), await boxOf(days.last())];
+  expect(logBox.y).toBeGreaterThanOrEqual(weekBox.y + weekBox.height);
+  if (isPhone) expect(weekBox.y).toBeGreaterThanOrEqual(lastDay.y + lastDay.height);
+  else expect(logBox.x).toBeGreaterThanOrEqual(lastDay.x + lastDay.width);
 
   for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
@@ -106,6 +122,19 @@ test("four drafts over two days: the layout fits, light and dark, and Approve al
   await expect(announced(page, "Approved 4 drafts.")).toHaveCount(1);
   await expect(waiting(page)).toHaveAccessibleName("Inbox");
   await audit("Inbox, empty");
+
+  // The approvals show at once. Three more drafts make 11 events, one more than a page.
+  await expect(logLines(page)).toHaveCount(8);
+  await expect(logLines(page).filter({ hasText: "You approved 1:00 for Shared Co" })).toHaveCount(1);
+  for (const minutes of [5, 10, 20]) await log(newest, minutes, "Later");
+  await page.reload();
+  await expect(logLines(page)).toHaveCount(10);
+  await expect(logLines(page).first()).toContainText("Claude drafted 0:20 for Shared Co");
+  const more = agentLog(page).getByRole("button", { name: "Show more" });
+  await more.click();
+  await expect(logLines(page)).toHaveCount(11);
+  await expect(logLines(page).last()).toContainText("Claude drafted 2:00 for Shared Co");
+  await expect(more).toHaveCount(0);
 });
 
 test("with the keyboard only: approve a line, edit and approve another, and the focus follows", async ({ page }) => {
@@ -172,13 +201,15 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(lines(page).filter({ hasText: "Standup" })).toContainText("0:20");
   await expect(lines(page).filter({ hasText: "Added late" })).toBeVisible();
 
-  // question.list is in the same batch, so both lists failed (the week's read can be in it too): each has its own notice
-  // and its own Try again.
+  // question.list and agentLog.list are in the same batch, so all three failed (the week's read can be in it too): each
+  // has its own notice and its own Try again.
   const failure = (text: string) => page.getByRole("alert").filter({ hasText: text });
   const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*entry\.drafts/);
   await page.reload();
   const draftsFailed = failure("Couldn't load your drafts.");
   const questionsFailed = failure("Couldn't load your questions.");
+  const logFailed = failure("Couldn't load what your agents did.");
+  await expect(logFailed).toBeVisible();
   await expect(draftsFailed).toBeVisible();
   await expect(questionsFailed).toBeVisible();
   await expect(page.getByText("Nothing is waiting")).toHaveCount(0);
@@ -189,6 +220,9 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(questionsFailed).toBeVisible();
   await questionsFailed.getByRole("button", { name: "Try again" }).click();
   await expect(questionsFailed).toHaveCount(0);
+  await logFailed.getByRole("button", { name: "Try again" }).click();
+  await expect(logFailed).toHaveCount(0);
+  await expect(logLines(page).first()).toBeVisible();
 
   const allowWeek = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*entry\.list/);
   await page.reload();
@@ -220,6 +254,7 @@ test("an assistant's questions show above the drafts; an answer and a skip close
   await expect(cards.first()).toContainText("Claude asks");
   await expect(cards.first()).toContainText("Which project for Tue 16:00 to 17:10?");
   await expect(cards.last()).toContainText("Is <b>Friday</b> a day off?");
+  await expect(agentLog(page)).toContainText("Claude asked: Is <b>Friday</b> a day off?");
   const lastCard = await cards.last().boundingBox();
   const firstDraft = await lines(page).first().boundingBox();
   expect((lastCard?.y ?? 0) + (lastCard?.height ?? 0)).toBeLessThanOrEqual(firstDraft?.y ?? 0);
@@ -239,6 +274,7 @@ test("an assistant's questions show above the drafts; an answer and a skip close
   await cards.first().getByRole("button", { name: "Website", exact: true }).click();
   await expect(cards).toHaveCount(1);
   await expect(announced(page, "Answered: Website")).toHaveCount(1);
+  await expect(logLines(page).first()).toContainText("You answered Claude: Website");
   await expect(cards.first().getByRole("button", { name: "Yes", exact: true })).toBeFocused();
 
   await cards.first().getByRole("button", { name: "Skip", exact: true }).click();

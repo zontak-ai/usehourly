@@ -23,6 +23,7 @@ import { useToday } from "@/lib/use-today";
 import type { DayGroup } from "@/lib/work-items";
 
 import { InboxDraftRow } from "./inbox-draft-row";
+import { InboxLogCard } from "./inbox-log-card";
 import { InboxQuestions } from "./inbox-questions";
 import { InboxWeekCard } from "./inbox-week-card";
 
@@ -66,6 +67,7 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
   const refresh = () =>
     Promise.all([
       utils.entry.drafts.invalidate(),
+      utils.agentLog.list.invalidate(),
       utils.entry.list.invalidate(),
       utils.project.budgets.invalidate(),
       utils.project.totals.invalidate(),
@@ -152,6 +154,31 @@ function ThisWeek() {
     return <LoadFailed onRetry={() => void week.refetch()}>Couldn't load this week's total.</LoadFailed>;
   }
   return <Skeleton className="h-36 w-full rounded-3xl" />;
+}
+
+/** What the agents did, a page at a time. Lines already loaded stay when a later load fails. */
+function AgentLog() {
+  const today = useToday();
+  const log = trpc.agentLog.list.useInfiniteQuery(
+    {},
+    { getNextPageParam: (page) => page.nextCursor ?? undefined, refetchOnMount: "always" },
+  );
+  const retry = () => void (log.isFetchNextPageError ? log.fetchNextPage() : log.refetch());
+  return (
+    <>
+      {log.data && today && (
+        <InboxLogCard
+          events={log.data.pages.flatMap((page) => page.items)}
+          today={today}
+          hasMore={log.hasNextPage}
+          isLoadingMore={log.isFetchingNextPage}
+          onMore={() => void log.fetchNextPage()}
+        />
+      )}
+      {log.isError && <LoadFailed onRetry={retry}>Couldn't load what your agents did.</LoadFailed>}
+      {!log.isError && !(log.data && today) && <Skeleton className="h-60 w-full rounded-3xl" />}
+    </>
+  );
 }
 
 /**
@@ -256,7 +283,10 @@ export function InboxView() {
               );
             })}
           </div>
-          <ThisWeek />
+          <div className="flex min-w-0 flex-col gap-3 sm:gap-5">
+            <ThisWeek />
+            <AgentLog />
+          </div>
         </div>
       </PageShell>
     </div>
