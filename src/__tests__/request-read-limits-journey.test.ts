@@ -110,7 +110,6 @@ describe("a read while D1 is overloaded", () => {
     const db = memoryRateLimit();
     db.rateLimit.updateMany.mockRejectedValue(new Error("D1_ERROR: D1 DB is overloaded."));
     db.rateLimit.upsert.mockRejectedValue(new Error("D1_ERROR: D1 DB is overloaded."));
-    db.rateLimit.create.mockRejectedValue(new Error("D1_ERROR: D1 DB is overloaded."));
 
     await expect(enforceRequestLimits(db as never, { method: "GET", ...SIGNED_IN })).rejects.toMatchObject({
       code: "SERVICE_UNAVAILABLE",

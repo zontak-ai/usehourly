@@ -66,7 +66,7 @@ const nothingElseRan = () => {
   expect(db.appSetting.deleteMany).not.toHaveBeenCalled();
   expect(db.rateLimit.updateMany).toHaveBeenCalledTimes(1);
   expect(db.rateLimit.update).not.toHaveBeenCalled();
-  expect(db.rateLimit.create).not.toHaveBeenCalled();
+  expect(db.rateLimit.upsert).not.toHaveBeenCalled();
 };
 
 describe("/api/drill when the rate-limit counter write fails", () => {

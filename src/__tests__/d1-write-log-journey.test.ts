@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { retryTransientD1 } from "@/lib/d1-retry";
+import { hitRateLimit } from "@/lib/rate-limit";
 
 import { fakeD1 } from "./helpers/fake-d1";
 import { logLines } from "./helpers/log-lines";
@@ -86,6 +87,30 @@ describe("a failed D1 write is logged with its real message (R-78)", () => {
     expect(retries.map((r) => r.attempt)).toEqual([1, 2]);
     expect(retries[0].message).toContain("database is locked");
     expect(writeLines().length).toBe(0);
+  });
+
+  it("#1037: 20 parallel first hits on a new rate-limit key are each counted once and log no failed write", async () => {
+    const { prisma, run, db, sent } = await signedIn();
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => run(() => hitRateLimit(prisma, "burst", 10, 60, 1_000))),
+    );
+    const rows = db.prepare("SELECT key, count, reset_at FROM rate_limits").all();
+    expect(rows.map((row) => ({ ...row }))).toEqual([{ key: "burst", count: 20, reset_at: 1_060 }]);
+    expect(results.filter((r) => r.allowed).length).toBe(10);
+    expect(results.filter((r) => !r.allowed)).toEqual(Array(10).fill({ allowed: false, retryAfterSeconds: 60 }));
+    expect(writeLines()).toEqual([]);
+    expect(lines("d1_retry")).toEqual([]);
+    // one INSERT per call, each of which cannot clash
+    const inserts = sent.filter((s) => /^\s*INSERT\s+INTO\s+\S*\brate_limits\b/i.test(s.sql));
+    expect(inserts.length).toBe(20);
+    expect(inserts.filter((s) => !/\bON CONFLICT\b/i.test(s.sql))).toEqual([]);
+  });
+
+  it("#1037: parallel first hits that cost 3 each add their full cost", async () => {
+    const { prisma, run, db } = await signedIn();
+    await Promise.all(Array.from({ length: 5 }, () => run(() => hitRateLimit(prisma, "batch", 100, 60, 1_000, 3))));
+    expect(db.prepare("SELECT count FROM rate_limits WHERE key = 'batch'").get()?.count).toBe(15);
+    expect(writeLines()).toEqual([]);
   });
 
   it("a database that stays locked fails the write after 3 more tries, logged once as d1_write_failed", async () => {
