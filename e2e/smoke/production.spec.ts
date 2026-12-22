@@ -7,7 +7,7 @@ import { dayPanel, entryAction, expect, test } from "../helpers";
  * error, console error or HTTP 5xx fails it (the shared `test` fixture watches for them). After a production
  * deploy, a failure is tried once more after 60 s, with only the tests that failed (E2E_SMOKE_REPEAT=1); a repeated
  * failure opens an urgent issue (scripts/live-walk.mjs). The sample-account limit skips the sample account test only
- * when it has not failed before.
+ * when it has not failed before. On a live site the phone runs only the public pages test.
  *
  *   E2E_BASE_URL=https://usehourly.app npx playwright test e2e/smoke --project=desktop --project=phone
  */
@@ -28,7 +28,12 @@ test("public pages and the health check answer", async ({ page, request }) => {
   }
 });
 
-test("sample account: every main page loads, and an entry can be added, edited and deleted", async ({ page }) => {
+test("sample account: every main page loads, and an entry can be added, edited and deleted", async ({
+  page,
+  isPhone,
+}) => {
+  // The walk must stay under 60 s, and this test takes about 28 s of it on the desktop.
+  test.skip(isPhone && Boolean(process.env.E2E_BASE_URL), "on a live site the phone checks only the public pages");
   await page.goto("/");
   await page
     .getByRole("button", { name: /try the demo|try it with sample data/i })

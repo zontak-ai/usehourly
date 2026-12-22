@@ -271,9 +271,17 @@ describe("the walk command of the deploy job", () => {
   });
 });
 
-describe("the sample-account limit in the smoke test", () => {
-  type TestBody = (fixtures: { page: unknown }) => Promise<void>;
+describe("the sample account test in the smoke test: its limit, and the phone", () => {
+  type TestBody = (fixtures: { page: unknown; isPhone: boolean }) => Promise<void>;
   const SKIPPED = "skipped by Playwright";
+  const LIMIT_FAILURE = "the sample-account limit prevents a new check";
+  const LIVE_SITE = "https://app.example";
+  interface Attempt {
+    retry: number;
+    repeat?: string;
+    isPhone?: boolean;
+    baseUrl?: string;
+  }
 
   afterEach(() => {
     vi.doUnmock("../../e2e/helpers");
@@ -282,8 +290,9 @@ describe("the sample-account limit in the smoke test", () => {
   });
 
   /** Runs the real sample account test, with Playwright's `test` and a page that only shows the limit faked. */
-  async function reachLimit({ retry, repeat }: { retry: number; repeat?: string }) {
+  async function reachLimit({ retry, repeat, isPhone = false, baseUrl }: Attempt) {
     vi.stubEnv("E2E_SMOKE_REPEAT", repeat);
+    vi.stubEnv("E2E_BASE_URL", baseUrl);
     const bodies = new Map<string, TestBody>();
     const fakeTest = Object.assign((title: string, body: TestBody) => void bodies.set(title, body), {
       describe: { configure: () => undefined },
@@ -304,7 +313,7 @@ describe("the sample-account limit in the smoke test", () => {
     const page = { goto: done, getByRole: () => locator, waitForURL: never };
     const body = [...bodies].find(([title]) => title.startsWith("sample account"))?.[1];
     if (!body) throw new Error("The smoke spec has no sample account test");
-    return body({ page });
+    return body({ page, isPhone });
   }
 
   it("skips the test on a first try of a first walk", async () => {
@@ -316,7 +325,17 @@ describe("the sample-account limit in the smoke test", () => {
     ["in the second walk", { retry: 0, repeat: "1" }],
     ["on a retry in the second walk", { retry: 1, repeat: "1" }],
   ])("fails the test %s, because it failed before", async (_case, attempt) => {
-    await expect(reachLimit(attempt)).rejects.toThrow("the sample-account limit prevents a new check");
+    await expect(reachLimit(attempt)).rejects.toThrow(LIMIT_FAILURE);
+  });
+
+  // On a retry the limit fails the test, so "skipped" here can only come from the phone's own rule.
+  it("does not run on the phone against a live site, only on the desktop", async () => {
+    await expect(reachLimit({ retry: 1, isPhone: true, baseUrl: LIVE_SITE })).rejects.toThrow(SKIPPED);
+    await expect(reachLimit({ retry: 1, isPhone: false, baseUrl: LIVE_SITE })).rejects.toThrow(LIMIT_FAILURE);
+  });
+
+  it("runs on the phone against the test copy", async () => {
+    await expect(reachLimit({ retry: 1, isPhone: true })).rejects.toThrow(LIMIT_FAILURE);
   });
 });
 
