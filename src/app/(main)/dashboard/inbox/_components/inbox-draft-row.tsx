@@ -9,7 +9,7 @@ import { EntryEditForm, type EntryFormValues, entryFormText } from "@/components
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/duration";
 import { ROW_FIGURE } from "@/lib/figures";
-import type { InboxDraft } from "@/lib/inbox";
+import { draftProjectName, type InboxDraft } from "@/lib/inbox";
 import type { EntryListItem } from "@/lib/optimistic-entries";
 
 const FINISH_EDIT = "Save or cancel the open edit first";
@@ -45,11 +45,12 @@ export function InboxDraftRow({
 }) {
   const editButton = useRef<HTMLButtonElement>(null);
   const isRunning = draft.started_at !== null;
-  const name = draft.project ?? "Deleted project";
+  const name = draftProjectName(draft.project);
   const time = formatDuration(draft.minutes);
   const isOff = isRunning || isBusy || isOtherEditing;
 
   function cancel() {
+    if (isBusy) return; // the approval is already sent: closing the form would look as if it had been cancelled
     flushSync(onCancelEdit); // Edit is back on the page before it takes the focus
     editButton.current?.focus();
   }

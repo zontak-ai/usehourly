@@ -43,6 +43,7 @@ export function MergeDaysPanel({ entries }: { entries: Entry[] }) {
     }
     await Promise.all([
       utils.entry.list.invalidate(),
+      utils.entry.drafts.invalidate(),
       utils.entry.running.invalidate(),
       utils.project.budgets.invalidate(),
     ]);

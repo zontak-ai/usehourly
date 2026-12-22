@@ -33,6 +33,7 @@ export function MergeEntriesBar({ entries }: { entries: Entry[] }) {
       const r = await merge.mutateAsync({ ids: group.map((e) => e.id) });
       await Promise.all([
         utils.entry.list.invalidate(),
+        utils.entry.drafts.invalidate(),
         utils.entry.running.invalidate(),
         utils.project.budgets.invalidate(),
       ]);
