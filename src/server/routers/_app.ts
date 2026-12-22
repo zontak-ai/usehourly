@@ -1,6 +1,7 @@
 import { router } from "../trpc";
 import { accountRouter } from "./account";
 import { accountingRouter } from "./accounting";
+import { agentLogRouter } from "./agent-log";
 import { clientRouter } from "./client";
 import { dataExportRouter } from "./data-export";
 import { entryRouter } from "./entry";
@@ -47,6 +48,7 @@ export const appRouter = router({
   pace: paceRouter,
   timeStrip: timeStripRouter,
   question: questionRouter,
+  agentLog: agentLogRouter,
 });
 
 export type AppRouter = typeof appRouter;

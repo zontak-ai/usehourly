@@ -267,7 +267,7 @@ const EVERY_DRAFT = Prisma.sql`1 = 1`;
 /**
  * A timestamp as UTC text with milliseconds. Stored ones end in "Z" or "+00:00", so two are only comparable after this.
  */
-const momentOf = (timestamp: Prisma.Sql) => Prisma.sql`strftime('%Y-%m-%dT%H:%M:%f', ${timestamp})`;
+export const momentOf = (timestamp: Prisma.Sql) => Prisma.sql`strftime('%Y-%m-%dT%H:%M:%f', ${timestamp})`;
 const STORED_MOMENT = momentOf(Prisma.sql`updated_at`);
 
 /**

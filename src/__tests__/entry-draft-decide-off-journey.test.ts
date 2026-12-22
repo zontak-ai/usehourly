@@ -7,10 +7,10 @@ import { callerFor, TOOLS } from "@/server/mcp/tools";
 import { sqliteWorld } from "./billed-world";
 
 /**
- * While agentInbox is off (its real value), the draft list, every decision procedure and every question procedure answer
- * NOT_FOUND and change nothing, and no MCP client is offered their tools. The "on" journeys live in
- * entry-draft-decide-journey.test.ts, list-drafts-journey.test.ts and agent-questions-journey.test.ts, because a hoisted
- * vi.mock covers a whole file.
+ * While agentInbox is off (its real value), the draft list, the agents' log, every decision procedure and every question
+ * procedure answer NOT_FOUND and change nothing, and no MCP client is offered their tools. The "on" journeys live in
+ * entry-draft-decide-journey.test.ts, list-drafts-journey.test.ts, agent-log-journey.test.ts and
+ * agent-questions-journey.test.ts, because a hoisted vi.mock covers a whole file.
  */
 
 describe("draft decisions and questions while agentInbox is off", () => {
@@ -22,6 +22,7 @@ describe("draft decisions and questions while agentInbox is off", () => {
     const notFound = { code: "NOT_FOUND" };
 
     await expect(c.entry.drafts()).rejects.toMatchObject(notFound);
+    await expect(c.agentLog.list({})).rejects.toMatchObject(notFound);
     await expect(c.entry.approveDraft({ id: "d1" })).rejects.toMatchObject(notFound);
     await expect(c.entry.approveDay({ date: "2026-10-09" })).rejects.toMatchObject(notFound);
     await expect(c.entry.approveAll()).rejects.toMatchObject(notFound);

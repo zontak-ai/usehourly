@@ -22,11 +22,16 @@ import { mount } from "./helpers/hook-runtime";
 
 const api = vi.hoisted(() => ({
   /** What each query answers, by procedure; a query not named here is still loading. */
-  queries: {} as Record<string, { data?: unknown; isError?: boolean }>,
+  queries: {} as Record<
+    string,
+    { data?: unknown; isError?: boolean; isFetchNextPageError?: boolean; hasNextPage?: boolean }
+  >,
   /** Answers a mutation. */
   answer: async (_procedure: string): Promise<unknown> => ({}),
   invalidated: [] as string[],
   refetched: [] as string[],
+  /** The paged queries whose next page was asked for. */
+  nextPages: [] as string[],
 }));
 
 vi.mock("react", async (real) => ({
@@ -38,13 +43,15 @@ vi.mock("@/lib/features", async (orig) =>
 );
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/trpc", () => {
+  const query = (name: string) => ({
+    isPending: !api.queries[name],
+    isError: false,
+    refetch: async () => void api.refetched.push(name),
+    ...api.queries[name],
+  });
   const procedure = (name: string) => ({
-    useQuery: () => ({
-      isPending: !api.queries[name],
-      isError: false,
-      refetch: async () => void api.refetched.push(name),
-      ...api.queries[name],
-    }),
+    useQuery: () => query(name),
+    useInfiniteQuery: () => ({ ...query(name), fetchNextPage: async () => void api.nextPages.push(name) }),
     useMutation: () => ({ isPending: false, mutateAsync: () => api.answer(name) }),
     invalidate: async () => void api.invalidated.push(name),
     getData: () => api.queries[name]?.data,
@@ -135,6 +142,7 @@ beforeEach(() => {
   api.answer = async () => ({});
   api.invalidated = [];
   api.refetched = [];
+  api.nextPages = [];
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -245,6 +253,40 @@ describe("the Inbox page", () => {
     expect(page.alerts()).toEqual(["Couldn't load this week's total.Try again"]);
     page.press("Try again");
     expect(api.refetched).toEqual(["entry.list"]);
+  });
+
+  describe("the log of what the agents did (issue 877)", () => {
+    const LOG_FAILED = "Couldn't load what your agents did.Try again";
+    const at = "2026-10-20T10:00:00.000Z";
+    const data = { pages: [{ items: [{ kind: "asked", id: "1", at, agent: "Flow", question: "Which?" }] }] };
+
+    it("a failed first load offers a retry, not the empty state", () => {
+      api.queries["agentLog.list"] = { isError: true };
+      const page = open([]);
+      expect(page.alerts()).toEqual([LOG_FAILED]);
+      expect(page.text()).not.toContain("Nothing yet.");
+      page.press("Try again");
+      expect(api.refetched).toEqual(["agentLog.list"]);
+    });
+
+    it("Show more asks for the next page; when that fails, the lines stay and the retry asks for it again", () => {
+      api.queries["agentLog.list"] = { data, hasNextPage: true };
+      open([]).press("Show more");
+      expect(api.nextPages).toEqual(["agentLog.list"]);
+
+      api.queries["agentLog.list"] = { data, hasNextPage: true, isError: true, isFetchNextPageError: true };
+      const page = open([]);
+      expect(page.text()).toContain("Flow asked: Which?");
+      expect(page.alerts()).toEqual([LOG_FAILED]);
+      page.press("Try again");
+      expect(api.nextPages).toEqual(["agentLog.list", "agentLog.list"]);
+      expect(api.refetched).toEqual([]);
+    });
+
+    it("an approval refreshes the log", async () => {
+      open([draft]).press("Approve Acme / Website 1:30");
+      await vi.waitFor(() => expect(api.invalidated).toContain("agentLog.list"));
+    });
   });
 
   it("an approval of a draft whose project is deleted names it as its line does", async () => {
