@@ -64,15 +64,17 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
     (control ?? page.current?.querySelector<HTMLElement>("[data-page-heading]"))?.focus();
   }, [focusOn, page]);
 
-  const refresh = () =>
-    Promise.all([
+  const refresh = () => {
+    // Not awaited: an infinite query refetches its loaded pages one after another, and the buttons must not wait for that.
+    void utils.agentLog.list.invalidate();
+    return Promise.all([
       utils.entry.drafts.invalidate(),
-      utils.agentLog.list.invalidate(),
       utils.entry.list.invalidate(),
       utils.project.budgets.invalidate(),
       utils.project.totals.invalidate(),
       utils.invoice.unbilled.invalidate(),
     ]);
+  };
 
   /** `id` is the line decided on; none for Approve all. */
   async function decide(send: () => Promise<Outcome>, id?: string) {

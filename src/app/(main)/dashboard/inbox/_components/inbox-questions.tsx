@@ -104,7 +104,11 @@ export function InboxQuestions({
       const open = new Set(utils.question.list.getData()?.open.map((q) => q.id));
       setFocusOn({ questionId: ids.find((q) => q !== undefined && open.has(q)) });
     };
-    const refresh = () => Promise.all([utils.question.list.invalidate(), utils.agentLog.list.invalidate()]);
+    const refresh = () => {
+      // Not awaited: the log refetches its loaded pages one after another. The focus and the count need only the questions.
+      void utils.agentLog.list.invalidate();
+      return utils.question.list.invalidate();
+    };
     setIsBusy(true);
     setOutcome("");
     try {

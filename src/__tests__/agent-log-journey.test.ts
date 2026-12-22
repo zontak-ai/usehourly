@@ -209,14 +209,17 @@ describe("questions and sign-offs in the log", () => {
   });
 });
 
-/** Stores `count` events of mixed kinds straight in the tables, two to a second, newest last; ids start with `prefix`. */
+/**
+ * Stores `count` events of mixed kinds straight in the tables, two to a second, newest last; row ids start with `prefix`.
+ * A question and its closing (answered and skipped in turn) are two events that share the question's row.
+ */
 function store(w: World, { count, user = "u1", prefix = "e" }: { count: number; user?: string; prefix?: string }) {
   const project = user === "u1" ? "p1" : "p9";
   for (let i = 0; i < count; i++) {
     const second = `2026-10-19T10:00:${String(Math.floor(i / 2)).padStart(2, "0")}`;
     const at = `${second}.000${i % 2 ? "Z" : "+00:00"}`;
     const id = `${prefix}${i}`;
-    const run = (sql: string, ...values: (string | number)[]) => w.db.prepare(sql).run(...values);
+    const run = (sql: string, ...values: (string | number | null)[]) => w.db.prepare(sql).run(...values);
     if (i % 5 === 0) {
       run(
         `INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, state, logged_by, created_at, updated_at)
@@ -236,6 +239,9 @@ function store(w: World, { count, user = "u1", prefix = "e" }: { count: number; 
         project,
         at,
       );
+    } else if (i % 5 === 3) {
+      const answer = i % 10 === 3 ? "Yes" : null;
+      run("UPDATE agent_questions SET answer = ?, closed_at = ? WHERE id = ?", answer, at, `${prefix}${i - 1}`);
     } else if (i % 5 === 4) {
       run(
         `INSERT INTO timesheet_shares (id, user_id, token_hash, token_prefix, title, period_from, period_to, snapshot,
@@ -259,6 +265,8 @@ function store(w: World, { count, user = "u1", prefix = "e" }: { count: number; 
 }
 
 const rowIdOf = (event: InboxEvent) => event.id.split(":").at(-1);
+/** "<kind>:<row id>": a question's asked and closed events share the row id. */
+const kindAndRowOf = (event: InboxEvent) => event.id.split("|").at(-1);
 
 describe("paging", () => {
   it("gives 25 events of mixed kinds and stored formats as pages of 10, 10 and 5, each event once, in order", async () => {
@@ -269,7 +277,16 @@ describe("paging", () => {
 
     expect(pages.map((p) => p.length)).toEqual([10, 10, 5]);
     const all = pages.flat();
-    expect(all.map(rowIdOf).sort()).toEqual(Array.from({ length: 25 }, (_, i) => `e${i}`).sort());
+    const stored = [0, 5, 10, 15, 20].flatMap((i) => [
+      `drafted:e${i}`,
+      `decided:e${i + 1}`,
+      `asked:e${i + 2}`,
+      `closed:e${i + 2}`,
+      `signedOff:e${i + 4}`,
+    ]);
+    expect(all.map(kindAndRowOf).sort()).toEqual(stored.sort());
+    const answers = all.flatMap((e) => (e.kind === "closed" ? [e.answer] : []));
+    expect(answers).toEqual(["Yes", null, "Yes", null, "Yes"]);
     const seconds = Array.from({ length: 25 }, (_, i) => 12 - Math.floor((i + 1) / 2));
     expect(all.map((e) => new Date(e.at).getUTCSeconds())).toEqual(seconds);
     // In one millisecond, what the agent did (a draft) comes before what followed (a decision).
@@ -298,8 +315,16 @@ describe("paging", () => {
     expect(nextCursor).not.toBeNull();
     const { items } = await w.c.agentLog.list({ cursor: nextCursor });
 
-    expect(items.map(rowIdOf).sort()).toEqual(["mine0", "mine1", "mine2", "mine3", "mine4"]);
-    expect((await readAll(w.callerFor("u2"))).flat().every((e) => rowIdOf(e)?.startsWith("x"))).toBe(true);
+    expect(items.map(kindAndRowOf).sort()).toEqual([
+      "asked:mine2",
+      "closed:mine2",
+      "decided:mine1",
+      "drafted:mine0",
+      "signedOff:mine4",
+    ]);
+    const theirs = (await readAll(w.callerFor("u2"))).flat();
+    expect(theirs.filter((e) => e.kind === "closed")).toHaveLength(5);
+    expect(theirs.every((e) => rowIdOf(e)?.startsWith("x"))).toBe(true);
   });
 });
 
