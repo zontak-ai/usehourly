@@ -9,7 +9,7 @@ import type { MergePlan } from "@/lib/merge-entries";
 import { NOTE_MAX } from "@/lib/notes";
 
 import { billedLockMessage } from "../billed-entry";
-import type { EntryOriginCtx } from "../entry-origin";
+import { type EntryOriginCtx, proofLines } from "../entry-origin";
 import { MAX_ENTRY_MINUTES } from "../entry-time";
 import { dateSchema } from "../schemas/dates";
 import { featureProcedure } from "../trpc";
@@ -37,9 +37,15 @@ const MS_PER_DAY = 86_400_000;
 
 const PERSON_ONLY = "Only you can approve or reject drafts, in the app.";
 const DRAFT_GONE = "Draft not found.";
+const DRAFT_CHANGED = "This draft changed. Check it again.";
 const TIMER_RUNNING = "Stop the timer first.";
 
+/** Most drafts one approveAll call names. */
+const APPROVE_LIST_LIMIT = 10_000;
+
 const idSchema = z.string().min(1).max(64);
+/** A draft's `updated_at` as the page showed it. */
+const updatedAtSchema = z.iso.datetime();
 const minutesSchema = z.number().int().min(1).max(MAX_ENTRY_MINUTES);
 
 /**
@@ -105,17 +111,25 @@ async function decide(prisma: PrismaClient, target: DraftScope, verdict: Verdict
   return decidedSchema.parse(rows);
 }
 
-/** How many drafts in scope have a running timer. */
-async function countRunning(prisma: PrismaClient, target: DraftScope): Promise<number> {
-  const rows = await prisma.$queryRaw<unknown[]>`SELECT id FROM time_entries
-    WHERE ${draftsIn(target)} AND started_at IS NOT NULL`;
+/** How many drafts are in scope, running ones included. */
+async function countDrafts(prisma: PrismaClient, target: DraftScope): Promise<number> {
+  const rows = await prisma.$queryRaw<unknown[]>`SELECT id FROM time_entries WHERE ${draftsIn(target)}`;
   return rows.length;
 }
 
-/** Why a decision on one id covered nothing: a running draft is BAD_REQUEST, anything else NOT_FOUND. */
+/** How many drafts in scope have a running timer. */
+function countRunning(prisma: PrismaClient, { userId, scope }: DraftScope): Promise<number> {
+  return countDrafts(prisma, { userId, scope: Prisma.sql`${scope} AND started_at IS NOT NULL` });
+}
+
+/**
+ * Why a decision on one id covered nothing: a running draft is BAD_REQUEST, one that still waits is CONFLICT (it is not
+ * the version the page showed), anything else NOT_FOUND. `target` names the draft by id alone.
+ */
 async function oneDraftError(prisma: PrismaClient, target: DraftScope): Promise<TRPCError> {
-  return (await countRunning(prisma, target)) > 0
-    ? new TRPCError({ code: "BAD_REQUEST", message: TIMER_RUNNING })
+  if ((await countRunning(prisma, target)) > 0) return new TRPCError({ code: "BAD_REQUEST", message: TIMER_RUNNING });
+  return (await countDrafts(prisma, target)) > 0
+    ? new TRPCError({ code: "CONFLICT", message: DRAFT_CHANGED })
     : new TRPCError({ code: "NOT_FOUND", message: DRAFT_GONE });
 }
 
@@ -253,8 +267,24 @@ export async function mergeEntries(ctx: WriterCtx, plan: MergePlan, invoiceId: s
   }
 }
 
-/** The scope of approveAll: no condition beyond the account's drafts. */
+/** The scope of approveAll without a list: no condition beyond the account's drafts. */
 const EVERY_DRAFT = Prisma.sql`1 = 1`;
+
+/**
+ * A timestamp as UTC text with milliseconds. Stored ones end in "Z" or "+00:00", so two are only comparable after this.
+ */
+const momentOf = (timestamp: Prisma.Sql) => Prisma.sql`strftime('%Y-%m-%dT%H:%M:%f', ${timestamp})`;
+const STORED_MOMENT = momentOf(Prisma.sql`updated_at`);
+
+/**
+ * The scope of approveAll with a list: only the drafts still exactly as the page showed them. The list is one JSON value,
+ * because D1 allows 100 bound values per query.
+ */
+function asShown(drafts: readonly { id: string; updatedAt: string }[]): Prisma.Sql {
+  return Prisma.sql`(id, ${STORED_MOMENT}) IN (
+    SELECT json_extract(value, '$.id'), ${momentOf(Prisma.sql`json_extract(value, '$.updatedAt')`)}
+    FROM json_each(${JSON.stringify(drafts)}))`;
+}
 
 /** Confirms every stopped draft of the account in scope, as they are; `running` counts those left with a running timer. */
 async function approveMany(ctx: AccountCtx, scope: Prisma.Sql) {
@@ -263,11 +293,15 @@ async function approveMany(ctx: AccountCtx, scope: Prisma.Sql) {
   return { approved: approved.length, running: await countRunning(ctx.prisma, target) };
 }
 
-/** Decides on one draft of the account and answers with the decision as recorded; `oneDraftError` when none was covered. */
-async function decideOne(ctx: AccountCtx, id: string, verdict: Verdict) {
-  const target = { userId: ctx.userId, scope: Prisma.sql`id = ${id}` };
+/**
+ * Decides on one draft of the account and answers with the decision as recorded; `oneDraftError` when none was covered.
+ * With `updatedAt` it covers the draft only while its stored `updated_at` equals it.
+ */
+async function decideOne(ctx: AccountCtx, { id, updatedAt }: { id: string; updatedAt?: string }, verdict: Verdict) {
+  const byId = { userId: ctx.userId, scope: Prisma.sql`id = ${id}` };
+  const target = updatedAt === undefined ? byId : { ...byId, scope: asShown([{ id, updatedAt }]) };
   const [decided] = await decide(ctx.prisma, target, verdict);
-  if (!decided) throw await oneDraftError(ctx.prisma, target);
+  if (!decided) throw await oneDraftError(ctx.prisma, byId);
   return decided;
 }
 
@@ -276,8 +310,9 @@ export const draftProcedures = {
   /**
    * The account's drafts (oldest day first) and what was recorded in the last DECISION_WINDOW_DAYS days, newest first, at
    * most DECISION_LIST_LIMIT: the person's decisions, and "reopened" for a token's change to approved time. `project` and
-   * `project_before` are "Client / Project", or null for a project deleted since. A read, so the assistant may call it
-   * (MCP list_drafts).
+   * `project_before` are "Client / Project", or null for a project deleted since. A draft's `proof` is its lines,
+   * `started_at` is set while its timer runs, and `updated_at` names the version an approval confirms (approveDraft,
+   * approveAll). A read, so the assistant may call it (MCP list_drafts).
    */
   drafts: featureProcedure("agentInbox").query(async ({ ctx }) => {
     const since = new Date(Date.now() - DECISION_WINDOW_DAYS * MS_PER_DAY);
@@ -285,7 +320,16 @@ export const draftProcedures = {
       ctx.prisma.timeEntry.findMany({
         where: { user_id: ctx.userId, state: DRAFT_STATE },
         orderBy: [{ date: "asc" }, { created_at: "asc" }],
-        select: { id: true, date: true, project_id: true, minutes: true, note: true, proof: true },
+        select: {
+          id: true,
+          date: true,
+          project_id: true,
+          minutes: true,
+          note: true,
+          proof: true,
+          started_at: true,
+          updated_at: true,
+        },
       }),
       ctx.prisma.entryDecision.findMany({
         where: { user_id: ctx.userId, decided_at: { gte: since } },
@@ -314,7 +358,7 @@ export const draftProcedures = {
     const labels = new Map(projects.map((p) => [p.id, `${p.client.name} / ${p.name}`]));
     const labelOf = (projectId: string) => labels.get(projectId) ?? null;
     return {
-      drafts: drafts.map((d) => ({ ...d, project: labelOf(d.project_id) })),
+      drafts: drafts.map((d) => ({ ...d, proof: proofLines(d.proof), project: labelOf(d.project_id) })),
       // Rows written by a later version may hold a decision this one does not know: parse, never trust (E2).
       recent: decisions.map((d) => ({
         ...d,
@@ -325,18 +369,32 @@ export const draftProcedures = {
     };
   }),
 
-  /** Confirms one stopped draft as it is: "changed" when it was edited since the assistant logged it, else "approved". */
+  /**
+   * Confirms one stopped draft as it is: "changed" when it was edited since the assistant logged it, else "approved".
+   * `updatedAt` is the draft's `updated_at` as the person saw it: a draft changed since then answers CONFLICT.
+   */
   approveDraft: personProcedure
-    .input(z.object({ id: idSchema }))
-    .mutation(({ ctx, input }) => decideOne(ctx, input.id, {})),
+    .input(z.object({ id: idSchema, updatedAt: updatedAtSchema.optional() }))
+    .mutation(({ ctx, input }) => decideOne(ctx, input, {})),
 
   /** Confirms every stopped draft on one date; returns how many, and how many still run. */
   approveDay: personProcedure
     .input(z.object({ date: dateSchema }))
     .mutation(({ ctx, input }) => approveMany(ctx, Prisma.sql`date = ${input.date}`)),
 
-  /** Confirms every stopped draft of the account; returns how many, and how many still run. */
-  approveAll: personProcedure.mutation(({ ctx }) => approveMany(ctx, EVERY_DRAFT)),
+  /**
+   * Confirms every stopped draft of the account; returns how many, and how many still run. With `drafts` (what the person
+   * saw, each with its `updated_at`) it covers only those that did not change since; an empty list confirms nothing.
+   */
+  approveAll: personProcedure
+    .input(
+      z
+        .object({
+          drafts: z.array(z.object({ id: idSchema, updatedAt: updatedAtSchema })).max(APPROVE_LIST_LIMIT),
+        })
+        .optional(),
+    )
+    .mutation(({ ctx, input }) => approveMany(ctx, input ? asShown(input.drafts) : EVERY_DRAFT)),
 
   /**
    * Changes one stopped draft (project of this account, date, minutes, note) and confirms it: "changed", or "approved"
@@ -358,7 +416,7 @@ export const draftProcedures = {
         const project = await ctx.prisma.project.findFirst({ where: { id: edit.projectId, user_id: ctx.userId } });
         if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found." });
       }
-      return decideOne(ctx, id, edit);
+      return decideOne(ctx, { id }, edit);
     }),
 
   /**
@@ -367,5 +425,5 @@ export const draftProcedures = {
    */
   rejectDraft: personProcedure
     .input(z.object({ id: idSchema }))
-    .mutation(({ ctx, input }) => decideOne(ctx, input.id, "reject")),
+    .mutation(({ ctx, input }) => decideOne(ctx, input, "reject")),
 };

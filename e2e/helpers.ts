@@ -252,7 +252,10 @@ export async function trpc<T>(page: Page, path: string, data: unknown): Promise<
 /** Logs time the way an AI assistant does: the MCP `log_time` tool, called with an access token (not the signed-in session). */
 export async function logTimeWithToken(
   page: Page,
-  { token, project, date, minutes }: { token: string; project: string; date: string; minutes: number },
+  {
+    token,
+    ...entry
+  }: { token: string; project: string; date: string; minutes: number; note?: string; proof?: string[] },
 ) {
   const res = await page.request.post("/api/mcp", {
     headers: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream" },
@@ -260,7 +263,7 @@ export async function logTimeWithToken(
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params: { name: "log_time", arguments: { project, date, minutes } },
+      params: { name: "log_time", arguments: entry },
     },
   });
   const body = (await res.json()) as { result?: { isError?: boolean } };

@@ -60,6 +60,12 @@ const PAGES: Target[] = shown([
     href: "/dashboard/month",
     keywords: "calendar monthly today week weekly timesheet log time add timer day",
   },
+  {
+    title: "Inbox",
+    href: "/dashboard/inbox",
+    keywords: "drafts approve waiting assistant agent",
+    feature: "agentInbox",
+  },
   { title: "Invoices", href: "/dashboard/invoices", keywords: "invoice paid unpaid history" },
   { title: "New invoice", href: "/dashboard/invoices/new", keywords: "create make invoice bill" },
   { title: "Clients", href: "/dashboard/clients", keywords: "projects rates client project" },

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { scheduleOf } from "@/lib/invoice-schedule";
 import { currencyOrDefault, effectiveCurrency } from "@/lib/money";
 
-import { proofLines } from "../../entry-origin";
 import { defineTool, type McpTool } from "./core";
 import { type EntryRow, shapeEntry, summarize } from "./entry-shape";
 import { hours, round2 } from "./format";
@@ -220,7 +219,7 @@ export const READ_TOOLS: McpTool[] = [
           project: d.project,
           minutes: d.minutes,
           note: d.note,
-          proof: proofLines(d.proof),
+          proof: d.proof,
         })),
         recent: recent.map((d) => ({
           entry_id: d.entry_id,
