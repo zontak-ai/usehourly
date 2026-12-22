@@ -3,11 +3,15 @@
 import { trpc } from "@/lib/trpc";
 
 /**
- * How many drafts wait for the person, beside the Inbox link's word; nothing at zero or while it loads. Render it for
- * that link only: the link is not in the menus while agentInbox is off, so no request is sent then.
+ * How many drafts and open questions wait for the person, beside the Inbox link's word; nothing at zero or while either
+ * list is not loaded, because a partial number would be wrong. Render it for that link only: the link is not in the
+ * menus while agentInbox is off, so no request is sent then.
  */
 export function InboxCount() {
-  const count = trpc.entry.drafts.useQuery().data?.drafts.length ?? 0;
+  const inbox = trpc.entry.drafts.useQuery();
+  const questions = trpc.question.list.useQuery();
+  if (!inbox.data || !questions.data) return null;
+  const count = inbox.data.drafts.length + questions.data.open.length;
   if (count === 0) return null;
   return (
     <>

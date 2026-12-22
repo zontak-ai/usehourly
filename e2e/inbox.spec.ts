@@ -16,6 +16,8 @@ test.skip(!FEATURES.agentInbox, "Inbox is hidden in this release (src/lib/featur
 
 const PROJECT = "Shared Co / General";
 const THUMB_PX = 44;
+/** The least space between a button's text and its edge, above and below. */
+const MIN_TEXT_GAP_PX = 8;
 
 async function seedDrafts(page: Page) {
   await signUpReady(page);
@@ -251,6 +253,7 @@ test("an assistant's questions show above the drafts; an answer and a skip close
 
   const cards = page.locator("li[data-question-id]");
   await expect(cards).toHaveCount(2);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox 6 waiting");
   await expect(cards.first()).toContainText("Claude asks");
   await expect(cards.first()).toContainText("Which project for Tue 16:00 to 17:10?");
   await expect(cards.last()).toContainText("Is <b>Friday</b> a day off?");
@@ -265,7 +268,18 @@ test("an assistant's questions show above the drafts; an answer and a skip close
     await a11y(`inbox-questions-${theme}`);
     await shot(`inbox-questions-${theme}`);
   }
+  const long = await cards.getByRole("button", { name: longAnswer, exact: true }).evaluate((button) => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const text = range.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    const lineTops = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
+    return { above: text.top - box.top, below: box.bottom - text.bottom, lines: lineTops.size };
+  });
+  expect(long.above, "free above the long answer").toBeGreaterThanOrEqual(MIN_TEXT_GAP_PX);
+  expect(long.below, "free below the long answer").toBeGreaterThanOrEqual(MIN_TEXT_GAP_PX);
   if (isPhone) {
+    expect(long.lines, "lines of the long answer").toBeGreaterThanOrEqual(2);
     for (const button of await cards.getByRole("button").all()) {
       expect((await button.boundingBox())?.height ?? 0, await button.innerText()).toBeGreaterThanOrEqual(THUMB_PX);
     }
@@ -273,12 +287,14 @@ test("an assistant's questions show above the drafts; an answer and a skip close
 
   await cards.first().getByRole("button", { name: "Website", exact: true }).click();
   await expect(cards).toHaveCount(1);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox 5 waiting");
   await expect(announced(page, "Answered: Website")).toHaveCount(1);
   await expect(logLines(page).first()).toContainText("You answered Claude: Website");
   await expect(cards.first().getByRole("button", { name: "Yes", exact: true })).toBeFocused();
 
   await cards.first().getByRole("button", { name: "Skip", exact: true }).click();
   await expect(cards).toHaveCount(0);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox 4 waiting");
   await expect(announced(page, "Question skipped.")).toHaveCount(1);
   await expect(page.locator("[data-page-heading]")).toBeFocused();
   await expect(lines(page)).toHaveCount(4);

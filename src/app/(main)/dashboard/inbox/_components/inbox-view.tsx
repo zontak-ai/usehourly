@@ -194,6 +194,7 @@ export function InboxView() {
   const isNothingWaiting =
     !inbox.isError && !questions.isError && drafts?.length === 0 && questions.data?.open.length === 0;
   const days = draftsByDay(drafts ?? []);
+  const isNothingDrawn = days.length === 0 && !questions.data?.open.length;
   const { isBusy, outcome, approve, saveAndApprove, approveEvery, ...form } = useDecisions(days, page);
   // An edited draft that is gone (removed elsewhere) has no form any more.
   const editing = drafts?.find((d) => d.id === form.editingId);
@@ -240,12 +241,17 @@ export function InboxView() {
             )}
             <InboxQuestions questions={questions.data?.open ?? []} page={page} />
             {inbox.isError && <LoadFailed onRetry={() => void inbox.refetch()}>Couldn't load your drafts.</LoadFailed>}
-            {inbox.isPending && <Skeleton className="h-60 w-full rounded-3xl" />}
+            {(inbox.isPending || questions.isPending) && isNothingDrawn && (
+              <Skeleton className="h-60 w-full rounded-3xl" />
+            )}
             {isNothingWaiting && (
               <EmptyState className="flex flex-col items-center gap-2 py-14">
                 <Inbox className="size-6" aria-hidden />
                 <span className="font-medium text-foreground">Nothing is waiting</span>
-                <span className="max-w-md">Time your assistant logs shows here, for you to check and approve.</span>
+                <span className="max-w-md">
+                  Time your assistant logs shows here, for you to check and approve. Questions it asks you show here
+                  too.
+                </span>
               </EmptyState>
             )}
             {days.map((day) => {

@@ -22,7 +22,10 @@ vi.mock("@/lib/features", async (orig) =>
 );
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/month" }));
 vi.mock("@/lib/trpc", () => ({
-  trpc: { entry: { drafts: { useQuery: () => ({ data: { drafts: menu.drafts, recent: [] } }) } } },
+  trpc: {
+    entry: { drafts: { useQuery: () => ({ data: { drafts: menu.drafts, recent: [] } }) } },
+    question: { list: { useQuery: () => ({ data: { open: [], closed: [] } }) } },
+  },
 }));
 
 /**
