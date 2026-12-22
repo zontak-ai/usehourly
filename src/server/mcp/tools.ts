@@ -7,6 +7,7 @@ import type { Caller, McpTool, ToolContext } from "./tools/core";
 import { CLIENT_CREDIT_TOOLS } from "./tools/credit-tools";
 import { INVOICE_READ_TOOLS, INVOICE_WRITE_TOOLS } from "./tools/invoice-tools";
 import { listProjects } from "./tools/lookup";
+import { QUESTION_TOOLS } from "./tools/question-tools";
 import { READ_TOOLS } from "./tools/read-tools";
 import { MERGE_TOOLS, TIME_TOOLS } from "./tools/time-tools";
 import { TIMESHEET_READ_TOOLS, TIMESHEET_WRITE_TOOLS } from "./tools/timesheet-tools";
@@ -39,6 +40,7 @@ export const TOOLS: McpTool[] = [
   ...INVOICE_WRITE_TOOLS,
   // Hidden features are not offered; the procedure behind it refuses too (featureProcedure).
   ...(feature("signOff") ? TIMESHEET_WRITE_TOOLS : []),
+  ...(feature("agentInbox") ? QUESTION_TOOLS : []),
 ];
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));

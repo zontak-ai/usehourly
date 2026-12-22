@@ -14,6 +14,7 @@ import { memberRouter } from "./member";
 import { oauthRouter } from "./oauth";
 import { paceRouter } from "./pace";
 import { projectRouter } from "./project";
+import { questionRouter } from "./question";
 import { reportRouter } from "./report";
 import { syncRouter } from "./sync";
 import { teamRouter } from "./team";
@@ -45,6 +46,7 @@ export const appRouter = router({
   sync: syncRouter,
   pace: paceRouter,
   timeStrip: timeStripRouter,
+  question: questionRouter,
 });
 
 export type AppRouter = typeof appRouter;

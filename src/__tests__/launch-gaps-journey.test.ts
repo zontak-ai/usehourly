@@ -36,6 +36,7 @@ async function world() {
     expense: [{ user_id: "u1" }, { user_id: "u1" }, { user_id: "u2" }],
     entryChange: [{ user_id: "u1" }, { user_id: "u2" }],
     entryDecision: [{ user_id: "u1" }, { user_id: "u2" }],
+    agentQuestion: [{ user_id: "u1" }, { user_id: "u2" }],
     // u1 owns a team, u2 owns a team, and u1 is a member of u2's team: deleting u1 removes the first and the last.
     teamMember: [{ owner_id: "u1" }, { owner_id: "u2" }, { owner_id: "u2", member_id: "u1" }],
   };
@@ -61,6 +62,7 @@ async function world() {
     invoiceLink: model("invoiceLink"),
     entryChange: model("entryChange"),
     entryDecision: model("entryDecision"),
+    agentQuestion: model("agentQuestion"),
     invoiceEmail: model("invoiceEmail"),
     nonBillableDay: model("nonBillableDay"),
     expense: model("expense"),
@@ -111,6 +113,7 @@ describe("deleting your own account", () => {
       "invoiceEmail",
       "entryChange",
       "entryDecision",
+      "agentQuestion",
       "nonBillableDay",
       "expense",
     ]) {
@@ -122,6 +125,7 @@ describe("deleting your own account", () => {
     expect(w.count("invoice", "u2")).toBe(1);
     expect(w.count("expense", "u2")).toBe(1);
     expect(w.count("entryDecision", "u2")).toBe(1);
+    expect(w.count("agentQuestion", "u2")).toBe(1);
     expect(w.count("apiToken", "u2")).toBe(1);
     expect(w.count("authUser", "u2")).toBe(1);
   });

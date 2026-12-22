@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { CheckCheck, Inbox } from "lucide-react";
 
@@ -23,6 +23,7 @@ import { useToday } from "@/lib/use-today";
 import type { DayGroup } from "@/lib/work-items";
 
 import { InboxDraftRow } from "./inbox-draft-row";
+import { InboxQuestions } from "./inbox-questions";
 import { InboxWeekCard } from "./inbox-week-card";
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
@@ -130,12 +131,30 @@ function ThisWeek() {
   return <Skeleton className="h-36 w-full rounded-3xl" />;
 }
 
-/** The drafts an assistant logged, by day with their proof, for the person to approve one by one or all at once. */
+/** One list of the page that did not load, with its own Try again; the other list keeps working. */
+function LoadFailed({ children, onRetry }: { children: ReactNode; onRetry: () => void }) {
+  return (
+    <Notice tone="danger" role="alert" className="flex flex-wrap items-center justify-between gap-2">
+      {children}
+      <Button variant="outline" className="h-10" onClick={onRetry}>
+        Try again
+      </Button>
+    </Notice>
+  );
+}
+
+/**
+ * What waits for the person: the assistant's open questions, then the drafts it logged, by day with their proof, to
+ * approve one by one or all at once.
+ */
 export function InboxView() {
   const page = useRef<HTMLDivElement>(null);
   const inbox = trpc.entry.drafts.useQuery(undefined, { refetchOnMount: "always" });
   const clients = trpc.clients.list.useQuery();
+  const questions = trpc.question.list.useQuery(undefined, { refetchOnMount: "always" });
   const drafts = inbox.data?.drafts;
+  const isNothingWaiting =
+    !inbox.isError && !questions.isError && drafts?.length === 0 && questions.data?.open.length === 0;
   const days = draftsByDay(drafts ?? []);
   const { isBusy, outcome, approve, saveAndApprove, approveEvery, ...form } = useDecisions(days, page);
   // An edited draft that is gone (removed elsewhere) has no form any more.
@@ -178,16 +197,13 @@ export function InboxView() {
         </div>
         <div className="grid gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
           <div className="flex min-w-0 flex-col gap-3 sm:gap-5">
-            {inbox.isError && (
-              <Notice tone="danger" role="alert" className="flex flex-wrap items-center justify-between gap-2">
-                Couldn't load your drafts.
-                <Button variant="outline" className="h-10" onClick={() => void inbox.refetch()}>
-                  Try again
-                </Button>
-              </Notice>
+            {questions.isError && (
+              <LoadFailed onRetry={() => void questions.refetch()}>Couldn't load your questions.</LoadFailed>
             )}
+            <InboxQuestions questions={questions.data?.open ?? []} page={page} />
+            {inbox.isError && <LoadFailed onRetry={() => void inbox.refetch()}>Couldn't load your drafts.</LoadFailed>}
             {inbox.isPending && <Skeleton className="h-60 w-full rounded-3xl" />}
-            {drafts?.length === 0 && !inbox.isError && (
+            {isNothingWaiting && (
               <EmptyState className="flex flex-col items-center gap-2 py-14">
                 <Inbox className="size-6" aria-hidden />
                 <span className="font-medium text-foreground">Nothing is waiting</span>

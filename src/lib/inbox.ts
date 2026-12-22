@@ -7,6 +7,9 @@ import type { AppRouter } from "@/server/routers/_app";
 /** A draft as `entry.drafts` lists it. In the browser its two timestamps are text (tRPC has no transformer). */
 export type InboxDraft = inferRouterOutputs<AppRouter>["entry"]["drafts"]["drafts"][number];
 
+/** An open question as `question.list` lists it. */
+export type InboxQuestion = inferRouterOutputs<AppRouter>["question"]["list"]["open"][number];
+
 /** The drafts by day, newest day first, each day with its minutes; the order within a day stays. */
 export function draftsByDay<T extends { date: string; minutes: number }>(drafts: readonly T[]): DayGroup<T>[] {
   const newestFirst = [...drafts].sort((a, b) => b.date.localeCompare(a.date));

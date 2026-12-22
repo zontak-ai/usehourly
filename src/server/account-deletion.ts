@@ -19,6 +19,7 @@ export async function deleteAccountData(prisma: PrismaClient, userId: string): P
   await prisma.nonBillableDay.deleteMany(mine);
   await prisma.expense.deleteMany(mine);
   await prisma.teamMember.deleteMany({ where: { OR: [{ owner_id: userId }, { member_id: userId }] } });
+  await prisma.agentQuestion.deleteMany(mine);
   await prisma.entryDecision.deleteMany(mine);
   await prisma.timeEntry.deleteMany(mine);
   await prisma.entryChange.deleteMany(mine); // after the entries: their delete triggers add rows
