@@ -104,8 +104,9 @@ Without them the app works as before, and the forgot-password page says email is
 
 ### Deploy from GitHub Actions
 
-`.github/workflows/ci.yml` runs the checks and the browser tests on every pull request and every push to `main` or `next`. On a push to
-`main` only, when both pass, it applies the D1 migrations, deploys and smoke-tests the live site. The deploy reads its
+`.github/workflows/ci.yml` runs the checks and the browser tests on every pull request and every push to `main` or `next`. The
+browser tests are skipped when a green push run already tested exactly the same code. On a push to
+`main` only, when the checks pass and the browser tests pass or are skipped for that reason, it applies the D1 migrations, deploys and smoke-tests the live site. The deploy reads its
 settings from a GitHub **Environment** named `production` (Settings > Environments), with deployment branches limited
 to `main`, so pull requests and other branches never see the token.
 
