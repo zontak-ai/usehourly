@@ -2,8 +2,14 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { ENTRY_GONE } from "@/lib/entry-gone";
+import { errorCode } from "@/lib/error-code";
+import { feature } from "@/lib/features";
+import type { MergePlan } from "@/lib/merge-entries";
 import { NOTE_MAX } from "@/lib/notes";
 
+import { billedLockMessage } from "../billed-entry";
+import type { EntryOriginCtx } from "../entry-origin";
 import { MAX_ENTRY_MINUTES } from "../entry-time";
 import { dateSchema } from "../schemas/dates";
 import { featureProcedure } from "../trpc";
@@ -11,14 +17,19 @@ import { CONFIRMED_ONLY } from "../unbilled";
 
 /** time_entries.state of an assistant's entry that waits for the person (migration 0049). */
 const DRAFT_STATE = "draft";
+/** The state a token's merge gives the entries it removes; a trigger deletes them in that statement (migration 0052). */
+const MERGED_STATE = "merged";
 
-/** How far back `drafts` lists the person's decisions (owner answer Q3, issue 873). */
+/** How far back `drafts` lists the recorded decisions (owner answer Q3, issue 873). */
 const DECISION_WINDOW_DAYS = 14;
-/** Most decisions `drafts` lists. */
+/** Most recorded decisions `drafts` lists. */
 const DECISION_LIST_LIMIT = 50;
 /** What the person can decide on a draft, as stored in entry_decisions.decision. */
-export const DECISIONS = ["approved", "changed", "rejected"] as const;
+const DECISIONS = ["approved", "changed", "rejected"] as const;
 const decisionSchema = z.enum(DECISIONS);
+/** Everything entry_decisions.decision can hold: "reopened" is a token's change to approved time, not a decision. */
+export const RECORDED_DECISIONS = [...DECISIONS, "reopened"] as const;
+const recordedDecisionSchema = z.enum(RECORDED_DECISIONS);
 /** The rows a decision returns: each entry decided on, and what was recorded for it. */
 const decidedSchema = z.array(z.object({ id: z.string(), decision: decisionSchema }));
 
@@ -40,7 +51,9 @@ const personProcedure = featureProcedure("agentInbox").use(({ ctx, next }) => {
   return next();
 });
 
-/** The person's new values for one draft (editAndApprove); every unset value keeps the draft's own. */
+type AccountCtx = { prisma: PrismaClient; userId: string };
+
+/** New values for one entry (the person's editAndApprove, or a changeEntry); every unset value keeps the entry's own. */
 type DraftEdit = { projectId?: string; date?: string; minutes?: number; note?: string };
 
 /** Which of the account's drafts one decision covers. */
@@ -51,7 +64,7 @@ function draftsIn({ userId, scope }: DraftScope): Prisma.Sql {
   return Prisma.sql`user_id = ${userId} AND state = ${DRAFT_STATE} AND ${scope}`;
 }
 
-/** The entry's columns after the decision: the edit's value where set, else the draft's own. */
+/** The entry's columns after an edit: the edit's value where set, else the entry's own. */
 function editedColumns(edit: DraftEdit) {
   return {
     date: Prisma.sql`COALESCE(${edit.date ?? null}, date)`,
@@ -106,7 +119,139 @@ async function oneDraftError(prisma: PrismaClient, target: DraftScope): Promise<
     : new TRPCError({ code: "NOT_FOUND", message: DRAFT_GONE });
 }
 
-type AccountCtx = { prisma: PrismaClient; userId: string };
+/** A new value for some of an entry's columns; `stopTimer` also ends its running timer. */
+type EntryChange = DraftEdit & { stopTimer?: true };
+
+type WriterCtx = AccountCtx & Pick<EntryOriginCtx, "loggedByTokenId">;
+
+/** Whether this caller's changes to approved time need the person again: an access token's do while agentInbox is on. */
+function needsApproval(ctx: WriterCtx): boolean {
+  return ctx.loggedByTokenId !== undefined && feature("agentInbox");
+}
+
+/**
+ * True for a row the person approved whose date, project, minutes or note really differ after the edit. It is decided
+ * inside the UPDATE, never read first: an approval in between would keep the token's change confirmed.
+ */
+function reopens(edit: DraftEdit): Prisma.Sql {
+  const after = editedColumns(edit);
+  return Prisma.sql`(state = ${CONFIRMED_ONLY.state} AND decision IS NOT NULL
+    AND (${after.date} IS NOT date OR ${after.projectId} IS NOT project_id
+      OR ${after.minutes} IS NOT minutes OR ${after.note} IS NOT note))`;
+}
+
+/** Rows a raw `RETURNING id` answers with. */
+const changedSchema = z.array(z.object({ id: z.string() }));
+
+/**
+ * Changes one of the account's entries and returns it as stored. When an access token changes an entry the person
+ * approved, the same UPDATE makes it a draft again, and the trigger time_entries_draft_reopened (migration 0052) records
+ * what was approved and what the token changed. Throws NOT_FOUND when the entry is gone, and BAD_REQUEST naming the
+ * invoice when a token changes approved time that is billed (a draft on an invoice could be rejected, which deletes
+ * billed time). The UPDATE is never retried.
+ */
+export async function changeEntry<I extends Prisma.TimeEntryInclude>(
+  ctx: WriterCtx,
+  id: string,
+  change: EntryChange,
+  relations?: I,
+) {
+  // Left out = the bare row. The cast keeps the relations in the return type for callers that ask for them.
+  const include = relations as I;
+  const { stopTimer, ...edit } = change;
+  const where = { id, user_id: ctx.userId };
+  if (!needsApproval(ctx)) {
+    const data = {
+      ...(edit.projectId !== undefined && { project_id: edit.projectId }),
+      ...(edit.date !== undefined && { date: edit.date }),
+      ...(edit.minutes !== undefined && { minutes: edit.minutes }),
+      ...(edit.note !== undefined && { note: edit.note }),
+      ...(stopTimer && { started_at: null }),
+    };
+    try {
+      return await ctx.prisma.timeEntry.update({ where, data, include });
+    } catch (e) {
+      // Deleted in another tab or on another device after the caller read it (Sentinel, 2026-11-08: a 500).
+      if (errorCode(e) === "P2025") throw new TRPCError({ code: "NOT_FOUND", message: ENTRY_GONE });
+      throw e;
+    }
+  }
+  const after = editedColumns(edit);
+  const isReopened = reopens(edit);
+  const rows = await ctx.prisma.$queryRaw`UPDATE time_entries SET date = ${after.date}, project_id = ${after.projectId},
+      minutes = ${after.minutes}, note = ${after.note}, ${stopTimer ? Prisma.sql`started_at = NULL,` : Prisma.empty}
+      state = CASE WHEN ${isReopened} THEN ${DRAFT_STATE} ELSE state END,
+      decision = CASE WHEN ${isReopened} THEN NULL ELSE decision END, updated_at = ${new Date()}
+    WHERE id = ${id} AND user_id = ${ctx.userId} AND NOT (${isReopened} AND invoice_id IS NOT NULL) RETURNING id`;
+  const isChanged = changedSchema.parse(rows).length > 0;
+  const entry = await ctx.prisma.timeEntry.findFirst({ where, include });
+  if (isChanged && entry) return entry;
+  const locked = entry && (await billedLockMessage(ctx, entry));
+  if (locked) throw new TRPCError({ code: "BAD_REQUEST", message: locked });
+  throw new TRPCError({ code: "NOT_FOUND", message: ENTRY_GONE });
+}
+
+const APPROVED_INTO_OTHER =
+  "Some of these entries were approved by the person, so they can't be merged into one that was not. Put an approved entry first.";
+const MERGE_CHANGED = "Some of these entries changed while they were being merged. Check them and try again.";
+
+/** What decides whether a token may merge; `decision` is @ignore in Prisma, so it is read with raw SQL. */
+const mergeRowSchema = z.array(z.object({ id: z.string(), state: z.string(), decision: z.string().nullable() }));
+
+/**
+ * Refuses a token's merge that would put approved or waiting time into an entry that never was a draft (it has no
+ * approval to take back), or that would change approved time on an invoice. Safe before the write: an entry that never
+ * was a draft stays so, and one that was always has state 'draft' or a decision.
+ */
+async function assertTokenMayMerge(ctx: AccountCtx, ids: string[], keepId: string, invoiceId: string | null) {
+  const rows = mergeRowSchema.parse(
+    await ctx.prisma.$queryRaw`SELECT id, state, decision FROM time_entries
+      WHERE user_id = ${ctx.userId} AND id IN (${Prisma.join(ids)})`,
+  );
+  const wasDraft = (row: { state: string; decision: string | null }) =>
+    row.state === DRAFT_STATE || row.decision !== null;
+  const kept = rows.find((r) => r.id === keepId);
+  if (kept && !wasDraft(kept) && rows.some((r) => r.id !== keepId && wasDraft(r))) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: APPROVED_INTO_OTHER });
+  }
+  const locked = kept?.decision ? await billedLockMessage(ctx, { invoice_id: invoiceId }) : null;
+  if (locked) throw new TRPCError({ code: "BAD_REQUEST", message: locked });
+}
+
+/**
+ * Writes a planned merge: the kept entry gets the summed minutes and joined note, the others are removed. `invoiceId` is
+ * the invoice all of them were on when read, or null. The person's merge updates the kept entry first, so a failure
+ * part-way never loses time. An access token's merge is one UPDATE: the kept entry becomes a draft again if the person
+ * approved it (see changeEntry), and the trigger time_entries_merged_away (migration 0052) deletes the others inside that
+ * statement, so an invoice made at the same moment never bills a removed entry's minutes too. It changes nothing, and
+ * answers CONFLICT, when an entry is gone or its invoice changed since it was read.
+ */
+export async function mergeEntries(ctx: WriterCtx, plan: MergePlan, invoiceId: string | null): Promise<void> {
+  const { keepId, deleteIds, minutes, note } = plan;
+  if (!needsApproval(ctx)) {
+    await ctx.prisma.timeEntry.update({ where: { id: keepId, user_id: ctx.userId }, data: { minutes, note } });
+    await ctx.prisma.timeEntry.deleteMany({ where: { id: { in: deleteIds }, user_id: ctx.userId } });
+    return;
+  }
+  const ids = [keepId, ...deleteIds];
+  await assertTokenMayMerge(ctx, ids, keepId, invoiceId);
+  const isKept = Prisma.sql`id = ${keepId}`;
+  const isReopened = reopens({ minutes, note });
+  // The count reads no column of the outer row, so it is decided once for the whole statement. At most 20 ids, used
+  // twice, stay under D1's 100 bound values.
+  const rows = await ctx.prisma.$queryRaw`UPDATE time_entries SET
+      minutes = CASE WHEN ${isKept} THEN ${minutes} ELSE minutes END,
+      note = CASE WHEN ${isKept} THEN ${note} ELSE note END,
+      state = CASE WHEN NOT ${isKept} THEN ${MERGED_STATE} WHEN ${isReopened} THEN ${DRAFT_STATE} ELSE state END,
+      decision = CASE WHEN ${isKept} AND ${isReopened} THEN NULL ELSE decision END, updated_at = ${new Date()}
+    WHERE user_id = ${ctx.userId} AND id IN (${Prisma.join(ids)})
+      AND (SELECT COUNT(*) FROM time_entries AS same WHERE same.user_id = ${ctx.userId}
+        AND same.id IN (${Prisma.join(ids)}) AND same.invoice_id IS ${invoiceId}) = ${ids.length}
+    RETURNING id`;
+  if (!changedSchema.parse(rows).some((r) => r.id === keepId)) {
+    throw new TRPCError({ code: "CONFLICT", message: MERGE_CHANGED });
+  }
+}
 
 /** The scope of approveAll: no condition beyond the account's drafts. */
 const EVERY_DRAFT = Prisma.sql`1 = 1`;
@@ -126,12 +271,13 @@ async function decideOne(ctx: AccountCtx, id: string, verdict: Verdict) {
   return decided;
 }
 
-/** The person's decisions on assistant drafts (approve, edit then approve, reject), and the draft list. */
+/** The person's decisions on assistant drafts (approve, edit then approve, reject), and the list of drafts and records. */
 export const draftProcedures = {
   /**
-   * The account's drafts (oldest day first) and its decisions of the last DECISION_WINDOW_DAYS days, newest first, at
-   * most DECISION_LIST_LIMIT. `project` is "Client / Project", or null for a project deleted since. A read, so the
-   * assistant may call it (MCP list_drafts).
+   * The account's drafts (oldest day first) and what was recorded in the last DECISION_WINDOW_DAYS days, newest first, at
+   * most DECISION_LIST_LIMIT: the person's decisions, and "reopened" for a token's change to approved time. `project` and
+   * `project_before` are "Client / Project", or null for a project deleted since. A read, so the assistant may call it
+   * (MCP list_drafts).
    */
   drafts: featureProcedure("agentInbox").query(async ({ ctx }) => {
     const since = new Date(Date.now() - DECISION_WINDOW_DAYS * MS_PER_DAY);
@@ -154,6 +300,8 @@ export const draftProcedures = {
           project_id: true,
           minutes: true,
           note: true,
+          date_before: true,
+          project_id_before: true,
           minutes_before: true,
           note_before: true,
         },
@@ -170,8 +318,9 @@ export const draftProcedures = {
       // Rows written by a later version may hold a decision this one does not know: parse, never trust (E2).
       recent: decisions.map((d) => ({
         ...d,
-        decision: decisionSchema.parse(d.decision),
+        decision: recordedDecisionSchema.parse(d.decision),
         project: labelOf(d.project_id),
+        project_before: d.project_id_before === null ? null : labelOf(d.project_id_before),
       })),
     };
   }),

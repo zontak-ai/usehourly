@@ -11,6 +11,8 @@ const MIGRATION_0050 = path.join(process.cwd(), "migrations", "0050_entry_decisi
 
 const MIGRATION_0051 = path.join(process.cwd(), "migrations", "0051_entry_decision_triggers.sql");
 
+const MIGRATION_0052 = path.join(process.cwd(), "migrations", "0052_entry_reopened.sql");
+
 const columnsOf = (db: Database) => db.prepare("PRAGMA table_info(entry_decisions)").all() as Column[];
 const tableNames = (db: Database) =>
   (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
@@ -124,6 +126,53 @@ describe("migration 0051: the decision triggers", () => {
 
     expect(db.prepare("SELECT id, entry_id, decision FROM entry_decisions").all()).toEqual([
       { id: "k1", entry_id: "d1", decision: "approved" },
+    ]);
+  });
+});
+
+describe("migration 0052: the reopened record and the merge trigger", () => {
+  /** A database up to 0051 with the confirmed e1 and e3, the waiting draft d1 and the approved a1 and a2; then 0052. */
+  const migratedWithApproved = () => {
+    const db = migratedDb({ before: "0052" });
+    seedAccountAndEntry(db);
+    db.exec(`INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, state, created_at, updated_at) VALUES
+        ('e3', 'u1', 'p1', '2026-12-01', 15, '', 'confirmed', 0, 0),
+        ('d1', 'u1', 'p1', '2026-12-02', 30, 'waiting', 'draft', 0, 0),
+        ('a1', 'u1', 'p1', '2026-12-03', 40, 'one', 'draft', 0, 0),
+        ('a2', 'u1', 'p1', '2026-12-03', 50, 'two', 'draft', 0, 0);
+      UPDATE time_entries SET state = 'confirmed', decision = 'approved' WHERE id IN ('a1', 'a2');`);
+    const entries = () => db.prepare("SELECT * FROM time_entries ORDER BY id").all();
+    const decisions = () => db.prepare("SELECT * FROM entry_decisions ORDER BY entry_id, rowid").all();
+    const before = { entries: entries(), decisions: decisions() };
+    db.exec(readFileSync(MIGRATION_0052, "utf8"));
+    return { db, before, entries, decisions };
+  };
+
+  it("leaves existing entries and decisions as they were, with the new columns empty", () => {
+    const { before, entries, decisions } = migratedWithApproved();
+    expect(before.decisions).toHaveLength(2);
+    expect(entries()).toEqual(before.entries);
+    expect(decisions()).toEqual(before.decisions.map((d) => ({ ...d, date_before: null, project_id_before: null })));
+  });
+
+  it("records nothing and removes nothing extra for the previous code's edits, merges, decisions and deletes", () => {
+    const { db } = migratedWithApproved();
+
+    db.exec(`UPDATE time_entries SET minutes = 480, note = 'edited', date = '2026-12-04' WHERE id = 'a1';
+      UPDATE time_entries SET minutes = 75 WHERE id = 'e1';
+      DELETE FROM time_entries WHERE id = 'e3';
+      UPDATE time_entries SET state = 'confirmed', decision = 'approved' WHERE id = 'd1';
+      DELETE FROM time_entries WHERE id = 'a2';`);
+
+    expect(db.prepare("SELECT id, state, minutes FROM time_entries ORDER BY id").all()).toEqual([
+      { id: "a1", state: "confirmed", minutes: 480 },
+      { id: "d1", state: "confirmed", minutes: 30 },
+      { id: "e1", state: "confirmed", minutes: 75 },
+    ]);
+    expect(db.prepare("SELECT entry_id, decision FROM entry_decisions ORDER BY entry_id").all()).toEqual([
+      { entry_id: "a1", decision: "approved" },
+      { entry_id: "a2", decision: "approved" },
+      { entry_id: "d1", decision: "approved" },
     ]);
   });
 });

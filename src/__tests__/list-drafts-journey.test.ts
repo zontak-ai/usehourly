@@ -118,6 +118,38 @@ describe("an assistant reads its drafts and the person's recent decisions", () =
     ]);
   });
 
+  it("shows approved time an assistant changed as a draft again, with a 'reopened' row and the earlier approval", async () => {
+    const w = world();
+    w.db.exec(`INSERT INTO projects (id, user_id, client_id, name, hourly_rate, billable)
+      VALUES ('p2', 'u1', 'c1', 'App', 10000, 1)`);
+    vi.setSystemTime(daysAgo(1));
+    w.draft({ id: "d1", date: "2026-12-19", minutes: 30 });
+    await w.c.entry.approveDraft({ id: "d1" });
+    vi.setSystemTime(NOW);
+    const t = await w.c.account.createApiToken({ name: "Claude", access: "write", expires: "never" });
+    const args = { id: "d1", project: "p2", date: "2026-12-20", minutes: 480, note: "more" };
+    await callToolOverHttp(w.prisma, t.token, { tool: "update_entry", args });
+
+    const after = { date: "2026-12-20", project: "Acme / App", minutes: 480, note: "more" };
+    const approved = { date: "2026-12-19", project: "Acme / Website", minutes: 30, note: "drafted" };
+    expect(await w.listDrafts()).toEqual({
+      drafts: [{ id: "d1", ...after, proof: [] }],
+      recent: [
+        {
+          entry_id: "d1",
+          decision: "reopened",
+          decided_at: NOW.toISOString(),
+          ...after,
+          date_before: "2026-12-19",
+          project_before: "Acme / Website",
+          minutes_before: 30,
+          note_before: "drafted",
+        },
+        { entry_id: "d1", decision: "approved", decided_at: daysAgo(1).toISOString(), ...approved },
+      ],
+    });
+  });
+
   it("shows a rejected draft as rejected, and at most 50 decisions", async () => {
     const w = world();
     vi.setSystemTime(daysAgo(2));

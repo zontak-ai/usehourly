@@ -24,7 +24,9 @@ type EntryOrigin = { logged_by: string | null; logged_by_token_id: string | null
 /**
  * The columns that say where a new entry came from (four at most): `logged_by` and `logged_by_token_id` are the access
  * token's name and id when an assistant logs it (null in both in the app); `state` is "draft" for a drafts-only token
- * while agentInbox is on; `proof` is the proof lines it sent. Spread it into every insert; edits never change them.
+ * while agentInbox is on; `proof` is the proof lines it sent. Spread it into every insert. Later, `state` changes when
+ * the person approves a draft, and back to "draft" when a token changes an approved entry (routers/entry-drafts.ts); the
+ * other columns never change.
  */
 export function entryOrigin(ctx: EntryOriginCtx): EntryOrigin {
   return {
