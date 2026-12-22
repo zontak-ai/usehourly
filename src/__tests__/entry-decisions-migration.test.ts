@@ -9,6 +9,8 @@ type Database = ReturnType<typeof migratedDb>;
 
 const MIGRATION_0050 = path.join(process.cwd(), "migrations", "0050_entry_decisions.sql");
 
+const MIGRATION_0051 = path.join(process.cwd(), "migrations", "0051_entry_decision_triggers.sql");
+
 const columnsOf = (db: Database) => db.prepare("PRAGMA table_info(entry_decisions)").all() as Column[];
 const tableNames = (db: Database) =>
   (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
@@ -62,5 +64,66 @@ describe("migration 0050: entry_decisions", () => {
     db.exec("DELETE FROM time_entries; DELETE FROM projects; DELETE FROM clients; DELETE FROM auth_users;");
 
     expect(db.prepare("SELECT COUNT(*) AS n FROM entry_decisions").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("migration 0051: the decision triggers", () => {
+  /** A database up to 0050 with the confirmed entry e1 and the draft d1, then 0051 applied. */
+  const migratedWithDraft = () => {
+    const db = migratedDb({ before: "0051" });
+    seedAccountAndEntry(db);
+    db.exec(`INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, state, created_at, updated_at)
+      VALUES ('d1', 'u1', 'p1', '2026-12-02', 30, 'waiting', 'draft', 0, 0);`);
+    const entries = () =>
+      db
+        .prepare(`SELECT id, user_id, project_id, date, minutes, note, state, started_at, invoice_id, created_at, updated_at
+          FROM time_entries ORDER BY id`)
+        .all();
+    const before = entries();
+    db.exec(readFileSync(MIGRATION_0051, "utf8"));
+    return { db, before, entries };
+  };
+
+  it("leaves existing entries as they were and takes a waiting draft's values as first logged", () => {
+    const { db, before, entries } = migratedWithDraft();
+
+    expect(entries()).toEqual(before);
+    expect(
+      db
+        .prepare(
+          `SELECT id, drafted_date, drafted_project_id, drafted_minutes, drafted_note, decision
+           FROM time_entries ORDER BY id`,
+        )
+        .all(),
+    ).toEqual([
+      {
+        id: "d1",
+        drafted_date: "2026-12-02",
+        drafted_project_id: "p1",
+        drafted_minutes: 30,
+        drafted_note: "waiting",
+        decision: null,
+      },
+      {
+        id: "e1",
+        drafted_date: null,
+        drafted_project_id: null,
+        drafted_minutes: null,
+        drafted_note: null,
+        decision: null,
+      },
+    ]);
+  });
+
+  it("records nothing by itself for the previous code's two statements, so a rollback keeps one row per decision", () => {
+    const { db } = migratedWithDraft();
+
+    db.exec(`INSERT INTO entry_decisions (id, user_id, entry_id, decision, date, project_id, minutes, note, batch_id)
+        SELECT 'k1', user_id, id, 'approved', date, project_id, minutes, note, 'b1' FROM time_entries WHERE id = 'd1';
+      UPDATE time_entries SET state = 'confirmed' WHERE id = 'd1';`);
+
+    expect(db.prepare("SELECT id, entry_id, decision FROM entry_decisions").all()).toEqual([
+      { id: "k1", entry_id: "d1", decision: "approved" },
+    ]);
   });
 });
