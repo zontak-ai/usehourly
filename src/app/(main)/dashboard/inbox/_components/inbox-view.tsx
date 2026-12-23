@@ -1,12 +1,13 @@
 "use client";
 
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { CheckCheck, Inbox } from "lucide-react";
 
 import type { EntryFormValues } from "@/components/day/entry-edit-form";
 import { EmptyState } from "@/components/empty-state";
 import { HeaderCard } from "@/components/header-card";
+import { LoadFailed } from "@/components/load-failed";
 import { Notice } from "@/components/notice";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
@@ -129,18 +130,6 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
         };
       }),
   };
-}
-
-/** A part of the page that did not load, with its own Try again; the other parts keep working. */
-function LoadFailed({ children, onRetry }: { children: ReactNode; onRetry: () => void }) {
-  return (
-    <Notice tone="danger" role="alert" className="flex flex-wrap items-center justify-between gap-2">
-      {children}
-      <Button variant="outline" className="h-10" onClick={onRetry}>
-        Try again
-      </Button>
-    </Notice>
-  );
 }
 
 /** The current Monday to Sunday, confirmed and waiting. */

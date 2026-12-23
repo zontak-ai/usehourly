@@ -1,0 +1,66 @@
+import { type ComponentProps, isValidElement, type ReactNode } from "react";
+
+import { EntryEditForm } from "@/components/day/entry-edit-form";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { mount } from "./hook-runtime";
+
+/** Reads a component mounted with `mount` (hook-runtime.ts) the way a person does; the test mocks "react" as told there. */
+type Drawn = { type: unknown; props: Record<string, unknown>; children: (Drawn | string)[] };
+
+/** What a component returned, with the components in it drawn as well; the edit form stays closed (it needs a browser). */
+function draw(node: ReactNode): (Drawn | string)[] {
+  if (Array.isArray(node)) return node.flatMap(draw);
+  if (typeof node === "string" || typeof node === "number") return [String(node)];
+  if (!isValidElement<Record<string, unknown>>(node)) return [];
+  const { type, props } = node;
+  if (type === EntryEditForm) return [{ type, props, children: [] }];
+  if (typeof type !== "function") return [{ type, props, children: draw(props.children as ReactNode) }];
+  const view = mount(type as (props: unknown) => ReactNode, props);
+  const children = draw(view.value);
+  view.unmount();
+  return [{ type, props, children }];
+}
+
+const all = (nodes: (Drawn | string)[]): Drawn[] =>
+  nodes.flatMap((n) => (typeof n === "string" ? [] : [n, ...all(n.children)]));
+const words = (nodes: (Drawn | string)[]): string =>
+  nodes
+    .map((n) => (typeof n === "string" ? n : words(n.children)))
+    .join("")
+    .trim();
+
+/** A drawn component as the person meets it: its text, its notices, its buttons by name and its open edit form. */
+export function screen(view: { readonly value: ReactNode }) {
+  const nodes = () => all(draw(view.value));
+  const byRole = (role: string) =>
+    nodes()
+      .filter((n) => typeof n.type === "string" && n.props.role === role)
+      .map((n) => words(n.children));
+  return {
+    text: () => words(draw(view.value)),
+    /** The text of each element with this role, in page order. */
+    byRole,
+    alerts: () => byRole("alert"),
+    announced: () => byRole("status").join(""),
+    skeletons: () => nodes().filter((n) => n.type === Skeleton).length,
+    press(name: string) {
+      const button = nodes().find(
+        (n) => n.type === "button" && (n.props["aria-label"] ?? words(n.children)) === name && !n.props.disabled,
+      );
+      if (!button) throw new Error(`No enabled button "${name}"`);
+      (button.props.onClick as () => void)();
+    },
+    /** Replaces the text of the combobox. */
+    type(value: string) {
+      const box = nodes().find((n) => n.type === "input" && n.props.role === "combobox");
+      if (!box) throw new Error("No combobox is shown");
+      (box.props.onChange as (e: { target: { value: string } }) => void)({ target: { value } });
+    },
+    form() {
+      const form = nodes().find((n) => n.type === EntryEditForm);
+      if (!form) throw new Error("No edit form is open");
+      return form.props as ComponentProps<typeof EntryEditForm>;
+    },
+  };
+}
