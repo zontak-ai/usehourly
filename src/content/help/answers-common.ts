@@ -32,7 +32,7 @@ Hosting costs the maker a few dollars a month, which they pay. If UseHourly save
     ],
     answer: `Open **Account**, then **API tokens & AI**, and pick your assistant. You get two or three short steps, each with a direct link:
 
-- **Claude:** add a custom connector with the address \`https://usehourly.app/api/mcp\`, then log in to UseHourly and approve.
+- **Claude:** on Claude's [connectors page](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**, and enter the address \`https://usehourly.app/api/mcp\`. Choose **Continue**, **Add**, then **Connect**, then log in to UseHourly and approve. On a Team or Enterprise plan, an owner adds the connector first.
 - **ChatGPT:** turn on Developer mode, create a connector with the same address, pick **OAuth**, then log in and approve. Your ChatGPT plan must allow custom connectors.
 - **Cursor:** press **Add to Cursor**, then **Install**, then log in and approve.
 - **Claude Code:** run \`claude mcp add --transport http usehourly https://usehourly.app/api/mcp\`, type \`/mcp\` and approve in your browser.

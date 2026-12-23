@@ -12,7 +12,7 @@ test("an assistant is connected in words, and a token is made, shown once, liste
   await expect(page.getByRole("heading", { name: "Connect your assistant" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Claude connectors" })).toHaveAttribute(
     "href",
-    "https://claude.ai/settings/connectors",
+    "https://claude.ai/customize/connectors",
   );
   await expect(page.getByText(/\/api\/mcp$/).first()).toBeVisible(); // the address to paste
   await page.getByRole("heading", { name: "Connect your assistant" }).scrollIntoViewIfNeeded();
