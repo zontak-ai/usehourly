@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessDecision, DASHBOARD_PATH, isStrayFormPost } from "@/lib/route-access";
+import { accessDecision, DASHBOARD_PATH, isMalformedPath, isStrayFormPost } from "@/lib/route-access";
 
 describe("Who can see which page", () => {
   describe("a visitor who is not signed in", () => {
@@ -93,5 +93,19 @@ describe("a stray form post (multipart, no action id) is refused by the proxy", 
     expect(isStrayFormPost("POST", "application/x-www-form-urlencoded", null)).toBe(false);
     expect(isStrayFormPost("POST", "text/plain;charset=UTF-8", null)).toBe(false);
     expect(isStrayFormPost("POST", null, null)).toBe(false);
+  });
+});
+
+describe("a page address with broken percent-encoding is refused by the proxy (#1087)", () => {
+  it("is a path with a lone percent sign, a non-hex escape or bytes that are not UTF-8", () => {
+    for (const path of ["/help/%", "/help/%zz", "/help/%C3%28"]) {
+      expect(isMalformedPath(path), path).toBe(true);
+    }
+  });
+
+  it("is not a plain path or a valid escape", () => {
+    for (const path of ["/", "/help", "/help/faq", "/help/100%25", "/help/caf%C3%A9"]) {
+      expect(isMalformedPath(path), path).toBe(false);
+    }
   });
 });

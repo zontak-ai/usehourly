@@ -72,3 +72,17 @@ export function isStrayFormPost(method: string, contentType: string | null, next
     !nextActionHeader
   );
 }
+
+/**
+ * A page address whose percent-encoding cannot be decoded, such as `/help/%`: true when `decodeURIComponent` throws a
+ * `URIError` for it. Any other error is thrown on.
+ */
+export function isMalformedPath(pathname: string): boolean {
+  try {
+    decodeURIComponent(pathname);
+    return false;
+  } catch (err) {
+    if (err instanceof URIError) return true;
+    throw err;
+  }
+}

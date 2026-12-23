@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 
+import { singleParam } from "@/lib/one-click-off";
 import { verifyUnsubscribeToken } from "@/lib/reminder-token";
 
 export const metadata: Metadata = { title: "Weekly reminder · UseHourly", robots: { index: false } };
 
-type Props = { searchParams: Promise<{ u?: string; t?: string; done?: string }> };
+type Props = { searchParams: Promise<{ u?: string | string[]; t?: string | string[]; done?: string | string[] }> };
 
 /** The page behind the "turn it off" link in the reminder email. Nothing changes until the button is pressed. */
 export default async function ReminderOffPage({ searchParams }: Props) {
-  const { u = "", t = "", done } = await searchParams;
+  const query = await searchParams;
+  const u = singleParam(query.u);
+  const t = singleParam(query.t);
+  const done = singleParam(query.done);
   const valid = await verifyUnsubscribeToken(process.env.AUTH_SECRET ?? "", u, t);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 text-center">
