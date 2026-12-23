@@ -18,7 +18,7 @@ export function GET() {
       required: true,
       schemes: ["oauth2", "bearer"],
       description:
-        "OAuth 2.1 with PKCE and dynamic client registration (see /.well-known/oauth-authorization-server), or a personal access token from usehourly.app under Account > AI assistants.",
+        "OAuth 2.1 with PKCE and dynamic client registration (see /.well-known/oauth-authorization-server), or a personal access token from usehourly.app under Agents.",
     },
     capabilities: { tools: {}, resources: {}, prompts: {} },
     tools: toolDefinitions(),

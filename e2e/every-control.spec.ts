@@ -18,6 +18,7 @@ const PAGES = [
   "/dashboard/invoices/new",
   "/dashboard/clients",
   "/dashboard/report",
+  "/dashboard/agents",
   "/dashboard/account",
   "/dashboard/account#invoices",
   "/dashboard/account#data",

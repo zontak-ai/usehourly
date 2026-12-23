@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ConnectAssistant } from "@/app/(main)/dashboard/account/_components/connect-assistant";
+import { ConnectAssistant } from "@/app/(main)/dashboard/agents/_components/connect-assistant";
 import { ALL_ANSWERS, ANSWERS, helpAddressFor } from "@/content/help";
 import { feature } from "@/lib/features";
 import { parseMarkdown, plainText, safeHref } from "@/lib/guide-markdown";

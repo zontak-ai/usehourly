@@ -11,6 +11,7 @@ import {
   tokenState,
 } from "@/lib/api-token";
 import { isDemoSession } from "@/lib/demo";
+import { sessionStillValid } from "@/lib/session-version";
 
 import { insertWithinQuota, liveTokens } from "../quota-insert";
 import { protectedProcedure } from "../trpc";
@@ -19,7 +20,10 @@ import { nowSeconds } from "./account-shared";
 // Access tokens for the MCP server (/api/mcp). Only a signed-in browser session can reach
 // these; no MCP tool exposes them, so a token can never mint or revoke tokens.
 export const tokenProcedures = {
-  /** The user's tokens, newest first. The secret is never returned again after it is made. */
+  /**
+   * The user's tokens, newest first. The secret is never returned again after it is made. A token signed out by a
+   * password change or "Log out on all devices" is "revoked", because the MCP check refuses it too.
+   */
   listApiTokens: protectedProcedure.query(async ({ ctx }) => {
     const rows = await ctx.prisma.apiToken.findMany({
       where: { user_id: ctx.userId },
@@ -34,9 +38,16 @@ export const tokenProcedures = {
         revoked_at: true,
         created_at: true,
         drafts_only: true,
+        token_version: true,
       },
     });
-    return rows.map(({ drafts_only, ...rest }) => ({ ...rest, draftsOnly: drafts_only, state: tokenState(rest) }));
+    // context.ts drops a session whose `tv` is not the account's current version, so this is the current version.
+    const accountVersion = ctx.session?.user.tv ?? 0;
+    return rows.map(({ drafts_only, token_version, ...rest }) => {
+      const state = tokenState(rest);
+      const isSignedOut = state === "active" && !sessionStillValid(token_version, accountVersion);
+      return { ...rest, draftsOnly: drafts_only, state: isSignedOut ? ("revoked" as const) : state };
+    });
   }),
 
   /** Make a token. The returned `token` is shown once and only its hash is kept. */
@@ -116,8 +127,8 @@ export const tokenProcedures = {
       return { ok: true };
     }),
 
-  // Deleting is the one action the token list offers: the row goes, so the token stops working at once (the MCP check
-  // finds no row for its hash) and the list keeps only tokens worth keeping. Only the caller's own tokens.
+  // The Agents page offers this for a token that is turned off or expired. The row goes, so a token that still worked
+  // stops at once too (the MCP check finds no row for its hash). Only the caller's own tokens.
   deleteApiToken: protectedProcedure
     .input(z.object({ id: z.string().min(1).max(64) }))
     .mutation(async ({ ctx, input }) => {

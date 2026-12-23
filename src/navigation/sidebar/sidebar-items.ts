@@ -1,6 +1,7 @@
 import {
   Activity,
   BarChart3,
+  Bot,
   CalendarRange,
   CircleHelp,
   FileText,
@@ -31,6 +32,7 @@ const allNavLinks: NavLink[] = [
   { id: "clients", title: "Clients", url: "/dashboard/clients", icon: Users },
   { id: "report", title: "Totals", url: "/dashboard/report", icon: BarChart3 },
   { id: "team", title: "Team", url: "/dashboard/team", icon: UsersRound, secondary: true, feature: "team" },
+  { id: "agents", title: "Agents", url: "/dashboard/agents", icon: Bot, secondary: true },
   { id: "account", title: "Account", url: "/dashboard/account", icon: UserRound, secondary: true },
   { id: "help", title: "Help", url: "/help", icon: CircleHelp, secondary: true },
 ];

@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
-/** The link at the top right of a sign-in page: to the other form, or back to logging in. */
+import { safeNext } from "@/lib/safe-next";
+
+/**
+ * The link at the top right of a sign-in page: to the other form, or back to logging in. It keeps where the person
+ * was going (`next`), when that is a path on this site.
+ */
 export function AuthSwitchLink() {
   const path = usePathname();
+  const next = safeNext(useSearchParams().get("next"), "");
   const [lead, label, href] = path.startsWith("/auth/v2/register")
     ? ["Already have an account?", "Log in", "/auth/v2/login"]
     : path.startsWith("/auth/v2/login")
@@ -15,7 +21,11 @@ export function AuthSwitchLink() {
     <span className="whitespace-nowrap text-muted-foreground text-sm">
       {/* On a phone only the link shows, so it never runs into the logo. */}
       {lead && <span className="max-sm:hidden">{lead} </span>}
-      <Link prefetch={false} className="inline-block py-2 font-medium text-foreground" href={href}>
+      <Link
+        prefetch={false}
+        className="inline-block py-2 font-medium text-foreground"
+        href={next ? `${href}?next=${encodeURIComponent(next)}` : href}
+      >
         {label}
       </Link>
     </span>

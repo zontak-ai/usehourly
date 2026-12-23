@@ -66,6 +66,7 @@ const PAGES: Target[] = shown([
   { title: "Clients", href: "/dashboard/clients", keywords: "projects rates client project" },
   { title: "Totals", href: "/dashboard/report", keywords: "year summary report taxes annual accountant" },
   { title: "Team", href: "/dashboard/team", keywords: "invite people members", feature: "team" },
+  { title: "Agents", href: "/dashboard/agents", keywords: "assistant ai connect connected turn off" },
   { title: "Account", href: "/dashboard/account", keywords: "settings profile" },
   { title: "Help", href: "/help", keywords: "help how to questions answers faq guide support" },
 ]);
@@ -115,13 +116,13 @@ const SETTINGS: Target[] = shown([
   },
   {
     title: "Connect an AI assistant",
-    href: "/dashboard/account#ai",
+    href: "/dashboard/agents",
     keywords: "claude chatgpt cursor mcp server integration",
     notForDemo: true,
   },
   {
     title: "API tokens",
-    href: "/dashboard/account#ai",
+    href: "/dashboard/agents",
     keywords: "api key keys token tokens access authentication auth bearer credentials secret personal developer",
     notForDemo: true,
   },
