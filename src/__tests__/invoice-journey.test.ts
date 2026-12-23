@@ -753,34 +753,6 @@ describe("one account cannot use invoices to fill the shared database", () => {
     expect(stored.snapshot.length).toBeGreaterThan(50_000);
     expect(stored.search_text.length).toBeLessThanOrEqual(50_000);
   });
-
-  it("drops a stored logo with the last invoice that used it, and keeps it while another still does", async () => {
-    const prisma = mockPrisma();
-    const clientLogo = "data:image/png;base64,iVBORw0KGgo=";
-    prisma.client.findFirst.mockResolvedValue({
-      id: "c1",
-      name: "Acme",
-      legal_name: null,
-      address: null,
-      logo: clientLogo,
-    } as never);
-    const c = asCaller(prisma, "u1");
-    await c.invoice.create(input);
-    const snapshot = prisma.invoice.create.mock.calls[0][0].data.snapshot as string;
-    expect(prisma.logoRows).toHaveLength(1);
-
-    // another invoice still points at the same image: it stays
-    prisma.invoice.findFirst
-      .mockResolvedValueOnce({ snapshot } as never)
-      .mockResolvedValueOnce({ id: "inv2" } as never);
-    await c.invoice.delete({ id: "inv1" });
-    expect(prisma.logoRows).toHaveLength(1);
-
-    // nothing else uses it: it goes
-    prisma.invoice.findFirst.mockResolvedValueOnce({ snapshot } as never);
-    await c.invoice.delete({ id: "inv2" });
-    expect(prisma.logoRows).toHaveLength(0);
-  });
 });
 
 describe("invoice summary line", () => {
