@@ -10,6 +10,9 @@
 // killed or the machine loses power mid-build, the next run (or `node scripts/staging-deploy.mjs --restore`) puts
 // them back first, so a secret file is never stranded somewhere that gets cleaned up.
 //
+// After the bundle check and before the deploy, the script applies the pending D1 migrations to the staging database.
+// A failed migration stops the deploy.
+//
 //   npm run staging:deploy
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
@@ -122,6 +125,9 @@ try {
     process.exitCode = 1;
   } else {
     console.log(`Bundle checked: none of the ${values.size} local secret values are in it.`);
+    // Migrations are additive and run before the new code, so the old build keeps working if the deploy then fails.
+    // CI=1 makes wrangler skip its yes/no question: a "no" exits with 0, and the deploy would go on without them.
+    await run("npm", ["run", "staging:migrate"], { CI: "1" });
     await run("npx", ["opennextjs-cloudflare", "deploy", "--config", CONFIG], env);
   }
 } catch (err) {
