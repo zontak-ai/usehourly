@@ -7,6 +7,7 @@ import { Blocks, ExternalLink, Sparkle, SquareCode } from "lucide-react";
 import { ClaudeMark, CursorMark, OpenAIMark } from "@/components/assistant-logos";
 import { CopyBox } from "@/components/copy-box";
 import { SectionCard } from "@/components/section-card";
+import { claudeCodeCommands } from "@/lib/claude-code";
 
 type Choice = "claude" | "chatgpt" | "cursor" | "code" | "vscode" | "devin" | "other";
 
@@ -82,14 +83,16 @@ function steps(choice: Choice, endpoint: string): { text: ReactNode; extra?: Rea
         },
         { text: "In Cursor, choose Install, then log in to UseHourly and approve." },
       ];
-    case "code":
+    case "code": {
+      const { add, login } = claudeCodeCommands(endpoint);
       return [
+        { text: "Run this in your terminal:", extra: <CopyBox text={add} /> },
         {
-          text: "Run this in your terminal:",
-          extra: <CopyBox text={`claude mcp add --transport http usehourly ${endpoint}`} />,
+          text: "Then run this. Your browser opens: log in to UseHourly, choose Read only or Read and change, and approve.",
+          extra: <CopyBox text={login} />,
         },
-        { text: "In Claude Code type /mcp, choose usehourly, and approve in your browser." },
       ];
+    }
     case "vscode":
       return [
         {
@@ -175,6 +178,15 @@ export function ConnectAssistant() {
             </li>
           ))}
         </ol>
+        {choice === "claude" && (
+          <p className="text-sm">
+            Do you use Claude Code?{" "}
+            <button type="button" onClick={() => setChoice("code")} className="underline underline-offset-4">
+              Connect with two commands
+            </button>
+            . This connects Claude Code only, not the Claude app.
+          </p>
+        )}
         <p className="text-muted-foreground text-sm">
           Then try: <strong className="text-foreground">&ldquo;Log 2 hours on Acme today.&rdquo;</strong> When you
           approve, Read only lets it look; Read and change also lets it log time and make invoices.

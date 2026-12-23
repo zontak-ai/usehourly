@@ -12,7 +12,7 @@ import { accessDecision } from "@/lib/route-access";
 import { navLinks } from "@/navigation/sidebar/sidebar-items";
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const asSearchable = ANSWERS.map((a) => ({ ...a, title: a.question, summary: "", body: a.answer }));
 const ids = (query: string) => searchGuide(asSearchable, query).map((r) => r.id);
@@ -177,6 +177,24 @@ describe("connecting Claude (issue 1072)", () => {
     expect(answer).toContain(
       "choose **Add**, then **Add custom connector**, and enter the address `https://usehourly.app/api/mcp`. Choose **Continue**, **Add**, then **Connect**, then log in to UseHourly and approve. On a Team or Enterprise plan, an owner adds the connector first.",
     );
+  });
+
+  it("the Help answer gives the two Claude Code commands in order, not /mcp (issue 1077)", () => {
+    const answer = ANSWERS.find((a) => a.id === "connect-assistant")?.answer ?? "";
+    expect(answer).toContain(
+      "run `claude mcp add --transport http usehourly https://usehourly.app/api/mcp`, then `claude mcp login usehourly`.",
+    );
+    expect(answer).not.toContain("`/mcp`");
+  });
+
+  it("the Claude Code commands are written in one source file, and --web in none (issue 1077)", () => {
+    const src = join(process.cwd(), "src");
+    const files = sourceFiles(src).filter((f) => !f.includes("__tests__"));
+    const holding = (words: RegExp) =>
+      files.filter((f) => words.test(readFileSync(f, "utf8"))).map((f) => relative(src, f));
+    expect(holding(/claude mcp add --transport/)).toEqual(["lib/claude-code.ts"]);
+    expect(holding(/claude mcp login/)).toEqual(["lib/claude-code.ts"]);
+    expect(holding(/mcp add --web/)).toEqual([]);
   });
 
   it("no source file holds the old address of the connectors page", () => {

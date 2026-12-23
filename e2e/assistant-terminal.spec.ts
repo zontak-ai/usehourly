@@ -12,6 +12,7 @@ test.describe("assistant terminal on the home page", () => {
     // The window has a readable description for a screen reader (its text is decoration).
     await expect(page.getByRole("img", { name: /Claude Code with UseHourly connected/ })).toBeVisible();
     await expect(page.getByText("claude mcp add --transport http usehourly").first()).toBeVisible();
+    await expect(page.getByText("claude mcp login usehourly")).toBeVisible();
   });
 
   test("with reduced motion it shows the finished screen at once and never moves", async ({ page }) => {

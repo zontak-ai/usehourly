@@ -1,6 +1,9 @@
+import { claudeCodeCommands } from "@/lib/claude-code";
 import { feature } from "@/lib/features";
 
 import type { Answer } from "./types";
+
+const CLAUDE_CODE = claudeCodeCommands();
 
 /** The questions people ask most: the Help page shows these before anything is typed. */
 export const COMMON_ANSWERS: Answer[] = [
@@ -35,7 +38,7 @@ Hosting costs the maker a few dollars a month, which they pay. If UseHourly save
 - **Claude:** on Claude's [connectors page](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**, and enter the address \`https://usehourly.app/api/mcp\`. Choose **Continue**, **Add**, then **Connect**, then log in to UseHourly and approve. On a Team or Enterprise plan, an owner adds the connector first.
 - **ChatGPT:** turn on Developer mode, create a connector with the same address, pick **OAuth**, then log in and approve. Your ChatGPT plan must allow custom connectors.
 - **Cursor:** press **Add to Cursor**, then **Install**, then log in and approve.
-- **Claude Code:** run \`claude mcp add --transport http usehourly https://usehourly.app/api/mcp\`, type \`/mcp\` and approve in your browser.
+- **Claude Code:** run \`${CLAUDE_CODE.add}\`, then \`${CLAUDE_CODE.login}\`. Log in and approve in your browser. This connects Claude Code only, not the Claude app.
 - **VS Code:** press **Add to VS Code**, then **Install**, then log in and approve.
 - **Devin Desktop (formerly Windsurf)** or **any other app** that supports MCP: add a remote (HTTP) server with the same address, then log in and approve.
 
