@@ -15,6 +15,10 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const port = process.env.E2E_PORT ?? "3029";
+// Node closes an idle connection after 5 seconds by default. Playwright's request context reuses pooled connections, so
+// a request sent at that moment gets ECONNRESET (issue 1083). This must stay above the longest test timeout (30 minutes,
+// e2e/every-control.spec.ts); src/__tests__/e2e-start-app.test.ts checks it.
+const KEEP_ALIVE_MS = 60 * 60_000;
 const persist = process.env.E2E_PERSIST;
 const distDir = process.env.NEXT_DIST_DIR ?? ".next-e2e-build";
 const stampFile = join(distDir, "e2e-build-hash");
@@ -102,7 +106,7 @@ if (migrated !== 0) {
   console.error("[e2e] applying the migrations to the test database failed");
   process.exit(migrated);
 }
-const server = spawn("npx", ["next", "start", "-p", port], {
+const server = spawn("npx", ["next", "start", "-p", port, "--keepAliveTimeout", String(KEEP_ALIVE_MS)], {
   stdio: "inherit",
   env: { ...process.env, E2E_SERVE: "1" },
 });
