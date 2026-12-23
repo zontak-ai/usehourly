@@ -53,11 +53,11 @@ export function InvoicePreviewCard({
           {totals.runningTimers === 0 && (
             <>
               {" "}
-              Log time on{" "}
+              Log time on the{" "}
               <Link href="/dashboard/month" className="inline-block py-1 font-medium text-foreground underline">
                 Time
-              </Link>
-              , or pick another period.
+              </Link>{" "}
+              page, or pick another period.
             </>
           )}
         </p>

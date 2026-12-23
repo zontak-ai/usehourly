@@ -54,7 +54,8 @@ For an app that wants a token instead, make one under **API tokens** on the same
     answer: `Your agent keeps the timesheet; you check it and say yes.
 
 - **The agent** logs time as **drafts**, each with proof of the work when it has any. When it is unsure, it asks you a short question.
-- **You** open **Inbox** and approve, edit or reject each draft, and answer or skip its questions. No agent can do that for you.
+- **You** open **Inbox** and approve or edit each draft, and answer or skip its questions. No agent can do that for you.
+- **To reject a wrong draft,** remove it: on **Time**, press **Edit** on the entry, then **Delete**.
 - **Only approved time goes on an invoice.** If an agent later changes time you approved, it becomes a draft again.
 
 **Time** shows drafts too, marked **Draft**; press the mark to open the Inbox. You can still type time yourself: it needs no approval.

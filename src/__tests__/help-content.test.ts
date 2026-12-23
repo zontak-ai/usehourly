@@ -57,6 +57,12 @@ describe("the Help page's answers", () => {
     expect(ALL_ANSWERS.filter((a) => a.common && a.feature)).toEqual([]);
   });
 
+  it("the agent answer names only controls that exist: Inbox approves and edits, Time deletes a wrong draft", () => {
+    const answer = ANSWERS.find((a) => a.id === "working-with-agent")?.answer ?? "";
+    expect(answer).toContain("open **Inbox** and approve or edit each draft, and answer or skip its questions.");
+    expect(answer).toContain("on **Time**, press **Edit** on the entry, then **Delete**.");
+  });
+
   it("only link to answers that are shown, the privacy and terms pages, and https addresses", () => {
     for (const a of ANSWERS) {
       for (const m of a.answer.matchAll(/\]\(([^)]+)\)/g)) {
