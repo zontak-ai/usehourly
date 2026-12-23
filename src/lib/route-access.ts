@@ -86,3 +86,11 @@ export function isMalformedPath(pathname: string): boolean {
     throw err;
   }
 }
+
+/** An address OpenNext or the app would fail to decode: a broken path, or a broken image path in `/_next/image?url=`. */
+export function isMalformedAddress(url: URL): boolean {
+  if (isMalformedPath(url.pathname)) return true;
+  if (url.pathname !== "/_next/image") return false;
+  // The image handler decodes only the part before the inner query.
+  return url.searchParams.getAll("url").some((image) => isMalformedPath(image.split("?")[0] ?? ""));
+}
