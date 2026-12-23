@@ -59,11 +59,11 @@ function steps(choice: Choice, endpoint: string): { text: ReactNode; extra?: Rea
     case "claude":
       return [
         {
-          text: "Open Claude's connectors.",
-          extra: <Go href="https://claude.ai/settings/connectors">Open Claude connectors</Go>,
+          text: "Open Claude's connectors page. (On a Team or Enterprise plan, an owner adds the connector first.)",
+          extra: <Go href="https://claude.ai/customize/connectors">Open Claude connectors</Go>,
         },
-        { text: "Choose Add custom connector, name it UseHourly and paste this address:", extra: address },
-        { text: "Choose Connect, then log in to UseHourly and approve." },
+        { text: "Choose Add, then Add custom connector, and enter this address:", extra: address },
+        { text: "Choose Continue, then Add, then Connect. Log in to UseHourly and approve." },
       ];
     case "chatgpt":
       return [
