@@ -19,16 +19,17 @@ async function notClipped(l: Locator) {
   expect(await l.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 }
 
-test("the tabs are the four pages, with no More menu; Account is in the account menu", async ({ page }) => {
+test("the tabs are the five pages, with no More menu; Account is in the account menu", async ({ page }) => {
   await startFreshAccount(page);
   const tabs = page.getByRole("navigation", { name: "Main pages" });
-  await expect(tabs.getByRole("link")).toHaveText(["Month", "Invoices", "Clients", "Year"]);
+  // Inbox may carry the number of what waits after its word.
+  await expect(tabs.getByRole("link")).toHaveText([/^Inbox/, "Time", "Invoices", "Clients", "Totals"]);
   await expect(tabs.getByRole("button")).toHaveCount(0);
   for (const link of await tabs.getByRole("link").all()) {
-    await expect(link).toBeInViewport({ ratio: 1 }); // all four fit, on a phone too
+    await expect(link).toBeInViewport({ ratio: 1 }); // all five fit, on a phone too
     await notClipped(link);
   }
-  await tabs.getByRole("link", { name: "Year" }).click();
+  await tabs.getByRole("link", { name: "Totals" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Year summary/);
 
   await page.getByRole("button", { name: /^Account menu for/ }).click();

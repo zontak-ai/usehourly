@@ -6,7 +6,7 @@
  * `featureProcedure(name)` (`src/server/trpc.ts`) and answers "not found" too, so the feature cannot be used by calling
  * the server directly; its MCP tool is not offered either.
  *
- * Kept on purpose and not listed: AI assistants (MCP, trimmed to connecting and tokens), Month and the Year summary
+ * Kept on purpose and not listed: AI assistants (MCP, trimmed to connecting and tokens), Time and Totals
  * (read-only), the private invoice link, the demo, offline saving, light/dark mode.
  */
 export const FEATURES = {
@@ -52,8 +52,6 @@ export const FEATURES = {
   weeklyReminder: false,
   /** Agent time saves at once, and an evening email lists it. */
   agentAutoLog: false,
-  /** Time from a drafts-only token waits as a draft until the owner confirms it. */
-  agentInbox: false,
   /** Swiping between pages and days on a phone. */
   swipe: false,
   /** Merging several entries of a day into one. */

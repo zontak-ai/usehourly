@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { ENTRY_GONE } from "@/lib/entry-gone";
 import { errorCode } from "@/lib/error-code";
-import { feature } from "@/lib/features";
 import type { MergeInput, MergePlan } from "@/lib/merge-entries";
 import { NOTE_MAX } from "@/lib/notes";
 
@@ -12,7 +11,7 @@ import { billedLockMessage } from "../billed-entry";
 import { type EntryOriginCtx, proofLines } from "../entry-origin";
 import { MAX_ENTRY_MINUTES } from "../entry-time";
 import { dateSchema } from "../schemas/dates";
-import { featureProcedure, personProcedure } from "../trpc";
+import { personProcedure, protectedProcedure } from "../trpc";
 import { CONFIRMED_ONLY } from "../unbilled";
 
 /** time_entries.state of an assistant's entry that waits for the person (migration 0049). */
@@ -153,9 +152,9 @@ type EntryChange = DraftEdit & { stopTimer?: true };
 
 type WriterCtx = AccountCtx & Pick<EntryOriginCtx, "loggedByTokenId">;
 
-/** Whether this caller's changes to approved time need the person again: an access token's do while agentInbox is on. */
+/** Whether this caller's changes to approved time need the person again: an access token's do. */
 function needsApproval(ctx: WriterCtx): boolean {
-  return ctx.loggedByTokenId !== undefined && feature("agentInbox");
+  return ctx.loggedByTokenId !== undefined;
 }
 
 /**
@@ -413,31 +412,29 @@ export const draftProcedures = {
    * returns every draft. With `limit` it returns one page: pass the previous answer's `nextCursor` as `cursor` until it is
    * null; `recent` comes with the first page only. A read, so the assistant may call it (MCP list_drafts).
    */
-  drafts: featureProcedure("agentInbox")
-    .input(draftPageSchema.optional())
-    .query(async ({ ctx, input }) => {
-      const [{ drafts, nextCursor }, decisions, projects] = await Promise.all([
-        readDrafts(ctx, input),
-        input?.cursor ? [] : readRecentDecisions(ctx),
-        ctx.prisma.project.findMany({
-          where: { user_id: ctx.userId },
-          select: { id: true, name: true, client: { select: { name: true } } },
-        }),
-      ]);
-      const labels = new Map(projects.map((p) => [p.id, `${p.client.name} / ${p.name}`]));
-      const labelOf = (projectId: string) => labels.get(projectId) ?? null;
-      return {
-        drafts: drafts.map((d) => ({ ...d, proof: proofLines(d.proof), project: labelOf(d.project_id) })),
-        nextCursor,
-        // Rows written by a later version may hold a decision this one does not know: parse, never trust (E2).
-        recent: decisions.map((d) => ({
-          ...d,
-          decision: recordedDecisionSchema.parse(d.decision),
-          project: labelOf(d.project_id),
-          project_before: d.project_id_before === null ? null : labelOf(d.project_id_before),
-        })),
-      };
-    }),
+  drafts: protectedProcedure.input(draftPageSchema.optional()).query(async ({ ctx, input }) => {
+    const [{ drafts, nextCursor }, decisions, projects] = await Promise.all([
+      readDrafts(ctx, input),
+      input?.cursor ? [] : readRecentDecisions(ctx),
+      ctx.prisma.project.findMany({
+        where: { user_id: ctx.userId },
+        select: { id: true, name: true, client: { select: { name: true } } },
+      }),
+    ]);
+    const labels = new Map(projects.map((p) => [p.id, `${p.client.name} / ${p.name}`]));
+    const labelOf = (projectId: string) => labels.get(projectId) ?? null;
+    return {
+      drafts: drafts.map((d) => ({ ...d, proof: proofLines(d.proof), project: labelOf(d.project_id) })),
+      nextCursor,
+      // Rows written by a later version may hold a decision this one does not know: parse, never trust (E2).
+      recent: decisions.map((d) => ({
+        ...d,
+        decision: recordedDecisionSchema.parse(d.decision),
+        project: labelOf(d.project_id),
+        project_before: d.project_id_before === null ? null : labelOf(d.project_id_before),
+      })),
+    };
+  }),
 
   /**
    * Confirms one stopped draft as it is: "changed" when it was edited since the assistant logged it, else "approved".

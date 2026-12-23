@@ -62,9 +62,7 @@ export function PeopleList({ people }: { people: Person[] }) {
     <section aria-label="Your team">
       <header className="px-1 pb-2">
         <h2 className="font-display font-extrabold text-2xl">Your team</h2>
-        <p className="text-foreground/75 text-sm">
-          Their time shows up on your Today, Week and Month pages, marked with their name.
-        </p>
+        <p className="text-foreground/75 text-sm">Their time shows up on your Time page, marked with their name.</p>
       </header>
       <div className="overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
         <div

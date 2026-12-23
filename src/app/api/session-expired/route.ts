@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { auth, signOut } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
+import { DASHBOARD_PATH } from "@/lib/route-access";
 import { sessionStillValid } from "@/lib/session-version";
 
 /**
@@ -19,7 +20,7 @@ export async function GET() {
       where: { id: session.user.id },
       select: { token_version: true },
     });
-    if (sessionStillValid(session.user.tv, row?.token_version)) redirect("/dashboard/month");
+    if (sessionStillValid(session.user.tv, row?.token_version)) redirect(DASHBOARD_PATH);
   }
   await signOut({ redirectTo: "/auth/v2/login" });
 }

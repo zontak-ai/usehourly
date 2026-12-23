@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { countRows, insertIfRoom } from "../quota-insert";
 import { dateSchema } from "../schemas/dates";
-import { featureProcedure, personProcedure, router } from "../trpc";
+import { personProcedure, protectedProcedure, router } from "../trpc";
 
 /** Most questions of one account that wait for the person at the same time. */
 export const MAX_OPEN_QUESTIONS = 5;
@@ -95,34 +95,32 @@ const closingProcedure = personProcedure(PERSON_ONLY);
 /** An assistant's short questions to the person: the assistant asks and reads, only the person answers or skips. */
 export const questionRouter = router({
   /** Saves one question under the calling token's name; BAD_REQUEST when MAX_OPEN_QUESTIONS already wait. */
-  ask: featureProcedure("agentInbox")
-    .input(askInput)
-    .mutation(async ({ ctx, input }) => {
-      if (ctx.loggedBy === undefined) throw new TRPCError({ code: "FORBIDDEN", message: ASSISTANT_ONLY });
-      const id = await insertIfRoom(
-        ctx.prisma,
-        "agent_questions",
-        {
-          user_id: ctx.userId,
-          asked_by: ctx.loggedBy,
-          question: input.question,
-          answers: JSON.stringify(input.answers),
-          date: input.date ?? null,
-        },
-        {
-          used: countRows("agent_questions", Prisma.sql`user_id = ${ctx.userId} AND closed_at IS NULL`),
-          limit: MAX_OPEN_QUESTIONS,
-        },
-      );
-      if (id === null) throw new TRPCError({ code: "BAD_REQUEST", message: TOO_MANY_OPEN });
-      return { id };
-    }),
+  ask: protectedProcedure.input(askInput).mutation(async ({ ctx, input }) => {
+    if (ctx.loggedBy === undefined) throw new TRPCError({ code: "FORBIDDEN", message: ASSISTANT_ONLY });
+    const id = await insertIfRoom(
+      ctx.prisma,
+      "agent_questions",
+      {
+        user_id: ctx.userId,
+        asked_by: ctx.loggedBy,
+        question: input.question,
+        answers: JSON.stringify(input.answers),
+        date: input.date ?? null,
+      },
+      {
+        used: countRows("agent_questions", Prisma.sql`user_id = ${ctx.userId} AND closed_at IS NULL`),
+        limit: MAX_OPEN_QUESTIONS,
+      },
+    );
+    if (id === null) throw new TRPCError({ code: "BAD_REQUEST", message: TOO_MANY_OPEN });
+    return { id };
+  }),
 
   /**
    * The account's open questions, oldest first, and the CLOSED_LIST_LIMIT most recently closed, newest first. It covers
    * the whole account, not one token, so an assistant that reconnects with a new token still finds its answers.
    */
-  list: featureProcedure("agentInbox").query(async ({ ctx }) => {
+  list: protectedProcedure.query(async ({ ctx }) => {
     const [open, closed] = await Promise.all([
       ctx.prisma.agentQuestion.findMany({
         where: { user_id: ctx.userId, closed_at: null },

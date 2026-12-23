@@ -26,7 +26,7 @@ export function ErrorScreen({ error, reset }: { error: Error & { digest?: string
       <div className="flex flex-wrap justify-center gap-2">
         <Button onClick={reset}>Try again</Button>
         <Button variant="outline" asChild>
-          <Link href="/dashboard/month">Go to Month</Link>
+          <Link href="/dashboard/month">Go to Time</Link>
         </Button>
       </div>
     </div>

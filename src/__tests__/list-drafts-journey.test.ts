@@ -5,10 +5,6 @@ import { OUTPUT_SCHEMAS } from "@/server/mcp/output-schemas";
 import { sqliteWorld } from "./billed-world";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
-
 /**
  * The read-only MCP tool list_drafts, over the real MCP endpoint with a bearer token: the account's waiting drafts and
  * the person's decisions of the last 14 days, newest first, at most 50. Another account's never appear. Only the clock

@@ -6,12 +6,10 @@ import { sqliteWorld } from "./billed-world";
 import { withEntryWriteHooks } from "./helpers/entry-write-hooks";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox", "merge"]),
-);
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["merge"]));
 
 /**
- * With agentInbox on, an access token's change to an entry the person approved makes it a draft again, in the same
+ * An access token's change to an entry the person approved makes it a draft again, in the same
  * statement, and records what was approved and what the token changed (issue 1015). The person's own changes leave it
  * confirmed. The real procedures and Prisma client run over a migrated SQLite standing in for D1. Races with
  * invoice.create are in draft-not-invoiced-journey.test.ts.

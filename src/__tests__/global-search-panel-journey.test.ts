@@ -171,7 +171,7 @@ describe("the search panel while it searches and when nothing fails (issue 1060)
 
   it("an empty box lists the pages without an alert, also when the clients failed", () => {
     const panel = openPanel({ "clients.list": "failed" });
-    expect(panel.byRole("option")).toEqual(expect.arrayContaining(["Month", "Invoices", "Clients"]));
+    expect(panel.byRole("option")).toEqual(expect.arrayContaining(["Inbox", "Time", "Invoices", "Clients", "Totals"]));
     expect(panel.alerts()).toEqual([]);
   });
 });

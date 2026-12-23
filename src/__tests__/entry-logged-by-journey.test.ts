@@ -206,6 +206,7 @@ describe("who logged an entry", () => {
   it("invoice and totals are the same whoever logged the time", async () => {
     const w = world();
     const flow = await w.makeToken("u1", "Flow");
+    await w.as("u1").account.setDraftsOnly({ id: flow.id, draftsOnly: false }); // a draft would not be billed
     await w.as("u1").entry.create({ projectId: "p1", date: DAY, minutes: 60 });
     const agent = (await flow.call("log_time", { project: "p1", date: DAY, minutes: 30 })).structuredContent as Logged;
     const invoiceInput = { clientId: "c1", from: DAY, to: DAY, number: "INV-2026-005", issueDate: "2026-11-02" };

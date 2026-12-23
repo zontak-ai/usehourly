@@ -170,7 +170,7 @@ One email arrives each Friday from about 4 pm **your** time, with your week so f
     feature: "expenses",
     question: "Can I record expenses and mileage?",
     keywords: ["expenses", "mileage", "miles", "receipts", "costs", "spending", "deductions", "net income"],
-    answer: `Yes, on the **Year summary**. Open the **Expenses** section and press **Add expense**.
+    answer: `Yes, on **Totals**. Open the **Expenses** section and press **Add expense**.
 
 - **Expense:** the date, the amount, a category (software, equipment, travel and so on), an optional client and a note.
 - **Mileage:** the distance in miles or km and a rate per mile or km. The rate starts at 0.70, the IRS rate for 2025: change it to the rate for your year or country. UseHourly works out the amount.

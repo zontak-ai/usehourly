@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessDecision, isStrayFormPost } from "@/lib/route-access";
+import { accessDecision, DASHBOARD_PATH, isStrayFormPost } from "@/lib/route-access";
 
 describe("Who can see which page", () => {
   describe("a visitor who is not signed in", () => {
@@ -32,6 +32,8 @@ describe("Who can see which page", () => {
 
     it("can open every page in the app", () => {
       for (const path of [
+        DASHBOARD_PATH,
+        "/dashboard/inbox",
         "/dashboard/today",
         "/dashboard/week",
         "/dashboard/month",

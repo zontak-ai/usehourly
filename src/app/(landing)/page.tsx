@@ -14,6 +14,7 @@ import { SignedInRedirect } from "@/components/signed-in-redirect";
 import { Supporters } from "@/components/supporters";
 import { TryDemoButton } from "@/components/try-demo-button";
 import { APP_CONFIG } from "@/config/app-config";
+import { claudeCodeCommands } from "@/lib/claude-code";
 import { DONATE_PLATFORM, donateUrl } from "@/lib/donate";
 import { LANDING_JSON_LD } from "@/lib/landing-json-ld";
 
@@ -54,6 +55,8 @@ const PROMISES: Pledge[] = [
     body: "Install it on your phone. Time typed with no connection is sent once you are back.",
   },
 ];
+
+const CLAUDE_CODE = claudeCodeCommands();
 
 const secondary =
   "inline-flex h-12 items-center justify-center whitespace-nowrap rounded-xl border bg-card px-6 font-medium text-base transition-colors hover:bg-muted max-sm:w-full";
@@ -165,9 +168,14 @@ export default function LandingPage() {
               </div>
               <AssistantTerminal />
               <div className="mt-6 flex flex-col items-center gap-3 text-center">
-                <code className="max-w-full break-all rounded-lg bg-muted px-3 py-2 text-foreground text-sm">
-                  claude mcp add --transport http usehourly https://usehourly.app/api/mcp
-                </code>
+                {[CLAUDE_CODE.add, CLAUDE_CODE.login].map((command) => (
+                  <code
+                    key={command}
+                    className="max-w-full break-all rounded-lg bg-muted px-3 py-2 text-foreground text-sm"
+                  >
+                    {command}
+                  </code>
+                ))}
                 <Link
                   href="/help?a=connect-assistant"
                   className="text-muted-foreground text-sm underline underline-offset-4"

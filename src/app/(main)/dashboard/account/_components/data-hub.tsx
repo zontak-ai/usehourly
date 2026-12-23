@@ -51,7 +51,7 @@ export function DataHub({ account }: { account: AccountMe }) {
             title="Turn meetings into time entries"
             aside={<GuideLink topic="calendar-suggestions" label="Time entries from your calendar" />}
           >
-            Your meetings become one-tap suggestions under each day on Month. Nothing is logged until you press Add.
+            Your meetings become one-tap suggestions under each day on Time. Nothing is logged until you press Add.
           </DataPanelHead>
           <CalendarConnect />
         </section>

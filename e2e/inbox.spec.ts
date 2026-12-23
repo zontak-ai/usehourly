@@ -1,21 +1,22 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
-import { FEATURES } from "../src/lib/features";
 import {
   callToolWithToken,
+  dayEntries,
   expect,
+  firstClient,
   hold,
   logTimeWithToken,
+  makeInvoice,
   refuseBatchesWith,
+  savedInvoices,
   setTheme,
   signUpReady,
   test,
   today,
   trpc,
 } from "./helpers";
-
-test.skip(!FEATURES.agentInbox, "Inbox is hidden in this release (src/lib/features.ts)");
 
 /**
  * Inbox: an assistant's drafts by day with their proof, approved one by one, after an edit, or all at once. Four drafts
@@ -30,13 +31,12 @@ const THUMB_PX = 44;
 /** The least space between a button's text and its edge, above and below. */
 const MIN_TEXT_GAP_PX = 8;
 
+const makeWriteToken = (page: Page) =>
+  trpc<{ token: string }>(page, "account.createApiToken", { name: "Claude", access: "write", expires: "never" });
+
 async function seedDrafts(page: Page) {
   await signUpReady(page);
-  const { token } = await trpc<{ token: string }>(page, "account.createApiToken", {
-    name: "Claude",
-    access: "write",
-    expires: "never",
-  });
+  const { token } = await makeWriteToken(page);
   const log = (date: string, minutes: number, note: string, proof?: string[]) =>
     logTimeWithToken(page, { token, project: PROJECT, date, minutes, note, proof });
   const newest = today();
@@ -63,6 +63,64 @@ const edit = (page: Page, time: string) => page.getByRole("button", { name: `Edi
 const announced = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 const waiting = (page: Page) =>
   page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: /^Inbox/ });
+
+test("an account with a connected agent lands on Inbox, at sign-in too; one without, on Time", async ({ page }) => {
+  const user = await signUpReady(page);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/dashboard\/month$/);
+
+  await makeWriteToken(page);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+
+  await page.context().clearCookies();
+  await page.goto("/auth/v2/login");
+  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page
+    .getByRole("button", { name: /log in|sign in/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+  await expect(page.getByText("Nothing is waiting")).toBeVisible();
+});
+
+test("the full journey: an agent drafts, Time marks it, the person approves, the invoice has only approved time", async ({
+  page,
+}) => {
+  await signUpReady(page);
+  const projectId = (await firstClient(page)).projects[0].id;
+  await trpc(page, "project.update", { id: projectId, hourlyRate: 10_000, billable: true });
+  const date = today();
+  await trpc(page, "entry.create", { projectId, date, minutes: 60, note: "Typed by hand" });
+  const { token } = await makeWriteToken(page);
+  await logTimeWithToken(page, { token, project: PROJECT, date, minutes: 120, note: "Checkout page" });
+  await logTimeWithToken(page, { token, project: PROJECT, date, minutes: 30, note: "Still waiting" });
+
+  await page.goto("/dashboard/month");
+  const row = (note: string) => dayEntries(page).filter({ hasText: note });
+  const mark = (note: string) => row(note).getByRole("link", { name: "Draft: check it in the Inbox" });
+  await expect(dayEntries(page)).toHaveCount(3);
+  await expect(mark("Checkout page")).toBeVisible();
+  await expect(mark("Still waiting")).toBeVisible();
+  await expect(mark("Typed by hand")).toHaveCount(0);
+
+  await mark("Checkout page").click();
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+  await approve(page, "2:00").click();
+  await expect(lines(page)).toHaveCount(1);
+
+  await page.goto("/dashboard/month");
+  await expect(row("Checkout page")).toBeVisible();
+  await expect(mark("Checkout page")).toHaveCount(0);
+  await expect(mark("Still waiting")).toBeVisible();
+
+  await page.goto("/dashboard/invoices/new");
+  await makeInvoice(page);
+  await expect
+    .poll(async () => (await savedInvoices(page)).map((i) => [i.total_minutes, i.total_cents]))
+    .toEqual([[180, 30_000]]);
+});
 
 test("four drafts over two days: the layout fits, light and dark, and Approve all empties the list", async ({
   page,

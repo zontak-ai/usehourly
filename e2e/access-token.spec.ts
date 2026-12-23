@@ -17,6 +17,11 @@ test("an assistant is connected in words, and a token is made, shown once, liste
   await expect(page.getByText(/\/api\/mcp$/).first()).toBeVisible(); // the address to paste
   await page.getByRole("heading", { name: "Connect your assistant" }).scrollIntoViewIfNeeded();
   await shot("connect-steps");
+  // From the Claude steps, one press leads to the two commands for Claude Code.
+  await page.getByRole("button", { name: "Connect with two commands" }).click();
+  await expect(page.getByRole("button", { name: "Claude Code" }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/^claude mcp add --transport http usehourly http.*\/api\/mcp$/)).toBeVisible();
+  await expect(page.getByText("claude mcp login usehourly", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cursor" }).first().click();
   const cursor = await page.getByRole("link", { name: "Add to Cursor" }).getAttribute("href");
   expect(cursor).toMatch(/^cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?name=usehourly&config=/);

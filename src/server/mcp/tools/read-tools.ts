@@ -202,7 +202,6 @@ export const READ_TOOLS: McpTool[] = [
     run: (c, a) => c.report.annual(a),
   }),
 
-  // Offered only with agentInbox (filtered in tools.ts); entry.drafts refuses without it too.
   defineTool({
     name: "list_drafts",
     title: "List drafts and recent decisions",

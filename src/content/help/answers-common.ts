@@ -1,6 +1,9 @@
+import { claudeCodeCommands } from "@/lib/claude-code";
 import { feature } from "@/lib/features";
 
 import type { Answer } from "./types";
+
+const CLAUDE_CODE = claudeCodeCommands();
 
 /** The questions people ask most: the Help page shows these before anything is typed. */
 export const COMMON_ANSWERS: Answer[] = [
@@ -35,13 +38,29 @@ Hosting costs the maker a few dollars a month, which they pay. If UseHourly save
 - **Claude:** on Claude's [connectors page](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**, and enter the address \`https://usehourly.app/api/mcp\`. Choose **Continue**, **Add**, then **Connect**, then log in to UseHourly and approve. On a Team or Enterprise plan, an owner adds the connector first.
 - **ChatGPT:** turn on Developer mode, create a connector with the same address, pick **OAuth**, then log in and approve. Your ChatGPT plan must allow custom connectors.
 - **Cursor:** press **Add to Cursor**, then **Install**, then log in and approve.
-- **Claude Code:** run \`claude mcp add --transport http usehourly https://usehourly.app/api/mcp\`, type \`/mcp\` and approve in your browser.
+- **Claude Code:** run \`${CLAUDE_CODE.add}\`, then \`${CLAUDE_CODE.login}\`. Log in and approve in your browser. This connects Claude Code only, not the Claude app.
 - **VS Code:** press **Add to VS Code**, then **Install**, then log in and approve.
 - **Devin Desktop (formerly Windsurf)** or **any other app** that supports MCP: add a remote (HTTP) server with the same address, then log in and approve.
 
 When you approve, choose **Read only** (it can look at your time and invoices) or **Read and change** (it can also log time and make invoices). Then say things like "log 1h30 on Acme for yesterday" or "what did I log last week?". The assistant asks you before it deletes anything or makes an invoice.
 
 For an app that wants a token instead, make one under **API tokens** on the same page. It is shown once. Changing your password or **Log out on all devices** stops every token.`,
+  },
+  {
+    id: "working-with-agent",
+    common: true,
+    question: "Working with your agent: who does what?",
+    keywords: ["agent", "assistant", "ai", "inbox", "draft", "drafts only", "approve", "reject", "proof", "question"],
+    answer: `Your agent keeps the timesheet; you check it and say yes.
+
+- **The agent** logs time as **drafts**, each with proof of the work when it has any. When it is unsure, it asks you a short question.
+- **You** open **Inbox** and approve or edit each draft, and answer or skip its questions. No agent can do that for you.
+- **To reject a wrong draft,** remove it: on **Time**, press **Edit** on the entry, then **Delete**.
+- **Only approved time goes on an invoice.** If an agent later changes time you approved, it becomes a draft again.
+
+**Time** shows drafts too, marked **Draft**; press the mark to open the Inbox. You can still type time yourself: it needs no approval.
+
+Do you trust one agent to log without asking? Untick **Drafts only** on its token, under **Account**, **API tokens & AI**. To connect an agent, see [Connecting an AI app](/help?a=connect-assistant).`,
   },
   {
     id: "phone",
@@ -61,7 +80,7 @@ For an app that wants a token instead, make one under **API tokens** on the same
       "badge",
       "internet",
     ],
-    answer: `Yes. UseHourly is a website that works on any phone. There is no app-store app, but you can add it to your home screen and it opens like one, straight to Month:
+    answer: `Yes. UseHourly is a website that works on any phone. There is no app-store app, but you can add it to your home screen and it opens like one, straight to **Time**:
 
 - **iPhone (Safari):** tap **Share**, then **Add to Home Screen**.
 - **Android (Chrome):** open the menu (three dots), then **Install app** or **Add to Home screen**.

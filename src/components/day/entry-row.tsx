@@ -31,6 +31,8 @@ export type EntryData = {
   minutes: number;
   note: string;
   started_at: Date | string | null;
+  /** "draft" while an assistant's time waits for the person's approval; absent on an entry not saved yet. */
+  state?: string;
   /** The team member who logged it; absent or null for the account's own entries. */
   author?: { name: string | null } | null;
   author_id?: string | null;

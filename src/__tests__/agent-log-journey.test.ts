@@ -9,12 +9,10 @@ import { callerFor as mcpCallerFor } from "@/server/mcp/tools";
 
 import { sqliteWorld } from "./billed-world";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox", "signOff"]),
-);
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["signOff"]));
 
 /**
- * "What the agents did" on the Inbox page, with agentInbox on: an agent drafts and asks, the person decides, a client
+ * "What the agents did" on the Inbox page: an agent drafts and asks, the person decides, a client
  * signs off, and the log tells it, newest first. The real procedures and Prisma client run over a migrated SQLite
  * standing in for D1. The layout and Show more in a browser are in e2e/inbox.spec.ts.
  */
