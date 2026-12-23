@@ -9,6 +9,7 @@ import { AppWindow, TriangleAlert } from "lucide-react";
 
 import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import type { Access } from "@/lib/oauth";
 import { trpc } from "@/lib/trpc";
 
 const KEYS = [
@@ -21,8 +22,6 @@ const KEYS = [
   "scope",
   "resource",
 ] as const;
-
-type Access = "read" | "write";
 
 const ACCESS_OPTIONS = [
   { value: "read", label: "Read only", help: "See your clients, projects, time and invoices." },
@@ -46,10 +45,6 @@ export function AuthorizeView() {
     [search],
   );
   const inspect = trpc.oauth.inspect.useQuery(params, { retry: false });
-  const decide = trpc.oauth.decide.useMutation();
-  const [access, setAccess] = useState<Access | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState(false);
 
   const notSignedIn = inspect.error instanceof TRPCClientError && inspect.error.data?.code === "UNAUTHORIZED";
   useEffect(() => {
@@ -58,27 +53,9 @@ export function AuthorizeView() {
       window.location.replace(`/auth/v2/login?next=${next}`);
     }
   }, [notSignedIn]);
-  // Read-only unless the person picks otherwise, whatever the app asked for.
-  const chosen = access ?? "read";
-  async function answer(allow: boolean) {
-    setProblem(null);
-    try {
-      const res = await decide.mutateAsync({ params, allow, access: chosen });
-      setLeaving(true);
-      window.location.assign(res.redirectUrl);
-    } catch (err) {
-      setProblem(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-    }
-  }
 
   // isPending, not isLoading: a paused query (no connection) has no data yet either, and the card must not be empty.
-  if (inspect.isPending || notSignedIn) {
-    return (
-      <StatusFrame>
-        <p className="text-center text-[15px] text-muted-foreground">One moment…</p>
-      </StatusFrame>
-    );
-  }
+  if (inspect.isPending || notSignedIn) return <AuthorizeLoading />;
   if (inspect.error) return <Failure message={inspect.error.message} />;
   const data = inspect.data;
   if (data.kind === "fatal") return <Failure message={data.message} />;
@@ -96,35 +73,74 @@ export function AuthorizeView() {
       </Failure>
     );
   }
+  return <Consent params={params} app={data} />;
+}
 
-  const isBusy = decide.isPending || leaving;
+/** The card's content while nothing is known yet; also the page's Suspense fallback, so the card keeps its height. */
+export function AuthorizeLoading() {
+  return (
+    <StatusFrame>
+      <p className="text-center text-[15px] text-muted-foreground">One moment…</p>
+    </StatusFrame>
+  );
+}
+
+type AppRequest = { clientName: string; email: string; redirectUri: string; requested: Access };
+
+function Consent({ params, app }: { params: Record<string, string>; app: AppRequest }) {
+  const [access, setAccess] = useState<Access | null>(null);
+  // Read-only unless the person picks otherwise, whatever the app asked for.
+  const chosen = access ?? "read";
   return (
     <div className="space-y-[28px]">
       <div className="space-y-[20px]">
         <ConnectionPicture />
         <div className="space-y-[8px] text-center">
-          <h1 className={HEADING}>Connect {data.clientName} to UseHourly?</h1>
-          <p className="text-[15px] text-muted-foreground [overflow-wrap:anywhere]">Signed in as {data.email}</p>
+          <h1 className={HEADING}>Connect {app.clientName} to UseHourly?</h1>
+          <p className="text-[15px] text-muted-foreground [overflow-wrap:anywhere]">Signed in as {app.email}</p>
         </div>
       </div>
-      <AccessChoice chosen={chosen} requested={data.requested} onChoose={setAccess} />
-      <UncheckedAppNote redirectUri={data.redirectUri} />
-      <div className="space-y-[16px]">
-        {problem && (
-          <p role="alert" className="text-[15px] text-destructive [overflow-wrap:anywhere]">
-            {problem}
-          </p>
-        )}
-        <div className="grid grid-cols-2 gap-[12px]">
-          <Button variant="outline" className={ANSWER_BUTTON} onClick={() => answer(false)} disabled={isBusy}>
-            Cancel
-          </Button>
-          <Button variant="primary" className={ANSWER_BUTTON} onClick={() => answer(true)} disabled={isBusy}>
-            {leaving ? "Sending you back…" : "Allow"}
-          </Button>
-        </div>
-        <p className="text-center text-[15px] text-muted-foreground">You can turn it off any time in Account.</p>
+      <AccessChoice chosen={chosen} requested={app.requested} onChoose={setAccess} />
+      <UncheckedAppNote redirectUri={app.redirectUri} />
+      <Answer params={params} access={chosen} />
+    </div>
+  );
+}
+
+/** Cancel and Allow: sends the person's answer, then goes back to the app. */
+function Answer({ params, access }: { params: Record<string, string>; access: Access }) {
+  const decide = trpc.oauth.decide.useMutation();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const isBusy = decide.isPending || leaving;
+
+  async function answer(allow: boolean) {
+    setProblem(null);
+    try {
+      const res = await decide.mutateAsync({ params, allow, access });
+      setLeaving(true);
+      window.location.assign(res.redirectUrl);
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    }
+  }
+
+  return (
+    <div className="space-y-[16px]">
+      {problem && (
+        <p role="alert" className="text-[15px] text-destructive [overflow-wrap:anywhere]">
+          {problem}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-[12px]">
+        <Button variant="outline" className={ANSWER_BUTTON} onClick={() => answer(false)} disabled={isBusy}>
+          Cancel
+        </Button>
+        <Button variant="primary" className={ANSWER_BUTTON} onClick={() => answer(true)} disabled={isBusy}>
+          {leaving ? "Sending you back…" : "Allow"}
+        </Button>
       </div>
+      <p className="text-center text-[15px] text-muted-foreground">You can turn it off any time in Account.</p>
     </div>
   );
 }
