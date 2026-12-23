@@ -12,7 +12,7 @@ const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" 
 
 /**
  * Account > Your data: the ways to connect a calendar (Google, a file, a private address), or, once one is connected,
- * which one it is and how to remove it. Month shows the meetings.
+ * which one it is and how to remove it. Time shows the meetings.
  */
 export function CalendarConnect() {
   const { cal, googleClientId, connect, connectGoogle, pick } = useCalendarReads();
@@ -44,7 +44,7 @@ export function CalendarConnect() {
         <p className="text-foreground/75 text-sm">
           {cal.calendar.name}, read {day.format(cal.calendar.importedAt)}. Its meetings show under each day on{" "}
           <Link href="/dashboard/month" className="underline">
-            Month
+            Time
           </Link>
           .
         </p>

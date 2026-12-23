@@ -1,16 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { callerFor as mcpCallerFor, TOOLS } from "@/server/mcp/tools";
 
 import { sqliteWorld } from "./billed-world";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
-
 /**
- * With agentInbox on, the signed-in person approves, edits then approves, or rejects an assistant's drafts; each decision
+ * The signed-in person approves, edits then approves, or rejects an assistant's drafts; each decision
  * is written to entry_decisions. An access token can never decide. The real procedures and Prisma client run over a
  * migrated SQLite standing in for D1; u1 has one billed entry (e2), u2 starts with nothing.
  */

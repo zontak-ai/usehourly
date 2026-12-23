@@ -143,7 +143,7 @@ export const TIMESHEET_WRITE_TOOLS: McpTool[] = [
         includes_notes: a.include_notes,
         includes_amounts: a.include_amounts,
         expires_in_days: a.expires_in_days,
-        note: "Give this link to the user to send to their client. It is not shown again. It can be turned off under Month > Share & export.",
+        note: "Give this link to the user to send to their client. It is not shown again. It can be turned off under Time > Share & export.",
       };
     },
   }),

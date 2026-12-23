@@ -1,13 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { tokenWorld } from "./helpers/token-world";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
-
 /**
- * With agentInbox on, a new access token starts drafts-only, the token list says so, and the owner can switch it per
+ * A new access token starts drafts-only, the token list says so, and the owner can switch it per
  * token. Tokens made before migration 0049 stay as they were. Real Prisma over a migrated SQLite (tokenWorld).
  */
 
@@ -20,7 +16,7 @@ const listed = async (w: World, id: string) =>
   (await w.as("u1").account.listApiTokens()).find((t) => t.id === id)?.draftsOnly;
 const allRows = (w: World) => w.db.prepare("SELECT id, drafts_only, revoked_at FROM api_tokens ORDER BY id").all();
 
-describe("a new token while agentInbox is on", () => {
+describe("a new token", () => {
   it("starts drafts-only, and the owner turns it off and on again", async () => {
     const w = tokenWorld();
     const { id } = await w.as("u1").account.createApiToken(NEW_TOKEN);

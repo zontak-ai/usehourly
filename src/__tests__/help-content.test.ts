@@ -42,9 +42,18 @@ describe("the Help page's answers", () => {
     for (const a of ANSWERS) expect(a.answer.length, a.id).toBeLessThan(1700);
   });
 
-  it("show about six common questions before anything is typed, all of them visible", () => {
-    const common = ANSWERS.filter((a) => a.common).map((a) => a.id);
-    expect(common).toEqual(["free", "connect-assistant", "phone", "data", "privacy", "invoice"]);
+  it("show seven common questions before anything is typed, all of them visible", () => {
+    const common = ANSWERS.filter((a) => a.common);
+    expect(common.map((a) => a.id)).toEqual([
+      "free",
+      "connect-assistant",
+      "working-with-agent",
+      "phone",
+      "data",
+      "privacy",
+      "invoice",
+    ]);
+    expect(common[2].question).toBe("Working with your agent: who does what?");
     expect(ALL_ANSWERS.filter((a) => a.common && a.feature)).toEqual([]);
   });
 

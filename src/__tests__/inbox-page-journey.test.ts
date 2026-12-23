@@ -17,7 +17,7 @@ import { screen } from "./helpers/drawn-screen";
 import { mount } from "./helpers/hook-runtime";
 
 /**
- * The Inbox page and the actions elsewhere that change its drafts, with agentInbox on. The components run on the small
+ * The Inbox page and the actions elsewhere that change its drafts. The components run on the small
  * stand-in for React's hooks (node has no DOM), over a stand-in for the tRPC client that records what is refreshed.
  * The real focus and keyboard are in e2e/inbox.spec.ts.
  */
@@ -42,9 +42,6 @@ vi.mock("react", async (real) => ({
   ...(await real<object>()),
   ...(await import("./helpers/hook-runtime")).hookRuntime,
 }));
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/trpc", () => {
   const query = (name: string) => ({

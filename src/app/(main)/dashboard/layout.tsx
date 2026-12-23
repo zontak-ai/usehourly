@@ -29,6 +29,7 @@ import { googleCalendarClientIdFor } from "@/lib/google-calendar-config";
 import { getPrisma } from "@/lib/prisma";
 import { sessionStillValid } from "@/lib/session-version";
 import { readSavedTheme } from "@/lib/theme-sync";
+import { HOME_TOKENS, homePathFor } from "@/server/home-path";
 import { readSupportNotice } from "@/server/support-notice";
 
 import { AppearanceControl } from "./_components/header/appearance-control";
@@ -55,15 +56,17 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         is_demo: true,
         currency: true,
         avatar: true,
+        api_tokens: HOME_TOKENS,
       },
     }),
     readSupportNotice(prisma),
   ]);
   // Signed in with an old token (password changed, signed out everywhere, or the account is gone):
   // clear the cookie through a route handler, then land on the login page.
-  if (session?.user?.id && !sessionStillValid(session.user.tv, dbUser?.token_version)) {
+  if (!dbUser || !sessionStillValid(session.user.tv, dbUser.token_version)) {
     redirect("/api/session-expired");
   }
+  const home = homePathFor(dbUser);
   const isAdmin = isAdminUser(dbUser);
   // With pictures hidden (lib/features.ts) everyone shows their initials, even someone who uploaded a picture before.
   const user = {
@@ -93,7 +96,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               } as React.CSSProperties
             }
           >
-            <SideNav isAdmin={isAdmin} />
+            <SideNav isAdmin={isAdmin} home={home} />
             <SidebarInset
               className={cn(
                 "[html[data-content-layout=centered]_&>*]:mx-auto",
@@ -117,7 +120,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                 <div className="flex w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 lg:px-6">
                   <div className="flex min-w-0 items-center gap-1 lg:flex-1 lg:gap-2">
                     <Link
-                      href="/dashboard/month"
+                      href={home}
                       className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display font-extrabold text-lg lg:[html[data-nav-position=left]_&]:hidden"
                     >
                       <LogoMark className="size-6 shrink-0" aria-hidden />

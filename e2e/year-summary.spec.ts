@@ -55,7 +55,7 @@ test("rendered in the browser only, the page keeps its tab title and passes the 
   await startDemo(page);
   await page.goto("/dashboard/report");
   await expect(page.getByRole("heading", { level: 1, name: /^Year summary · \d{4}$/ })).toBeVisible();
-  await expect(page).toHaveTitle("Year summary · UseHourly");
+  await expect(page).toHaveTitle("Totals · UseHourly");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await audit("year-summary");
   await a11y("year-summary");

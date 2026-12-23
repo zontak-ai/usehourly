@@ -15,7 +15,7 @@ export const MORE_ANSWERS: Answer[] = [
     oldSlugs: ["share-and-export"],
     question: "How do I export my hours to Excel?",
     keywords: ["export", "excel", "spreadsheet", "xlsx", "download", "date range", "timesheet", "csv"],
-    answer: `On **Month**, press **Export**:
+    answer: `On **Time**, press **Export**:
 
 - **Download this month as Excel** gives the month you are looking at (**as CSV** too).
 - **Export a date range…** lets you pick any dates, up to a year, such as "March 3 to April 20".
@@ -64,7 +64,7 @@ Signing out removes the saved pages and data from the device. Time still waiting
     id: "archive",
     question: "How do I hide a client or project I no longer work for?",
     keywords: ["archive", "hide", "finished", "old client", "unarchive", "restore", "remove client"],
-    answer: `**Archive** it. On **Clients**, open **···** on the client and choose **Archive client**; for one project, press **Edit** and choose **Archive project**. It leaves the project pickers, but its old entries and invoices stay, and the Year summary still counts them.
+    answer: `**Archive** it. On **Clients**, open **···** on the client and choose **Archive client**; for one project, press **Edit** and choose **Archive project**. It leaves the project pickers, but its old entries and invoices stay, and **Totals** still counts them.
 
 To bring one back, open **···** at the top of the Clients page and choose **Archived clients and projects**.`,
   },

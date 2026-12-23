@@ -12,12 +12,8 @@ import { callerFor as mcpCallerFor } from "@/server/mcp/tools";
 import { sqliteWorld } from "./billed-world";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
-
 /**
- * With agentInbox on, an assistant asks the person one short question through the real MCP endpoint; the person answers
+ * An assistant asks the person one short question through the real MCP endpoint; the person answers
  * or skips it in a browser session; the assistant reads the result. The real procedures and Prisma client run over a
  * migrated SQLite standing in for D1. The page's focus and layout are in e2e/inbox.spec.ts.
  */

@@ -9,7 +9,7 @@ import { dayTotal, expect, startFreshAccount, test } from "./helpers";
  *    goes away when the new page arrives.
  */
 
-test("Month opens on pre-cached entries after another page has settled", async ({ page }) => {
+test("Time opens on pre-cached entries after another page has settled", async ({ page }) => {
   await startFreshAccount(page);
   await page.getByLabel("Time to add").fill("1:30");
   await page.getByRole("button", { name: "Log time" }).click();
@@ -31,12 +31,12 @@ test("Month opens on pre-cached entries after another page has settled", async (
   page.on("request", (r) => {
     if (r.url().includes("/api/trpc/")) asked.push(decodeURIComponent(r.url().split("/api/trpc/")[1].split("?")[0]));
   });
-  await page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: "Month" }).click();
+  await page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: "Time" }).click();
   await expect(page.getByRole("heading", { name: /Monthly calendar/, level: 1 })).toBeVisible();
   // The entry logged before shows without waiting for the server: it came from the cache.
   await expect(dayTotal(page)).toContainText("1:30");
   await page.waitForLoadState("networkidle");
-  expect(asked.join(","), "Month should not ask for its entries again").not.toMatch(/entry\.list/);
+  expect(asked.join(","), "Time should not ask for its entries again").not.toMatch(/entry\.list/);
 });
 
 test("a slow page switch shows the progress line until the page arrives", async ({ page }) => {

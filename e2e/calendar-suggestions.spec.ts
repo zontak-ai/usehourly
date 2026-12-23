@@ -44,7 +44,7 @@ test("a calendar file connected under Your data turns the day's meetings into on
   await test.step("a real file is read and Your data says which calendar is connected", async () => {
     await importCalendarFile(page);
     await expect(offer).toContainText("work.ics, read");
-    await expect(offer.getByRole("link", { name: "Month" })).toHaveAttribute("href", "/dashboard/month");
+    await expect(offer.getByRole("link", { name: "Time" })).toHaveAttribute("href", "/dashboard/month");
     await expect(offer.getByRole("button", { name: "Remove calendar" })).toBeVisible();
   });
 

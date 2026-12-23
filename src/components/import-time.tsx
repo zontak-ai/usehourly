@@ -435,7 +435,7 @@ export function ImportTime() {
           {outcome.text}{" "}
           {outcome.newest && (
             <Link href={`/dashboard/month?date=${outcome.newest}`} className="font-medium underline underline-offset-2">
-              Open {shortDay(outcome.newest, null)} in Month
+              Open {shortDay(outcome.newest, null)} in Time
             </Link>
           )}
         </Notice>

@@ -5,10 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { TokenRow } from "@/components/token-row";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
-
 const HINT = "Time from this token waits for your OK";
 
 type RowProps = Parameters<typeof TokenRow>[0];
@@ -37,7 +33,7 @@ const rowWithoutSwitch = (t: RowProps["token"]) =>
 
 const box = (markup: string) => markup.match(/<input[^>]*>/)?.[0] ?? "";
 
-describe("Token card with agentInbox on: the 'Drafts only' box per token", () => {
+describe("Token card: the 'Drafts only' box per token", () => {
   it("shows a ticked box, its label and the hint for an active drafts-only token", () => {
     const out = row(token({ draftsOnly: true }));
     expect(box(out)).toContain('type="checkbox"');

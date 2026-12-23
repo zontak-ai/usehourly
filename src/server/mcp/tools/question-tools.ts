@@ -3,7 +3,7 @@ import { z } from "zod";
 import { askInput, CLOSED_LIST_LIMIT, MAX_OPEN_QUESTIONS } from "../../routers/question";
 import { defineTool, type McpTool } from "./core";
 
-/** Asking the person one short question and reading the answer. Offered only with agentInbox (tools.ts). */
+/** Asking the person one short question and reading the answer. */
 export const QUESTION_TOOLS: McpTool[] = [
   defineTool({
     name: "ask_owner",
