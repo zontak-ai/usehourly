@@ -19,7 +19,7 @@ import { memoryRateLimit } from "./memory-rate-limit";
 export const outputChecked = new Set<string>();
 
 /** Tools whose output is checked in their own journey test (it needs a database world this one does not have). */
-export const CHECKED_ELSEWHERE = new Set(["add_client_credit"]);
+export const CHECKED_ELSEWHERE = new Set(["add_client_credit", "list_drafts", "ask_owner", "list_questions"]);
 const URL_MCP = "https://usehourly.app/api/mcp";
 /** The app's own origin. */
 export const APP = "https://usehourly.app";
@@ -100,6 +100,10 @@ export function setup(over: Partial<TokenRow> = {}) {
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     rateLimit: limits.rateLimit,
+    // A token changes an entry with one raw UPDATE, which answers with the rows it changed.
+    $queryRaw: vi.fn(
+      async (_sql: TemplateStringsArray, ..._values: unknown[]): Promise<Record<string, unknown>[]> => [{ id: "e1" }],
+    ),
     client: {
       count: vi.fn(async () => 0),
       findMany: vi.fn(async () => [acme, globex]),

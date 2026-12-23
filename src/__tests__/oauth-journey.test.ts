@@ -489,7 +489,7 @@ describe("going back to where you were after logging in", () => {
       null,
       undefined,
     ]) {
-      expect(safeNext(bad as string)).toBe("/dashboard/month");
+      expect(safeNext(bad as string)).toBe("/dashboard"); // the page that sends each account to its own home
     }
   });
 });

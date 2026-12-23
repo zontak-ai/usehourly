@@ -3,12 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { sqliteWorld } from "./billed-world";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox", "multiDay"]),
-);
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["multiDay"]));
 
 /**
- * With agentInbox on, an assistant's time from a drafts-only token waits for the person: every new entry it makes is
+ * An assistant's time from a drafts-only token waits for the person: every new entry it makes is
  * saved as a draft, with the proof lines it sent. Time typed in the app stays confirmed. The real procedures, the real
  * MCP endpoint and the real Prisma client run over a migrated SQLite standing in for D1.
  */
@@ -38,7 +36,7 @@ function world() {
 
 const logTwoHours = { project: "p1", date: DAY, minutes: 120 };
 
-describe("time from a drafts-only token while agentInbox is on", () => {
+describe("time from a drafts-only token", () => {
   it("is saved as a draft with the proof lines, and the reply shows both", async () => {
     const w = world();
     const claude = await w.makeToken();
@@ -59,6 +57,17 @@ describe("time from a drafts-only token while agentInbox is on", () => {
     expect(logged.state).toBe("confirmed");
     expect(logged.proof).toEqual([]);
     expect(w.stored(logged.id)).toEqual({ state: "confirmed", proof: null });
+  });
+
+  it("is confirmed and keeps its proof lines once the token is switched off drafts-only", async () => {
+    const w = world();
+    const claude = await w.makeToken();
+    await w.as("u1").account.setDraftsOnly({ id: claude.id, draftsOnly: false });
+    const reply = await claude.call("log_time", { ...logTwoHours, proof: PROOF });
+    const { logged } = reply.structuredContent as { logged: Shaped };
+
+    expect(logged).toMatchObject({ state: "confirmed", proof: PROOF });
+    expect(w.stored(logged.id)).toEqual({ state: "confirmed", proof: "Fixed the login bug\nPR 12 merged" });
   });
 
   it("makes drafts from several days, the timer and day totals", async () => {

@@ -47,7 +47,7 @@ test("a freelancer moves their Harvest history over and finds it on Month", asyn
     await panel.getByRole("button", { name: "Import 6 entries" }).click();
     const done = panel.getByRole("status").filter({ hasText: "Imported 6 entries." });
     await expect(done).toContainText("Added 2 clients and 3 projects.");
-    await done.getByRole("link", { name: "Open Sep 18, 2026 in Month" }).click();
+    await done.getByRole("link", { name: "Open Sep 18, 2026 in Time" }).click();
     await expect(page).toHaveURL(/dashboard\/month\?date=2026-09-18/);
     const day = dayPanel(page);
     await expect(day).toContainText("Accessibility audit, part 1");
@@ -95,7 +95,7 @@ test("a freelancer moves their Toggl Track history over and finds it on Month", 
     await panel.getByRole("button", { name: "Import 4 entries" }).click();
     const done = panel.getByRole("status").filter({ hasText: "Imported 4 entries." });
     await expect(done).toContainText("Added 2 clients and 3 projects.");
-    await done.getByRole("link", { name: "Open Sep 16, 2026 in Month" }).click();
+    await done.getByRole("link", { name: "Open Sep 16, 2026 in Time" }).click();
     await expect(page).toHaveURL(/dashboard\/month\?date=2026-09-16/);
     // A row with no client or project lands on General, under "No client" (the newest day, opened by the link).
     await expect(dayPanel(page).getByRole("listitem").filter({ hasText: "General · No client" })).toContainText("0:20");

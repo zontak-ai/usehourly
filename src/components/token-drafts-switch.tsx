@@ -2,11 +2,9 @@
 
 import { useId } from "react";
 
-import { feature } from "@/lib/features";
-
 /**
  * The "Drafts only" box of one access token: ticked, time sent with that token waits for the owner's OK.
- * Returns null while the agentInbox switch is off, and for a revoked or expired token (the server refuses those).
+ * Returns null for a revoked or expired token (the server refuses those).
  */
 export function TokenDraftsSwitch({
   token,
@@ -18,7 +16,7 @@ export function TokenDraftsSwitch({
   onChange: (draftsOnly: boolean) => void;
 }) {
   const hintId = useId();
-  if (!feature("agentInbox") || token.state !== "active") return null;
+  if (token.state !== "active") return null;
   return (
     <div className="grid">
       <label className="flex min-h-8 items-center gap-2 text-sm">

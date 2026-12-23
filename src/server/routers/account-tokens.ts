@@ -11,10 +11,9 @@ import {
   tokenState,
 } from "@/lib/api-token";
 import { isDemoSession } from "@/lib/demo";
-import { feature } from "@/lib/features";
 
 import { insertWithinQuota, liveTokens } from "../quota-insert";
-import { featureProcedure, protectedProcedure } from "../trpc";
+import { protectedProcedure } from "../trpc";
 import { nowSeconds } from "./account-shared";
 
 // Access tokens for the MCP server (/api/mcp). Only a signed-in browser session can reach
@@ -76,7 +75,7 @@ export const tokenProcedures = {
           access: input.access,
           token_version: user.token_version,
           expires_at: expiryToEpoch(input.expires as (typeof EXPIRY_CHOICES)[number]["key"]),
-          drafts_only: feature("agentInbox"),
+          drafts_only: true,
         },
         {
           used: liveTokens(ctx.userId),
@@ -106,7 +105,7 @@ export const tokenProcedures = {
   }),
 
   /** Turns drafts-only on or off for one of the caller's own live tokens. Throws NOT_FOUND for any other id. */
-  setDraftsOnly: featureProcedure("agentInbox")
+  setDraftsOnly: protectedProcedure
     .input(z.object({ id: z.string().min(1).max(64), draftsOnly: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const { count } = await ctx.prisma.apiToken.updateMany({

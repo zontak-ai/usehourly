@@ -17,9 +17,6 @@ import { withEntryWriteHooks } from "./helpers/entry-write-hooks";
 
 const menu = vi.hoisted(() => ({ drafts: [] as unknown[] }));
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/month" }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -29,7 +26,7 @@ vi.mock("@/lib/trpc", () => ({
 }));
 
 /**
- * The Inbox page's approvals, with agentInbox on: an approval confirms only the versions the page showed, whatever an
+ * The Inbox page's approvals: an approval confirms only the versions the page showed, whatever an
  * assistant writes in between. The real procedures and Prisma client run over a migrated SQLite standing in for D1; the
  * page's own rules (lib/inbox.ts) decide what is sent. The layout, the focus and the keyboard are in e2e/inbox.spec.ts.
  */
@@ -388,9 +385,31 @@ describe("what the page and the menus draw", () => {
       const link = renderToStaticMarkup(createElement(nav)).match(/<a [^>]*href="\/dashboard\/inbox".*?<\/a>/)?.[0];
       expect(words(link ?? "")).toBe("Inbox 4 4 waiting");
     }
-    expect(words(renderToStaticMarkup(createElement(MobileNav)))).toMatch(/^Inbox .* Month Invoices Clients Year$/);
     menu.drafts = [];
-    expect(words(renderToStaticMarkup(createElement(MobileNav)))).toBe("Inbox Month Invoices Clients Year");
+    expect(words(renderToStaticMarkup(createElement(MobileNav)))).toBe("Inbox Time Invoices Clients Totals");
     expect(matchPagesAndSettings("approve").map((r) => r.href)).toEqual(["/dashboard/inbox"]);
+  });
+
+  it.each([MobileNav, SideNav])("a menu lists its five pages in order, with and without drafts", (nav) => {
+    const pages = () =>
+      [...renderToStaticMarkup(createElement(nav)).matchAll(/<a [^>]*href="(\/dashboard\/\w+)".*?<\/a>/g)]
+        .slice(0, 5)
+        .map(([link, href]) => `${words(link).split(" ")[0]} ${href}`);
+    for (const drafts of [[], [draft]]) {
+      menu.drafts = drafts;
+      expect(pages()).toEqual([
+        "Inbox /dashboard/inbox",
+        "Time /dashboard/month",
+        "Invoices /dashboard/invoices",
+        "Clients /dashboard/clients",
+        "Totals /dashboard/report",
+      ]);
+    }
+  });
+
+  it("the side menu's logo leads to the account's home, or to the page that finds it", () => {
+    const logo = (home?: string) => renderToStaticMarkup(createElement(SideNav, { home })).match(/href="([^"]*)"/)?.[1];
+    expect(logo("/dashboard/inbox")).toBe("/dashboard/inbox");
+    expect(logo()).toBe("/dashboard");
   });
 });

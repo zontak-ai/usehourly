@@ -87,9 +87,20 @@ To change or clear it later, open **···** on the invoice and choose **Edit pa
   },
   {
     id: "year-summary",
-    question: "What do Earned, Invoiced and Received mean on the Year summary?",
-    keywords: ["tax", "taxes", "income", "cash", "outstanding", "accountant", "quarter", "annual", "report"],
-    answer: `The **Year summary** shows, for the year you pick:
+    question: "What do Earned, Invoiced and Received mean on Totals?",
+    keywords: [
+      "year summary",
+      "tax",
+      "taxes",
+      "income",
+      "cash",
+      "outstanding",
+      "accountant",
+      "quarter",
+      "annual",
+      "report",
+    ],
+    answer: `**Totals** shows, for the year you pick:
 
 - **Earned**: billable hours times each project's **current** rate. It is what the time is worth, and it moves if you change a rate.
 - **Invoiced**: invoices made that year.

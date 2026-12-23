@@ -9,6 +9,7 @@ import { GlobalSearch } from "@/components/global-search";
 import { LogoMark } from "@/components/logo";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { auth } from "@/lib/auth";
+import { DASHBOARD_PATH } from "@/lib/route-access";
 
 import { AppearanceControl } from "../dashboard/_components/header/appearance-control";
 import { MobileNav } from "../dashboard/_components/header/mobile-nav";
@@ -31,7 +32,7 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
         <header className="sticky top-0 z-50 flex h-12 shrink-0 items-center gap-2 bg-background/50 backdrop-blur-md">
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
             <Link
-              href={signedIn ? "/dashboard/month" : "/"}
+              href={signedIn ? DASHBOARD_PATH : "/"}
               className={cn(
                 "flex items-center gap-2 font-semibold text-base",
                 signedIn && "lg:[html[data-nav-position=left]_&]:hidden",

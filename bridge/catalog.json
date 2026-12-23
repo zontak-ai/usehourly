@@ -1024,6 +1024,136 @@
       }
     },
     {
+      "name": "list_drafts",
+      "title": "List drafts and recent decisions",
+      "description": "Your drafts that wait for the person, and what the person decided on recent ones. Only the person approves or rejects drafts, in the UseHourly app; no tool can. 'recent' lists the last 14 days of decisions, newest first: approved as logged, changed (with the minutes and note before and after), rejected (removed from the timesheet), or reopened: an assistant changed approved time, so it is a draft that waits for the person again (with the values before and after). Match later drafts to what was approved and changed. Drafts come a page at a time, oldest day first: call again with next_cursor as cursor until it is null. 'recent' comes with the first page only. If the result is too large, ask for a smaller limit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 20,
+            "description": "Most drafts in one answer, 1 to 100",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "description": "The previous answer's next_cursor; leave out for the first page",
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Entry id"
+                },
+                "date": {
+                  "type": "string",
+                  "description": "Local calendar date, YYYY-MM-DD"
+                },
+                "project": {
+                  "type": ["string", "null"],
+                  "description": "\"Client / Project\""
+                },
+                "minutes": {
+                  "type": "number"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "proof": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The proof lines sent with the draft; empty when none"
+                }
+              },
+              "required": ["id", "date", "project", "minutes", "note", "proof"],
+              "additionalProperties": {}
+            },
+            "description": "One page of the drafts that wait for the person, oldest day first"
+          },
+          "next_cursor": {
+            "type": ["string", "null"],
+            "description": "Pass it as cursor to get the next page of drafts; null on the last page"
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entry_id": {
+                  "type": "string"
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": ["approved", "changed", "rejected", "reopened"],
+                  "description": "reopened: an assistant changed approved time, so it waits for the person again"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "description": "ISO time of the decision or the change"
+                },
+                "date": {
+                  "type": "string",
+                  "description": "The entry's date after it, YYYY-MM-DD"
+                },
+                "project": {
+                  "type": ["string", "null"],
+                  "description": "\"Client / Project\" after it; null if deleted since"
+                },
+                "minutes": {
+                  "type": "number",
+                  "description": "Minutes after it (as drafted, unless changed or reopened)"
+                },
+                "note": {
+                  "type": "string",
+                  "description": "Note after it"
+                },
+                "date_before": {
+                  "description": "reopened only: the date before the change",
+                  "type": ["string", "null"]
+                },
+                "project_before": {
+                  "description": "reopened only: the project before the change; null if deleted since",
+                  "type": ["string", "null"]
+                },
+                "minutes_before": {
+                  "description": "changed: the drafted minutes; reopened: the minutes before the change",
+                  "type": ["number", "null"]
+                },
+                "note_before": {
+                  "description": "changed: the drafted note; reopened: the note before the change",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["entry_id", "decision", "decided_at", "date", "project", "minutes", "note"],
+              "additionalProperties": {}
+            },
+            "description": "The person's decisions, and assistants' changes to approved time, of the last 14 days, newest first, at most 50; empty on every page after the first"
+          }
+        },
+        "required": ["drafts", "next_cursor", "recent"],
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "List drafts and recent decisions",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "list_invoices",
       "title": "List invoices",
       "description": "Invoice history, each with the currency it was issued in. Filter by text, client, paid status or issue-date range. count and the unpaid totals cover every match; invoices lists the first 200 in the chosen order (listed says how many). unpaid_totals has one figure per currency; unpaid_total is only set when every match is in one currency.",
@@ -3020,6 +3150,176 @@
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "ask_owner",
+      "title": "Ask the person a question",
+      "description": "Ask the person one short question with ready answers. It shows in their UseHourly Inbox, where they tap an answer or skip it. Use it only when you are unsure (time with no project, two possible clients), instead of guessing. Ask one question at a time; at most 5 can wait. The answer does not come back from this call: read it later with list_questions. An answer does not log or change any time by itself; do that with the other tools.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^.*$",
+            "description": "One short question in plain text, one line, at most 200 characters"
+          },
+          "answers": {
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^.*$"
+            },
+            "description": "1 to 3 different answers to choose from, each one line, at most 60 characters"
+          },
+          "date": {
+            "description": "The day the question is about, YYYY-MM-DD, if there is one",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": ["question", "answers"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The question's id, as list_questions shows it"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Ask the person a question",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_questions",
+      "title": "List questions and answers",
+      "description": "The questions asked with ask_owner and what the person did with them: 'open' still wait, oldest first; 'closed' are the last 50 answered or skipped, newest first. It lists the whole account's questions, also those asked with another token (asked_by names it). Only the person can answer or skip, in the UseHourly app. A skipped question has no answer: do not ask it again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The answers the person can choose from"
+                },
+                "date": {
+                  "type": ["string", "null"],
+                  "description": "The day the question is about, YYYY-MM-DD, or null"
+                },
+                "asked_by": {
+                  "type": "string",
+                  "description": "Name of the access token that asked"
+                },
+                "asked_at": {
+                  "type": "string",
+                  "description": "ISO time it was asked"
+                }
+              },
+              "required": ["id", "question", "answers", "date", "asked_by", "asked_at"],
+              "additionalProperties": {}
+            },
+            "description": "Questions that wait for the person, oldest first"
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The answers the person can choose from"
+                },
+                "date": {
+                  "type": ["string", "null"],
+                  "description": "The day the question is about, YYYY-MM-DD, or null"
+                },
+                "asked_by": {
+                  "type": "string",
+                  "description": "Name of the access token that asked"
+                },
+                "asked_at": {
+                  "type": "string",
+                  "description": "ISO time it was asked"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["answered", "skipped"]
+                },
+                "answer": {
+                  "type": ["string", "null"],
+                  "description": "The answer the person chose; null when skipped"
+                },
+                "closed_at": {
+                  "type": "string",
+                  "description": "ISO time the person answered or skipped it"
+                }
+              },
+              "required": [
+                "id",
+                "question",
+                "answers",
+                "date",
+                "asked_by",
+                "asked_at",
+                "status",
+                "answer",
+                "closed_at"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "The most recently answered or skipped questions, newest first"
+          }
+        },
+        "required": ["open", "closed"],
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "List questions and answers",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     }

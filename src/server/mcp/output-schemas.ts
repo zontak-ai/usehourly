@@ -270,71 +270,71 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
     }),
   }),
   delete_entry: ok,
-  ...(feature("agentInbox") && {
-    list_drafts: obj({
-      drafts: z
-        .array(
-          obj({
-            id: z.string().describe("Entry id"),
-            date: z.string().describe("Local calendar date, YYYY-MM-DD"),
-            project: z.string().nullable().describe('"Client / Project"'),
-            minutes: z.number(),
-            note: z.string(),
-            proof: z.array(z.string()).describe("The proof lines sent with the draft; empty when none"),
-          }),
-        )
-        .describe("One page of the drafts that wait for the person, oldest day first"),
-      next_cursor: z
-        .string()
-        .nullable()
-        .describe("Pass it as cursor to get the next page of drafts; null on the last page"),
-      recent: z
-        .array(
-          obj({
-            entry_id: z.string(),
-            decision: z
-              .enum(RECORDED_DECISIONS)
-              .describe("reopened: an assistant changed approved time, so it waits for the person again"),
-            decided_at: z.string().describe("ISO time of the decision or the change"),
-            date: z.string().describe("The entry's date after it, YYYY-MM-DD"),
-            project: z.string().nullable().describe('"Client / Project" after it; null if deleted since'),
-            minutes: z.number().describe("Minutes after it (as drafted, unless changed or reopened)"),
-            note: z.string().describe("Note after it"),
-            date_before: z.string().nullable().optional().describe("reopened only: the date before the change"),
-            project_before: z
-              .string()
-              .nullable()
-              .optional()
-              .describe("reopened only: the project before the change; null if deleted since"),
-            minutes_before: z
-              .number()
-              .nullable()
-              .optional()
-              .describe("changed: the drafted minutes; reopened: the minutes before the change"),
-            note_before: z
-              .string()
-              .nullable()
-              .optional()
-              .describe("changed: the drafted note; reopened: the note before the change"),
-          }),
-        )
-        .describe(
-          "The person's decisions, and assistants' changes to approved time, of the last 14 days, newest first, at most 50; empty on every page after the first",
-        ),
-    }),
-    ask_owner: obj({ id: z.string().describe("The question's id, as list_questions shows it") }),
-    list_questions: obj({
-      open: z.array(question).describe("Questions that wait for the person, oldest first"),
-      closed: z
-        .array(
-          question.extend({
-            status: z.enum(["answered", "skipped"]),
-            answer: z.string().nullable().describe("The answer the person chose; null when skipped"),
-            closed_at: z.string().describe("ISO time the person answered or skipped it"),
-          }),
-        )
-        .describe("The most recently answered or skipped questions, newest first"),
-    }),
+
+  // ---- drafts and questions
+  list_drafts: obj({
+    drafts: z
+      .array(
+        obj({
+          id: z.string().describe("Entry id"),
+          date: z.string().describe("Local calendar date, YYYY-MM-DD"),
+          project: z.string().nullable().describe('"Client / Project"'),
+          minutes: z.number(),
+          note: z.string(),
+          proof: z.array(z.string()).describe("The proof lines sent with the draft; empty when none"),
+        }),
+      )
+      .describe("One page of the drafts that wait for the person, oldest day first"),
+    next_cursor: z
+      .string()
+      .nullable()
+      .describe("Pass it as cursor to get the next page of drafts; null on the last page"),
+    recent: z
+      .array(
+        obj({
+          entry_id: z.string(),
+          decision: z
+            .enum(RECORDED_DECISIONS)
+            .describe("reopened: an assistant changed approved time, so it waits for the person again"),
+          decided_at: z.string().describe("ISO time of the decision or the change"),
+          date: z.string().describe("The entry's date after it, YYYY-MM-DD"),
+          project: z.string().nullable().describe('"Client / Project" after it; null if deleted since'),
+          minutes: z.number().describe("Minutes after it (as drafted, unless changed or reopened)"),
+          note: z.string().describe("Note after it"),
+          date_before: z.string().nullable().optional().describe("reopened only: the date before the change"),
+          project_before: z
+            .string()
+            .nullable()
+            .optional()
+            .describe("reopened only: the project before the change; null if deleted since"),
+          minutes_before: z
+            .number()
+            .nullable()
+            .optional()
+            .describe("changed: the drafted minutes; reopened: the minutes before the change"),
+          note_before: z
+            .string()
+            .nullable()
+            .optional()
+            .describe("changed: the drafted note; reopened: the note before the change"),
+        }),
+      )
+      .describe(
+        "The person's decisions, and assistants' changes to approved time, of the last 14 days, newest first, at most 50; empty on every page after the first",
+      ),
+  }),
+  ask_owner: obj({ id: z.string().describe("The question's id, as list_questions shows it") }),
+  list_questions: obj({
+    open: z.array(question).describe("Questions that wait for the person, oldest first"),
+    closed: z
+      .array(
+        question.extend({
+          status: z.enum(["answered", "skipped"]),
+          answer: z.string().nullable().describe("The answer the person chose; null when skipped"),
+          closed_at: z.string().describe("ISO time the person answered or skipped it"),
+        }),
+      )
+      .describe("The most recently answered or skipped questions, newest first"),
   }),
 
   // ---- timer

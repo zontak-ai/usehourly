@@ -25,7 +25,7 @@ function when(epoch: number | null): string {
 /**
  * One access token as a row: a key icon, its name and fingerprint, what it may do, when it was last used, and Delete.
  * Deleting an active token asks once in the row (anything using it stops working); a revoked or expired one goes at once.
- * With onDraftsOnly given, an active row also shows the "Drafts only" box while the agentInbox switch is on.
+ * With onDraftsOnly given, an active row also shows the "Drafts only" box.
  */
 export function TokenRow({
   token: t,

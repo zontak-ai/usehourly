@@ -18,27 +18,18 @@ export interface NavLink {
   title: string;
   url: string;
   icon: LucideIcon;
-  /** Rarely-used pages sit under a muted "More" heading so the daily four stand out. */
+  /** Rarely-used pages sit under a muted "More" heading so the daily five stand out. */
   secondary?: boolean;
-  /** A shorter name for the top strip, where the full title would not fit. */
-  short?: string;
   /** The switch in lib/features.ts that must be on for the page to be in the menus. */
   feature?: Feature;
 }
 
 const allNavLinks: NavLink[] = [
-  { id: "inbox", title: "Inbox", url: "/dashboard/inbox", icon: Inbox, feature: "agentInbox" },
-  { id: "month", title: "Month", url: "/dashboard/month", icon: CalendarRange },
-  {
-    id: "report",
-    title: "Year summary (taxes)",
-    short: "Year",
-    url: "/dashboard/report",
-    icon: BarChart3,
-    secondary: true,
-  },
+  { id: "inbox", title: "Inbox", url: "/dashboard/inbox", icon: Inbox },
+  { id: "month", title: "Time", url: "/dashboard/month", icon: CalendarRange },
   { id: "invoices", title: "Invoices", url: "/dashboard/invoices", icon: FileText },
   { id: "clients", title: "Clients", url: "/dashboard/clients", icon: Users },
+  { id: "report", title: "Totals", url: "/dashboard/report", icon: BarChart3 },
   { id: "team", title: "Team", url: "/dashboard/team", icon: UsersRound, secondary: true, feature: "team" },
   { id: "account", title: "Account", url: "/dashboard/account", icon: UserRound, secondary: true },
   { id: "help", title: "Help", url: "/help", icon: CircleHelp, secondary: true },

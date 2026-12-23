@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { type CursorPage, cursorInput, toPage } from "../cursor-page";
-import { featureProcedure, router } from "../trpc";
+import { protectedProcedure, router } from "../trpc";
 import { momentOf, RECORDED_DECISIONS } from "./entry-drafts";
 
 /** Events on one page of the log. */
@@ -122,7 +122,7 @@ export const agentLogRouter = router({
    * The account's events, newest first, LOG_PAGE at a time: drafts, decisions, questions asked and closed, sign-offs.
    * Client names are today's names. An event added meanwhile is newer than the cursor, so it moves no later page.
    */
-  list: featureProcedure("agentInbox")
+  list: protectedProcedure
     .input(z.object({ cursor: cursorInput }))
     .query(async ({ ctx, input }): Promise<CursorPage<ReturnType<typeof withTime>>> => {
       const found = await Promise.all(

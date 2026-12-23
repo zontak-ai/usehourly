@@ -9,7 +9,7 @@ export type Caller = ReturnType<typeof makeCaller>;
 
 /**
  * A tRPC caller acting as `userId`. With a token, new entries store that token's name and id, are drafts when the
- * token is drafts-only (while agentInbox is on), and keep the proof lines given.
+ * token is drafts-only, and keep the proof lines given.
  */
 export function callerFor(
   prisma: PrismaClient,

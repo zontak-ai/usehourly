@@ -15,6 +15,8 @@ describe("an assistant merges entries", () => {
       entryRow({ id: "a" }),
       entryRow({ id: "b", minutes: 30, note: "more" }),
     ]);
+    // What the token's two raw statements answer with: the rows it may merge, then the rows it changed.
+    s.prisma.$queryRaw.mockResolvedValue(["a", "b"].map((id) => ({ id, state: "confirmed", decision: null })));
     const merged = await s.call("merge_entries", { ids: ["a", "b"] });
     expect(merged.data).toMatchObject({ id: "a", minutes: 120, merged: 2 });
     expect(outputChecked.has("merge_entries")).toBe(true); // `call` matched it against OUTPUT_SCHEMAS

@@ -160,22 +160,23 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
     await expect(confirmButton).toHaveCount(0);
   });
 
-  await test.step("each page is named like its menu entry", async () => {
+  await test.step("each page's title is its menu entry's name, and its heading says what it shows", async () => {
     if (isPhone) return; // the phone menu is a drawer; the names are checked on desktop
     await page.goto("/dashboard/month");
     const pages: [menu: string, heading: RegExp, title: RegExp][] = [
       ["Invoices", /^Invoices$/, /^Invoices/],
       ["Clients", /^Clients$/, /^Clients/],
-      ["Year", /^Year summary/, /^Year summary/],
+      ["Totals", /^Year summary/, /^Totals/],
+      ["Time", /^Monthly calendar/, /^Time/],
       ["Account", /^Account$/, /^Account/],
     ];
     for (const [menu, heading, title] of pages) {
       if (menu === "Account") {
-        // Account lives in the account menu at the top right (issue 217: the tabs are the six pages).
+        // Account lives in the account menu at the top right (issue 217).
         await page.getByRole("button", { name: /^Account menu for/ }).click();
         await page.getByRole("menuitem", { name: "Account", exact: true }).click();
       } else {
-        // Invoices, Clients and Year are tabs in the top strip.
+        // Invoices, Clients, Totals and Time are tabs in the top strip.
         await page
           .getByRole("navigation", { name: "Main pages" })
           .getByRole("link", { name: menu, exact: true })

@@ -1,5 +1,3 @@
-import { feature } from "@/lib/features";
-
 /** Most proof lines an entry keeps. */
 export const PROOF_MAX_LINES = 5;
 /** Most characters in one proof line. */
@@ -23,10 +21,10 @@ type EntryOrigin = { logged_by: string | null; logged_by_token_id: string | null
 
 /**
  * The columns that say where a new entry came from (four at most): `logged_by` and `logged_by_token_id` are the access
- * token's name and id when an assistant logs it (null in both in the app); `state` is "draft" for a drafts-only token
- * while agentInbox is on; `proof` is the proof lines it sent. Spread it into every insert. Later, `state` changes when
- * the person approves a draft, and back to "draft" when a token changes an approved entry (routers/entry-drafts.ts); the
- * other columns never change.
+ * token's name and id when an assistant logs it (null in both in the app); `state` is "draft" for a drafts-only token;
+ * `proof` is the proof lines it sent. Spread it into every insert. Later, `state` changes when the person approves a
+ * draft, and back to "draft" when a token changes an approved entry (routers/entry-drafts.ts); the other columns never
+ * change.
  */
 export function entryOrigin(ctx: EntryOriginCtx): EntryOrigin {
   return {
@@ -38,7 +36,7 @@ export function entryOrigin(ctx: EntryOriginCtx): EntryOrigin {
 
 // Defaults are left out, so an app insert writes exactly the columns it wrote before drafts existed.
 function entryDraftState(ctx: EntryOriginCtx): DraftState {
-  const isDraft = ctx.draftsOnly === true && feature("agentInbox");
+  const isDraft = ctx.draftsOnly === true;
   // The zod edge already refuses longer input; trimming and capping here keeps any other caller inside the caps too.
   const lines = (ctx.proof ?? [])
     .map((line) => line.replace(/[\r\n]+/g, " ").trim())

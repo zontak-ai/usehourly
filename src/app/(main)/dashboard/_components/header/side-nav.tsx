@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { LogoMark } from "@/components/logo";
+import { DASHBOARD_PATH } from "@/lib/route-access";
 import { adminLinks, type NavLink, navLinks } from "@/navigation/sidebar/sidebar-items";
 
 import { InboxCount } from "./inbox-count";
@@ -14,8 +15,8 @@ const SHOW = "hidden lg:[html[data-nav-position=left]_&]:flex";
 // Pages grouped by what they are for. The groups are only spaced apart: no headings (they were noise for nine links).
 const GROUPS = [
   { title: "Track", ids: ["inbox", "month"] },
-  { title: "Bill", ids: ["invoices", "report"] },
-  { title: "Manage", ids: ["clients", "team"] },
+  { title: "Bill", ids: ["invoices", "clients", "report"] },
+  { title: "Manage", ids: ["team"] },
   { title: "Settings", ids: ["account", "help", "insights"] },
 ] as const;
 
@@ -48,12 +49,13 @@ function Item({ item, active }: { item: NavLink; active: boolean }) {
 
 /**
  * The left-hand navigation, shown on a wide screen by default (Settings gear > Navigation lets someone choose the tab
- * strip along the top instead). Same pages as the tab strip, plus the rest, in groups spaced apart (Today, Week, Month;
- * Invoices, Year summary; Clients, Team; Account, Guide), without headings; the signed-in person and Log out are in the top bar. The current page has a
- * bar in the accent colour beside it. Never on a phone, which keeps its bottom bar. It is always open: there is no
- * icons-only mode.
+ * strip along the top instead). Same pages in the same order as the tab strip, plus the rest, in groups spaced apart
+ * (Inbox, Time; Invoices, Clients, Totals; Team; Account, Help), without headings; the signed-in person and Log out are
+ * in the top bar. The current page has a bar in the accent colour beside it. Never on a phone, which keeps its bottom
+ * bar. It is always open: there is no icons-only mode. `home` is where the logo leads: a layout that has read the
+ * account passes its home, so the click needs no redirect.
  */
-export function SideNav({ isAdmin = false }: { isAdmin?: boolean }) {
+export function SideNav({ isAdmin = false, home = DASHBOARD_PATH }: { isAdmin?: boolean; home?: string }) {
   const pathname = usePathname();
   const byId = new Map([...navLinks, ...adminLinks].map((l) => [l.id, l]));
   const groups = GROUPS.map((g) => ({
@@ -66,7 +68,7 @@ export function SideNav({ isAdmin = false }: { isAdmin?: boolean }) {
     <nav aria-label="Side menu" className={`${SHOW} sticky top-0 h-dvh w-72 shrink-0 flex-col p-3 print:hidden`}>
       <div className="flex h-full flex-col gap-1 overflow-y-auto rounded-3xl bg-card p-3 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
         <Link
-          href="/dashboard/month"
+          href={home}
           className="mb-3 flex items-center gap-2.5 rounded-2xl px-2 py-2 font-display font-extrabold text-xl tracking-tight outline-none focus-visible:ring-4 focus-visible:ring-amber/40"
         >
           <LogoMark className="size-7 shrink-0" aria-hidden />

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { MonthView } from "./_components/month-view";
 
-export const metadata: Metadata = { title: "Month · UseHourly" };
+export const metadata: Metadata = { title: "Time · UseHourly" };
 
 export default async function MonthPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
   const { project } = await searchParams;

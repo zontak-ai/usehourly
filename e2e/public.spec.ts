@@ -115,7 +115,7 @@ test.describe("public pages", () => {
     await expect(page).toHaveURL(/\/dashboard\/month$/);
   });
 
-  test("signed in, the landing page ends on Month", async ({ page }) => {
+  test("signed in with no agent, the landing page ends on Time", async ({ page }) => {
     await startDemo(page);
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard\/month$/);
@@ -164,7 +164,7 @@ test.describe("public pages", () => {
       expect(res?.headers()["content-security-policy"]).toContain("'nonce-");
       await expect(page.getByRole("heading", { name: "Page not found." })).toBeVisible();
       expect(await violations()).toEqual([]);
-      const link = page.getByRole("link", { name: "Go to Month" });
+      const link = page.getByRole("link", { name: "Go to Time" });
       // React attaches its props to the element only once the page has hydrated; without the nonce it never would.
       await expect
         .poll(() =>

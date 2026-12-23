@@ -55,22 +55,17 @@ type Target = {
 const shown = (targets: Target[]) => targets.filter((t) => !t.feature || feature(t.feature));
 
 const PAGES: Target[] = shown([
+  { title: "Inbox", href: "/dashboard/inbox", keywords: "drafts approve waiting assistant agent" },
   {
-    title: "Month",
+    title: "Time",
     href: "/dashboard/month",
-    keywords: "calendar monthly today week weekly timesheet log time add timer day",
-  },
-  {
-    title: "Inbox",
-    href: "/dashboard/inbox",
-    keywords: "drafts approve waiting assistant agent",
-    feature: "agentInbox",
+    keywords: "month calendar monthly today week weekly timesheet log add timer day",
   },
   { title: "Invoices", href: "/dashboard/invoices", keywords: "invoice paid unpaid history" },
   { title: "New invoice", href: "/dashboard/invoices/new", keywords: "create make invoice bill" },
   { title: "Clients", href: "/dashboard/clients", keywords: "projects rates client project" },
+  { title: "Totals", href: "/dashboard/report", keywords: "year summary report taxes annual accountant" },
   { title: "Team", href: "/dashboard/team", keywords: "invite people members", feature: "team" },
-  { title: "Year summary", href: "/dashboard/report", keywords: "report taxes annual accountant" },
   { title: "Account", href: "/dashboard/account", keywords: "settings profile" },
   { title: "Help", href: "/help", keywords: "help how to questions answers faq guide support" },
 ]);

@@ -1,15 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { exchangeCode } from "@/server/oauth";
 
 import { approve, fakeDb, REDIRECT, register, tokenRequest } from "./helpers/oauth-world";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
-
 /**
- * With agentInbox on, an app that signs in to connect gets a drafts-only token, and a reconnect keeps the earlier
+ * An app that signs in to connect gets a drafts-only token, and a reconnect keeps the earlier
  * token's choice. Every check reads the fakeDb store `db.tokens`, where drafts_only is a JS boolean. setDraftsOnly
  * itself is proven on real Prisma in api-token-drafts-only-journey.test.ts, so here the store is set directly.
  */
@@ -21,7 +17,7 @@ async function connect(db: ReturnType<typeof fakeDb>, clientId: string) {
   return res;
 }
 
-describe("an app connecting while agentInbox is on", () => {
+describe("an app connecting", () => {
   it("gets a drafts-only token the first time", async () => {
     const db = fakeDb();
     const clientId = await register(db);
