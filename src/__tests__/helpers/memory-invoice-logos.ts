@@ -23,13 +23,6 @@ export function memoryInvoiceLogos() {
       findMany: vi.fn(async ({ where }: { where: { user_id: string; hash: { in: string[] } } }) =>
         rows.filter((r) => r.user_id === where.user_id && where.hash.in.includes(r.hash)),
       ),
-      deleteMany: vi.fn(async ({ where }: { where: { user_id: string; hash: string } }) => {
-        const before = rows.length;
-        for (let i = rows.length - 1; i >= 0; i--) {
-          if (rows[i].user_id === where.user_id && rows[i].hash === where.hash) rows.splice(i, 1);
-        }
-        return { count: before - rows.length };
-      }),
     },
   };
 }
