@@ -4,7 +4,7 @@ import { useRef } from "react";
 
 import Link from "next/link";
 
-import { Activity, CircleHelp, ImagePlus, LogOut, Smartphone, Trash2, User, UsersRound } from "lucide-react";
+import { Activity, Bot, CircleHelp, ImagePlus, LogOut, Smartphone, Trash2, User, UsersRound } from "lucide-react";
 
 import { AvatarCropper } from "@/components/avatar-cropper";
 import { Caret } from "@/components/caret";
@@ -25,8 +25,8 @@ import { signOutOfDevice } from "@/lib/sign-out";
 
 /**
  * The signed-in person at the top right: their picture or initials only (a long name used to push the top bar onto two
- * rows, issue 217), and a menu with their name, address, Account, Help and Log out (Team and Insights when they apply).
- * It also took over what the tab bar's "More" menu used to hold.
+ * rows, issue 217), and a menu with their name, address, Agents, Account, Help and Log out (Team and Insights when they
+ * apply). It also took over what the tab bar's "More" menu used to hold, so it is a phone's way to Agents.
  */
 export function UserMenu({
   user,
@@ -74,6 +74,11 @@ export function UserMenu({
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard/agents" prefetch={false}>
+              <Bot /> Agents
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/dashboard/account" prefetch={false}>
               <User /> Account

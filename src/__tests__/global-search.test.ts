@@ -28,8 +28,17 @@ describe("global search", () => {
   it("finds the API tokens by any of the words people use for them", () => {
     for (const q of ["api key", "API token", "authentication", "api token authentication", "access token", "keys"]) {
       const found = matchPagesAndSettings(q).find((r) => r.title === "API tokens");
-      expect(found?.href, q).toBe("/dashboard/account#ai");
+      expect(found?.href, q).toBe("/dashboard/agents");
     }
+  });
+
+  it("finds the Agents page by what a person wants to do there", () => {
+    for (const q of ["agents", "connect ai", "turn off", "assistant"]) {
+      expect(matchPagesAndSettings(q), q).toContainEqual(
+        expect.objectContaining({ group: "Pages", title: "Agents", href: "/dashboard/agents" }),
+      );
+    }
+    expect(matchPagesAndSettings("claude").map((r) => r.href)).toEqual(["/dashboard/agents"]);
   });
 
   it("matches the start of every typed word, ignoring case and punctuation", () => {
@@ -57,7 +66,7 @@ describe("global search", () => {
 
   it("lists the pages in the menu's order", () => {
     const always = allPages().filter((p) => p.title !== "Team"); // Team is there only with its feature
-    const names = ["Inbox", "Time", "Invoices", "New invoice", "Clients", "Totals", "Account", "Help"];
+    const names = ["Inbox", "Time", "Invoices", "New invoice", "Clients", "Totals", "Agents", "Account", "Help"];
     expect(always.map((p) => p.title)).toEqual(names);
   });
 

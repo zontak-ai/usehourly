@@ -51,6 +51,18 @@ export function screen(view: { readonly value: ReactNode }) {
       if (!button) throw new Error(`No enabled button "${name}"`);
       (button.props.onClick as () => void)();
     },
+    /** Ticks or unticks the checkbox with this name. */
+    toggle(name: string) {
+      const box = nodes().find(
+        (n) => n.type === "input" && n.props.type === "checkbox" && n.props["aria-label"] === name && !n.props.disabled,
+      );
+      if (!box) throw new Error(`No enabled checkbox "${name}"`);
+      (box.props.onChange as (e: { target: { checked: boolean } }) => void)({
+        target: { checked: !box.props.checked },
+      });
+    },
+    /** Where the link with this text leads, or undefined when there is none. A test draws next/link as a plain "a". */
+    link: (name: string) => nodes().find((n) => n.type === "a" && words(n.children) === name)?.props.href,
     /** Replaces the text of the combobox. */
     type(value: string) {
       const box = nodes().find((n) => n.type === "input" && n.props.role === "combobox");

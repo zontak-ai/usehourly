@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ConnectAssistant } from "@/app/(main)/dashboard/account/_components/connect-assistant";
+import { ConnectAssistant } from "@/app/(main)/dashboard/agents/_components/connect-assistant";
 
 import { screen } from "./helpers/drawn-screen";
 import { mount } from "./helpers/hook-runtime";
 
-/** Account > Connect your assistant: from the Claude steps to the two commands for Claude Code (issue 1077). */
+/** Agents > Connect an agent: from the Claude steps to the two commands for Claude Code (issue 1077). */
 
 vi.mock("react", async (real) => ({
   ...(await real<object>()),
@@ -25,7 +25,7 @@ const LINE = "Do you use Claude Code? Connect with two commands. This connects C
 const COMMANDS =
   /Run this in your terminal:claude mcp add --transport http usehourly https:\/\/usehourly\.app\/api\/mcpCopy.*and approve\.claude mcp login usehourlyCopy/;
 
-describe("connecting Claude Code from the account page", () => {
+describe("connecting Claude Code from the Agents page", () => {
   it("the Claude choice offers the two commands and says what they connect", () => {
     const card = screen(mount(ConnectAssistant, undefined));
     expect(card.text()).toContain(LINE);

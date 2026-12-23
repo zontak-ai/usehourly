@@ -21,7 +21,7 @@
     {
       "name": "whoami",
       "title": "Who am I",
-      "description": "The signed-in account (name, email, currency, business details printed on invoices) and what this token may do (read or write). Call this first to confirm the connection.",
+      "description": "The signed-in account (name, email, currency, business details printed on invoices) and what this token may do: read or write, and whether the time it logs is a draft that waits for the person (drafts_only). Call this first to confirm the connection.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -46,6 +46,10 @@
             "type": "string",
             "enum": ["read", "write"],
             "description": "What this token may do"
+          },
+          "drafts_only": {
+            "type": "boolean",
+            "description": "true = time this token logs is a draft that waits for the person's approval"
           },
           "currency": {
             "type": "string",
@@ -74,7 +78,7 @@
             "additionalProperties": {}
           }
         },
-        "required": ["id", "name", "email", "member_since", "token_access", "currency", "business"],
+        "required": ["id", "name", "email", "member_since", "token_access", "drafts_only", "currency", "business"],
         "additionalProperties": {}
       },
       "annotations": {
@@ -3429,6 +3433,18 @@
         {
           "name": "to",
           "description": "Last day to bill, YYYY-MM-DD",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "keep_my_timesheet",
+      "title": "Keep my timesheet for a day",
+      "description": "The daily routine: read what the person worked on, draft the missing time with proof, and ask when unsure. The person approves.",
+      "arguments": [
+        {
+          "name": "date",
+          "description": "Local date, YYYY-MM-DD",
           "required": true
         }
       ]

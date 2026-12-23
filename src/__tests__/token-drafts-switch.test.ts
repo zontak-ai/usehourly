@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { TokenRow } from "@/components/token-row";
 
-const HINT = "Time from this token waits for your OK";
+const HINT = "Time from this agent waits for your OK";
 
 type RowProps = Parameters<typeof TokenRow>[0];
 
@@ -21,9 +21,16 @@ const token = (over: Partial<RowProps["token"]> = {}): RowProps["token"] => ({
   ...over,
 });
 
-const baseProps = { confirming: false, busy: false, onAsk: vi.fn(), onCancel: vi.fn(), onDelete: vi.fn() };
+const baseProps = {
+  confirming: false,
+  busy: false,
+  onAsk: vi.fn(),
+  onCancel: vi.fn(),
+  onTurnOff: vi.fn(),
+  onDelete: vi.fn(),
+};
 
-/** The row as the API tokens card draws it, with the Drafts only handler given. */
+/** The row as the Agents page draws it, with the Drafts only handler given. */
 const row = (t: RowProps["token"]) =>
   renderToStaticMarkup(createElement(TokenRow, { ...baseProps, token: t, onDraftsOnly: vi.fn() }));
 
@@ -57,6 +64,35 @@ describe("Token card: the 'Drafts only' box per token", () => {
     expect(out).not.toContain('type="checkbox"');
     expect(out).not.toContain("Drafts only");
     expect(out).not.toContain(HINT);
+  });
+
+  it("shows no box for an agent that may only read, because it can log nothing", () => {
+    const out = row(token({ access: "read", draftsOnly: true }));
+    expect(out).not.toContain('type="checkbox"');
+    expect(out).not.toContain(HINT);
+  });
+
+  it.each([
+    { access: "read", draftsOnly: true, says: "Read" },
+    { access: "write", draftsOnly: true, says: "Read and draft" },
+    { access: "write", draftsOnly: false, says: "Read and write" },
+  ])("says $says for access $access with Drafts only $draftsOnly", ({ says, ...over }) => {
+    expect(row(token(over))).toContain(`>${says}</span>`);
+  });
+
+  it("offers Turn off on an active row, and Delete on one that is turned off or expired", () => {
+    const active = row(token());
+    expect(active).toContain('aria-label="Turn off Claude Code"');
+    expect(active).not.toContain("Delete");
+    for (const [state, word] of [
+      ["revoked", "Turned off"],
+      ["expired", "Expired"],
+    ]) {
+      const out = row(token({ state }));
+      expect(out).toContain(`>${word}</span>`);
+      expect(out).toContain('aria-label="Delete Claude Code"');
+      expect(out).not.toContain('aria-label="Turn off');
+    }
   });
 
   it("shows no box when the card gives no onDraftsOnly", () => {

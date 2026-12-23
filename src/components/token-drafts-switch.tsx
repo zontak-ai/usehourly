@@ -3,20 +3,20 @@
 import { useId } from "react";
 
 /**
- * The "Drafts only" box of one access token: ticked, time sent with that token waits for the owner's OK.
- * Returns null for a revoked or expired token (the server refuses those).
+ * The "Drafts only" box of one agent (access token): ticked, time it sends waits for the owner's OK.
+ * Returns null for a revoked or expired token (the server refuses those) and for one that may only read (it logs nothing).
  */
 export function TokenDraftsSwitch({
   token,
   busy,
   onChange,
 }: {
-  token: { name: string; state: string; draftsOnly: boolean };
+  token: { name: string; access: string; state: string; draftsOnly: boolean };
   busy: boolean;
   onChange: (draftsOnly: boolean) => void;
 }) {
   const hintId = useId();
-  if (token.state !== "active") return null;
+  if (token.state !== "active" || token.access === "read") return null;
   return (
     <div className="grid">
       <label className="flex min-h-8 items-center gap-2 text-sm">
@@ -32,7 +32,7 @@ export function TokenDraftsSwitch({
         Drafts only
       </label>
       <p id={hintId} className="text-muted-foreground text-xs">
-        Time from this token waits for your OK
+        Time from this agent waits for your OK
       </p>
     </div>
   );

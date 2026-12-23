@@ -71,7 +71,7 @@ const server = createMcpServer<Ctx>({
   describeError,
   onInternalError: (e) => logError("mcp_internal_error", e),
   readOnlyMessage: (name) =>
-    `This token is read-only, so "${name}" is not allowed. Make a token with write access in UseHourly under Account.`,
+    `This token is read-only, so "${name}" is not allowed. Make a token with write access in UseHourly under Agents.`,
   maxBatch: MCP_MAX_BATCH,
   tooLargeMessage: "That result is too large to return. Narrow the date range or filter by project.",
 });

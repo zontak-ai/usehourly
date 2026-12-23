@@ -16,7 +16,7 @@ export const READ_TOOLS: McpTool[] = [
     name: "whoami",
     title: "Who am I",
     description:
-      "The signed-in account (name, email, currency, business details printed on invoices) and what this token may do (read or write). Call this first to confirm the connection.",
+      "The signed-in account (name, email, currency, business details printed on invoices) and what this token may do: read or write, and whether the time it logs is a draft that waits for the person (drafts_only). Call this first to confirm the connection.",
     access: "read",
     idempotent: true,
     input: z.object({}),
@@ -28,6 +28,7 @@ export const READ_TOOLS: McpTool[] = [
         email: me.email,
         member_since: me.created_at,
         token_access: x.access,
+        drafts_only: x.draftsOnly === true,
         currency: currencyOrDefault(me.currency),
         business: {
           name: me.business_name,
