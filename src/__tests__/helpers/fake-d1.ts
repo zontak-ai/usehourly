@@ -16,6 +16,22 @@ export function migratedDb({ before }: { before?: string } = {}): DatabaseSync {
   return db;
 }
 
+/** The longest LIKE pattern D1 accepts, in UTF-8 bytes. */
+const D1_LIKE_BYTES = 50;
+
+/** A LIKE with a bound value: `LIKE ?`, or as Prisma writes `contains`, `LIKE ('%' || ? || '%')`. */
+const BOUND_LIKE = /\bLIKE\s+\(?\s*('%'\s*\|\|\s*)?\?(\s*\|\|\s*'%')?/gi;
+
+/** Throws D1's error when a LIKE in `sql` gets a pattern from `args` that is too long for D1. */
+function assertLikeFits(sql: string, args: unknown[]) {
+  for (const like of sql.matchAll(BOUND_LIKE)) {
+    const placeholdersBefore = sql.slice(0, like.index).split("?").length - 1;
+    const pattern = `${like[1] ? "%" : ""}${args[placeholdersBefore]}${like[2] ? "%" : ""}`;
+    if (Buffer.byteLength(pattern, "utf8") > D1_LIKE_BYTES)
+      throw new Error("D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR");
+  }
+}
+
 /**
  * A stand-in D1 binding over a migrated node:sqlite database, for the REAL Prisma client and D1 adapter
  * (`new PrismaClient({ adapter: new PrismaD1(DB) })`). Every query answers after 5 ms, like a round trip, so concurrent
@@ -29,6 +45,9 @@ export function migratedDb({ before }: { before?: string } = {}): DatabaseSync {
  *
  * `afterNextWrite(work)` runs `work` once, right after the next statement that changes rows and before that statement
  * answers, so a test can act between two statements of one request. `work` uses `db` directly.
+ *
+ * Like D1, and unlike node:sqlite, `raw()` and `run()` refuse a bound LIKE pattern over 50 UTF-8 bytes. The `%` signs
+ * count too, also when the SQL adds them around the bound value (Prisma's `contains`). Exactly 50 bytes is allowed.
  */
 export function fakeD1<R extends { canceled: boolean }>(requester: () => R | undefined = () => undefined) {
   const db = migratedDb();
@@ -83,6 +102,7 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
         raw() {
           sent.push({ sql, by: requester() });
           return io(() => {
+            assertLikeFits(sql, args);
             // column names from the first row: StatementSync.columns() needs Node 22.16+, CI runs 22.14
             const objects = execute(() => db.prepare(sql).all(...(args as never[]))).answer;
             return [Object.keys(objects[0] ?? {}), ...objects.map((row) => Object.values(row))];
@@ -93,6 +113,7 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
           // reports 2). node:sqlite's own `changes` leaves them out, which hid a bug once (PR #335).
           sent.push({ sql, by: requester() });
           return io(() => {
+            assertLikeFits(sql, args);
             const { changes } = execute(() => db.prepare(sql).run(...(args as never[])));
             return { meta: { changes } };
           }, true);

@@ -19,6 +19,7 @@ import { type EntryOriginCtx, entryOrigin } from "../entry-origin";
 import { addKeyedDays, createDay, findKeyedEntry, isKeyClash, retryKeySchema } from "../entry-retry-key";
 import { localDate, MAX_ENTRY_MINUTES, stoppedMinutes } from "../entry-time";
 import { invoiceNumbersFor } from "../invoice-numbers";
+import { likePieces } from "../like-pieces";
 import { nonBillableDates } from "../non-billable";
 import { accountQuota, insertWithinQuota, QuotaInsertDuplicate } from "../quota-insert";
 import { dateSchema } from "../schemas/dates";
@@ -187,8 +188,9 @@ export const entryRouter = router({
    */
   search: protectedProcedure.input(z.object({ q: z.string().trim().min(2).max(100) })).query(async ({ ctx, input }) => {
     const words = input.q.split(/\s+/).filter(Boolean).slice(0, 4);
+    const pieces = words.flatMap((w) => likePieces(w));
     const rows = await ctx.prisma.timeEntry.findMany({
-      where: { user_id: ctx.userId, AND: words.map((w) => ({ note: { contains: w } })) },
+      where: { user_id: ctx.userId, AND: pieces.map((piece) => ({ note: { contains: piece } })) },
       orderBy: [{ date: "desc" }, { created_at: "desc" }],
       take: ENTRY_SEARCH_LIMIT,
     });

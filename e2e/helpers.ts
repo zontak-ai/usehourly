@@ -146,6 +146,21 @@ export async function refuse(page: Page, procedure: string, message: string, tim
   );
 }
 
+/**
+ * Refuses every batch whose address matches `url`, until the returned function is called. Every call of the batch is
+ * refused with a 200, so the browser logs no failed request.
+ */
+export async function refuseBatchesWith(page: Page, url: RegExp) {
+  await page.route(url, (route) => {
+    const calls = new URL(route.request().url()).pathname.split(",").length;
+    const refusal = {
+      error: { message: "No.", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } },
+    };
+    return route.fulfill({ status: 200, json: Array.from({ length: calls }, () => refusal) });
+  });
+  return () => page.unroute(url);
+}
+
 export const stamp = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 /** A throwaway account. Every address starts with "e2e-" so teardown can find and delete them all. */
 export const newUser = () => ({ name: "Sam Freelancer", email: `e2e-${stamp()}@example.test`, password: PASSWORD });

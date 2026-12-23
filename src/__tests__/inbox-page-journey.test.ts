@@ -1,5 +1,3 @@
-import { type ComponentProps, isValidElement, type ReactNode } from "react";
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InboxCount } from "@/app/(main)/dashboard/_components/header/inbox-count";
@@ -7,14 +5,14 @@ import { useProjectEditing } from "@/app/(main)/dashboard/clients/_components/us
 import { InboxDraftRow } from "@/app/(main)/dashboard/inbox/_components/inbox-draft-row";
 import { InboxQuestions } from "@/app/(main)/dashboard/inbox/_components/inbox-questions";
 import { InboxView } from "@/app/(main)/dashboard/inbox/_components/inbox-view";
-import { EntryEditForm, entryFormText } from "@/components/day/entry-edit-form";
+import { entryFormText } from "@/components/day/entry-edit-form";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { MergeEntriesBar } from "@/components/merge-entries-bar";
 import { STOPPED_EVENT, type Stopped, TIMER_LOCK_MS, TimerPanel } from "@/components/timer-panel";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useUndoEntry } from "@/components/use-undo-entry";
 import type { InboxDraft, InboxQuestion } from "@/lib/inbox";
 
+import { screen } from "./helpers/drawn-screen";
 import { mount } from "./helpers/hook-runtime";
 
 /**
@@ -70,57 +68,6 @@ vi.mock("@/lib/trpc", () => {
     trpc: new Proxy({}, { get: (_, key) => (key === "useUtils" ? () => routers : router(String(key))) }),
   };
 });
-
-type Drawn = { type: unknown; props: Record<string, unknown>; children: (Drawn | string)[] };
-
-/** What a component returned, with the components in it drawn as well; the edit form stays closed (it needs a browser). */
-function draw(node: ReactNode): (Drawn | string)[] {
-  if (Array.isArray(node)) return node.flatMap(draw);
-  if (typeof node === "string" || typeof node === "number") return [String(node)];
-  if (!isValidElement<Record<string, unknown>>(node)) return [];
-  const { type, props } = node;
-  if (type === EntryEditForm) return [{ type, props, children: [] }];
-  if (typeof type !== "function") return [{ type, props, children: draw(props.children as ReactNode) }];
-  const view = mount(type as (props: unknown) => ReactNode, props);
-  const children = draw(view.value);
-  view.unmount();
-  return [{ type, props, children }];
-}
-
-const all = (nodes: (Drawn | string)[]): Drawn[] =>
-  nodes.flatMap((n) => (typeof n === "string" ? [] : [n, ...all(n.children)]));
-const words = (nodes: (Drawn | string)[]): string =>
-  nodes
-    .map((n) => (typeof n === "string" ? n : words(n.children)))
-    .join("")
-    .trim();
-
-/** A drawn component as the person meets it: its text, its notices, its buttons by name and its open edit form. */
-function screen(view: { readonly value: ReactNode }) {
-  const nodes = () => all(draw(view.value));
-  const byRole = (role: string) =>
-    nodes()
-      .filter((n) => typeof n.type === "string" && n.props.role === role)
-      .map((n) => words(n.children));
-  return {
-    text: () => words(draw(view.value)),
-    alerts: () => byRole("alert"),
-    announced: () => byRole("status").join(""),
-    skeletons: () => nodes().filter((n) => n.type === Skeleton).length,
-    press(name: string) {
-      const button = nodes().find(
-        (n) => n.type === "button" && (n.props["aria-label"] ?? words(n.children)) === name && !n.props.disabled,
-      );
-      if (!button) throw new Error(`No enabled button "${name}"`);
-      (button.props.onClick as () => void)();
-    },
-    form() {
-      const form = nodes().find((n) => n.type === EntryEditForm);
-      if (!form) throw new Error("No edit form is open");
-      return form.props as ComponentProps<typeof EntryEditForm>;
-    },
-  };
-}
 
 const draft: InboxDraft = {
   id: "d1",
