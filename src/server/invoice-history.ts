@@ -5,6 +5,7 @@ import type { InvoiceSnapshot } from "@/lib/invoice";
 import { summarizeInvoice } from "@/lib/invoice-summary";
 
 import { type CursorPage, cursorArgs, cursorInput, toPage } from "./cursor-page";
+import { likePieces } from "./like-pieces";
 import { dateSchema } from "./schemas/dates";
 
 /** Invoices per page of `invoice.listPage` (Invoices' "Load more"), the same as `list`'s cap. */
@@ -92,7 +93,7 @@ export function invoiceWhere(ctx: { userId: string }, filters: Filters = {}): Pr
     ...((from || to) && { issue_date: { ...(from && { gte: from }), ...(to && { lte: to }) } }),
     ...(clientId && { client_id: clientId }),
     ...statusWhere(filters.status, filters.today),
-    ...(q && { search_text: { contains: q.toLowerCase() } }),
+    ...(q && { AND: likePieces(q.toLowerCase()).map((piece) => ({ search_text: { contains: piece } })) }),
   };
 }
 
