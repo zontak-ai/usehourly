@@ -29,6 +29,9 @@ export async function handleSignedTurnOff(req: Request, options: SignedTurnOffOp
   return Response.json({ ok: true });
 }
 
+/** Next.js passes a repeated query key as an array; a turn-off link never repeats one, so it counts as missing (""). */
+export const singleParam = (value: string | string[] | undefined): string => (typeof value === "string" ? value : "");
+
 /** The 405 answer for GET: mail programs and link scanners open links with GET and must not turn anything off. */
 export const refuseGet = () => new Response(null, { status: 405, headers: { allow: "POST" } });
 

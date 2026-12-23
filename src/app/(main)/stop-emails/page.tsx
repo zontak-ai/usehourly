@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 
+import { singleParam } from "@/lib/one-click-off";
 import { verifyStopEmailToken } from "@/lib/reminder-token";
 
 export const metadata: Metadata = { title: "Stop emails · UseHourly", robots: { index: false } };
 
-type Props = { searchParams: Promise<{ e?: string; t?: string; done?: string }> };
+type Props = { searchParams: Promise<{ e?: string | string[]; t?: string | string[]; done?: string | string[] }> };
 
 /** The page behind "Stop these emails" in an invoice email. Nothing changes until the button is pressed. */
 export default async function StopEmailsPage({ searchParams }: Props) {
-  const { e = "", t = "", done } = await searchParams;
+  const query = await searchParams;
+  const e = singleParam(query.e);
+  const t = singleParam(query.t);
+  const done = singleParam(query.done);
   const valid = await verifyStopEmailToken(process.env.AUTH_SECRET ?? "", e, t);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 text-center">
