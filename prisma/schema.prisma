@@ -60,6 +60,7 @@ model AuthUser {
   non_billable_days NonBillableDay[]
   expenses Expense[]
   entry_decisions EntryDecision[]
+  agent_questions AgentQuestion[]
   team_members_owned TeamMember[] @relation("TeamOwner")
   team_memberships   TeamMember[] @relation("TeamMemberOf")
   authored_entries   TimeEntry[]  @relation("EntryAuthor")
@@ -343,6 +344,25 @@ model EntryDecision {
 
   @@index([user_id, decided_at])
   @@map("entry_decisions")
+}
+
+// One short question an assistant asked the person (migration 0053, server/routers/question.ts). Open while closed_at is
+// null; closed with an answer = answered; closed without one = skipped. Question and answers never change after the insert.
+model AgentQuestion {
+  id         String    @id
+  user_id    String
+  asked_by   String // the access token's name at that time (a copy, so it survives the token being deleted)
+  question   String
+  answers    String // JSON array of the answer labels
+  date       String? // YYYY-MM-DD, the day the question is about
+  answer     String? // the label the person chose
+  created_at DateTime
+  closed_at  DateTime?
+
+  user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, closed_at])
+  @@map("agent_questions")
 }
 
 // Fixed-window counters used to throttle sign-in and register. `reset_at` is epoch seconds.

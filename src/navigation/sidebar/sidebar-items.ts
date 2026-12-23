@@ -4,13 +4,14 @@ import {
   CalendarRange,
   CircleHelp,
   FileText,
+  Inbox,
   type LucideIcon,
   UserRound,
   Users,
   UsersRound,
 } from "lucide-react";
 
-import { feature } from "@/lib/features";
+import { type Feature, feature } from "@/lib/features";
 
 export interface NavLink {
   id: string;
@@ -21,9 +22,12 @@ export interface NavLink {
   secondary?: boolean;
   /** A shorter name for the top strip, where the full title would not fit. */
   short?: string;
+  /** The switch in lib/features.ts that must be on for the page to be in the menus. */
+  feature?: Feature;
 }
 
 const allNavLinks: NavLink[] = [
+  { id: "inbox", title: "Inbox", url: "/dashboard/inbox", icon: Inbox, feature: "agentInbox" },
   { id: "month", title: "Month", url: "/dashboard/month", icon: CalendarRange },
   {
     id: "report",
@@ -35,13 +39,13 @@ const allNavLinks: NavLink[] = [
   },
   { id: "invoices", title: "Invoices", url: "/dashboard/invoices", icon: FileText },
   { id: "clients", title: "Clients", url: "/dashboard/clients", icon: Users },
-  { id: "team", title: "Team", url: "/dashboard/team", icon: UsersRound, secondary: true },
+  { id: "team", title: "Team", url: "/dashboard/team", icon: UsersRound, secondary: true, feature: "team" },
   { id: "account", title: "Account", url: "/dashboard/account", icon: UserRound, secondary: true },
   { id: "help", title: "Help", url: "/help", icon: CircleHelp, secondary: true },
 ];
 
-/** The pages in the menus. Team is left out while that feature is hidden (lib/features.ts). */
-export const navLinks: NavLink[] = allNavLinks.filter((l) => l.id !== "team" || feature("team"));
+/** The pages in the menus. A page of a hidden feature is left out (lib/features.ts). */
+export const navLinks: NavLink[] = allNavLinks.filter((l) => !l.feature || feature(l.feature));
 
 /** Shown only to the site owner (see lib/admin.ts). */
 export const adminLinks: NavLink[] = [

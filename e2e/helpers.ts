@@ -249,10 +249,10 @@ export async function trpc<T>(page: Page, path: string, data: unknown): Promise<
   return ((await res.json()) as { result: { data: T } }).result.data;
 }
 
-/** Logs time the way an AI assistant does: the MCP `log_time` tool, called with an access token (not the signed-in session). */
-export async function logTimeWithToken(
+/** Calls one MCP tool the way an AI assistant does: with an access token, not the signed-in session. */
+export async function callToolWithToken(
   page: Page,
-  { token, project, date, minutes }: { token: string; project: string; date: string; minutes: number },
+  { token, name, args }: { token: string; name: string; args: Record<string, unknown> },
 ) {
   const res = await page.request.post("/api/mcp", {
     headers: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream" },
@@ -260,11 +260,22 @@ export async function logTimeWithToken(
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params: { name: "log_time", arguments: { project, date, minutes } },
+      params: { name, arguments: args },
     },
   });
   const body = (await res.json()) as { result?: { isError?: boolean } };
-  expect(res.ok() && body.result?.isError !== true, `log_time answered ${res.status()}`).toBe(true);
+  expect(res.ok() && body.result?.isError !== true, `${name} answered ${res.status()}`).toBe(true);
+}
+
+/** Logs time the way an AI assistant does: the MCP `log_time` tool. */
+export async function logTimeWithToken(
+  page: Page,
+  {
+    token,
+    ...entry
+  }: { token: string; project: string; date: string; minutes: number; note?: string; proof?: string[] },
+) {
+  await callToolWithToken(page, { token, name: "log_time", args: entry });
 }
 
 /**

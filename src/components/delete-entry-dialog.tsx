@@ -36,6 +36,7 @@ export function DeleteEntryConfirm({ entry, onClose }: { entry: EntryToDelete | 
     const refresh = () =>
       Promise.all([
         utils.entry.list.invalidate(),
+        utils.entry.drafts.invalidate(),
         utils.entry.running.invalidate(),
         utils.project.budgets.invalidate(),
         utils.project.totals.invalidate(),

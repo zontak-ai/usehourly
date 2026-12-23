@@ -474,7 +474,7 @@ describe("the workflow files", () => {
   });
 
   it("gives issues: write only to the job that reports, which has no Cloudflare token", () => {
-    expect([...ciJobs.keys()]).toEqual(["check", "e2e-proof", "e2e", "deploy", "report-live-failure"]);
+    expect([...ciJobs.keys()]).toEqual(["check", "e2e-proof", "e2e", "e2e-reused", "deploy", "report-live-failure"]);
     const canWriteIssues = [...ciJobs].filter(([, job]) => /^\s*issues: write$/m.test(job)).map(([key]) => key);
     expect(canWriteIssues).toEqual(["report-live-failure"]);
     expect(ciWorkflow.match(/^\s*issues: write$/gm)).toHaveLength(1);

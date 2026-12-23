@@ -16,6 +16,11 @@ const cli = (args: string[], input: string) =>
   execFileSync(process.execPath, ["scripts/release.mjs", ...args], { input, encoding: "utf8" });
 
 describe("the release workflow", () => {
+  const jobs = ci.split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
+  const jobNamed = (name: string) => jobs.find((job) => job.startsWith(`  ${name}:\n`)) ?? "";
+  const jobLevel = (name: string, key: string) =>
+    jobNamed(name).match(new RegExp(`^ {4}${key}: (.+)$`, "m"))?.[1] ?? "";
+
   it("starts from a green push CI run on next, with one hourly cron and no hour check", () => {
     expect(workflow).toMatch(/workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]\n {4}branches: \[next\]/);
     expect(workflow.match(/- cron: "[^"]+"/g)).toEqual(['- cron: "17 * * * *"']);
@@ -61,11 +66,6 @@ describe("the release workflow", () => {
   });
 
   it("makes ci.yml always run check, skip e2e only on a reused result, and deploy only when both are settled", () => {
-    const jobs = ci.split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
-    const jobNamed = (name: string) => jobs.find((job) => job.startsWith(`  ${name}:\n`)) ?? "";
-    const jobLevel = (name: string, key: string) =>
-      jobNamed(name).match(new RegExp(`^ {4}${key}: (.+)$`, "m"))?.[1] ?? "";
-
     expect(jobNamed("check")).toContain("run: npm run ci");
     expect(jobNamed("check")).not.toMatch(/^ {4}(needs|if):/m);
 
@@ -82,6 +82,27 @@ describe("the release workflow", () => {
     expect(proof).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n {4}\S/);
     expect(proof).toMatch(/\n {6}reuse: \$\{\{ steps\.proof\.outputs\.reuse \}\}\n/);
     expect(proof).toMatch(/id: proof\n[\s\S]*run: node scripts\/e2e-proof\.mjs/);
+  });
+
+  it("#1051: reports the four required e2e checks on a pull request that reuses the browser suite, never on a push", () => {
+    const shards = (name: string) => jobNamed(name).match(/^ {8}shard: (.+)$/m)?.[1];
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
+    expect(jobLevel("e2e-reused", "name")).toBe("e2e ${{ matrix.shard }}/4");
+    expect(jobLevel("e2e-reused", "name")).toBe(jobLevel("e2e", "name"));
+    expect(shards("e2e-reused")).toBe("[1, 2, 3, 4]");
+    expect(shards("e2e-reused")).toBe(shards("e2e"));
+
+    expect(jobLevel("e2e-reused", "needs")).toBe("e2e-proof");
+    expect(jobLevel("e2e-reused", "if")).toBe(
+      "github.event_name == 'pull_request' && needs.e2e-proof.outputs.reuse == 'true'",
+    );
+
+    const reusedSteps = jobNamed("e2e-reused")
+      .split(/\n {6}- /)
+      .slice(1);
+    expect(reusedSteps).toHaveLength(1);
+    expect(reusedSteps[0]).toMatch(/^run: echo "/);
+    expect(jobNamed("e2e-reused")).not.toMatch(/uses:|container:/);
   });
 
   it("has exactly the four job permissions", () => {

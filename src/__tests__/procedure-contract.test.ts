@@ -21,7 +21,7 @@ const PUBLIC = [
   "timesheetShare.approve",
 ];
 
-const NO_INPUT_MUTATIONS = ["account.sendVerification", "account.signOutEverywhere", "entry.stop", "entry.approveAll"];
+const NO_INPUT_MUTATIONS = ["account.sendVerification", "account.signOutEverywhere", "entry.stop"];
 
 const result = checkProcedureContract({
   router: appRouter,

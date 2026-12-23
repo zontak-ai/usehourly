@@ -17,7 +17,11 @@ export function useUndoEntry() {
   async function undo(id: string): Promise<boolean> {
     try {
       await remove.mutateAsync({ id });
-      await Promise.all([utils.entry.list.invalidate(), utils.project.budgets.invalidate()]);
+      await Promise.all([
+        utils.entry.list.invalidate(),
+        utils.entry.drafts.invalidate(), // a timer an assistant started is a draft
+        utils.project.budgets.invalidate(),
+      ]);
       return true;
     } catch (err) {
       toastError(err, "Couldn't undo that time.");

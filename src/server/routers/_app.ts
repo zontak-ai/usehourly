@@ -1,6 +1,7 @@
 import { router } from "../trpc";
 import { accountRouter } from "./account";
 import { accountingRouter } from "./accounting";
+import { agentLogRouter } from "./agent-log";
 import { clientRouter } from "./client";
 import { dataExportRouter } from "./data-export";
 import { entryRouter } from "./entry";
@@ -14,6 +15,7 @@ import { memberRouter } from "./member";
 import { oauthRouter } from "./oauth";
 import { paceRouter } from "./pace";
 import { projectRouter } from "./project";
+import { questionRouter } from "./question";
 import { reportRouter } from "./report";
 import { syncRouter } from "./sync";
 import { teamRouter } from "./team";
@@ -45,6 +47,8 @@ export const appRouter = router({
   sync: syncRouter,
   pace: paceRouter,
   timeStrip: timeStripRouter,
+  question: questionRouter,
+  agentLog: agentLogRouter,
 });
 
 export type AppRouter = typeof appRouter;

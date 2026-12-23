@@ -1,6 +1,7 @@
 /**
- * A tiny stand-in for React's useState and useEffect, so a hook (or a component that only uses those two) can run in
- * the node test environment with fake timers: there is no DOM here to mount into. A test mocks "react" with
+ * A tiny stand-in for React's useState, useRef and useEffect, so a hook (or a component that only uses those three) can
+ * run in the node test environment: there is no DOM here to mount into, so a ref on an element stays null. State takes
+ * a function as its first value and as its next value, like React's. A test mocks "react" with
  * `hookRuntime`, then `mount(render, props)` renders once, runs the effects like React does (the last cleanup first,
  * only when a dependency changed), and renders again whenever a state setter changes a value.
  *
@@ -26,17 +27,25 @@ function current(): Instance {
 const sameDeps = (a?: readonly unknown[], b?: readonly unknown[]) =>
   !!a && !!b && a.length === b.length && a.every((d, k) => Object.is(d, b[k]));
 
+const resolve = <T, A extends unknown[]>(value: T | ((...args: A) => T), ...args: A): T =>
+  typeof value === "function" ? (value as (...args: A) => T)(...args) : value;
+
 export const hookRuntime = {
-  useState<T>(initial: T): [T, (next: T) => void] {
+  useState<T>(initial: T | (() => T)): [T, (next: T | ((before: T) => T)) => void] {
     const instance = current();
     const at = instance.stateAt++;
-    if (!(at in instance.slots)) instance.slots[at] = initial;
-    const set = (next: T) => {
-      if (Object.is(instance.slots[at], next)) return;
-      instance.slots[at] = next;
+    if (!(at in instance.slots)) instance.slots[at] = resolve(initial);
+    const set = (next: T | ((before: T) => T)) => {
+      const value = resolve(next, instance.slots[at] as T);
+      if (Object.is(instance.slots[at], value)) return;
+      instance.slots[at] = value;
       instance.update();
     };
     return [instance.slots[at] as T, set];
+  },
+  useRef<T>(initial: T): { current: T } {
+    const [ref] = hookRuntime.useState(() => ({ current: initial }));
+    return ref;
   },
   useEffect(run: () => undefined | (() => void), deps?: readonly unknown[]) {
     const instance = current();
