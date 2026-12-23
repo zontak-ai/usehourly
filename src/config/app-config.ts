@@ -5,8 +5,8 @@ export const APP_CONFIG = {
   version: packageJson.version,
   copyright: `© ${new Date().getFullYear()} Zontak LLC`,
   meta: {
-    title: "UseHourly: intuitive time tracking. Free.",
+    title: "UseHourly: your agent keeps your timesheet. You say yes.",
     description:
-      "A free, simple time tracker. Type 1.5, press Enter, done. Your hours become timesheets, invoices and a tax summary.",
+      "A free, open source, agent-first timesheet. Your AI agent drafts your time, with proof when it has any, and you approve it. Or type it yourself in seconds.",
   },
 };
