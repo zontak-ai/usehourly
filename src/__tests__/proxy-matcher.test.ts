@@ -1,14 +1,16 @@
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { NextRequest } from "next/server";
 
 import { describe, expect, it, vi } from "vitest";
 
 import { accessDecision } from "@/lib/route-access";
-import { config } from "@/proxy";
+import proxy, { config } from "@/proxy";
 
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-// next-auth does not load under vitest (it imports "next/server" without an extension); only the matcher is tested here.
+// next-auth does not load under vitest (it imports "next/server" without an extension). This stand-in returns the
+// handler itself, so the tests here cover the matcher and the proxy's own answers for a signed-out visitor.
 vi.mock("next-auth", () => ({ default: () => ({ auth: (handler: unknown) => handler }) }));
 vi.mock("@/lib/auth.config", () => ({ default: {} }));
 
@@ -66,6 +68,31 @@ describe("where the proxy runs (issue 424)", () => {
     ];
     for (const path of pages) {
       expect(runsOn(path), path).toBe(true);
+    }
+  });
+});
+
+// The default export has the type of next-auth's wrapper; with the mock above it is the plain handler.
+const answer = proxy as unknown as (req: NextRequest) => Response;
+const visit = (path: string) => answer(new NextRequest(`http://localhost${path}`));
+
+describe("a page address with broken percent-encoding", () => {
+  it("#1087: GET /help/% answers 400 from the proxy, before the router fails to decode it", async () => {
+    expect(runsOn("/help/%")).toBe(true);
+    const res = visit("/help/%");
+    expect(res.status).toBe(400);
+    expect(await res.text()).toBe("Bad request");
+  });
+
+  it("answers 400 for other broken escapes, and on a dashboard page before the sign-in check", () => {
+    for (const path of ["/help/%zz", "/help/%C3%28", "/dashboard/clients/%"]) {
+      expect(visit(path).status, path).toBe(400);
+    }
+  });
+
+  it("lets valid addresses through, escaped characters included", () => {
+    for (const path of ["/help/faq", "/help/100%25", "/help/caf%C3%A9"]) {
+      expect(visit(path).status, path).toBe(200);
     }
   });
 });
