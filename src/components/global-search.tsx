@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Search } from "lucide-react";
 
+import { LoadFailed } from "@/components/load-failed";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { pushLocationHash } from "@/components/use-location-hash";
@@ -102,7 +103,19 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
     return groupResults(results);
   }, [typed, settled, asking, demo, clients.data, entries.data, invoices.data]);
   const flat = groups.flatMap((g) => g.items);
-  const waiting = asking && (settled !== typed || entries.isFetching || invoices.isFetching);
+
+  // The requests the typed text needs: the server is asked for entries and invoices from two letters on.
+  const asksServer = typed.length >= 2;
+  const needed = asksServer ? [clients, entries, invoices] : [clients];
+  const waiting = (asksServer && settled !== typed) || needed.some((request) => request.isFetching);
+  // Not `isError`: a request paused without a connection is pending, and it did not find "nothing" either.
+  const failed = waiting || typed === "" ? [] : needed.filter((request) => !request.isSuccess);
+
+  function retryFailed() {
+    for (const request of failed) void request.refetch();
+    // The pressed button goes away while the retry runs; without this the focus would be lost.
+    boxRef.current?.focus();
+  }
 
   function go(result: SearchResult) {
     setOpen(false);
@@ -188,44 +201,50 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
               className="h-11 w-full rounded-lg border bg-background pr-10 pl-9 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
+          {failed.length > 0 && (
+            <LoadFailed onRetry={retryFailed}>
+              {groups.length === 0
+                ? "The search didn't work."
+                : "Part of the search didn't work, so some results may be missing."}
+            </LoadFailed>
+          )}
           <div id={listId} role="listbox" aria-label="Results" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-            {groups.length === 0 ? (
+            {groups.length === 0 && failed.length === 0 && (
               <p className="px-2 py-6 text-center text-foreground/70 text-sm">
                 {waiting ? "Searching…" : `Nothing found for “${typed}”.`}
               </p>
-            ) : (
-              groups.map((g) => (
-                <div key={g.group} role="presentation" className="mb-2">
-                  <p className="px-2 pt-2 pb-1 font-mono text-[11px] text-foreground/70 uppercase tracking-widest">
-                    {g.group}
-                  </p>
-                  {g.items.map((r) => {
-                    index += 1;
-                    const i = index;
-                    return (
-                      <div
-                        key={r.id}
-                        id={`${listId}-${i}`}
-                        role="option"
-                        aria-selected={i === active}
-                        tabIndex={-1}
-                        onMouseMove={() => setActive(i)}
-                        onClick={() => go(r)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") go(r);
-                        }}
-                        className={`flex min-h-11 cursor-pointer flex-col justify-center rounded-lg px-3 py-1.5 ${
-                          i === active ? "bg-muted" : ""
-                        }`}
-                      >
-                        <span className="truncate font-medium text-sm">{r.title}</span>
-                        {r.detail && <span className="truncate text-foreground/70 text-xs">{r.detail}</span>}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))
             )}
+            {groups.map((g) => (
+              <div key={g.group} role="presentation" className="mb-2">
+                <p className="px-2 pt-2 pb-1 font-mono text-[11px] text-foreground/70 uppercase tracking-widest">
+                  {g.group}
+                </p>
+                {g.items.map((r) => {
+                  index += 1;
+                  const i = index;
+                  return (
+                    <div
+                      key={r.id}
+                      id={`${listId}-${i}`}
+                      role="option"
+                      aria-selected={i === active}
+                      tabIndex={-1}
+                      onMouseMove={() => setActive(i)}
+                      onClick={() => go(r)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") go(r);
+                      }}
+                      className={`flex min-h-11 cursor-pointer flex-col justify-center rounded-lg px-3 py-1.5 ${
+                        i === active ? "bg-muted" : ""
+                      }`}
+                    >
+                      <span className="truncate font-medium text-sm">{r.title}</span>
+                      {r.detail && <span className="truncate text-foreground/70 text-xs">{r.detail}</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
           <p className="hidden text-foreground/60 text-xs sm:block">
             Up and down to move · Enter to open · Esc to close

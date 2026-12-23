@@ -1,7 +1,7 @@
 /**
- * A tiny stand-in for React's useState, useRef and useEffect, so a hook (or a component that only uses those three) can
- * run in the node test environment: there is no DOM here to mount into, so a ref on an element stays null. State takes
- * a function as its first value and as its next value, like React's. A test mocks "react" with
+ * A tiny stand-in for React's useState, useRef, useMemo, useId and useEffect, so a hook (or a component that only uses
+ * those five) can run in the node test environment: there is no DOM here to mount into, so a ref on an element stays
+ * null. State takes a function as its first value and as its next value, like React's. A test mocks "react" with
  * `hookRuntime`, then `mount(render, props)` renders once, runs the effects like React does (the last cleanup first,
  * only when a dependency changed), and renders again whenever a state setter changes a value.
  *
@@ -18,6 +18,7 @@ type Instance = {
 };
 
 let rendering: Instance | null = null;
+let nextId = 0;
 
 function current(): Instance {
   if (!rendering) throw new Error("A hook ran outside mount()");
@@ -46,6 +47,15 @@ export const hookRuntime = {
   useRef<T>(initial: T): { current: T } {
     const [ref] = hookRuntime.useState(() => ({ current: initial }));
     return ref;
+  },
+  useMemo<T>(compute: () => T, deps: readonly unknown[]): T {
+    const memo = hookRuntime.useRef<{ value: T; deps: readonly unknown[] } | null>(null);
+    if (!memo.current || !sameDeps(memo.current.deps, deps)) memo.current = { value: compute(), deps };
+    return memo.current.value;
+  },
+  useId(): string {
+    const [id] = hookRuntime.useState(() => `id-${nextId++}`);
+    return id;
   },
   useEffect(run: () => undefined | (() => void), deps?: readonly unknown[]) {
     const instance = current();

@@ -2,7 +2,18 @@ import type { Locator, Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
 import { FEATURES } from "../src/lib/features";
-import { callToolWithToken, expect, hold, logTimeWithToken, setTheme, signUpReady, test, today, trpc } from "./helpers";
+import {
+  callToolWithToken,
+  expect,
+  hold,
+  logTimeWithToken,
+  refuseBatchesWith,
+  setTheme,
+  signUpReady,
+  test,
+  today,
+  trpc,
+} from "./helpers";
 
 test.skip(!FEATURES.agentInbox, "Inbox is hidden in this release (src/lib/features.ts)");
 
@@ -35,21 +46,6 @@ async function seedDrafts(page: Page) {
   await log(newest, 60, "Login fix", ["PR 12 merged", "CI green"]);
   await log(newest, 30, "Code review");
   return { log, newest, token };
-}
-
-/**
- * Refuses every batch whose address matches `url`, until the returned function is called. Every call of the batch is
- * refused with a 200, so the browser logs no failed request.
- */
-async function refuseBatchesWith(page: Page, url: RegExp) {
-  await page.route(url, (route) => {
-    const calls = new URL(route.request().url()).pathname.split(",").length;
-    const refusal = {
-      error: { message: "No.", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } },
-    };
-    return route.fulfill({ status: 200, json: Array.from({ length: calls }, () => refusal) });
-  });
-  return () => page.unroute(url);
 }
 
 const lines = (page: Page) => page.locator("li[data-draft-id]");
