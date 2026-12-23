@@ -283,7 +283,11 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
             proof: z.array(z.string()).describe("The proof lines sent with the draft; empty when none"),
           }),
         )
-        .describe("Drafts that wait for the person, oldest day first"),
+        .describe("One page of the drafts that wait for the person, oldest day first"),
+      next_cursor: z
+        .string()
+        .nullable()
+        .describe("Pass it as cursor to get the next page of drafts; null on the last page"),
       recent: z
         .array(
           obj({
@@ -315,7 +319,7 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
           }),
         )
         .describe(
-          "The person's decisions, and assistants' changes to approved time, of the last 14 days, newest first, at most 50",
+          "The person's decisions, and assistants' changes to approved time, of the last 14 days, newest first, at most 50; empty on every page after the first",
         ),
     }),
     ask_owner: obj({ id: z.string().describe("The question's id, as list_questions shows it") }),

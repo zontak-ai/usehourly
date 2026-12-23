@@ -80,7 +80,7 @@ describe("drafts and decisions in the log", () => {
     const w = world();
     const first = await w.draft(90);
     await w.draft(45);
-    await w.step(w.c.entry.approveDraft({ id: first }));
+    await w.step(w.c.entry.approveDraft(await w.versionShown(first)));
 
     const events = await w.events();
 
@@ -93,7 +93,7 @@ describe("drafts and decisions in the log", () => {
 
   it("an approval with other minutes names both times, and the drafted line keeps the first", async () => {
     const w = world();
-    await w.step(w.c.entry.editAndApprove({ id: await w.draft(90), minutes: 75 }));
+    await w.step(w.c.entry.editAndApprove({ ...(await w.versionShown(await w.draft(90))), minutes: 75 }));
     expect(await w.sentences()).toEqual(["You changed 1:30 to 1:15 for Acme", "Flow drafted 1:30 for Acme"]);
   });
 
@@ -101,7 +101,7 @@ describe("drafts and decisions in the log", () => {
     "an approval that changes only %o names one time",
     async (edit) => {
       const w = world();
-      await w.step(w.c.entry.editAndApprove({ id: await w.draft(90), ...edit }));
+      await w.step(w.c.entry.editAndApprove({ ...(await w.versionShown(await w.draft(90))), ...edit }));
       expect((await w.events())[0]).toMatchObject({ decision: "changed" });
       expect(await w.sentences()).toEqual(["You approved 1:30 for Acme", "Flow drafted 1:30 for Acme"]);
     },
@@ -129,9 +129,9 @@ describe("drafts and decisions in the log", () => {
     async (minutes, approved, changed) => {
       const w = world();
       const id = await w.draft(90);
-      await w.step(w.c.entry.editAndApprove({ id, minutes }));
+      await w.step(w.c.entry.editAndApprove({ ...(await w.versionShown(id)), minutes }));
       await w.step(w.agent().entry.update({ id, minutes: 120 }));
-      await w.step(w.c.entry.approveDraft({ id }));
+      await w.step(w.c.entry.approveDraft(await w.versionShown(id)));
       expect((await w.sentences()).reverse()).toEqual([
         "Flow drafted 1:30 for Acme",
         approved,
@@ -144,14 +144,14 @@ describe("drafts and decisions in the log", () => {
   it("a token's change to the note alone names one time", async () => {
     const w = world();
     const id = await w.draft(90);
-    await w.step(w.c.entry.approveDraft({ id }));
+    await w.step(w.c.entry.approveDraft(await w.versionShown(id)));
     await w.step(w.agent().entry.update({ id, note: "more" }));
     expect((await w.sentences())[0]).toBe("An agent changed 1:30 for Acme");
   });
 
   it("the lines use the client's name of today, and the fallback name once the project is deleted", async () => {
     const w = world();
-    await w.step(w.c.entry.approveDraft({ id: await w.draft(90) }));
+    await w.step(w.c.entry.approveDraft(await w.versionShown(await w.draft(90))));
     await w.c.clients.update({ id: "c1", name: "Shared Co", legalName: "", address: "", logo: null });
     expect(await w.sentences()).toEqual(["You approved 1:30 for Shared Co", "Flow drafted 1:30 for Shared Co"]);
 

@@ -23,10 +23,11 @@ describe("draft decisions and questions while agentInbox is off", () => {
 
     await expect(c.entry.drafts()).rejects.toMatchObject(notFound);
     await expect(c.agentLog.list({})).rejects.toMatchObject(notFound);
-    await expect(c.entry.approveDraft({ id: "d1" })).rejects.toMatchObject(notFound);
-    await expect(c.entry.approveDay({ date: "2026-10-09" })).rejects.toMatchObject(notFound);
-    await expect(c.entry.approveAll()).rejects.toMatchObject(notFound);
-    await expect(c.entry.editAndApprove({ id: "d1", minutes: 5 })).rejects.toMatchObject(notFound);
+    const shown = { id: "d1", updatedAt: "2026-10-01T10:00:00.000Z" };
+    await expect(c.entry.approveDraft(shown)).rejects.toMatchObject(notFound);
+    await expect(c.entry.approveDay({ date: "2026-10-09", drafts: [shown] })).rejects.toMatchObject(notFound);
+    await expect(c.entry.approveAll({ drafts: [shown] })).rejects.toMatchObject(notFound);
+    await expect(c.entry.editAndApprove({ ...shown, minutes: 5 })).rejects.toMatchObject(notFound);
     await expect(c.entry.rejectDraft({ id: "d1" })).rejects.toMatchObject(notFound);
 
     expect(db.prepare("SELECT state FROM time_entries WHERE id = 'd1'").get()).toEqual({ state: "draft" });
