@@ -11,7 +11,7 @@ import { sha256Hex } from "@/lib/sha256";
  */
 export const MAX_INVOICE_LOGOS = 30; // distinct images one account may keep for invoices
 
-type Db = Pick<PrismaClient, "invoiceLogo" | "invoice">;
+type Db = Pick<PrismaClient, "invoiceLogo">;
 
 /** Make sure this logo is stored for the user and return its hash (null when there is no logo). */
 export async function storeInvoiceLogo(db: Db, userId: string, dataUrl: string | null): Promise<string | null> {
@@ -52,13 +52,17 @@ export async function withInvoiceLogos(db: Db, userId: string, snapshot: Invoice
 export const logoHashesOf = (snapshot: InvoiceSnapshot): string[] =>
   [snapshot.seller.logoHash, snapshot.client.logoHash].filter((h): h is string => Boolean(h));
 
-/** Drop stored logos that no remaining invoice of this user uses (call after deleting an invoice). */
-export async function releaseUnusedInvoiceLogos(db: Db, userId: string, hashes: string[]): Promise<void> {
+/**
+ * Drop stored logos that no remaining invoice of this user uses (call after deleting an invoice). One statement, so no
+ * invoice can be saved between the check and the delete. `instr`, because the 64-character hash is too long for a D1
+ * LIKE pattern (issue 1059).
+ */
+export async function releaseUnusedInvoiceLogos(
+  db: Pick<PrismaClient, "$executeRaw">,
+  userId: string,
+  hashes: string[],
+): Promise<void> {
   for (const hash of new Set(hashes)) {
-    const stillUsed = await db.invoice.findFirst({
-      where: { user_id: userId, snapshot: { contains: hash } },
-      select: { id: true },
-    });
-    if (!stillUsed) await db.invoiceLogo.deleteMany({ where: { user_id: userId, hash } });
+    await db.$executeRaw`DELETE FROM invoice_logos WHERE user_id = ${userId} AND hash = ${hash} AND NOT EXISTS (SELECT 1 FROM invoices WHERE user_id = ${userId} AND instr(snapshot, ${hash}) > 0)`;
   }
 }
