@@ -505,7 +505,7 @@ export const entryRouter = router({
       }
       const plan = planMerge(ordered);
       if ("error" in plan) throw new TRPCError({ code: "BAD_REQUEST", message: plan.error });
-      await mergeEntries(ctx, plan, ordered[0].invoice_id);
+      await mergeEntries(ctx, plan, ordered);
       return { id: plan.keepId, minutes: plan.minutes, merged: plan.deleteIds.length + 1 };
     }),
 

@@ -1,5 +1,9 @@
+import { createElement } from "react";
+
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { ConnectAssistant } from "@/app/(main)/dashboard/account/_components/connect-assistant";
 import { ALL_ANSWERS, ANSWERS, helpAddressFor } from "@/content/help";
 import { feature } from "@/lib/features";
 import { parseMarkdown, plainText, safeHref } from "@/lib/guide-markdown";
@@ -151,6 +155,33 @@ describe("links into Help from the app", () => {
     expect(accessDecision("/help/rounding", false)).toBe("allow"); // the old addresses still answer, with a redirect
     expect(accessDecision("/helper", false)).toBe("to-login");
     expect(navLinks.find((l) => l.id === "help")).toMatchObject({ title: "Help", url: "/help" });
+  });
+});
+
+describe("connecting Claude (issue 1072)", () => {
+  it("the card links to Claude's connectors page and names its buttons in the order Claude shows them", () => {
+    const html = renderToStaticMarkup(createElement(ConnectAssistant)); // Claude is the choice at first
+    expect(html).toContain('href="https://claude.ai/customize/connectors"');
+    const shown = html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&#x27;/g, "'")
+      .replace(/\s+/g, " ");
+    expect(shown).toMatch(
+      /Open Claude's connectors page\. \(On a Team or Enterprise plan, an owner adds the connector first\.\).*Choose Add, then Add custom connector, and enter this address:.*\/api\/mcp.*Choose Continue, then Add, then Connect\. Log in to UseHourly and approve\./,
+    );
+  });
+
+  it("the Help answer gives the same page, buttons and plan line", () => {
+    const answer = ANSWERS.find((a) => a.id === "connect-assistant")?.answer ?? "";
+    expect(answer).toContain("](https://claude.ai/customize/connectors)");
+    expect(answer).toContain(
+      "choose **Add**, then **Add custom connector**, and enter the address `https://usehourly.app/api/mcp`. Choose **Continue**, **Add**, then **Connect**, then log in to UseHourly and approve. On a Team or Enterprise plan, an owner adds the connector first.",
+    );
+  });
+
+  it("no source file holds the old address of the connectors page", () => {
+    const files = ["src", "e2e"].flatMap((dir) => sourceFiles(join(process.cwd(), dir)));
+    expect(files.filter((f) => /claude\.ai\/settings\/connectors/.test(readFileSync(f, "utf8")))).toEqual([]);
   });
 });
 

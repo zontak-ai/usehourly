@@ -96,7 +96,7 @@ describe("a token changes approved time while an invoice is being made", () => {
     const w = await world();
     const logged = await w.call("log_time", { project: "p1", date: DAY, minutes: 30 });
     const secondId = (logged.structuredContent as { logged: { id: string } }).logged.id;
-    await w.c.entry.approveAll();
+    await w.c.entry.approveAll({ drafts: await w.versionsShown() });
     const approvedIds = [w.draftId, secondId];
     const minutesOf = async (id: string) => (await w.row(id)).minutes;
     const newInvoice = () => w.prisma.invoice.findFirst({ where: { number: request.number } });
@@ -128,7 +128,7 @@ describe("a token changes approved time while an invoice is being made", () => {
     expect(w.stored(w.appId)).toEqual({ state: "confirmed", invoice_id: null });
     expect(w.stored("e2").invoice_id).toBe("inv1");
 
-    await w.c.entry.approveDraft({ id: w.draftId });
+    await w.c.entry.approveDraft(await w.versionShown(w.draftId));
     const { id, snapshot } = await w.c.invoice.create({ ...request, ...mode });
     expect(snapshot.totalMinutes).toBe(60 + 30 + 480 + (mode.includeInvoiced ? 120 : 0));
     expect(w.stored(w.draftId)).toEqual({ state: "confirmed", invoice_id: id });
@@ -142,7 +142,7 @@ describe("a token changes approved time while an invoice is being made", () => {
 
     expect(await w.newInvoice()).toBeNull();
     expect(w.left()).toEqual([w.appId, w.draftId].sort());
-    await w.c.entry.approveDraft({ id: w.draftId });
+    await w.c.entry.approveDraft(await w.versionShown(w.draftId));
     const { id, snapshot } = await w.c.invoice.create({ ...request, includeInvoiced: false });
     expect(snapshot.totalMinutes).toBe(60 + 150);
     expect(w.stored(w.draftId)).toEqual({ state: "confirmed", invoice_id: id });

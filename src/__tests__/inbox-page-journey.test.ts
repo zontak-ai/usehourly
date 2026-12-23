@@ -1,3 +1,4 @@
+import { TRPCClientError } from "@trpc/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InboxCount } from "@/app/(main)/dashboard/_components/header/inbox-count";
@@ -27,8 +28,8 @@ const api = vi.hoisted(() => ({
     string,
     { data?: unknown; isError?: boolean; isFetchNextPageError?: boolean; hasNextPage?: boolean }
   >,
-  /** Answers a mutation. */
-  answer: async (_procedure: string): Promise<unknown> => ({}),
+  /** Answers a mutation, given what was sent. */
+  answer: async (_procedure: string, _input?: unknown): Promise<unknown> => ({}),
   invalidated: [] as string[],
   /** Holds the reload that follows an invalidation, by procedure; a query not named here has reloaded at once. */
   reloads: {} as Record<string, Promise<void>>,
@@ -55,7 +56,7 @@ vi.mock("@/lib/trpc", () => {
   const procedure = (name: string) => ({
     useQuery: () => query(name),
     useInfiniteQuery: () => ({ ...query(name), fetchNextPage: async () => void api.nextPages.push(name) }),
-    useMutation: () => ({ isPending: false, mutateAsync: () => api.answer(name) }),
+    useMutation: () => ({ isPending: false, mutateAsync: (input: unknown) => api.answer(name, input) }),
     invalidate: async () => {
       api.invalidated.push(name);
       await api.reloads[name];
@@ -295,6 +296,55 @@ describe("the Inbox page", () => {
     page.press("Edit Acme / Website 1:30");
     page.form().onSave({ ...entryFormText(draft), projectId, minutes: 45 });
     await vi.waitFor(() => expect(page.announced()).toBe(text));
+  });
+
+  describe("Save and approve after the draft changed elsewhere (issue 1022)", () => {
+    const refusal = (code: string) =>
+      TRPCClientError.from({ error: { message: "No.", code: -32000, data: { code, httpStatus: 400 } } });
+
+    it("sends the version from when Edit was pressed, also after the list reloaded with a newer one", async () => {
+      const sent: unknown[] = [];
+      api.answer = async (name, input) => {
+        sent.push([name, input]);
+        return {};
+      };
+      api.queries["entry.drafts"] = { data: { drafts: [draft], recent: [] } };
+      const view = mount(InboxView, undefined);
+      const page = screen(view);
+      page.press("Edit Acme / Website 1:30");
+      const newer = { ...draft, minutes: 480, updated_at: "2026-10-20T11:00:00.000Z" };
+      api.queries["entry.drafts"] = { data: { drafts: [newer], recent: [] } };
+      view.rerender(undefined);
+
+      const typed = { projectId: "p1", date: "2026-10-20", minutes: 45, note: "typed" };
+      page.form().onSave({ ...typed, duration: "0:45" });
+
+      await vi.waitFor(() => expect(page.announced()).toBe("Approved Acme / Website 0:45."));
+      expect(sent).toEqual([["entry.editAndApprove", { id: "d1", updatedAt: draft.updated_at, ...typed }]]);
+    });
+
+    it.each([
+      { code: "CONFLICT", isOpen: false },
+      { code: "INTERNAL_SERVER_ERROR", isOpen: true },
+    ])("after $code the form is open: $isOpen", async ({ code, isOpen }) => {
+      const page = open([draft]);
+      page.press("Edit Acme / Website 1:30");
+      api.answer = async () => {
+        // The reload that follows the refusal brings the new values.
+        api.queries["entry.drafts"] = { data: { drafts: [{ ...draft, minutes: 480 }], recent: [] } };
+        throw refusal(code);
+      };
+      page.form().onSave({ ...entryFormText(draft), minutes: 45 });
+
+      expect(page.form().busy).toBe(true);
+      if (isOpen) {
+        await vi.waitFor(() => expect(page.form().busy).toBe(false));
+      } else {
+        await vi.waitFor(() => expect(() => page.form()).toThrow("No edit form is open"));
+        page.press("Approve Acme / Website 8:00"); // the line shows the new time, with its buttons on
+      }
+      expect(api.invalidated).toContain("entry.drafts");
+    });
   });
 });
 
