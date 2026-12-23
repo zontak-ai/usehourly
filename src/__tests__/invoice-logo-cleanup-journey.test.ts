@@ -63,6 +63,8 @@ function logoWorld() {
   return { ...w, setLogos, makeInvoice, storedLogos, logosOf, aroundInsert };
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("#1059: deleting an invoice removes the logos no other invoice uses", () => {
   it("removes both logos with the only invoice made with them", async () => {
     const w = logoWorld();
@@ -120,8 +122,6 @@ describe("#1059: deleting an invoice removes the logos no other invoice uses", (
 });
 
 describe("#1059: a failed clean-up", () => {
-  afterEach(() => vi.restoreAllMocks());
-
   it("still deletes the invoice, keeps both logos and logs the failure", async () => {
     const w = logoWorld();
     const { id } = await w.makeInvoice(10);
@@ -192,5 +192,32 @@ describe("#1059: the last older invoice with the same logos is deleted while a n
 
     expect(await w.prisma.invoice.count({ where: { number: "INV-10" } })).toBe(0);
     expect((await w.row("e10")).invoice_id).toBeNull();
+  });
+});
+
+describe("#1061: a new invoice with the same logos is saved while the last older one is being deleted", () => {
+  it("just before the clean-up statement: both logos stay, go with the new invoice, and no failure is logged", async () => {
+    const w = logoWorld();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const older = await w.makeInvoice(10);
+    let newer: { id: string } | undefined;
+    const client = w.prisma.$extends({
+      query: {
+        async $executeRaw({ args, query }) {
+          newer ??= await w.makeInvoice(11);
+          return query(args);
+        },
+      },
+    });
+
+    await w.callerFor("u1", client).invoice.delete({ id: older.id });
+
+    if (!newer) throw new Error("The delete sent no clean-up statement.");
+    expect(w.storedLogos()).toEqual([SELLER, CLIENT].sort());
+    expect(await w.logosOf(newer.id)).toEqual([SELLER, CLIENT]);
+
+    await w.c.invoice.delete({ id: newer.id });
+    expect(w.storedLogos()).toEqual([]);
+    expect(errors).not.toHaveBeenCalled();
   });
 });
