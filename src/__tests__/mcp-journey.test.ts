@@ -320,6 +320,7 @@ describe("the protocol", () => {
       "week_summary",
       "client_timesheet",
       "invoice_client",
+      "keep_my_timesheet",
     ]);
   });
 });

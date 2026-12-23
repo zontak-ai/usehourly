@@ -176,6 +176,9 @@ export default function LandingPage() {
                     {command}
                   </code>
                 ))}
+                <Link href="/auth/v2/register?next=/dashboard/agents" className={secondary}>
+                  Connect your agent
+                </Link>
                 <Link
                   href="/help?a=connect-assistant"
                   className="text-muted-foreground text-sm underline underline-offset-4"

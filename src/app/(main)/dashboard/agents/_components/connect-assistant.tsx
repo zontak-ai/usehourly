@@ -121,7 +121,7 @@ function steps(choice: Choice, endpoint: string): { text: ReactNode; extra?: Rea
           extra: address,
         },
         {
-          text: "When it asks, log in to UseHourly and approve. If the app wants a token instead, make one under API tokens below.",
+          text: "When it asks, log in to UseHourly and approve. If the app wants a token instead, choose Make a token below.",
         },
       ];
   }
@@ -140,7 +140,7 @@ export function ConnectAssistant() {
 
   return (
     <SectionCard
-      title="Connect your assistant"
+      title="Connect an agent"
       description="Let Claude, ChatGPT, Cursor, VS Code or any MCP app log time, make timesheets and prepare invoices for you."
     >
       <div className="grid gap-5">

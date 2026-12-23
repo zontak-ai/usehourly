@@ -16,7 +16,7 @@ const SHOW = "hidden lg:[html[data-nav-position=left]_&]:flex";
 const GROUPS = [
   { title: "Track", ids: ["inbox", "month"] },
   { title: "Bill", ids: ["invoices", "clients", "report"] },
-  { title: "Manage", ids: ["team"] },
+  { title: "Manage", ids: ["agents", "team"] },
   { title: "Settings", ids: ["account", "help", "insights"] },
 ] as const;
 
@@ -50,7 +50,7 @@ function Item({ item, active }: { item: NavLink; active: boolean }) {
 /**
  * The left-hand navigation, shown on a wide screen by default (Settings gear > Navigation lets someone choose the tab
  * strip along the top instead). Same pages in the same order as the tab strip, plus the rest, in groups spaced apart
- * (Inbox, Time; Invoices, Clients, Totals; Team; Account, Help), without headings; the signed-in person and Log out are
+ * (Inbox, Time; Invoices, Clients, Totals; Agents, Team; Account, Help), without headings; the signed-in person and Log out are
  * in the top bar. The current page has a bar in the accent colour beside it. Never on a phone, which keeps its bottom
  * bar. It is always open: there is no icons-only mode. `home` is where the logo leads: a layout that has read the
  * account passes its home, so the click needs no redirect.

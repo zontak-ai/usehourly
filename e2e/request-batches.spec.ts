@@ -11,6 +11,7 @@ const PAGES: [label: string, heading: RegExp, url: string][] = [
   ["Month", /Monthly calendar/, "/dashboard/month"],
   ["Clients", /^Clients$/, "/dashboard/clients"],
   ["Invoices", /^Invoices$/, "/dashboard/invoices"],
+  ["Agents", /^Agents$/, "/dashboard/agents"],
   ["Account", /^Account$/, "/dashboard/account"],
   ["Year summary", /^Year summary · \d{4}$/, "/dashboard/report"],
 ];

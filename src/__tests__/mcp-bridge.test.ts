@@ -106,7 +106,7 @@ describe("the catalog the bridge ships", () => {
     expect(shipped.tools).toHaveLength(34);
     expect(shipped.resources).toHaveLength(2);
     expect(shipped.resourceTemplates).toHaveLength(1);
-    expect(shipped.prompts).toHaveLength(4);
+    expect(shipped.prompts).toHaveLength(5);
   });
 });
 
@@ -143,7 +143,7 @@ describe("a client connects over stdio", () => {
     }
     expect(r.byId(3).result?.resources).toHaveLength(2);
     expect(r.byId(4).result?.resourceTemplates).toHaveLength(1);
-    expect(r.byId(5).result?.prompts).toHaveLength(4);
+    expect(r.byId(5).result?.prompts).toHaveLength(5);
     expect(r.byId(6).result).toEqual({});
     // The notification got no reply, and none of this touched the network.
     expect(r.messages).toHaveLength(7);

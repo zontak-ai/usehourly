@@ -47,6 +47,22 @@ describe("a new token", () => {
   });
 });
 
+describe("a token signed out by a password change or Log out on all devices", () => {
+  it("is listed as revoked, and one made afterwards as active", async () => {
+    const w = tokenWorld();
+    const { id: before } = await w.as("u1", 0).account.createApiToken(NEW_TOKEN);
+    w.db.exec("UPDATE auth_users SET token_version = 1 WHERE id = 'u1'");
+    const signedInAgain = w.as("u1", 1);
+    const { id: after } = await signedInAgain.account.createApiToken(NEW_TOKEN);
+
+    const list = await signedInAgain.account.listApiTokens();
+
+    const states = Object.fromEntries(list.map((t) => [t.id, t.state]));
+    expect(states).toEqual({ [before]: "revoked", [after]: "active" });
+    expect(list[0]).not.toHaveProperty("token_version");
+  });
+});
+
 describe("who may switch drafts-only", () => {
   it("refuses someone else's token, an unknown id, a revoked token and a caller with no session", async () => {
     const w = tokenWorld();

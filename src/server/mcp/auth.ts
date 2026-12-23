@@ -90,10 +90,10 @@ export async function authenticateMcp(
   if (!row) return failed();
 
   const state = tokenState(row, nowSeconds);
-  if (state === "revoked") return failed("This token was revoked. Make a new one in UseHourly under Account.");
-  if (state === "expired") return failed("This token has expired. Make a new one in UseHourly under Account.");
+  if (state === "revoked") return failed("This token was revoked. Make a new one in UseHourly under Agents.");
+  if (state === "expired") return failed("This token has expired. Make a new one in UseHourly under Agents.");
   if (!sessionStillValid(row.token_version, row.user.token_version)) {
-    return failed("This token was signed out when the password changed. Make a new one in UseHourly under Account.");
+    return failed("This token was signed out when the password changed. Make a new one in UseHourly under Agents.");
   }
 
   if (row.last_used_at === null || nowSeconds - row.last_used_at >= TOUCH_EVERY_SECONDS) {

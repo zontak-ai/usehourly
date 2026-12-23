@@ -33,7 +33,7 @@ Hosting costs the maker a few dollars a month, which they pay. If UseHourly save
       "oauth",
       "automation",
     ],
-    answer: `Open **Account**, then **API tokens & AI**, and pick your assistant. You get two or three short steps, each with a direct link:
+    answer: `Open **Agents** (in the account menu) and pick your assistant. You get two or three short steps:
 
 - **Claude:** on Claude's [connectors page](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**, and enter the address \`https://usehourly.app/api/mcp\`. Choose **Continue**, **Add**, then **Connect**, then log in to UseHourly and approve. On a Team or Enterprise plan, an owner adds the connector first.
 - **ChatGPT:** turn on Developer mode, create a connector with the same address, pick **OAuth**, then log in and approve. Your ChatGPT plan must allow custom connectors.
@@ -44,7 +44,9 @@ Hosting costs the maker a few dollars a month, which they pay. If UseHourly save
 
 When you approve, choose **Read only** (it can look at your time and invoices) or **Read and change** (it can also log time and make invoices). Then say things like "log 1h30 on Acme for yesterday" or "what did I log last week?". The assistant asks you before it deletes anything or makes an invoice.
 
-For an app that wants a token instead, make one under **API tokens** on the same page. It is shown once. Changing your password or **Log out on all devices** stops every token.`,
+For an app that wants a token instead, choose **Make a token** on the same page. It is shown once.
+
+**Turn off** stops an agent at once; its past time keeps its name. Changing your password or **Log out on all devices** stops them all.`,
   },
   {
     id: "working-with-agent",
@@ -60,7 +62,7 @@ For an app that wants a token instead, make one under **API tokens** on the same
 
 **Time** shows drafts too, marked **Draft**; press the mark to open the Inbox. You can still type time yourself: it needs no approval.
 
-Do you trust one agent to log without asking? Untick **Drafts only** on its token, under **Account**, **API tokens & AI**. To connect an agent, see [Connecting an AI app](/help?a=connect-assistant).`,
+Do you trust one agent to log without asking? Untick **Drafts only** beside it on **Agents** (in the account menu). **Turn off** there stops an agent at once; its past time keeps its name. To connect an agent, see [Connecting an AI app](/help?a=connect-assistant).`,
   },
   {
     id: "phone",

@@ -80,6 +80,8 @@ export function TokenForm({
           onChange={(e) => setName(e.target.value)}
           placeholder="Claude Code on my laptop"
           maxLength={60}
+          className="max-w-md"
+          autoFocus // the form opens on a press, so the focus goes to its first field
           required
         />
         <div className="flex flex-wrap gap-2">

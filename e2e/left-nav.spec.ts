@@ -43,7 +43,7 @@ test("navigation is along the top by default; the side menu is a choice, stays o
     await expect(page.locator("html")).toHaveAttribute("data-nav-position", "left");
     await expect(side).toBeVisible();
     await expect(top).toBeHidden();
-    for (const name of ["Inbox", "Time", "Invoices", "Clients", "Totals", "Team", "Account", "Guide"]) {
+    for (const name of ["Inbox", "Time", "Invoices", "Clients", "Totals", "Agents", "Team", "Account", "Guide"]) {
       await expect(side.getByRole("link", { name })).toBeVisible();
     }
     // the groups are only spaced apart: no small headings above them
