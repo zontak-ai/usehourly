@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+import { TRPCClientError } from "@trpc/client";
 import { CheckCheck, Inbox } from "lucide-react";
 
 import type { EntryFormValues } from "@/components/day/entry-edit-form";
@@ -30,6 +31,9 @@ import { InboxWeekCard } from "./inbox-week-card";
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 
+/** A draft and the version of it the person saw, as an approval sends them. */
+type DraftVersion = ReturnType<typeof approvable>[number];
+
 /** What a decision did: read out politely, and shown as well when the person has to look again (`isWarning`). */
 type Outcome = { text: string; isWarning?: boolean };
 
@@ -54,7 +58,8 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
   const editAndApprove = trpc.entry.editAndApprove.useMutation();
   const [isBusy, setIsBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // The version from when Edit was pressed: the list can reload while the form is open, and the form keeps the old values.
+  const [editing, setEditing] = useState<DraftVersion | null>(null);
   const [focusOn, setFocusOn] = useState<{ draftId: string | undefined } | null>(null);
 
   useEffect(() => {
@@ -90,12 +95,14 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
       const done = await send();
       await refresh();
       setOutcome(done);
-      setEditingId(null);
+      setEditing(null);
       focusFirstOf([next]);
     } catch (err) {
       toastError(err, "Couldn't approve that.");
       // The server refused: the page may show an old version (CONFLICT, NOT_FOUND). Without a connection nothing is new.
       if (!isNetworkError(err)) await refresh();
+      // The draft changed: the form still holds the old values, so the line shows the new ones instead.
+      if (err instanceof TRPCClientError && err.data?.code === "CONFLICT") setEditing(null);
       focusFirstOf([id, next]);
     } finally {
       setIsBusy(false);
@@ -105,8 +112,8 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
   return {
     isBusy,
     outcome,
-    editingId,
-    setEditingId,
+    editing,
+    setEditing,
     approve: (draft: InboxDraft) =>
       decide(async () => {
         const [shown] = approvable([draft]);
@@ -114,11 +121,15 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
         return { text: approvedText(draft.project, draft.minutes) };
       }, draft.id),
     /** `project` is the label of the project the draft is saved with. */
-    saveAndApprove: (id: string, { projectId, date, minutes, note }: EntryFormValues, project: string | null) =>
+    saveAndApprove: (
+      edited: DraftVersion,
+      { projectId, date, minutes, note }: EntryFormValues,
+      project: string | null,
+    ) =>
       decide(async () => {
-        await editAndApprove.mutateAsync({ id, projectId, date, minutes, note });
+        await editAndApprove.mutateAsync({ ...edited, projectId, date, minutes, note });
         return { text: approvedText(project, minutes) };
-      }, id),
+      }, edited.id),
     approveEvery: (drafts: readonly InboxDraft[]) =>
       decide(async () => {
         const shown = approvable(drafts);
@@ -188,7 +199,7 @@ export function InboxView() {
   const isNothingDrawn = days.length === 0 && !questions.data?.open.length;
   const { isBusy, outcome, approve, saveAndApprove, approveEvery, ...form } = useDecisions(days, page);
   // An edited draft that is gone (removed elsewhere) has no form any more.
-  const editing = drafts?.find((d) => d.id === form.editingId);
+  const editing = drafts?.some((d) => d.id === form.editing?.id) ? form.editing : null;
   const total = days.reduce((sum, day) => sum + day.minutes, 0);
 
   return (
@@ -213,7 +224,7 @@ export function InboxView() {
               variant={editing ? "outline" : "primary"}
               className="h-10 px-4"
               // Off while a form is open: approving that draft as it was would drop what is being typed.
-              disabled={isBusy || editing !== undefined || approvable(drafts).length === 0}
+              disabled={isBusy || editing !== null || approvable(drafts).length === 0}
               title={editing ? "Save or cancel the open edit first" : undefined}
               onClick={() => void approveEvery(drafts)}
             >
@@ -265,14 +276,15 @@ export function InboxView() {
                         draft={d}
                         project={projectWithClient(clients.data, d.project_id)}
                         isEditing={editing?.id === d.id}
-                        isOtherEditing={editing !== undefined && editing.id !== d.id}
+                        isOtherEditing={editing !== null && editing.id !== d.id}
                         isBusy={isBusy}
-                        onEdit={() => form.setEditingId(d.id)}
-                        onCancelEdit={() => form.setEditingId(null)}
+                        onEdit={() => form.setEditing(approvable([d])[0])}
+                        onCancelEdit={() => form.setEditing(null)}
                         onApprove={() => void approve(d)}
-                        onSave={(values) =>
-                          void saveAndApprove(d.id, values, editedProjectLabel(d, values.projectId, clients.data))
-                        }
+                        onSave={(values) => {
+                          if (!editing) return; // only the line being edited has a form
+                          void saveAndApprove(editing, values, editedProjectLabel(d, values.projectId, clients.data));
+                        }}
                       />
                     ))}
                   </ul>

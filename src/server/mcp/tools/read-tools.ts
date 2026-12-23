@@ -3,6 +3,7 @@ import { z } from "zod";
 import { scheduleOf } from "@/lib/invoice-schedule";
 import { currencyOrDefault, effectiveCurrency } from "@/lib/money";
 
+import { DRAFT_PAGE_LIMIT } from "../../routers/entry-drafts";
 import { defineTool, type McpTool } from "./core";
 import { type EntryRow, shapeEntry, summarize } from "./entry-shape";
 import { hours, round2 } from "./format";
@@ -206,13 +207,23 @@ export const READ_TOOLS: McpTool[] = [
     name: "list_drafts",
     title: "List drafts and recent decisions",
     description:
-      "Your drafts that wait for the person, and what the person decided on recent ones. Only the person approves or rejects drafts, in the UseHourly app; no tool can. 'recent' lists the last 14 days of decisions, newest first: approved as logged, changed (with the minutes and note before and after), rejected (removed from the timesheet), or reopened: an assistant changed approved time, so it is a draft that waits for the person again (with the values before and after). Match later drafts to what was approved and changed.",
+      "Your drafts that wait for the person, and what the person decided on recent ones. Only the person approves or rejects drafts, in the UseHourly app; no tool can. 'recent' lists the last 14 days of decisions, newest first: approved as logged, changed (with the minutes and note before and after), rejected (removed from the timesheet), or reopened: an assistant changed approved time, so it is a draft that waits for the person again (with the values before and after). Match later drafts to what was approved and changed. Drafts come a page at a time, oldest day first: call again with next_cursor as cursor until it is null. 'recent' comes with the first page only. If the result is too large, ask for a smaller limit.",
     access: "read",
     idempotent: true,
-    input: z.object({}),
-    run: async (c) => {
-      const { drafts, recent } = await c.entry.drafts();
+    input: z.object({
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(DRAFT_PAGE_LIMIT)
+        .default(20)
+        .describe(`Most drafts in one answer, 1 to ${DRAFT_PAGE_LIMIT}`),
+      cursor: z.string().optional().describe("The previous answer's next_cursor; leave out for the first page"),
+    }),
+    run: async (c, a) => {
+      const { drafts, recent, nextCursor } = await c.entry.drafts({ limit: a.limit, cursor: a.cursor });
       return {
+        next_cursor: nextCursor,
         drafts: drafts.map((d) => ({
           id: d.id,
           date: d.date,
