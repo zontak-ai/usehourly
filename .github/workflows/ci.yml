@@ -2,7 +2,8 @@ name: CI
 
 # Every pull request and every push to main or next: the checks (`check`, the status branch protection requires; it
 # always runs) and the browser tests (`e2e`, 4 shards; skipped when `e2e-proof` finds a green push run that already
-# tested the same git tree). Only a push to main deploys: when `check` passes and the browser tests pass or are skipped
+# tested the same git tree; on a pull request `e2e-reused` then reports the four required checks as success).
+# Only a push to main deploys: when `check` passes and the browser tests pass or are skipped
 # for that reason, `deploy` ships it and smoke-tests the live site, and `report-live-failure` opens an urgent issue when
 # that fails twice. A green run on next starts release.yml.
 # Free: GitHub's standard runners cost nothing for a public repository (CircleCI was used until 2026-11).
@@ -70,7 +71,7 @@ jobs:
   # local database and runs a quarter of the spec files (`--shard`). The "every control" sweep is left out, as in
   # `npm run e2e` (the nightly e2e.yml runs it).
   # Skipped only when `e2e-proof` found a green push run on the same git tree; they also run when that job failed.
-  # scripts/e2e-proof.mjs expects these job names: change them together.
+  # The job names are used in three places, change them together: this job, `e2e-reused` and scripts/e2e-proof.mjs.
   e2e:
     name: e2e ${{ matrix.shard }}/4
     needs: e2e-proof
@@ -132,6 +133,23 @@ jobs:
           name: e2e-report-${{ matrix.shard }}
           path: e2e/report
           retention-days: 14
+
+  # Reports `e2e 1/4` to `e2e 4/4` as success on a pull request that reuses an earlier browser suite. The ruleset of
+  # `next` requires these four checks, and GitHub does not expand the matrix of a job skipped by its `if`, so the
+  # skipped `e2e` job never reports them and the pull request would stay blocked.
+  # Pull requests only: scripts/e2e-proof.mjs takes a green `e2e n/4` job of a push run as proof that the suite ran, so
+  # a push run must never report these names without running it.
+  e2e-reused:
+    name: e2e ${{ matrix.shard }}/4
+    needs: e2e-proof
+    if: github.event_name == 'pull_request' && needs.e2e-proof.outputs.reuse == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - run: echo "The browser suite was reused from an earlier green push run. The log of job e2e-proof names that run."
 
   # Pushing to main is the release: a D1 Time Travel bookmark, migrations, deploy, a wait until the live pages ask for
   # this build's script files and each answers 200 (just after a deploy they can 404, which once failed a good release),
