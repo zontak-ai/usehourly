@@ -122,7 +122,7 @@ describe("get_invoice finds an invoice by number, however old", () => {
     const got = await call("get_invoice", { invoice: OLDEST_NUMBER });
     expect(got.isError, got.text).toBe(false);
     expect((got.data as { id: string }).id).toBe("a204");
-    expect(db.invoice.findMany.mock.calls.filter(([a]) => a.where.search_text)).toHaveLength(2);
+    expect(db.invoice.findMany.mock.calls.filter(([a]) => a.where.AND)).toHaveLength(2);
   });
 
   it("a number nobody has is NOT_FOUND, said plainly", async () => {

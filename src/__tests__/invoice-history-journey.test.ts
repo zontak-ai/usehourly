@@ -148,7 +148,7 @@ describe("the tab, the search and the sort hold on every page", () => {
     expect(ids).not.toContain("other");
     expect(db.invoice.findMany.mock.calls[1][0]).toMatchObject({
       cursor: { id: "i0200" },
-      where: { user_id: "u1", search_text: { contains: "acme" } },
+      where: { user_id: "u1", AND: [{ search_text: { contains: "acme" } }] },
     });
   });
 

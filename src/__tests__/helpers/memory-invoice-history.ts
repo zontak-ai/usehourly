@@ -21,6 +21,7 @@ type Where = {
   issue_date?: { gte?: string; lte?: string };
   search_text?: { contains: string };
   OR?: Where[];
+  AND?: Where[];
 };
 
 const dueMatches = (due: string | null | undefined, w: DueWhere) =>
@@ -31,7 +32,7 @@ const dueMatches = (due: string | null | undefined, w: DueWhere) =>
 const clientMatches = (clientId: string | null, w: Where["client_id"]) =>
   w === undefined || (typeof w === "string" ? clientId === w : clientId !== null);
 
-/** Prisma's `where` over the fake table: the fields the history filters on, `OR` included. */
+/** Prisma's `where` over the fake table: the fields the history filters on, `OR` and `AND` included. */
 function matches(i: HistoryRow, w: Where): boolean {
   if (w.user_id !== undefined && i.user_id !== w.user_id) return false;
   if (w.id !== undefined && i.id !== w.id) return false;
@@ -42,6 +43,7 @@ function matches(i: HistoryRow, w: Where): boolean {
   if (w.issue_date?.gte && issued < w.issue_date.gte) return false;
   if (w.issue_date?.lte && issued > w.issue_date.lte) return false;
   if (w.search_text && !i.search_text.includes(w.search_text.contains)) return false;
+  if (w.AND && !w.AND.every((a) => matches(i, a))) return false;
   return !w.OR || w.OR.some((o) => matches(i, o));
 }
 

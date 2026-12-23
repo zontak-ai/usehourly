@@ -197,7 +197,7 @@ describe("client invoice journey", () => {
     await asCaller(prisma, "u1").invoice.list({ q: "  Homepage HERO ", clientId: "c1" });
     expect(prisma.invoice.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { user_id: "u1", client_id: "c1", search_text: { contains: "homepage hero" } },
+        where: { user_id: "u1", client_id: "c1", AND: [{ search_text: { contains: "homepage hero" } }] },
       }),
     );
     await expect(asCaller(prisma, null).invoice.list()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
