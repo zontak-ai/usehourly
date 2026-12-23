@@ -19,6 +19,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
+      // custom-worker.ts imports the OpenNext build output, which is absent (or stale) when the tests run.
+      "./.open-next/worker.js": path.resolve(__dirname, "src/__tests__/helpers/open-next-worker.ts"),
       "trpc-mcp-server": path.resolve(__dirname, "packages/trpc-mcp/src/index.ts"),
       "quality-gates": path.resolve(__dirname, "packages/quality-gates/src/index.mjs"),
     },
