@@ -1,5 +1,6 @@
 /**
- * The Worker's entry point: the OpenNext app exactly as before, plus two cron triggers. The hourly one
+ * The Worker's entry point: the OpenNext app, behind a check that refuses an address with a broken percent escape
+ * (400), plus two cron triggers. The hourly one
  * (REMINDER_CRON in src/lib/cron-jobs.ts) sends the Friday "log your hours" emails. The 5-minute one (WARM_CRON) asks the app's own
  * health route, which runs `SELECT 1`, so the D1 database and a loaded copy of the app stay awake: a cold start
  * made the first page switch after a quiet spell take a second or more. The cron handler does not talk to the database itself; it calls the
@@ -11,6 +12,7 @@
 import openNext from "./.open-next/worker.js";
 import { cronJobs } from "./src/lib/cron-jobs";
 import { cronToken } from "./src/lib/reminder-token";
+import { isMalformedAddress } from "./src/lib/route-access";
 
 // biome-ignore lint/suspicious/noTsIgnore: same reason as above
 // @ts-ignore
@@ -44,7 +46,14 @@ async function runReminders(env: Env, ctx: Ctx) {
 }
 
 export default {
-  fetch: (request: Request, env: Env, ctx: Ctx) => openNext.fetch(request, env, ctx),
+  fetch(request: Request, env: Env, ctx: Ctx) {
+    // Checked here and not only in src/proxy.ts: OpenNext answers /_next/image before the proxy runs, and the proxy
+    // skips /api, so it can guard neither (issue 1092).
+    if (isMalformedAddress(new URL(request.url))) {
+      return new Response("Bad request", { status: 400, headers: { "content-type": "text/plain" } });
+    }
+    return openNext.fetch(request, env, ctx);
+  },
   async scheduled(controller: { cron?: string }, env: Env, ctx: Ctx) {
     const jobs = cronJobs(controller.cron);
     if (jobs.includes("warm")) ctx.waitUntil(warmUp(env, ctx));
