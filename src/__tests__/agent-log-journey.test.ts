@@ -107,7 +107,7 @@ describe("drafts and decisions in the log", () => {
 
   it("a rejected draft keeps its rejected line and loses its drafted line", async () => {
     const w = world();
-    await w.step(w.c.entry.rejectDraft({ id: await w.draft(45) }));
+    await w.step(w.c.entry.rejectDraft(await w.versionShown(await w.draft(45))));
     expect(await w.sentences()).toEqual(["You rejected 0:45 for Acme"]);
   });
 
@@ -115,7 +115,7 @@ describe("drafts and decisions in the log", () => {
     const w = world();
     const { id } = await w.step(w.agent().entry.start(DRAFT));
     expect(await w.sentences()).toEqual(["Flow started a timer for Acme"]);
-    await w.step(w.c.entry.rejectDraft({ id }));
+    await w.step(w.c.entry.rejectDraft(await w.versionShown(id)));
     expect(await w.sentences()).toEqual(["You rejected a timer for Acme"]);
   });
 

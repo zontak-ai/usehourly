@@ -45,7 +45,14 @@ function world() {
   const token = { tokenId: "t1", tokenName: "Claude" };
   const asToken = (userId: string, settings: { draftsOnly?: boolean } = {}) =>
     mcpCallerFor(w.prisma, userId, { ...token, ...settings });
-  return { ...w, draft, stateOf, decisions, asToken };
+  /** What was recorded, oldest first; the drafts of one decision by id. */
+  const reasons = () =>
+    w.db
+      .prepare("SELECT entry_id, decision, reason FROM entry_decisions ORDER BY decided_at, entry_id, rowid")
+      .all() as { entry_id: string; decision: string; reason: string | null }[];
+  /** The entries that still hold a reason, which none does once its decision is made. */
+  const carried = () => w.db.prepare("SELECT id FROM time_entries WHERE decision_reason IS NOT NULL").all();
+  return { ...w, draft, stateOf, decisions, reasons, carried, asToken };
 }
 
 describe("the person decides on drafts", () => {
@@ -167,7 +174,7 @@ describe("the person decides on drafts", () => {
     w.draft({ id: "d1", date: "2026-10-09", minutes: 90, note: "not mine" });
     const t = await w.c.account.createApiToken({ name: "Claude", access: "read", expires: "never" });
 
-    expect(await w.c.entry.rejectDraft({ id: "d1" })).toEqual({ id: "d1", decision: "rejected" });
+    expect(await w.c.entry.rejectDraft(seeded("d1"))).toEqual({ id: "d1", decision: "rejected" });
 
     expect(w.stateOf("d1")).toBeUndefined();
     expect((await w.c.entry.list({ from: "2026-10-01", to: "2026-10-31" })).map((e) => e.id)).toEqual(["e2"]);
@@ -200,7 +207,7 @@ describe("the person decides on drafts", () => {
     for (const id of ["e2", "nope", "x1"]) {
       const shown = { id, updatedAt: id === "e2" ? "2026-10-03T10:00:00.000Z" : SEEDED_AT };
       await expect(w.c.entry.approveDraft(shown), id).rejects.toMatchObject({ code: "NOT_FOUND" });
-      await expect(w.c.entry.rejectDraft({ id }), id).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(w.c.entry.rejectDraft(shown), id).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(w.c.entry.editAndApprove({ ...shown, minutes: 5 }), id).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
 
@@ -224,7 +231,7 @@ describe("the person decides on drafts", () => {
     expect(w.stateOf("d1")).toBe("draft");
     expect(w.decisions()).toEqual([]);
 
-    expect(await w.c.entry.rejectDraft({ id: "d1" })).toEqual({ id: "d1", decision: "rejected" });
+    expect(await w.c.entry.rejectDraft(seeded("d1"))).toEqual({ id: "d1", decision: "rejected" });
     expect(w.stateOf("d1")).toBeUndefined();
     expect(w.decisions().map((d) => [d.entry_id, d.decision])).toEqual([["d1", "rejected"]]);
   });
@@ -290,7 +297,7 @@ describe("the record compares with the draft as first logged", () => {
     w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
     await w.c.entry.update({ id: "d1", minutes: 20 });
 
-    await w.c.entry.rejectDraft({ id: "d1" });
+    await w.c.entry.rejectDraft(await w.versionShown("d1"));
 
     expect(w.decisions()).toMatchObject([{ decision: "rejected", minutes: 60, minutes_before: null }]);
   });
@@ -337,7 +344,7 @@ describe("a decision and its record are one step", () => {
       const w = world();
       w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
       const approve = () => w.c.entry.approveDraft(seeded("d1"));
-      const reject = () => w.c.entry.rejectDraft({ id: "d1" });
+      const reject = () => w.c.entry.rejectDraft(seeded("d1"));
 
       const calls = order === "approve first" ? [approve, reject] : [reject, approve];
       const results = await Promise.allSettled(calls.map((call) => call()));
@@ -381,6 +388,149 @@ describe("a decision and its record are one step", () => {
   });
 });
 
+describe("a rejection covers only what the person saw (issue 1097)", () => {
+  it("a draft a token changed since answers CONFLICT and stays with the token's values", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+    await w.asToken("u1").entry.update({ id: "d1", minutes: 45 });
+
+    await expect(w.c.entry.rejectDraft({ ...seeded("d1"), reason: "too long" })).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "This draft changed. Check it again.",
+    });
+
+    expect(await w.row("d1")).toMatchObject({ state: "draft", minutes: 45 });
+    expect(w.decisions()).toEqual([]);
+  });
+
+  it("a draft whose timer was resumed since answers BAD_REQUEST and keeps running", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+    await w.c.entry.resume({ id: "d1" });
+
+    await expect(w.c.entry.rejectDraft(seeded("d1"))).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Stop the timer first.",
+    });
+
+    const row = await w.row("d1");
+    expect(row.state).toBe("draft");
+    expect(row.started_at).not.toBeNull();
+    expect(w.decisions()).toEqual([]);
+  });
+
+  it("rejectMany rejects the named drafts as shown, with one reason, and leaves the others", async () => {
+    const w = world();
+    for (const id of ["d1", "d2", "changed", "resumed", "unnamed"]) w.draft({ id, date: "2026-10-09", minutes: 60 });
+    w.draft({ id: "x1", user: "u2", project: "p9", date: "2026-10-09", minutes: 60 });
+    await w.asToken("u1").entry.update({ id: "changed", minutes: 45 });
+    await w.c.entry.resume({ id: "resumed" });
+
+    const drafts = ["d1", "d2", "changed", "resumed", "x1"].map(seeded);
+    const answer = await w.c.entry.rejectMany({ drafts, reason: "not my work" });
+
+    expect(answer).toEqual({ rejected: 2, running: 1, changed: 1 });
+    expect(["d1", "d2"].map(w.stateOf)).toEqual([undefined, undefined]);
+    expect(["changed", "resumed", "unnamed", "x1"].map(w.stateOf)).toEqual(Array(4).fill("draft"));
+    expect(w.reasons()).toEqual([
+      { entry_id: "d1", decision: "rejected", reason: "not my work" },
+      { entry_id: "d2", decision: "rejected", reason: "not my work" },
+    ]);
+    expect(w.decisions("u2")).toEqual([]);
+    expect(await w.c.entry.rejectMany({ drafts: [] })).toEqual({ rejected: 0, running: 0, changed: 0 });
+  });
+});
+
+describe("the person can say why (issue 1097)", () => {
+  it.each([undefined, "", "   "])("a decision with the reason %o succeeds and stores none", async (reason) => {
+    const w = world();
+    for (const id of ["d1", "d2", "d3"]) w.draft({ id, date: "2026-10-09", minutes: 60 });
+
+    await w.c.entry.rejectDraft({ ...seeded("d1"), reason });
+    await w.c.entry.editAndApprove({ ...seeded("d2"), minutes: 45, reason });
+    await w.c.entry.rejectMany({ drafts: [seeded("d3")], reason });
+
+    expect(w.reasons()).toEqual([
+      { entry_id: "d1", decision: "rejected", reason: null },
+      { entry_id: "d2", decision: "changed", reason: null },
+      { entry_id: "d3", decision: "rejected", reason: null },
+    ]);
+  });
+
+  it("takes 200 characters and refuses 201 with nothing decided", async () => {
+    const w = world();
+    for (const id of ["d1", "d2", "d3"]) w.draft({ id, date: "2026-10-09", minutes: 60 });
+    const tooLong = "x".repeat(201);
+    const refused = { code: "BAD_REQUEST" };
+
+    await expect(w.c.entry.rejectDraft({ ...seeded("d1"), reason: tooLong })).rejects.toMatchObject(refused);
+    await expect(w.c.entry.editAndApprove({ ...seeded("d2"), minutes: 45, reason: tooLong })).rejects.toMatchObject(
+      refused,
+    );
+    await expect(w.c.entry.rejectMany({ drafts: [seeded("d3")], reason: tooLong })).rejects.toMatchObject(refused);
+    expect(["d1", "d2", "d3"].map(w.stateOf)).toEqual(["draft", "draft", "draft"]);
+    expect(w.reasons()).toEqual([]);
+
+    const longest = "x".repeat(200);
+    await w.c.entry.rejectDraft({ ...seeded("d1"), reason: longest });
+    await w.c.entry.editAndApprove({ ...seeded("d2"), minutes: 45, reason: longest });
+    expect(w.reasons().map((r) => r.reason)).toEqual([longest, longest]);
+  });
+
+  it("the entry keeps no copy, so a later decision on it never gets an earlier reason", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 50 });
+    await w.c.entry.editAndApprove({ ...seeded("d1"), minutes: 45, reason: "round to 15 minutes" });
+    expect(w.carried()).toEqual([]);
+
+    await w.asToken("u1").entry.update({ id: "d1", minutes: 55 });
+    await w.asToken("u1").entry.update({ id: "d1", minutes: 60 });
+    await w.c.entry.approveDraft(await w.versionShown("d1"));
+
+    expect(w.reasons()).toEqual([
+      { entry_id: "d1", decision: "changed", reason: "round to 15 minutes" },
+      { entry_id: "d1", decision: "reopened", reason: null },
+      { entry_id: "d1", decision: "changed", reason: null },
+    ]);
+    expect(w.carried()).toEqual([]);
+  });
+
+  it("an edit back to the values first logged is 'approved', and its reason is dropped", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 50 });
+    await w.c.entry.editAndApprove({ ...seeded("d1"), minutes: 50, reason: "nothing to say" });
+    expect(w.reasons()).toEqual([{ entry_id: "d1", decision: "approved", reason: null }]);
+    expect(w.carried()).toEqual([]);
+  });
+
+  it("a database failure never leaves a record of a waiting draft, nor a record without the reason sent", async () => {
+    const LOST = "D1_ERROR: Network connection lost.";
+    const reason = "not my work";
+    for (const call of ["rejectDraft", "rejectMany"] as const) {
+      for (const failure of ["first statement", "after the first write"]) {
+        const w = world();
+        w.draft({ id: "d1", date: "2026-10-09", minutes: 60 });
+        if (failure === "first statement") w.failNext(LOST);
+        else w.afterNextWrite(() => w.failNext(LOST));
+
+        const shown = seeded("d1");
+        const send = () =>
+          call === "rejectMany"
+            ? w.c.entry.rejectMany({ drafts: [shown], reason })
+            : w.c.entry.rejectDraft({ ...shown, reason });
+        await Promise.allSettled([send()]);
+        w.failNext("", 0); // drop a fault no statement met
+
+        const isDecided = failure === "after the first write";
+        expect(w.stateOf("d1"), `${call}, ${failure}`).toBe(isDecided ? undefined : "draft");
+        expect(w.reasons(), `${call}, ${failure}`).toEqual(
+          isDecided ? [{ entry_id: "d1", decision: "rejected", reason }] : [],
+        );
+      }
+    }
+  });
+});
+
 describe("an access token never decides", () => {
   it("is refused with FORBIDDEN on every decision and changes nothing", async () => {
     const w = world();
@@ -391,7 +541,8 @@ describe("an access token never decides", () => {
     await expect(agent.entry.approveDraft(seeded("d1"))).rejects.toMatchObject(refused);
     const drafts = [seeded("d1")];
     await expect(agent.entry.approveAll({ drafts })).rejects.toMatchObject(refused);
-    await expect(agent.entry.rejectDraft({ id: "d1" })).rejects.toMatchObject(refused);
+    await expect(agent.entry.rejectDraft(seeded("d1"))).rejects.toMatchObject(refused);
+    await expect(agent.entry.rejectMany({ drafts, reason: "mine" })).rejects.toMatchObject(refused);
     await expect(agent.entry.approveDay({ date: "2026-10-09", drafts })).rejects.toMatchObject(refused);
     await expect(agent.entry.editAndApprove({ ...seeded("d1"), minutes: 5 })).rejects.toMatchObject(refused);
 

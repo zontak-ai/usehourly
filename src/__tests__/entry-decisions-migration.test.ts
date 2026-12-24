@@ -13,6 +13,8 @@ const MIGRATION_0051 = path.join(process.cwd(), "migrations", "0051_entry_decisi
 
 const MIGRATION_0052 = path.join(process.cwd(), "migrations", "0052_entry_reopened.sql");
 
+const MIGRATION_0055 = path.join(process.cwd(), "migrations", "0055_decision_reason.sql");
+
 const columnsOf = (db: Database) => db.prepare("PRAGMA table_info(entry_decisions)").all() as Column[];
 const tableNames = (db: Database) =>
   (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
@@ -173,6 +175,55 @@ describe("migration 0052: the reopened record and the merge trigger", () => {
       { entry_id: "a1", decision: "approved" },
       { entry_id: "a2", decision: "approved" },
       { entry_id: "d1", decision: "approved" },
+    ]);
+  });
+});
+
+describe("migration 0055: the reason of a decision", () => {
+  /** A database before 0055 with the confirmed e1, the approved a1 and three waiting drafts; then 0055. */
+  const migratedWithDecision = () => {
+    const db = migratedDb({ before: "0055" });
+    seedAccountAndEntry(db);
+    db.exec(`INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, state, created_at, updated_at) VALUES
+        ('a1', 'u1', 'p1', '2026-12-03', 40, 'one', 'draft', 0, 0),
+        ('d1', 'u1', 'p1', '2026-12-04', 30, 'two', 'draft', 0, 0),
+        ('d2', 'u1', 'p1', '2026-12-04', 20, 'three', 'draft', 0, 0),
+        ('d3', 'u1', 'p1', '2026-12-04', 10, 'four', 'draft', 0, 0);
+      UPDATE time_entries SET state = 'confirmed', decision = 'approved' WHERE id = 'a1';`);
+    const entries = () => db.prepare("SELECT * FROM time_entries ORDER BY id").all();
+    const decisions = () => db.prepare("SELECT * FROM entry_decisions ORDER BY entry_id, rowid").all();
+    const before = { entries: entries(), decisions: decisions() };
+    db.exec(readFileSync(MIGRATION_0055, "utf8"));
+    return { db, before, entries, decisions };
+  };
+
+  it("leaves existing entries and decisions as they were, with the new columns empty", () => {
+    const { before, entries, decisions } = migratedWithDecision();
+    expect(before.decisions).toHaveLength(1);
+    expect(entries()).toEqual(before.entries.map((e) => ({ ...e, decision_reason: null })));
+    expect(decisions()).toEqual(before.decisions.map((d) => ({ ...d, reason: null })));
+  });
+
+  it("the previous code's decisions still record exactly one row each, with no reason", () => {
+    const { db } = migratedWithDecision();
+
+    db.exec(`UPDATE time_entries SET state = 'confirmed', decision = 'approved' WHERE id = 'd1';
+      UPDATE time_entries SET state = 'confirmed', decision = 'changed', minutes = 15 WHERE id = 'd2';
+      UPDATE time_entries SET decision = 'rejected' WHERE id = 'd3';
+      UPDATE time_entries SET state = 'draft', decision = NULL, minutes = 50 WHERE id = 'a1';`);
+
+    expect(db.prepare("SELECT entry_id, decision, reason FROM entry_decisions ORDER BY rowid").all()).toEqual([
+      { entry_id: "a1", decision: "approved", reason: null },
+      { entry_id: "d1", decision: "approved", reason: null },
+      { entry_id: "d2", decision: "changed", reason: null },
+      { entry_id: "d3", decision: "rejected", reason: null },
+      { entry_id: "a1", decision: "reopened", reason: null },
+    ]);
+    expect(db.prepare("SELECT id FROM time_entries ORDER BY id").all()).toEqual([
+      { id: "a1" },
+      { id: "d1" },
+      { id: "d2" },
+      { id: "e1" },
     ]);
   });
 });

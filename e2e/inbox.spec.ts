@@ -19,7 +19,7 @@ import {
 } from "./helpers";
 
 /**
- * Inbox: an assistant's drafts by day with their proof, approved one by one, after an edit, or all at once. Four drafts
+ * Inbox: an assistant's drafts by day with their proof, approved or rejected one by one or several at once. Four drafts
  * over two days, logged through the MCP endpoint with a drafts-only token, as an assistant does. What an approval
  * confirms when an assistant writes at the same moment is in src/__tests__/inbox-journey.test.ts. An assistant's
  * questions show above the drafts; their rules are in src/__tests__/agent-questions-journey.test.ts. The log "What the
@@ -191,6 +191,93 @@ test("four drafts over two days: the layout fits, light and dark, and Approve al
   await expect(logLines(page)).toHaveCount(11);
   await expect(logLines(page).last()).toContainText("Claude drafted 2:00 for Shared Co");
   await expect(more).toHaveCount(0);
+});
+
+test("the reason field: it fits, light and dark; one line, a day and all are rejected, and the agent reads why", async ({
+  page,
+  isPhone,
+  audit,
+  a11y,
+  shot,
+}) => {
+  const { log, newest, token } = await seedDrafts(page);
+  await log(addDays(newest, -2), 25, "Planning");
+  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto("/dashboard/inbox");
+  await expect(lines(page)).toHaveCount(5);
+  const reason = page.getByLabel("Reason (optional)");
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  const reject = (time: string) => page.getByRole("button", { name: `Reject ${PROJECT} ${time}`, exact: true });
+  const checkThumbs = async () => {
+    if (!isPhone) return;
+    for (const button of await page.getByRole("button", { name: /Reject|Cancel|Save and/ }).all()) {
+      expect((await button.boundingBox())?.height ?? 0, await button.innerText()).toBeGreaterThanOrEqual(THUMB_PX);
+    }
+  };
+
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    await reject("1:00").click();
+    await expect(reason).toBeVisible();
+    await expect(cancel).toBeFocused();
+    await expect(page.getByRole("button", { name: "Approve all" })).toBeDisabled();
+    await checkThumbs();
+    await audit(`Inbox with the question before a rejection, ${theme}`);
+    await a11y(`inbox-reject-${theme}`);
+    await shot(`inbox-reject-${theme}`);
+    await page.keyboard.press("Escape");
+    await expect(reject("1:00")).toBeFocused();
+
+    await edit(page, "1:00").click();
+    await expect(reason).toBeVisible();
+    await checkThumbs();
+    await audit(`Inbox with the reason in the edit form, ${theme}`);
+    await a11y(`inbox-edit-reason-${theme}`);
+    await shot(`inbox-edit-reason-${theme}`);
+    await cancel.click();
+  }
+
+  const html = '<b>not</b> my work <img src=x onerror="document.title=1">';
+  await reject("1:00").click();
+  await reason.fill(html);
+  await page.getByRole("button", { name: "Reject draft", exact: true }).click();
+  await expect(lines(page)).toHaveCount(4);
+  await expect(announced(page, `Rejected ${PROJECT} 1:00.`)).toHaveCount(1);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox 4 waiting");
+  await expect(logLines(page).filter({ hasText: "You rejected 1:00 for Shared Co" })).toHaveCount(1);
+
+  await edit(page, "0:30").click();
+  await page.getByLabel("Time", { exact: true }).fill("0:45");
+  await reason.fill("round to 15 minutes");
+  await page.getByRole("button", { name: "Save and approve" }).click();
+  await expect(lines(page)).toHaveCount(3);
+
+  await page.getByRole("button", { name: /^Reject day/ }).click();
+  await reason.fill("wrong day");
+  await page.getByRole("button", { name: "Reject 2 drafts", exact: true }).click();
+  await expect(lines(page)).toHaveCount(1);
+  await expect(announced(page, "Rejected 2 drafts.")).toHaveCount(1);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox 1 waiting");
+
+  await log(newest, 35, "Again");
+  await page.reload();
+  await expect(lines(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Reject all", exact: true }).click();
+  await page.getByRole("button", { name: "Reject 2 drafts", exact: true }).click();
+  await expect(page.getByText("Nothing is waiting")).toBeVisible();
+  await expect(announced(page, "Rejected 2 drafts.")).toHaveCount(1);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox");
+
+  const answer = await callToolWithToken(page, { token, name: "list_corrections", args: {} });
+  const corrections = answer?.corrections as { note_before: string; decision: string; reason: string | null }[];
+  expect(Object.fromEntries(corrections.map((c) => [c.note_before, [c.decision, c.reason]]))).toEqual({
+    "Login fix": ["rejected", html],
+    "Code review": ["changed", "round to 15 minutes"],
+    "Checkout page": ["rejected", "wrong day"],
+    Standup: ["rejected", "wrong day"],
+    Planning: ["rejected", null],
+    Again: ["rejected", null],
+  });
 });
 
 test("with the keyboard only: approve a line, edit and approve another, and the focus follows", async ({ page }) => {

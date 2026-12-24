@@ -71,7 +71,7 @@ describe("an assistant reads its drafts and the person's recent decisions", () =
     const w = world();
     vi.setSystemTime(daysAgo(15));
     w.draft({ id: "old", date: "2026-12-05", minutes: 60 });
-    await w.c.entry.rejectDraft({ id: "old" });
+    await w.c.entry.rejectDraft(await w.versionShown("old"));
     vi.setSystemTime(daysAgo(3));
     w.draft({ id: "d1", date: "2026-12-17", minutes: 60 });
     await w.c.entry.approveDraft(await w.versionShown("d1"));
@@ -170,7 +170,7 @@ describe("an assistant reads its drafts and the person's recent decisions", () =
     const w = world();
     vi.setSystemTime(daysAgo(2));
     w.draft({ id: "r1", date: "2026-12-18", minutes: 60 });
-    await w.c.entry.rejectDraft({ id: "r1" });
+    await w.c.entry.rejectDraft(await w.versionShown("r1"));
     vi.setSystemTime(NOW);
     for (let day = 1; day <= 50; day++) w.draft({ id: `d${day}`, date: "2026-12-20", minutes: day });
     const drafts = await w.versionsShown();
@@ -209,7 +209,7 @@ describe("an assistant reads its drafts a page at a time (issue 1022)", () => {
   it("lists 350 drafts with notes and proof, each once, oldest day first, with 'recent' on the first page", async () => {
     const w = world();
     w.draft({ id: "gone", date: "2026-12-10", minutes: 30 });
-    await w.c.entry.rejectDraft({ id: "gone" });
+    await w.c.entry.rejectDraft(await w.versionShown("gone"));
     const ids = seed(w, 350, 7);
     w.draft({ id: "x1", user: "u2", project: "p9", date: "2026-12-12", minutes: 60 });
 
@@ -229,7 +229,9 @@ describe("an assistant reads its drafts a page at a time (issue 1022)", () => {
     const w = world();
     const ids = seed(w, 12, 3);
 
-    const pages = await w.listEveryPage({ limit: 5 }, () => w.c.entry.rejectDraft({ id: ids[5] }));
+    const shown = await w.versionShown(ids[5]);
+
+    const pages = await w.listEveryPage({ limit: 5 }, () => w.c.entry.rejectDraft(shown));
 
     expect(pages[0].next_cursor).toMatch(new RegExp(`\\|${ids[5]}$`));
     expect(idsOf(pages)).toEqual(ids.filter((id) => id !== ids[5]));

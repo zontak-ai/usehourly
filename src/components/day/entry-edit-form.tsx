@@ -30,7 +30,7 @@ export const entryFormText = (e: { project_id: string; date: string; note: strin
 });
 
 // 13px, not 11px (2026-10-26, walkthrough: the edit form's labels were too small to read at a glance).
-const FIELD_LABEL = "font-mono text-[13px] text-foreground/75 uppercase tracking-widest";
+export const FIELD_LABEL = "font-mono text-[13px] text-foreground/75 uppercase tracking-widest";
 
 /**
  * The edit form of one time entry (project, description, time, day), used by an entry row and by an Inbox draft. It
@@ -54,7 +54,7 @@ export function EntryEditForm({
   busy: boolean;
   onSave: (values: EntryFormValues) => void;
   onCancel: () => void;
-  /** A line above the buttons (an entry on an invoice). */
+  /** What stands above the buttons: a line (an entry on an invoice), or the reason field of an Inbox draft. */
   notice?: ReactNode;
   /** The Delete button, away from Save. */
   remove?: ReactNode;
