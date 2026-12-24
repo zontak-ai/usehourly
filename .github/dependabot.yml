@@ -1,8 +1,10 @@
 version: 2
 updates:
+  # Changes reach main only through the release pull request: one merged into main directly leaves next behind and blocks the release.
   # Weekly, grouped, so a handful of small pull requests arrive instead of one per package.
   - package-ecosystem: npm
     directory: /
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -12,11 +14,13 @@ updates:
         update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /bridge
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
   - package-ecosystem: github-actions
     directory: /
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
