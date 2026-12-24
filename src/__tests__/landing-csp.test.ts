@@ -5,18 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { buildCsp } from "@/lib/security-policy.mjs";
 
-import { assertBuiltFor, inlineScriptHashes, landingHeaders } from "../../scripts/landing-static-headers.mjs";
 import {
-  FLIGHT,
-  headerLine,
-  JSON_LD,
-  landingPage,
-  policyOf,
-  STRICT,
-  sha,
-  THEME,
-  themeTag,
-} from "./fixtures/landing-page";
+  assertBuiltFor,
+  inlineScriptHashes,
+  joinFlightScripts,
+  landingHeaders,
+} from "../../scripts/landing-static-headers.mjs";
+import { FLIGHT, headerLine, landingPage, policyOf, STRICT, sha, THEME, themeTag } from "./fixtures/landing-page";
 
 vi.mock("next/font/google", () => ({
   JetBrains_Mono: (opts: { variable: string }) => ({ variable: `${opts.variable}-class` }),
@@ -31,17 +26,30 @@ describe("the landing page's _headers rule", () => {
     expect(htmlParser.parse(landingPage()).querySelectorAll("script")).toHaveLength(4);
   });
 
-  it("allows exactly the page's inline scripts by hash: no 'unsafe-inline', no nonce, src scripts left out", () => {
-    expect(inlineScriptHashes(landingPage())).toEqual([sha(THEME), sha(JSON_LD), sha(FLIGHT)]);
+  it("allows exactly the page's inline scripts by hash: no 'unsafe-inline', no nonce, src and JSON-LD scripts left out", () => {
+    expect(inlineScriptHashes(landingPage())).toEqual([sha(THEME), sha(FLIGHT)]);
     const headers = landingHeaders({ html: landingPage(), ...STRICT });
     expect(headers.split("\n").filter((line) => !line.startsWith("#"))[0]).toBe("/");
     const csp = policyOf(headers);
     const scripts = directive(csp, "script-src");
-    expect(scripts.match(/'sha256-[A-Za-z0-9+/=]+'/g)).toEqual([sha(THEME), sha(JSON_LD), sha(FLIGHT)]);
+    expect(scripts.match(/'sha256-[A-Za-z0-9+/=]+'/g)).toEqual([sha(THEME), sha(FLIGHT)]);
     // style-src keeps its 'unsafe-inline' (as on every page); scripts never get it
     expect(scripts).not.toContain("'unsafe-inline'");
     expect(scripts).not.toContain("'nonce-");
-    expect(csp).toBe(buildCsp({ scriptSources: [sha(THEME), sha(JSON_LD), sha(FLIGHT)], ...STRICT }));
+    expect(csp).toBe(buildCsp({ scriptSources: [sha(THEME), sha(FLIGHT)], ...STRICT }));
+  });
+
+  it("joins neighbouring __next_f scripts in order, each text unchanged, and nothing else", () => {
+    const first = "(self.__next_f=self.__next_f||[]).push([0])";
+    const tag = (text: string) => `<script>${text}</script>`;
+    const before = `<body>é${tag(THEME)}`;
+    const apart = `<!-- apart -->${tag(FLIGHT)}<p></p>${tag(FLIGHT)}${tag("run()")}`;
+    const page = `${before}${tag(first)}${tag(FLIGHT)}${tag(FLIGHT)}${apart}${tag(first)}${tag(FLIGHT)}</body>`;
+    const joined = `${before}${tag([first, FLIGHT, FLIGHT].join("\n;"))}${apart}${tag([first, FLIGHT].join("\n;"))}</body>`;
+    expect(joinFlightScripts(page)).toBe(joined);
+    expect(joinFlightScripts(joined)).toBe(joined);
+    const kept = `<script nonce="n">${FLIGHT}</script>${tag(`${FLIGHT}<!--`)}<script src="/a.js"></script>`;
+    expect(joinFlightScripts(kept)).toBe(kept);
   });
 
   it("changing one character of a script changes its hash", () => {

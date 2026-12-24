@@ -28,11 +28,11 @@ export function BudgetBar({ status, className }: { status: BudgetStatus; classNa
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
+        className="bg-muted h-1.5 overflow-hidden rounded-full"
       >
         <div className={cn("h-full rounded-full", FILL[status.level])} style={{ width: `${percent}%` }} />
       </div>
-      <p className={cn("text-xs", status.level === "ok" ? "text-muted-foreground" : "font-medium text-foreground")}>
+      <p className={cn("text-xs", status.level === "ok" ? "text-muted-foreground" : "text-foreground font-medium")}>
         Budget: {describeBudget(status, currency)}
         {NOTE[status.level]}
       </p>

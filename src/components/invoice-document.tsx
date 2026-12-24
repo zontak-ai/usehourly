@@ -46,9 +46,9 @@ export function InvoiceDocument({
             <img src={s.seller.logo} alt="" className="size-14 rounded-md object-contain" />
           )}
           <div>
-            <p className="font-semibold text-lg">{s.seller.name}</p>
+            <p className="text-lg font-semibold">{s.seller.name}</p>
             {s.seller.address && (
-              <p className="whitespace-pre-line text-muted-foreground text-sm">{s.seller.address}</p>
+              <p className="text-muted-foreground text-sm whitespace-pre-line">{s.seller.address}</p>
             )}
             {s.seller.ein && <p className="text-muted-foreground text-sm">EIN {s.seller.ein}</p>}
             {s.seller.taxNumber && <p className="text-muted-foreground text-sm">{taxNumberLine(s.seller.taxNumber)}</p>}
@@ -56,7 +56,7 @@ export function InvoiceDocument({
           </div>
         </div>
         <div className="text-right">
-          <Title className="font-semibold text-2xl tracking-tight">Invoice {s.number}</Title>
+          <Title className="text-2xl font-semibold tracking-tight">Invoice {s.number}</Title>
           <p className="text-muted-foreground text-sm">Issued {formatDate(s.issueDate, "day")}</p>
           {s.dueDate && <p className="text-muted-foreground text-sm">Due {formatDate(s.dueDate, "day")}</p>}
           <p className="text-muted-foreground text-sm">
@@ -66,31 +66,31 @@ export function InvoiceDocument({
       </div>
 
       {paidDate ? (
-        <p className="rounded-xl border border-success-bright/60 bg-success-soft p-3 font-medium text-sm text-success">
+        <p className="border-success-bright/60 bg-success-soft text-success rounded-xl border p-3 text-sm font-medium">
           Paid on {formatDate(paidDate, "day")}. Thank you.
         </p>
       ) : (
         <InvoiceOverdueNote dueDate={s.dueDate} paidDate={paidDate} />
       )}
 
-      <section className="relative rounded-xl border bg-card p-4">
+      <section className="bg-card relative rounded-xl border p-4">
         {paidDate && (
           <span
             aria-hidden
-            className="pointer-events-none absolute top-3 right-4 rotate-[-10deg] rounded-md px-3 font-display font-extrabold text-2xl text-success tracking-widest opacity-90 ring-4 ring-success-bright ring-inset motion-safe:animate-[stamp_.45s_cubic-bezier(.2,1.6,.4,1)]"
+            className="font-display text-success ring-success-bright pointer-events-none absolute top-3 right-4 rotate-[-10deg] rounded-md px-3 text-2xl font-extrabold tracking-widest opacity-90 ring-4 ring-inset motion-safe:animate-[stamp_.45s_cubic-bezier(.2,1.6,.4,1)]"
           >
             PAID
           </span>
         )}
         <p className="text-muted-foreground text-sm">Bill to</p>
         <p className="font-medium">{s.client.legalName || s.client.name}</p>
-        {s.client.address && <p className="whitespace-pre-line text-muted-foreground text-sm">{s.client.address}</p>}
+        {s.client.address && <p className="text-muted-foreground text-sm whitespace-pre-line">{s.client.address}</p>}
       </section>
 
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div className="bg-card overflow-x-auto rounded-xl border">
         <table className="w-full text-sm tabular-nums">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="text-muted-foreground border-b text-left">
               <th className="px-3 py-2 font-medium">Project</th>
               <th className="px-3 py-2 text-right font-medium">Hours</th>
               <th className="px-3 py-2 text-right font-medium">Rate</th>
@@ -144,25 +144,25 @@ export function InvoiceDocument({
         </p>
       )}
 
-      {s.notes && <p className="whitespace-pre-wrap break-words text-sm">{s.notes}</p>}
+      {s.notes && <p className="text-sm break-words whitespace-pre-wrap">{s.notes}</p>}
 
       {s.seller.paymentInstructions && !paidDate && (
-        <section className="rounded-xl border bg-card p-4">
-          <Sub className="font-semibold text-base">How to pay</Sub>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm">{s.seller.paymentInstructions}</p>
+        <section className="bg-card rounded-xl border p-4">
+          <Sub className="text-base font-semibold">How to pay</Sub>
+          <p className="mt-1 text-sm break-words whitespace-pre-wrap">{s.seller.paymentInstructions}</p>
         </section>
       )}
 
       {s.includeDetail && s.detail.length > 0 && (
-        <details className="rounded-xl border bg-card p-4">
-          <summary className="cursor-pointer font-semibold text-base">Time detail ({s.detail.length} entries)</summary>
+        <details className="bg-card rounded-xl border p-4">
+          <summary className="cursor-pointer text-base font-semibold">Time detail ({s.detail.length} entries)</summary>
           <ul className="mt-3 flex flex-col gap-2 text-sm">
             {s.detail.map((d) => (
               <li key={`${d.date}|${d.project}|${d.note}|${d.minutes}`} className="grid gap-0.5">
                 <span className="text-muted-foreground tabular-nums">
                   {formatDate(d.date, "day")} · {d.project} · {formatDuration(d.minutes)}
                 </span>
-                {d.note && <span className="whitespace-pre-wrap break-words">{d.note}</span>}
+                {d.note && <span className="break-words whitespace-pre-wrap">{d.note}</span>}
               </li>
             ))}
           </ul>

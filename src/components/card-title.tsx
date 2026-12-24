@@ -23,7 +23,7 @@ export function CardTitle({
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-      <Heading id={id} className={cn("font-semibold text-base", className)}>
+      <Heading id={id} className={cn("text-base font-semibold", className)}>
         {title}
       </Heading>
       {note && <p className="text-foreground/75 text-sm">{note}</p>}

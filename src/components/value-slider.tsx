@@ -46,9 +46,9 @@ export function ValueSlider({
 
   return (
     <div className="relative h-6 min-w-32 flex-1">
-      <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-muted">
+      <div className="bg-muted absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full">
         <div
-          className="h-full rounded-full bg-amber transition-[width] duration-150"
+          className="bg-amber h-full rounded-full transition-[width] duration-150"
           style={{ width: `calc(12px + (100% - 24px) * ${pct})` }}
         />
       </div>

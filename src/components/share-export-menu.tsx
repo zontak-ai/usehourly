@@ -39,6 +39,7 @@ function PanelLoading() {
  */
 function lazyPanel(load: () => Promise<ComponentType<PanelProps>>) {
   let loaded: ComponentType<PanelProps> | null = null;
+  // biome-ignore lint/correctness/noComponentHookFactories: called once per component, at module level
   return function LazyPanel(props: PanelProps) {
     const [Panel, setPanel] = useState(() => loaded);
     // The toolbars pass a new onClose on every render; a ref keeps the load to one try per mount.

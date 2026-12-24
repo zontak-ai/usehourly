@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { issueBody, issueTitle, walkLive } from "../../scripts/live-walk.mjs";
+import { RELEASE_ISSUE_TITLES } from "../../scripts/release.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -360,7 +361,20 @@ interface FakeIssue {
   comments: string[];
 }
 
-describe("the urgent issue", () => {
+const releaseSteps = new Map(
+  readFileSync(join(ROOT, ".github/workflows/release.yml"), "utf8")
+    .split(/\n {6}- name: /)
+    .slice(1)
+    .map((step) => [step.split("\n")[0], step]),
+);
+/** The script of a step of release.yml, exactly as written there. */
+function releaseScript(name: string) {
+  const script = releaseSteps.get(name)?.split("\n        run: ")[1];
+  if (!script) throw new Error(`release.yml has no step "${name}" with a script`);
+  return script.startsWith("|\n") ? script.slice(2).replace(/^ {10}/gm, "") : script.split("\n")[0];
+}
+
+describe("the urgent issue of a broken live site, and the issues of a release", () => {
   const issues = (): FakeIssue[] => JSON.parse(readFileSync(join(folder, "issues.json"), "utf8"));
   const labels = (): string[] => JSON.parse(readFileSync(join(folder, "labels.json"), "utf8"));
   const saveIssues = (list: FakeIssue[]) => writeFileSync(join(folder, "issues.json"), JSON.stringify(list));
@@ -386,6 +400,7 @@ describe("the urgent issue", () => {
          },
          "issue comment": () => issue.comments.push(option("--body")),
          "issue reopen": () => { issue.state = "OPEN"; },
+         "issue close": () => { issue.state = "CLOSED"; },
          "issue create": () => {
            const label = option("--label");
            if (label && !labels.includes(label)) throw new Error("label not found: " + label);
@@ -397,7 +412,12 @@ describe("the urgent issue", () => {
            if (labels.includes(args[0])) throw new Error("label exists: " + args[0]);
            labels.push(args[0]);
          },
+         "pr merge": () => {
+           console.error("Pull request #1169 is not mergeable: the head branch is not up to date with the base branch");
+           process.exit(1);
+         },
        };
+       if (process.env.GH_FAILS === group + " " + action) throw new Error("HTTP 502");
        commands[group + " " + action]();
        save("issues.json", issues);
        save("labels.json", labels);`,
@@ -456,6 +476,129 @@ describe("the urgent issue", () => {
     saveIssues(issues().map((issue) => ({ ...issue, state: "CLOSED" })));
     expect(post().status).toBe(0);
     expect(issues().map(({ state }) => state)).toEqual(["CLOSED", "OPEN"]);
+  });
+
+  const GENERAL_TITLE = "Release: a step failed";
+  const NOT_SYNCED = "Release: next not synced with main";
+  const RUN_LINK = "https://github.example/acme/app/actions/runs/77";
+
+  /** Runs a step's script as GitHub does: with bash's pipefail, and with what earlier steps wrote to GITHUB_ENV. */
+  function releaseStep(name: string, env: Record<string, string> = {}) {
+    const envFile = join(folder, "github-env");
+    const written = existsSync(envFile) ? readFileSync(envFile, "utf8").trimEnd().split("\n") : [];
+    const earlier = Object.fromEntries(
+      written.filter(Boolean).map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+    );
+    const stepEnv = { ...GITHUB, RUNNER_TEMP: folder, GITHUB_ENV: envFile, ...earlier, ...env };
+    return run("bash", ["-eo", "pipefail", "-c", releaseScript(name)], { cwd: ROOT, env: stepEnv });
+  }
+
+  /** The end of a failed run: the two issue steps, with the OUTCOMES of release.yml filled in (not listed: skipped). */
+  function endFailedRun(outcomes: Record<string, string>) {
+    const lines = [
+      ...(releaseSteps.get("Describe an unplanned failure") ?? "").matchAll(/^ {12}(.+)=\$\{\{ steps\.\w+\.outcome/gm),
+    ];
+    const OUTCOMES = lines.map(([, name]) => `${name}=${outcomes[name] ?? "skipped"}\n`).join("");
+    const described = releaseStep("Describe an unplanned failure", { OUTCOMES });
+    expect(described.status, described.stderr).toBe(0);
+    const posted = releaseStep("Open the issue, or comment on the open one with the same title");
+    expect(posted.status, posted.stderr).toBe(0);
+    rmSync(join(folder, "github-env"));
+  }
+
+  it("#1181: a refused merge of the release PR opens one issue with the step, the cause and the remedy", () => {
+    const refusedRun = () => {
+      const env = { PR_NUMBER: "1169", NEXT_SHA: SHA };
+      expect(releaseStep("Merge the release PR", env).status).toBe(1);
+      endFailedRun({ "Check out the code": "success", "Merge the release PR": "failure" });
+    };
+    refusedRun();
+    expect(issues()).toHaveLength(1);
+    const [{ title, body }] = issues();
+    expect(title).toBe(GENERAL_TITLE);
+    expect(body).toContain("failed at the step `Merge the release PR`");
+    expect(body).toContain("`next` is behind `main`");
+    expect(body).toContain("merge `main` into `next`");
+    expect(body).toContain(RUN_LINK);
+    expect(issues()[0].comments).toEqual([]);
+
+    refusedRun();
+    expect(issues()).toHaveLength(1);
+    expect(issues()[0].comments).toEqual([body]);
+  });
+
+  it.each([
+    ["Read the merge commit", "failure", "failed at"],
+    ["Open the release PR", "failure", "failed at"],
+    ["Wait for the deploy run", "cancelled", "was cancelled"],
+    ["Check out the code", "cancelled", "was cancelled"],
+  ])("#1181: the step %s with the outcome %s opens one general issue that names it", (step, outcome, words) => {
+    endFailedRun({ [step]: outcome });
+    expect(issues()).toHaveLength(1);
+    expect(issues()[0].title).toBe(GENERAL_TITLE);
+    expect(issues()[0].body).toContain(`\`${step}\``);
+    expect(issues()[0].body).toContain(words);
+    expect(issues()[0].body).toContain(RUN_LINK);
+    expect(issues()[0].body).not.toContain("behind");
+  });
+
+  it("#1181: a planned failure keeps its own title and body, and opens no second issue", () => {
+    writeFileSync(join(folder, "migrations.txt"), "");
+    const env = { PR_URL: "https://github.example/pull/9", RUN_URL: "https://github.example/runs/7" };
+    expect(releaseStep("Report a failed live check", env).status).toBe(1);
+    endFailedRun({ "Report a failed live check": "failure" });
+    expect(issues().map(({ title }) => title)).toEqual(["Release: site or health check failed"]);
+    expect(issues()[0].body).toContain("fix the fault and deploy again");
+  });
+
+  describe("after a release that is live", () => {
+    const PR_URL = "https://github.example/acme/app/pull/9";
+    const goLive = (env: Record<string, string> = {}) =>
+      releaseStep("Release is live", { PR_URL, MERGE_SHA: SHA, ...env });
+    const openIssues = (...titles: string[]) =>
+      saveIssues(
+        titles.map((title, index) => ({
+          number: index + 1,
+          title,
+          state: "OPEN",
+          body: "",
+          labels: [],
+          assignee: "",
+          comments: [],
+        })),
+      );
+    const stillOpen = () => issues().filter(({ state }) => state === "OPEN");
+    const OTHERS = ["Release: my own plan", TITLE];
+
+    it("#1181: closes every open release issue with one comment that names the release, and no other issue", () => {
+      openIssues(...OTHERS, ...RELEASE_ISSUE_TITLES);
+      const result = goLive({ SYNC_SHA: SHA });
+      expect(result.status, result.stderr).toBe(0);
+      expect(stillOpen().map(({ title }) => title)).toEqual(OTHERS);
+      for (const { state, comments } of issues()) {
+        expect(comments).toHaveLength(state === "OPEN" ? 0 : 1);
+        if (state === "CLOSED") for (const part of [PR_URL, SHA, RUN_LINK]) expect(comments[0]).toContain(part);
+      }
+    });
+
+    it("#1181: keeps the sync issue open when this release opened no sync PR", () => {
+      openIssues(NOT_SYNCED, GENERAL_TITLE);
+      expect(goLive().status).toBe(0);
+      expect(stillOpen()).toMatchObject([{ title: NOT_SYNCED, comments: [] }]);
+    });
+
+    it("#1181: changes nothing when no release issue is open", () => {
+      openIssues(...OTHERS);
+      const before = issues();
+      expect(goLive({ SYNC_SHA: SHA }).status).toBe(0);
+      expect(issues()).toEqual(before);
+    });
+
+    it.each(["issue list", "issue comment", "issue close"])("#1181: fails the step when `gh %s` fails", (GH_FAILS) => {
+      openIssues(GENERAL_TITLE);
+      expect(goLive({ GH_FAILS }).status).not.toBe(0);
+      expect(stillOpen()).toHaveLength(1);
+    });
   });
 
   it("has a title per commit and lists no commits", () => {

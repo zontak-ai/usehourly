@@ -178,7 +178,7 @@ export function EntryRow({
       <header
         className={
           editing
-            ? `flex items-center justify-between gap-2 py-2 pr-2 pl-3 ${bare ? "bg-band-3" : "border-b bg-band-2"}`
+            ? `flex items-center justify-between gap-2 py-2 pr-2 pl-3 ${bare ? "bg-band-3" : "bg-band-2 border-b"}`
             : "flex items-start justify-between gap-2 py-2 pr-2 pl-3"
         }
       >
@@ -209,7 +209,7 @@ export function EntryRow({
                   <span className="text-muted-foreground"> · {entry.project.client.name}</span>
                 </p>
               ) : (
-                <p className="flex min-w-0 max-w-full items-center gap-x-1 py-0.5 text-sm">
+                <p className="flex max-w-full min-w-0 items-center gap-x-1 py-0.5 text-sm">
                   {/* One line on a wide screen; on a phone the client drops under the name so neither is cut short. */}
                   <span className="min-w-0 max-sm:flex max-sm:flex-col sm:truncate">
                     <RowLabel entry={entry} lead={lead} />
@@ -283,7 +283,7 @@ export function EntryRow({
       data-just-logged={justLogged || undefined}
       aria-busy={unconfirmed || undefined}
       // The entry the "Logged 2:00 on …" line names keeps an ink edge on its left while the line shows.
-      className={`${bare ? "bg-card" : "overflow-hidden rounded-xl border bg-card"} ${unconfirmed ? "opacity-70" : ""} data-just-logged:shadow-[inset_4px_0_0_var(--foreground)] ${grip ? "flex items-stretch" : ""}`}
+      className={`${bare ? "bg-card" : "bg-card overflow-hidden rounded-xl border"} ${unconfirmed ? "opacity-70" : ""} data-just-logged:shadow-[inset_4px_0_0_var(--foreground)] ${grip ? "flex items-stretch" : ""}`}
     >
       {grip ? (
         <>

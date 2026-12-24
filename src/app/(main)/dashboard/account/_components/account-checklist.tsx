@@ -29,11 +29,11 @@ export function AccountChecklist({ me }: { me: AccountMe }) {
   return (
     <section
       aria-label="Account setup"
-      className="flex items-center gap-5 rounded-3xl bg-card p-5 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10"
+      className="bg-card ring-foreground/10 flex items-center gap-5 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1"
     >
       <div className="relative shrink-0">
         <ShareBar fraction={done / steps.length} label={`${done} of ${steps.length} set up`} />
-        <span className="absolute inset-0 grid place-content-center font-display font-extrabold text-lg">
+        <span className="font-display absolute inset-0 grid place-content-center text-lg font-extrabold">
           {done}/{steps.length}
         </span>
       </div>
@@ -42,13 +42,13 @@ export function AccountChecklist({ me }: { me: AccountMe }) {
           <li key={label} className="flex items-start gap-2 text-sm">
             <span
               aria-hidden
-              className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${ok ? "bg-success-bright text-white" : "border-2 border-foreground/30 border-dashed"}`}
+              className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${ok ? "bg-success-bright text-white" : "border-foreground/30 border-2 border-dashed"}`}
             >
               {ok ? <Check className="size-3" /> : <Circle className="size-0" />}
             </span>
             <span className="min-w-0">
-              <span className={ok ? "font-semibold" : "font-medium text-foreground/80"}>{label}</span>
-              <span className="block text-muted-foreground text-xs">{hint}</span>
+              <span className={ok ? "font-semibold" : "text-foreground/80 font-medium"}>{label}</span>
+              <span className="text-muted-foreground block text-xs">{hint}</span>
             </span>
           </li>
         ))}

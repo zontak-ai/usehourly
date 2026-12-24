@@ -22,7 +22,7 @@ function PendingRow({ credit, onRemove }: { credit: { amountCents: number; reaso
   const money = useMoney();
   return (
     <li className="flex flex-wrap items-center gap-2 rounded-lg border p-3" data-testid="pending-credit">
-      <span className="font-medium font-mono text-sm">{money(credit.amountCents)}</span>
+      <span className="font-mono text-sm font-medium">{money(credit.amountCents)}</span>
       <span className="min-w-0 flex-1 text-sm">{credit.reason}</span>
       <Button type="button" variant="outline" className="min-h-9" onClick={onRemove}>
         Remove
@@ -81,8 +81,8 @@ export function ClientCreditsCard({ clientId }: { clientId: string }) {
 
   const list = credits.data ?? [];
   return (
-    <section aria-label="Credit for the next invoice" className="mt-4 grid gap-3 rounded-lg border bg-card p-4">
-      <h3 className="font-semibold text-base">Credit for the next invoice</h3>
+    <section aria-label="Credit for the next invoice" className="bg-card mt-4 grid gap-3 rounded-lg border p-4">
+      <h3 className="text-base font-semibold">Credit for the next invoice</h3>
       {credits.isLoading && <Skeleton className="h-10 w-full" />}
       {credits.data && list.length === 0 && (
         <p className="text-foreground/70 text-sm">

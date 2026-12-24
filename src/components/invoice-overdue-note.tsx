@@ -14,7 +14,7 @@ export function InvoiceOverdueNote({ dueDate, paidDate }: { dueDate: string | nu
   if (today === null || dueDate === null || daysLate({ due_date: dueDate, paid_date: paidDate }, today) === null)
     return null;
   return (
-    <p className="rounded-xl border border-destructive/40 p-3 font-medium text-destructive text-sm">
+    <p className="border-destructive/40 text-destructive rounded-xl border p-3 text-sm font-medium">
       This invoice was due on {formatDate(dueDate, "day")}.
     </p>
   );

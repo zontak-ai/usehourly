@@ -222,12 +222,12 @@ function DayCard({
       label={name}
       header={
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-semibold text-base">{name}</h2>
+          <h2 className="text-base font-semibold">{name}</h2>
           <span className={ROW_FIGURE}>{formatDuration(day.minutes)}</span>
         </div>
       }
     >
-      <ul className="divide-y divide-foreground/10">
+      <ul className="divide-foreground/10 divide-y">
         {day.items.map((d) => {
           const isEditing = isOpenOn("edit", d.id);
           const isRejecting = isOpenOn("rejectLine", d.id);
@@ -403,7 +403,7 @@ export function InboxView() {
             {isNothingWaiting && (
               <EmptyState className="flex flex-col items-center gap-2 py-14">
                 <Inbox className="size-6" aria-hidden />
-                <span className="font-medium text-foreground">Nothing is waiting</span>
+                <span className="text-foreground font-medium">Nothing is waiting</span>
                 <span className="max-w-md">
                   Time your assistant logs shows here, for you to check and approve. Questions it asks you show here
                   too.

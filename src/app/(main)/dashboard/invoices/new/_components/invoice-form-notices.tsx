@@ -22,7 +22,7 @@ import type { InvoiceTotals } from "./invoice-preview";
 /** Says which of the account's tax ID and address are missing and so left off the invoice, with a link to add them. */
 export function MissingProfileNotice({ ein, address }: { ein?: string | null; address?: string | null }) {
   return (
-    <p className="flex items-start gap-2 rounded-lg border bg-muted/60 p-3 text-sm">
+    <p className="bg-muted/60 flex items-start gap-2 rounded-lg border p-3 text-sm">
       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
       <span>
         Your {!ein ? "tax ID (EIN)" : ""}
@@ -48,7 +48,7 @@ export function AlreadyInvoiced({
 }) {
   if (minutes <= 0) return null;
   return (
-    <div className="grid gap-2 rounded-lg border bg-muted/60 p-3 text-sm">
+    <div className="bg-muted/60 grid gap-2 rounded-lg border p-3 text-sm">
       <p className="flex items-start gap-2">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <span>
@@ -102,7 +102,7 @@ export function InvoiceNotices({
       )}
 
       {(totals.zeroRateProjects.length > 0 || totals.runningTimers > 0 || totals.skippedMinutes > 0) && (
-        <ul className="flex flex-col gap-1 text-muted-foreground text-sm">
+        <ul className="text-muted-foreground flex flex-col gap-1 text-sm">
           {totals.zeroRateProjects.length > 0 && (
             <li className="flex flex-col gap-2">
               <span>
@@ -135,7 +135,7 @@ export function InvoiceNotices({
       )}
 
       {nothingToBill && (
-        <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
+        <p className="border-destructive/40 text-destructive rounded-lg border p-3 text-sm">
           Every project in this period has a {money(0)} rate, so this invoice would be {money(0)}. Set the hourly rates
           under{" "}
           <Link href="/dashboard/clients" className="font-medium underline">
@@ -180,7 +180,7 @@ function SetRate({ project }: { project: { id: string; name: string } }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 pl-5 text-foreground">
+    <div className="text-foreground flex flex-wrap items-center gap-2 pl-5">
       <span className="font-medium">{project.name}</span>
       <span aria-hidden>·</span>
       <label htmlFor={id}>Rate per hour</label>

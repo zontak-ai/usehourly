@@ -32,13 +32,13 @@ export function ProjectList({
 }) {
   let index = -1;
   if (sections.length === 0)
-    return <p className="px-3 py-6 text-center text-muted-foreground text-sm">No project matches that.</p>;
+    return <p className="text-muted-foreground px-3 py-6 text-center text-sm">No project matches that.</p>;
   return (
     <div role="listbox" id={listId} aria-label="Projects" className="flex flex-col gap-2 py-1">
       {sections.map((s) => (
         <div key={s.key} role="presentation">
           {s.title && (
-            <p className="flex items-center gap-2 px-3 pt-1 pb-1 font-mono text-[11px] text-muted-foreground uppercase tracking-widest">
+            <p className="text-muted-foreground flex items-center gap-2 px-3 pt-1 pb-1 font-mono text-[11px] tracking-widest uppercase">
               {s.color && <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: s.color }} />}
               {s.title}
             </p>
@@ -73,13 +73,13 @@ export function ProjectList({
                   style={{ backgroundColor: p.color ?? "var(--muted-foreground)" }}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-sm">
+                  <span className="block truncate text-sm font-medium">
                     {highlightParts(p.name, query).map((part) => (
                       <span
                         key={part.at}
                         className={
                           part.hit
-                            ? "font-extrabold underline decoration-2 decoration-amber underline-offset-2"
+                            ? "decoration-amber font-extrabold underline decoration-2 underline-offset-2"
                             : undefined
                         }
                       >
@@ -87,7 +87,7 @@ export function ProjectList({
                       </span>
                     ))}
                   </span>
-                  <span className="block truncate text-muted-foreground text-xs">{p.clientName}</span>
+                  <span className="text-muted-foreground block truncate text-xs">{p.clientName}</span>
                 </span>
                 {value === p.id && <Check className="size-4 shrink-0" aria-hidden />}
                 <button
@@ -99,7 +99,7 @@ export function ProjectList({
                     e.stopPropagation();
                     onTogglePin(p.id);
                   }}
-                  className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground"
+                  className="text-muted-foreground hover:bg-card hover:text-foreground grid size-9 shrink-0 place-items-center rounded-full"
                 >
                   <Star className={`size-4 ${isPinned ? "fill-amber text-amber" : ""}`} aria-hidden />
                 </button>

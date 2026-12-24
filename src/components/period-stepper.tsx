@@ -26,11 +26,11 @@ export function PeriodStepper({
   className?: string;
 }) {
   return (
-    <div className={`flex items-center overflow-hidden rounded-lg border border-foreground/25 bg-card ${className}`}>
+    <div className={`border-foreground/25 bg-card flex items-center overflow-hidden rounded-lg border ${className}`}>
       <Button size="icon" variant="ghost" className="size-10 rounded-none" onClick={onPrev} aria-label={prev}>
         <ChevronLeft />
       </Button>
-      <span className="min-w-36 flex-1 border-x px-3 text-center font-medium text-sm tabular-nums leading-10">
+      <span className="min-w-36 flex-1 border-x px-3 text-center text-sm leading-10 font-medium tabular-nums">
         {label}
       </span>
       <Button size="icon" variant="ghost" className="size-10 rounded-none" onClick={onNext} aria-label={next}>

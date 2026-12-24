@@ -90,9 +90,10 @@ describe("the audit watch workflow", () => {
   it("checks out next with the same pinned actions as security.yml and runs the watch script", () => {
     expect(workflow).toMatch(/with:\n {10}ref: next\n/);
     expect(pins(workflow)).toEqual(pins(security).slice(0, 2));
+    // Names and a full commit only: an update of the pins must not need a change here.
     expect(pins(workflow)).toEqual([
-      "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
-      "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+      expect.stringMatching(/^uses: actions\/checkout@[0-9a-f]{40} # v/),
+      expect.stringMatching(/^uses: actions\/setup-node@[0-9a-f]{40} # v/),
     ]);
     expect(workflow).toContain("run: npm ci --ignore-scripts");
     expect(workflow).toContain("run: node scripts/audit-watch.mjs");

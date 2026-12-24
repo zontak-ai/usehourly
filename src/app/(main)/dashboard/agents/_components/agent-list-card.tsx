@@ -66,7 +66,7 @@ function AgentRows({
   const page = paginate(tokens, pageNo, usePageSize());
   return (
     <>
-      <ul className="divide-y divide-foreground/10 overflow-hidden rounded-2xl ring-1 ring-foreground/10">
+      <ul className="divide-foreground/10 ring-foreground/10 divide-y overflow-hidden rounded-2xl ring-1">
         {page.items.map((t) => (
           <TokenRow
             key={t.id}
@@ -101,7 +101,7 @@ export function AgentListCard({ tokens }: { tokens: Token[] }) {
       )}
       {notConnected.length > 0 && (
         <details>
-          <summary className="min-h-8 cursor-pointer py-1 font-medium text-sm">
+          <summary className="min-h-8 cursor-pointer py-1 text-sm font-medium">
             Not connected ({notConnected.length})
           </summary>
           <div className="mt-2 flex flex-col gap-3">

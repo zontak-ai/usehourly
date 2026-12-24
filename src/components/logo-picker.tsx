@@ -78,14 +78,14 @@ export function LogoPicker({
         onDrop={drop}
         className={`flex w-full max-w-md flex-wrap items-center gap-3 rounded-xl p-2 transition-colors ${
           over
-            ? "bg-muted ring-2 ring-amber"
+            ? "bg-muted ring-amber ring-2"
             : value
-              ? "bg-muted/40 ring-1 ring-foreground/10"
-              : "border border-foreground/25 border-dashed"
+              ? "bg-muted/40 ring-foreground/10 ring-1"
+              : "border-foreground/25 border border-dashed"
         }`}
       >
         <div
-          className={`grid shrink-0 place-items-center overflow-hidden rounded-lg ring-1 ring-foreground/10 dark:brightness-[0.88] ${
+          className={`ring-foreground/10 grid shrink-0 place-items-center overflow-hidden rounded-lg ring-1 dark:brightness-[0.88] ${
             compact ? "h-10 w-16" : "h-14 w-24"
           }`}
           style={value ? CHECKER : undefined}
@@ -94,11 +94,11 @@ export function LogoPicker({
             // biome-ignore lint/performance/noImgElement: a data: URL preview, nothing to optimize
             <img src={value} alt={`${name} preview`} className="max-h-[85%] max-w-[85%] object-contain" />
           ) : (
-            <ImageIcon className="size-5 text-foreground/40" aria-hidden />
+            <ImageIcon className="text-foreground/40 size-5" aria-hidden />
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-sm">{value ? "Your logo" : "No logo yet"}</p>
+          <p className="text-sm font-medium">{value ? "Your logo" : "No logo yet"}</p>
           <p className="text-foreground/60 text-xs" title="You can also drop a file here">
             PNG or JPG
           </p>

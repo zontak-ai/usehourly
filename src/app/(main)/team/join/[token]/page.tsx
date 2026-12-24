@@ -16,7 +16,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
   if (!feature("team")) notFound();
   const { token } = await params;
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="bg-background text-foreground min-h-dvh">
       <main className="mx-auto max-w-md px-6 py-16">
         <JoinView token={token} />
       </main>

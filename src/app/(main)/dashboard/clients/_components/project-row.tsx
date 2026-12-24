@@ -70,7 +70,7 @@ export function ProjectLine({
                 href={p.website}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring"
+                className="focus-visible:ring-ring rounded-sm underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2"
               >
                 {p.name}
                 <ExternalLink aria-hidden className="ml-1 inline size-3 align-baseline" />
@@ -81,7 +81,7 @@ export function ProjectLine({
             )}
           </h3>
           {!p.billable && (
-            <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-foreground/70 text-xs">non-billable</span>
+            <span className="bg-muted text-foreground/70 shrink-0 rounded-full px-2 py-0.5 text-xs">non-billable</span>
           )}
         </div>
         {budget && feature("budgets") && (
@@ -91,14 +91,14 @@ export function ProjectLine({
         )}
       </div>
       {/* Rate and all time: their own columns on a wide screen; on a phone one muted line under the name. */}
-      <div className="contents max-sm:col-start-1 max-sm:row-start-2 max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-2 max-sm:text-muted-foreground max-sm:text-xs">
+      <div className="max-sm:text-muted-foreground contents max-sm:col-start-1 max-sm:row-start-2 max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-2 max-sm:text-xs">
         <p className="sm:col-start-2 sm:row-start-1 sm:text-right">{rate}</p>
-        <p className="font-mono tabular-nums sm:col-start-4 sm:row-start-1 sm:text-right sm:text-foreground/75">
+        <p className="sm:text-foreground/75 font-mono tabular-nums sm:col-start-4 sm:row-start-1 sm:text-right">
           <span className="sm:hidden">· all time </span>
           {allTime}
         </p>
       </div>
-      <p className="text-right font-medium font-mono tabular-nums max-sm:col-start-2 max-sm:row-start-1 sm:col-start-3 sm:row-start-1">
+      <p className="text-right font-mono font-medium tabular-nums max-sm:col-start-2 max-sm:row-start-1 sm:col-start-3 sm:row-start-1">
         {month}
       </p>
       {/* One button per row (Edit), in the same column on every card; archiving lives in the edit form. */}
@@ -142,7 +142,7 @@ export function ProjectEditCard({
       <form
         method="post"
         onSubmit={(e) => editing.saveProject(e, p.id)}
-        className="flex flex-col gap-7 rounded-3xl bg-card p-5 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10 sm:p-6"
+        className="bg-card ring-foreground/10 flex flex-col gap-7 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1 sm:p-6"
       >
         <header className="flex items-center gap-3">
           <ProjectMark
@@ -152,7 +152,7 @@ export function ProjectEditCard({
             size={36}
           />
           <div className="min-w-0">
-            <h3 className="truncate font-bold font-display text-xl leading-tight">Edit {p.name}</h3>
+            <h3 className="font-display truncate text-xl leading-tight font-bold">Edit {p.name}</h3>
             <p className="text-foreground/75 text-sm">
               {withBudget
                 ? "Change the name, the rate, a budget or the picture."
@@ -177,7 +177,7 @@ export function ProjectEditCard({
                 ))}
               </NativeSelect>
             </div>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-muted px-4 ring-1 ring-foreground/10">
+            <label className="bg-muted ring-foreground/10 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-4 ring-1">
               <input
                 type="checkbox"
                 name="billable"
@@ -186,7 +186,7 @@ export function ProjectEditCard({
               />
               <span className="text-sm">
                 <span className="font-semibold">Billable</span>
-                <span className="block text-foreground/70 text-xs">Counts on invoices</span>
+                <span className="text-foreground/70 block text-xs">Counts on invoices</span>
               </span>
             </label>
             <div className="grid gap-1.5 sm:col-start-1">
@@ -207,11 +207,11 @@ export function ProjectEditCard({
         <FormStep n={2} title="What do you charge?">
           <div className="grid gap-1">
             <div className="flex items-end justify-between gap-3">
-              <span className="font-medium text-sm">Hourly rate</span>
-              <span className="font-display font-extrabold text-2xl tabular-nums">
+              <span className="text-sm font-medium">Hourly rate</span>
+              <span className="font-display text-2xl font-extrabold tabular-nums">
                 {currencySymbol(currency)}
                 {rate ? Number(rate) : 0}
-                <span className="font-normal text-muted-foreground text-sm">/h</span>
+                <span className="text-muted-foreground text-sm font-normal">/h</span>
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -247,10 +247,10 @@ export function ProjectEditCard({
             <fieldset className="grid gap-1">
               <legend className="sr-only">Budget</legend>
               <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-1 font-medium text-sm">
+                <span className="flex items-center gap-1 text-sm font-medium">
                   Budget <GuideLink topic="budgets" label="project budgets" />
                 </span>
-                <span className="font-display font-extrabold text-2xl tabular-nums">
+                <span className="font-display text-2xl font-extrabold tabular-nums">
                   {budget ? `${hours ? "" : currencySymbol(currency)}${Number(budget)}${hours ? " h" : ""}` : "none"}
                 </span>
               </div>
@@ -306,12 +306,12 @@ export function ProjectEditCard({
           />
         </FormStep>
 
-        <div className="flex items-center justify-end gap-2 border-foreground/10 border-t pt-4">
+        <div className="border-foreground/10 flex items-center justify-end gap-2 border-t pt-4">
           {/* Rare and away from Save: archiving keeps the project's time and can be undone. */}
           <Button
             type="button"
             variant="ghost"
-            className="mr-auto text-destructive hover:text-destructive"
+            className="text-destructive hover:text-destructive mr-auto"
             onClick={() => {
               editing.stopEditing();
               onArchive();

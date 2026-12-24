@@ -25,9 +25,9 @@ export const dynamic = "force-dynamic";
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="bg-background text-foreground min-h-dvh">
       <header className="mx-auto flex w-full max-w-4xl items-center px-4 py-5 print:hidden">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-lg">
+        <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
           <LogoMark className="size-7" />
           UseHourly
         </Link>
@@ -41,9 +41,9 @@ function Frame({ children }: { children: React.ReactNode }) {
 function Unavailable() {
   return (
     <Frame>
-      <div className="rounded-xl border bg-card p-6">
-        <h1 className="font-semibold text-xl">This link isn't available any more</h1>
-        <p className="mt-2 text-muted-foreground">
+      <div className="bg-card rounded-xl border p-6">
+        <h1 className="text-xl font-semibold">This link isn't available any more</h1>
+        <p className="text-muted-foreground mt-2">
           The timesheet was turned off or has expired. Ask the person who sent it for a new link.
         </p>
       </div>
@@ -55,10 +55,10 @@ function Grid({ s }: { s: ShareSnapshot }) {
   // A few worked days read best as a grid; a long range reads best as a list by day.
   if (showsDayGrid(s.days)) {
     return (
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div className="bg-card overflow-x-auto rounded-xl border">
         <table className="w-full text-sm tabular-nums">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="text-muted-foreground border-b text-left">
               <th className="px-3 py-2 font-medium">Project</th>
               {s.days.map((d) => (
                 <th key={d} className="px-3 py-2 text-right font-medium">
@@ -73,7 +73,7 @@ function Grid({ s }: { s: ShareSnapshot }) {
               <tr key={`${r.client}/${r.project}`} className="border-b last:border-0">
                 <td className="px-3 py-2">
                   <span className="font-medium">{r.project}</span>
-                  <span className="block text-muted-foreground text-xs">{r.client}</span>
+                  <span className="text-muted-foreground block text-xs">{r.client}</span>
                 </td>
                 {r.minutes.map((m, i) => (
                   <td key={s.days[i]} className="px-3 py-2 text-right">
@@ -101,10 +101,10 @@ function Grid({ s }: { s: ShareSnapshot }) {
   }
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div className="bg-card overflow-x-auto rounded-xl border">
         <table className="w-full text-sm tabular-nums">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="text-muted-foreground border-b text-left">
               <th className="px-3 py-2 font-medium">Project</th>
               <th className="px-3 py-2 text-right font-medium">Hours</th>
             </tr>
@@ -114,7 +114,7 @@ function Grid({ s }: { s: ShareSnapshot }) {
               <tr key={`${r.client}/${r.project}`} className="border-b last:border-0">
                 <td className="px-3 py-2">
                   <span className="font-medium">{r.project}</span>
-                  <span className="block text-muted-foreground text-xs">{r.client}</span>
+                  <span className="text-muted-foreground block text-xs">{r.client}</span>
                 </td>
                 <td className="px-3 py-2 text-right">{formatDuration(r.total)}</td>
               </tr>
@@ -122,10 +122,10 @@ function Grid({ s }: { s: ShareSnapshot }) {
           </tbody>
         </table>
       </div>
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div className="bg-card overflow-x-auto rounded-xl border">
         <table className="w-full text-sm tabular-nums">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="text-muted-foreground border-b text-left">
               <th className="px-3 py-2 font-medium">Day</th>
               <th className="px-3 py-2 text-right font-medium">Hours</th>
             </tr>
@@ -156,7 +156,7 @@ export default async function SharedTimesheetPage({ params }: { params: Promise<
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-muted-foreground text-sm">Timesheet from {snapshot.owner}</p>
-          <h1 className="font-semibold text-2xl tracking-tight">{snapshot.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{snapshot.title}</h1>
           <p className="text-muted-foreground text-sm">
             {formatDecimalHours(snapshot.total)} hours ({formatDuration(snapshot.total)}) in total
           </p>
@@ -171,11 +171,11 @@ export default async function SharedTimesheetPage({ params }: { params: Promise<
       {snapshot.notes && snapshot.notes.length > 0 && <NotesTable notes={snapshot.notes} />}
 
       {share.approved_at !== null ? (
-        <section className="flex flex-col gap-1 rounded-xl border border-success/40 bg-success-soft p-4">
-          <h2 className="font-semibold text-base text-success">
+        <section className="border-success/40 bg-success-soft flex flex-col gap-1 rounded-xl border p-4">
+          <h2 className="text-success text-base font-semibold">
             Approved by {approverText(share)} on {formatInstant(share.approved_at * 1000, "full", "UTC")}
           </h2>
-          {share.approved_note && <p className="whitespace-pre-wrap break-words text-sm">{share.approved_note}</p>}
+          {share.approved_note && <p className="text-sm break-words whitespace-pre-wrap">{share.approved_note}</p>}
         </section>
       ) : (
         <ApproveForm token={token} />

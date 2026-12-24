@@ -48,13 +48,13 @@ function Card({ screen, offset }: { screen: Screen; offset: number }) {
     <div
       aria-hidden={offset !== 0}
       style={cardStyle(offset)}
-      className="absolute inset-0 flex origin-top flex-col overflow-hidden rounded-2xl bg-card shadow-[0_30px_80px_-30px_rgba(18,21,27,0.5)] ring-1 ring-foreground/10 transition-[transform,opacity] duration-700 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+      className="bg-card ring-foreground/10 absolute inset-0 flex origin-top flex-col overflow-hidden rounded-2xl shadow-[0_30px_80px_-30px_rgba(18,21,27,0.5)] ring-1 transition-[transform,opacity] duration-700 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
     >
-      <div aria-hidden className="flex items-center gap-1.5 border-foreground/10 border-b bg-muted/60 px-4 py-2.5">
+      <div aria-hidden className="border-foreground/10 bg-muted/60 flex items-center gap-1.5 border-b px-4 py-2.5">
         <span className="size-2.5 rounded-full bg-[#FF5F57]" />
         <span className="size-2.5 rounded-full bg-[#FEBC2E]" />
         <span className="size-2.5 rounded-full bg-[#28C840]" />
-        <span className="ml-3 rounded-md bg-card px-3 py-0.5 font-mono text-[11px] text-foreground/70">
+        <span className="bg-card text-foreground/70 ml-3 rounded-md px-3 py-0.5 font-mono text-[11px]">
           usehourly.app/dashboard/{screen.id}
         </span>
       </div>
@@ -138,10 +138,10 @@ export function LandingShowcase() {
             aria-selected={i === step}
             tabIndex={i === step ? 0 : -1}
             onClick={() => go(i)}
-            className={`h-10 rounded-full px-4 font-medium text-sm transition-colors ${
+            className={`h-10 rounded-full px-4 text-sm font-medium transition-colors ${
               i === step
                 ? "bg-foreground text-background"
-                : "bg-card text-foreground/70 ring-1 ring-foreground/10 hover:text-foreground"
+                : "bg-card text-foreground/70 ring-foreground/10 hover:text-foreground ring-1"
             }`}
           >
             {s.label}
@@ -152,10 +152,10 @@ export function LandingShowcase() {
       {/* The caption sits right above the window it describes (issue 252: beside it, it floated in an empty column).
           It keeps the room of two lines, so the window never jumps when a shorter caption comes in. */}
       <div className="mx-auto mt-6 max-w-2xl text-center" aria-live="polite">
-        <h3 className="flex min-h-[4.5rem] items-end justify-center font-bold font-display text-2xl text-balance sm:min-h-0 sm:text-3xl">
+        <h3 className="font-display flex min-h-[4.5rem] items-end justify-center text-2xl font-bold text-balance sm:min-h-0 sm:text-3xl">
           {screen.title}
         </h3>
-        <p className="mt-2 min-h-[6.5rem] text-pretty text-muted-foreground sm:min-h-[3.5rem] sm:text-lg">
+        <p className="text-muted-foreground mt-2 min-h-[6.5rem] text-pretty sm:min-h-[3.5rem] sm:text-lg">
           {screen.text}
         </p>
       </div>
@@ -199,7 +199,7 @@ export function LandingShowcase() {
                   className="grid h-8 place-items-center px-1"
                 >
                   <span
-                    className={`block h-1.5 rounded-full transition-all ${i === step ? "w-6 bg-amber" : "w-1.5 bg-foreground/25"}`}
+                    className={`block h-1.5 rounded-full transition-all ${i === step ? "bg-amber w-6" : "bg-foreground/25 w-1.5"}`}
                   />
                 </button>
               ))}

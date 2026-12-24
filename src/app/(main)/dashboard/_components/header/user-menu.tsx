@@ -59,7 +59,7 @@ export function UserMenu({
           <button
             type="button"
             aria-label={`Account menu for ${user.name}`}
-            className="flex h-10 items-center gap-2 rounded-lg border bg-card pr-2 pl-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted"
+            className="bg-card hover:bg-muted focus-visible:ring-ring/50 aria-expanded:bg-muted flex h-10 items-center gap-2 rounded-lg border pr-2 pl-1 outline-none focus-visible:ring-3"
           >
             <UserAvatar name={user.name} avatar={user.avatar} />
             <Caret className="max-sm:hidden" />
@@ -69,8 +69,8 @@ export function UserMenu({
           <DropdownMenuLabel className="flex items-center gap-3 font-normal">
             <UserAvatar name={user.name} avatar={user.avatar} className="size-10 text-sm" />
             <span className="min-w-0">
-              <span className="block truncate font-medium text-foreground text-sm">{user.name}</span>
-              <span className="block truncate text-muted-foreground text-xs">{user.email}</span>
+              <span className="text-foreground block truncate text-sm font-medium">{user.name}</span>
+              <span className="text-muted-foreground block truncate text-xs">{user.email}</span>
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />

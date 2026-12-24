@@ -39,8 +39,8 @@ export function ApiTokensCard() {
       <TokenForm busy={create.isPending} onMake={make} />
 
       {fresh && (
-        <div className="grid gap-4 rounded-2xl bg-card p-4 ring-2 ring-success/50">
-          <p className="font-semibold text-sm">
+        <div className="bg-card ring-success/50 grid gap-4 rounded-2xl p-4 ring-2">
+          <p className="text-sm font-semibold">
             Copy your new token now. For safety it is shown only once, and UseHourly keeps just a fingerprint of it.
           </p>
           <CopyBox label={`Token "${fresh.name}"`} text={fresh.token} />

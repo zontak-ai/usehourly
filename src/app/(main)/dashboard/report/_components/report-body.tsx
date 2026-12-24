@@ -88,12 +88,12 @@ function ClientProjectList({ data }: { data: AnnualReport }) {
           {/* Client and project rows share two right-aligned columns (hours, money), so the figures line up. */}
           <div className={ROW}>
             <p className="min-w-0 font-medium">{c.client}</p>
-            <p className="text-right font-mono font-semibold text-sm tabular-nums">{h(c.minutes)}</p>
-            <p className="text-right font-mono font-semibold text-sm tabular-nums">
-              {c.earnedCents ? money(c.earnedCents) : <span className="font-normal text-muted-foreground">–</span>}
+            <p className="text-right font-mono text-sm font-semibold tabular-nums">{h(c.minutes)}</p>
+            <p className="text-right font-mono text-sm font-semibold tabular-nums">
+              {c.earnedCents ? money(c.earnedCents) : <span className="text-muted-foreground font-normal">–</span>}
             </p>
           </div>
-          <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div aria-hidden className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full">
             <div
               className="h-full rounded-full"
               style={{
@@ -107,14 +107,14 @@ function ClientProjectList({ data }: { data: AnnualReport }) {
               .filter((p) => p.clientId === c.clientId)
               .map((p) => (
                 <li key={p.projectId} className={`${ROW} text-sm`}>
-                  <span className="min-w-0 text-muted-foreground">
+                  <span className="text-muted-foreground min-w-0">
                     {p.project}
                     <span className={`ml-2 text-xs ${p.billable && p.rateCents === 0 ? "text-amber-600" : ""}`}>
                       {projectTag(p, money)}
                     </span>
                   </span>
-                  <span className="text-right font-mono text-muted-foreground tabular-nums">{h(p.minutes)}</span>
-                  <span className="text-right font-mono text-muted-foreground tabular-nums">
+                  <span className="text-muted-foreground text-right font-mono tabular-nums">{h(p.minutes)}</span>
+                  <span className="text-muted-foreground text-right font-mono tabular-nums">
                     {p.billable && p.earnedCents ? money(p.earnedCents) : "–"}
                   </span>
                 </li>
@@ -162,7 +162,7 @@ function PaymentTable({ data }: { data: AnnualReport }) {
 
 /** An empty section says so in one plain line (no dashed box: it would be a card inside the split card). */
 function Nothing({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-2 text-muted-foreground text-sm">{children}</p>;
+  return <p className="text-muted-foreground px-4 py-2 text-sm">{children}</p>;
 }
 
 const ICONS = {

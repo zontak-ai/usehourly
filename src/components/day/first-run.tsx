@@ -60,14 +60,14 @@ export function FirstRun({ onSaved }: { onSaved: (made: FirstClient) => void }) 
       method="post"
       onSubmit={onSubmit}
       data-headerless="the one welcome question, a card of its own"
-      className="flex flex-col gap-4 rounded-xl border bg-card p-5 sm:p-6"
+      className="bg-card flex flex-col gap-4 rounded-xl border p-5 sm:p-6"
     >
       <div>
-        <h2 className="font-semibold text-xl">Welcome! Let's get your first hours logged.</h2>
-        <p className="mt-1 text-base text-muted-foreground">Add your first client, then log time for them.</p>
+        <h2 className="text-xl font-semibold">Welcome! Let's get your first hours logged.</h2>
+        <p className="text-muted-foreground mt-1 text-base">Add your first client, then log time for them.</p>
       </div>
       <div className="flex flex-col gap-2">
-        <label htmlFor="first-run-client" className="font-medium text-base">
+        <label htmlFor="first-run-client" className="text-base font-medium">
           Your first client
         </label>
         <Input
@@ -85,7 +85,7 @@ export function FirstRun({ onSaved }: { onSaved: (made: FirstClient) => void }) 
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <label htmlFor="first-run-project" className="font-medium text-base">
+        <label htmlFor="first-run-project" className="text-base font-medium">
           First project (optional)
         </label>
         <Input
@@ -98,7 +98,7 @@ export function FirstRun({ onSaved }: { onSaved: (made: FirstClient) => void }) 
         />
       </div>
       <div className="flex flex-col gap-2">
-        <label htmlFor="first-run-rate" className="font-medium text-base">
+        <label htmlFor="first-run-rate" className="text-base font-medium">
           Your hourly rate
         </label>
         <div className="flex items-center gap-2">

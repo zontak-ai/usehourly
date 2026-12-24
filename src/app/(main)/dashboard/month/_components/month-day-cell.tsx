@@ -48,7 +48,7 @@ export function DayCell({
         <span
           className={
             state.isToday
-              ? "inline-flex size-6 items-center justify-center rounded-full bg-amber-fill font-semibold text-white max-md:size-[20px] dark:text-[var(--background)]"
+              ? "bg-amber-fill inline-flex size-6 items-center justify-center rounded-full font-semibold text-white max-md:size-[20px] dark:text-[var(--background)]"
               : `inline-flex h-6 items-center max-md:h-[20px] ${state.isWeekend || !state.inMonth ? "text-muted-foreground" : "text-foreground/75"}`
           }
         >
@@ -75,7 +75,7 @@ export function DayCell({
       {mins > 0 ? (
         <span
           data-day-total
-          className="mt-auto text-right font-medium font-mono text-foreground/85 text-xs tabular-nums tracking-tight max-md:text-[12px] max-md:leading-4"
+          className="text-foreground/85 mt-auto text-right font-mono text-xs font-medium tracking-tight tabular-nums max-md:text-[12px] max-md:leading-4"
         >
           {formatDuration(mins)}
         </span>
@@ -83,7 +83,7 @@ export function DayCell({
         // A weekday that went by with nothing logged: a quiet dashed frame, as on Week (the cell's name says so in words).
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-1 rounded-[6px] border border-foreground/15 border-dashed"
+          className="border-foreground/15 pointer-events-none absolute inset-1 rounded-[6px] border border-dashed"
         />
       ) : null}
     </button>

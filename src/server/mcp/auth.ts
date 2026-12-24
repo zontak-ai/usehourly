@@ -15,8 +15,7 @@ export type McpAuth = {
 };
 
 export type AuthOutcome =
-  | { ok: true; auth: McpAuth }
-  | { ok: false; status: 401 | 429 | 503; message: string; retryAfterSeconds?: number };
+  { ok: true; auth: McpAuth } | { ok: false; status: 401 | 429 | 503; message: string; retryAfterSeconds?: number };
 
 /** Failed attempts per address: a token is 256 random bits, so this only protects the database. */
 const FAILS_PER_IP = { limit: 30, windowSeconds: 15 * 60 };

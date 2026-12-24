@@ -40,7 +40,7 @@ export function ProjectFilter({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label="Filter by project"
-        className="h-10 w-full appearance-none rounded-lg border border-foreground/25 bg-card pr-8 pl-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-card"
+        className="border-foreground/25 bg-card focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-card h-10 w-full appearance-none rounded-lg border pr-8 pl-3 text-sm outline-none focus-visible:ring-3"
       >
         <option value="">All projects</option>
         {clients.data?.map((c) => (

@@ -16,7 +16,7 @@ export function LogoMark(props: SVGProps<SVGSVGElement>) {
       <path d={HEX_PATH} strokeWidth="6" strokeLinejoin="round" className="fill-[var(--amber)] stroke-[var(--amber)]" />
       <circle cx="50" cy="50" r="25" strokeWidth="4.5" className={ink} />
       <path d="M50,50 L39,42 M50,50 L63,36" strokeWidth="5" className={ink} />
-      <circle cx="50" cy="50" r="3.4" className="fill-white stroke-none dark:fill-primary-foreground" />
+      <circle cx="50" cy="50" r="3.4" className="dark:fill-primary-foreground fill-white stroke-none" />
     </svg>
   );
 }

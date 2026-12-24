@@ -40,10 +40,10 @@ export function InboxPicture() {
     <figure
       role="img"
       aria-label={`The Inbox in UseHourly: ${DRAFTS.length} drafts from an agent, ${TOTAL} in all, each with its proof, waiting for you to approve them`}
-      className="w-full overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-sheet)]"
+      className="bg-card w-full overflow-hidden rounded-2xl border shadow-[var(--shadow-sheet)]"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-5 py-4">
-        <p className="font-bold font-display text-lg">Inbox</p>
+        <p className="font-display text-lg font-bold">Inbox</p>
         <p className="text-muted-foreground text-sm tabular-nums">
           {TOTAL} waiting · {DRAFTS.length} drafts
         </p>
@@ -61,7 +61,7 @@ export function InboxPicture() {
             </div>
             <div className="flex shrink-0 flex-col items-end gap-2">
               <span className={ROW_FIGURE}>{formatDuration(d.minutes)}</span>
-              <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-background px-3 font-medium">
+              <span className="bg-background inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 font-medium">
                 <Check className="size-4" /> Approve
               </span>
             </div>

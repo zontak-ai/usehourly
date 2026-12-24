@@ -160,7 +160,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
       title="Monthly calendar"
       description={
         <>
-          <span className="font-display font-extrabold text-foreground text-xl tabular-nums">
+          <span className="font-display text-foreground text-xl font-extrabold tabular-nums">
             {formatDuration(sheet.total)}
           </span>{" "}
           logged
@@ -168,7 +168,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
       }
     >
       {entries.error ? (
-        <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
+        <p className="border-destructive/40 text-destructive rounded-lg border p-3 text-sm">
           Couldn't load this month: {entries.error.message}
         </p>
       ) : entries.isLoading || nonBillableDays.isLoading ? (
@@ -228,7 +228,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
             <div
               ref={dayRef}
-              className="order-2 flex max-md:order-first min-w-0 scroll-mt-28 flex-col gap-4 md:[&>*:last-child]:flex-1"
+              className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 max-md:order-first md:[&>*:last-child]:flex-1"
             >
               {mode === "month" && (
                 <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
@@ -246,7 +246,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                 />
               ) : shown.length === 0 ? (
                 // Export stays reachable on an empty month: "Export a date range…" covers other months too.
-                <div className="flex items-center justify-between gap-2 rounded-3xl border bg-card p-4">
+                <div className="bg-card flex items-center justify-between gap-2 rounded-3xl border p-4">
                   <p className="text-muted-foreground text-sm">No entries this month.</p>
                   <MonthExportMenu first={first} monthDays={monthDays} shown={shown} exportChoice={exportChoice} />
                 </div>

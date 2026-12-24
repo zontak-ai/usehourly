@@ -45,13 +45,13 @@ export function PageShell({
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           {Icon && (
             <span
-              className={`flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-amber shadow-[var(--shadow-sheet)]`}
+              className={`bg-card text-amber flex size-10 shrink-0 items-center justify-center rounded-xl shadow-[var(--shadow-sheet)]`}
             >
               <Icon className="size-5" aria-hidden />
             </span>
           )}
           <div className={inlineDescription ? "flex min-w-0 flex-wrap items-baseline gap-x-2" : "min-w-0"}>
-            <h1 className={`font-semibold text-[clamp(1.375rem,6.5vw,2.25rem)] leading-10`}>{title}</h1>
+            <h1 className={`text-[clamp(1.375rem,6.5vw,2.25rem)] leading-10 font-semibold`}>{title}</h1>
             {description && (
               <p
                 className={`text-foreground/75 text-sm ${inlineDescription ? "sm:shrink-0" : ""} ${descriptionOnPhone ? "" : "max-sm:hidden"}`}

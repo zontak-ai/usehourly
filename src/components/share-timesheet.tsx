@@ -97,10 +97,10 @@ export function ShareTimesheet({
   }
 
   return (
-    <section aria-label="Send hours to a client" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
+    <section aria-label="Send hours to a client" className="bg-card flex flex-col gap-4 rounded-xl border p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-semibold text-base">Send hours to a client</h2>
+          <h2 className="text-base font-semibold">Send hours to a client</h2>
           <p className="text-foreground/75 text-sm">
             {shareIntroText({ showsAmounts: canShowAmounts && includeAmounts })}
           </p>
@@ -119,7 +119,7 @@ export function ShareTimesheet({
 
       {link ? (
         <Notice className="flex flex-col gap-2">
-          <p className="font-medium text-sm">Your link is ready. Copy it now: it is shown only once.</p>
+          <p className="text-sm font-medium">Your link is ready. Copy it now: it is shown only once.</p>
           <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Timesheet link" />
           <div className="flex gap-2">
             <Button type="button" onClick={copy}>
@@ -149,7 +149,7 @@ export function ShareTimesheet({
               id="share-scope"
               value={scope}
               onChange={(e) => setScope(e.target.value)}
-              className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 h-9 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
             >
               {many ? (
                 <>
@@ -196,7 +196,7 @@ export function ShareTimesheet({
               id="share-expiry"
               value={expiresInDays}
               onChange={(e) => setExpiresInDays(Number(e.target.value))}
-              className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 h-9 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
             >
               {SHARE_EXPIRY_DAYS.map((d) => (
                 <option key={d} value={d}>
@@ -218,12 +218,12 @@ export function ShareTimesheet({
 
       {shares.data && shares.data.length > 0 && (
         <div className="flex flex-col gap-2 border-t pt-3">
-          <p className="font-medium text-sm">Links you've made</p>
+          <p className="text-sm font-medium">Links you've made</p>
           <ul className="flex flex-col gap-2">
             {shares.data.map((s) => (
               <li key={s.id} className="flex items-start justify-between gap-2 text-sm">
                 <div className="min-w-0">
-                  <p className="break-words font-medium">{s.title}</p>
+                  <p className="font-medium break-words">{s.title}</p>
                   <p className="text-muted-foreground text-xs">
                     {s.status === "approved" ? `Approved by ${approverText(s)}` : STATUS_LABEL[s.status]}
                   </p>

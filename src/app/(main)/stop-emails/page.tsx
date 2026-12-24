@@ -16,7 +16,7 @@ export default async function StopEmailsPage({ searchParams }: Props) {
   const valid = await verifyStopEmailToken(process.env.AUTH_SECRET ?? "", e, t);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 text-center">
-      <h1 className="font-semibold text-2xl">Stop these emails</h1>
+      <h1 className="text-2xl font-semibold">Stop these emails</h1>
       {done ? (
         <p>Done. We won&rsquo;t send invoice emails to that address any more.</p>
       ) : valid ? (
@@ -28,7 +28,7 @@ export default async function StopEmailsPage({ searchParams }: Props) {
             <input type="hidden" name="page" value="1" />
             <button
               type="submit"
-              className="h-11 rounded-lg border border-tint-edge bg-tint px-6 font-medium text-foreground hover:bg-tint-hover"
+              className="border-tint-edge bg-tint text-foreground hover:bg-tint-hover h-11 rounded-lg border px-6 font-medium"
             >
               Yes, stop them
             </button>

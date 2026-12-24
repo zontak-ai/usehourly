@@ -4,6 +4,8 @@ name: Release
 # release PR's checks are green, merge next into main (squash, as a release by hand), so ci.yml's push run deploys it.
 # Then check the live site and open an issue on failure: the fix is deployed forward. A release that adds a D1 migration first saves a Time Travel
 # bookmark in the release PR's comments, then merges like any other.
+# A step that fails or is cancelled without an issue of its own gets the general issue "Release: a step failed". A
+# release that is live closes the release issues that are still open.
 # The rules live in scripts/release.mjs (unit-tested); this file only runs git, gh and wrangler.
 # Owner set-up and the whole flow: docs/operations.md, "Staging and releases".
 #
@@ -74,24 +76,40 @@ jobs:
       run:
         shell: bash
     # A step that ends the run early writes STOP=1 to $GITHUB_ENV; every later step checks it. A step that needs the
-    # owner writes ISSUE_TITLE and ISSUE_BODY (one line each); the last step opens or updates that issue.
+    # owner writes ISSUE_TITLE and ISSUE_BODY (one line each); the last step opens or updates that issue. A step that
+    # fails or is cancelled without them gets the general issue from "Describe an unplanned failure", so a new step
+    # needs an id and a line in that step's OUTCOMES. "Release is live" closes the open release issues.
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        id: checkout
         if: env.STOP != '1'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # All branches, so origin/main and origin/next are both here.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # Without the first checkout the scripts that open the issue are not on disk. Not `== 'failure'`: a checkout that
+      # hangs until the job's timeout, or is cancelled by hand, has the outcome `cancelled`. The job keeps its result.
+      - name: Check out again for the issue
+        if: always() && env.DRY_RUN != 'true' && steps.checkout.outcome != 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        id: node
         if: env.STOP != '1'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - if: env.STOP != '1'
+      - name: Install the packages
+        id: install
+        if: env.STOP != '1'
         run: npm ci
 
       # Before any GitHub write. Fail closed: no token, no release. A dry run writes nothing, so it only warns.
       - name: Release token is set
+        id: token
         if: env.STOP != '1'
         env:
           HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
@@ -132,6 +150,7 @@ jobs:
           fi
 
       - name: Dry run report (nothing is written)
+        id: dry_run
         if: env.STOP != '1' && env.DRY_RUN == 'true'
         run: |
           echo "Would release next ($NEXT_SHA) to main."
@@ -148,6 +167,7 @@ jobs:
           echo "STOP=1" >> "$GITHUB_ENV"
 
       - name: Write the release PR body
+        id: pr_body
         if: env.STOP != '1' && env.DRY_RUN != 'true' && env.PR_NUMBER == ''
         run: |
           jq -n --rawfile files "$RUNNER_TEMP/files.txt" --rawfile commits "$RUNNER_TEMP/commits.txt" \
@@ -156,6 +176,7 @@ jobs:
 
       # RELEASE_TOKEN, so the PR's checks start (a GITHUB_TOKEN PR starts no workflow).
       - name: Open the release PR
+        id: open_pr
         if: env.STOP != '1' && env.DRY_RUN != 'true' && env.PR_NUMBER == ''
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -168,6 +189,7 @@ jobs:
 
       # Next's own head may have no checks (ci.yml runs on PRs and pushes), so the gate reads the PR's checks.
       - name: Wait for the release PR's checks to be green
+        id: pr_checks
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
           deadline=$(( $(date +%s) + CHECKS_TIMEOUT_MINUTES * 60 ))
@@ -196,6 +218,7 @@ jobs:
       # Taken right before the merge, in the same run, so it is the restore point for exactly this release. One comment
       # per merge attempt on purpose: a newer bookmark is a better restore point. Fails closed: no bookmark, no merge.
       - name: Save the D1 Time Travel bookmark before the migration
+        id: bookmark
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -227,13 +250,16 @@ jobs:
       # RELEASE_TOKEN, so the merge starts ci.yml's push run (a GITHUB_TOKEN merge starts no workflow). The head check
       # makes sure exactly the commit the gates looked at goes out. Always a squash: main requires linear history, so
       # GitHub refuses a merge commit there. next gets main's squash commit back through the sync PR below.
+      # merge.txt keeps the text of a refused merge for "Describe an unplanned failure".
       - name: Merge the release PR
+        id: merge
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: gh pr merge "$PR_NUMBER" --squash --match-head-commit "$NEXT_SHA"
+        run: gh pr merge "$PR_NUMBER" --squash --match-head-commit "$NEXT_SHA" 2>&1 | tee "$RUNNER_TEMP/merge.txt"
 
       - name: Read the merge commit
+        id: merge_commit
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
           merge_sha=""
@@ -251,6 +277,7 @@ jobs:
       # A failure here (or there) opens its own issue and ends only the sync: the release is already merged, so the
       # deploy wait and the live check must still run. Nothing here writes STOP or ISSUE_*.
       - name: Open the sync PR
+        id: open_sync
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         continue-on-error: true
         env:
@@ -280,6 +307,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Find the deploy run
+        id: find_deploy
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
           deadline=$(( $(date +%s) + RUN_APPEAR_TIMEOUT_MINUTES * 60 ))
@@ -302,6 +330,7 @@ jobs:
       # When the live site failed its check, ci.yml's own job opened the urgent issue, so this opens none. Any other red
       # run (a check, a migration, the deploy itself, or that job) gets an issue here.
       - name: Wait for the deploy run
+        id: wait_deploy
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
           deadline=$(( $(date +%s) + DEPLOY_TIMEOUT_MINUTES * 60 ))
@@ -344,6 +373,7 @@ jobs:
 
       # Runs only after a green ci.yml run, so it never repeats the urgent issue ci.yml opens.
       - name: Report a failed live check
+        id: live_failure
         if: env.STOP != '1' && env.DRY_RUN != 'true' && steps.live.outputs.healthy == 'false'
         run: |
           echo "::error::The site or health check failed after the deploy."
@@ -355,9 +385,13 @@ jobs:
           echo "ISSUE_BODY=$body" >> "$GITHUB_ENV"
           exit 1
 
+      # A failure to close an issue fails the step, so the general issue reports it.
       - name: Release is live
+        id: released
         if: env.STOP != '1' && env.DRY_RUN != 'true' && steps.live.outputs.healthy == 'true'
-        run: echo "Released $PR_URL; the site and /api/health answer 200."
+        run: |
+          echo "Released $PR_URL; the site and /api/health answer 200."
+          bash scripts/release-issue.sh --close "Resolved by release $PR_URL (merge commit $MERGE_SHA): it is live and healthy."
 
       # Not on STOP: the release is merged, so next is synced even when the deploy or the live check failed. It waits for
       # the sync PR's checks (they ran during the deploy wait), then merges the PR with a merge commit. A merge commit
@@ -365,6 +399,7 @@ jobs:
       # so the merge keeps next's newest content exactly and only adds main's squash commit as an ancestor.
       # RELEASE_TOKEN, so the push to next starts ci.yml (a GITHUB_TOKEN merge starts no workflow).
       - name: Merge the sync PR into next
+        id: merge_sync
         if: "!cancelled() && env.DRY_RUN != 'true' && env.SYNC_SHA != ''"
         continue-on-error: true
         env:
@@ -387,6 +422,39 @@ jobs:
             sleep "$POLL_SECONDS"
           done
           fail_sync "the sync PR's checks did not all finish green within $SYNC_CHECKS_TIMEOUT_MINUTES minutes"
+
+      # Only a step at the end can see which earlier step failed. One line per step, in step order. The two sync steps come
+      # last: their failure does not end the run, so any other failed step is the cause. A title that is already set stays.
+      - name: Describe an unplanned failure
+        if: (failure() || cancelled()) && env.DRY_RUN != 'true'
+        env:
+          OUTCOMES: |
+            Check out the code=${{ steps.checkout.outcome }}
+            Set up Node=${{ steps.node.outcome }}
+            Install the packages=${{ steps.install.outcome }}
+            Release token is set=${{ steps.token.outcome }}
+            Decide what to release=${{ steps.plan.outcome }}
+            Dry run report (nothing is written)=${{ steps.dry_run.outcome }}
+            Write the release PR body=${{ steps.pr_body.outcome }}
+            Open the release PR=${{ steps.open_pr.outcome }}
+            Wait for the release PR's checks to be green=${{ steps.pr_checks.outcome }}
+            Save the D1 Time Travel bookmark before the migration=${{ steps.bookmark.outcome }}
+            Merge the release PR=${{ steps.merge.outcome }}
+            Read the merge commit=${{ steps.merge_commit.outcome }}
+            Find the deploy run=${{ steps.find_deploy.outcome }}
+            Wait for the deploy run=${{ steps.wait_deploy.outcome }}
+            Check the live site and health=${{ steps.live.outcome }}
+            Report a failed live check=${{ steps.live_failure.outcome }}
+            Release is live=${{ steps.released.outcome }}
+            Open the sync PR=${{ steps.open_sync.outcome }}
+            Merge the sync PR into next=${{ steps.merge_sync.outcome }}
+        run: |
+          # No file when the run ended before the merge.
+          merge_output=""
+          if [ -f "$RUNNER_TEMP/merge.txt" ]; then merge_output=$(cat "$RUNNER_TEMP/merge.txt"); fi
+          jq -n --arg issueTitle "${ISSUE_TITLE:-}" --arg outcomes "$OUTCOMES" --arg mergeOutput "$merge_output" \
+            '{issueTitle: $issueTitle, outcomes: $outcomes, mergeOutput: $mergeOutput}' \
+            | node scripts/release.mjs unplanned-issue >> "$GITHUB_ENV"
 
       # One open issue per title: a repeat failure comments on it instead of opening another.
       - name: Open the issue, or comment on the open one with the same title

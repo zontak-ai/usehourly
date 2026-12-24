@@ -19,17 +19,17 @@ export function YearFigures({ data, year }: { data: AnnualReport; year: number }
   return (
     <section
       aria-label={`Money in ${year}`}
-      className="rounded-3xl bg-card shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10"
+      className="bg-card ring-foreground/10 rounded-3xl shadow-[var(--shadow-sheet)] ring-1"
     >
       <div className="grid gap-5 p-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <span className="font-mono text-[11px] text-foreground/75 uppercase tracking-widest">{received.label}</span>
-          <p className="font-display font-extrabold text-5xl tabular-nums leading-none">{received.value}</p>
+          <span className="text-foreground/75 font-mono text-[11px] tracking-widest uppercase">{received.label}</span>
+          <p className="font-display text-5xl leading-none font-extrabold tabular-nums">{received.value}</p>
           <p className="text-foreground/75 text-sm">{received.hint}</p>
         </div>
         <div className="flex flex-col gap-1">
-          <span className="font-mono text-[11px] text-foreground/75 uppercase tracking-widest">{unpaid.label}</span>
-          <p className="font-bold font-display text-3xl tabular-nums leading-none sm:mt-2">{unpaid.value}</p>
+          <span className="text-foreground/75 font-mono text-[11px] tracking-widest uppercase">{unpaid.label}</span>
+          <p className="font-display text-3xl leading-none font-bold tabular-nums sm:mt-2">{unpaid.value}</p>
           <p className="text-foreground/75 text-sm">{unpaid.hint}</p>
         </div>
       </div>
@@ -54,18 +54,18 @@ export function YearChart({ data }: { data: AnnualReport }) {
   return (
     <section
       aria-label="Monthly bars"
-      className="rounded-3xl bg-card p-5 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10"
+      className="bg-card ring-foreground/10 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display font-extrabold text-xl">Month by month</h2>
-        <fieldset aria-label="Show" className="m-0 flex gap-1 rounded-full border-0 bg-muted p-1">
+        <h2 className="font-display text-xl font-extrabold">Month by month</h2>
+        <fieldset aria-label="Show" className="bg-muted m-0 flex gap-1 rounded-full border-0 p-1">
           {(["earned", "hours"] as const).map((m) => (
             <button
               key={m}
               type="button"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={`min-h-8 rounded-full px-4 font-semibold text-sm capitalize transition-colors ${
+              className={`min-h-8 rounded-full px-4 text-sm font-semibold capitalize transition-colors ${
                 mode === m ? "bg-foreground text-background" : "text-foreground/75 hover:text-foreground"
               }`}
             >
@@ -86,7 +86,7 @@ export function YearChart({ data }: { data: AnnualReport }) {
               {v > 0 && (
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap font-mono text-[11px] text-foreground/80 tabular-nums sm:block"
+                  className="text-foreground/80 pointer-events-none absolute left-1/2 mb-1 hidden -translate-x-1/2 font-mono text-[11px] whitespace-nowrap tabular-nums sm:block"
                   style={{ bottom: `${pct}%` }}
                 >
                   {read(v).replace(/\.\d\d$/, "")}
@@ -94,7 +94,7 @@ export function YearChart({ data }: { data: AnnualReport }) {
               )}
               <span
                 aria-hidden
-                className="pointer-events-none absolute left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-0.5 font-mono text-[11px] text-background opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 sm:hidden"
+                className="bg-foreground text-background pointer-events-none absolute left-1/2 z-10 mb-1 -translate-x-1/2 rounded-md px-2 py-0.5 font-mono text-[11px] whitespace-nowrap opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 sm:hidden"
                 style={{ bottom: `${pct}%` }}
               >
                 {read(v)}
@@ -102,7 +102,7 @@ export function YearChart({ data }: { data: AnnualReport }) {
               <button
                 type="button"
                 aria-label={`${MONTH_NAMES[m.month - 1]}: ${read(v)}`}
-                className={`w-full rounded-t-lg outline-none focus-visible:ring-4 focus-visible:ring-amber/40 group-hover:opacity-80 ${i === latest ? "bg-amber-fill" : "bg-foreground/30"}`}
+                className={`focus-visible:ring-amber/40 w-full rounded-t-lg outline-none group-hover:opacity-80 focus-visible:ring-4 ${i === latest ? "bg-amber-fill" : "bg-foreground/30"}`}
                 style={{ height: `${pct}%`, opacity: v ? 1 : 0.18 }}
               />
             </li>
@@ -111,13 +111,13 @@ export function YearChart({ data }: { data: AnnualReport }) {
       </ul>
       <div
         aria-hidden
-        className="mt-2 grid grid-cols-12 gap-1.5 text-center font-mono text-[10px] text-foreground/75 uppercase sm:gap-3"
+        className="text-foreground/75 mt-2 grid grid-cols-12 gap-1.5 text-center font-mono text-[10px] uppercase sm:gap-3"
       >
         {data.months.map((m) => (
           <span key={m.month}>{MONTH_NAMES[m.month - 1][0]}</span>
         ))}
       </div>
-      <p className="mt-3 text-muted-foreground text-xs">The coloured bar is the latest month with time.</p>
+      <p className="text-muted-foreground mt-3 text-xs">The coloured bar is the latest month with time.</p>
     </section>
   );
 }

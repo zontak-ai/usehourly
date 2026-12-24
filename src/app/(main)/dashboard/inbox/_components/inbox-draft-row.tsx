@@ -80,7 +80,7 @@ export function InboxDraftRow({
           <p className="flex items-baseline gap-2 font-medium">
             <span
               aria-hidden
-              className="size-2 shrink-0 rounded-full bg-muted-foreground"
+              className="bg-muted-foreground size-2 shrink-0 rounded-full"
               style={project ? { backgroundColor: project.client.color } : undefined}
             />
             <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
@@ -88,12 +88,12 @@ export function InboxDraftRow({
           {!isEditing && (
             <>
               {draft.note ? (
-                <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{draft.note}</p>
+                <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">{draft.note}</p>
               ) : (
                 <p className="text-muted-foreground italic">No description</p>
               )}
               {draft.proof.length > 0 && (
-                <ul aria-label="Proof" className="list-disc pl-4 text-muted-foreground">
+                <ul aria-label="Proof" className="text-muted-foreground list-disc pl-4">
                   {draft.proof.map((line, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, and two proof lines can be equal
                     <li key={i} className="[overflow-wrap:anywhere]">

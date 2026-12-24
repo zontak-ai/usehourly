@@ -25,17 +25,17 @@ function Item({ item, active }: { item: NavLink; active: boolean }) {
     <Link
       href={item.url}
       aria-current={active ? "page" : undefined}
-      className={`group/item relative flex min-h-11 items-center gap-3 rounded-full px-3 text-sm outline-none transition-all duration-200 focus-visible:ring-4 focus-visible:ring-amber/40 ${
+      className={`group/item focus-visible:ring-amber/40 relative flex min-h-11 items-center gap-3 rounded-full px-3 text-sm transition-all duration-200 outline-none focus-visible:ring-4 ${
         active
           ? "bg-amber-fill font-bold text-white dark:text-[var(--background)]"
-          : "font-medium text-foreground/75 hover:bg-muted hover:text-foreground"
+          : "text-foreground/75 hover:bg-muted hover:text-foreground font-medium"
       }`}
     >
       <span
         aria-hidden
         className={`grid size-7 shrink-0 place-items-center rounded-full transition-colors ${
           active
-            ? "bg-white/20 text-white dark:bg-background/25 dark:text-background"
+            ? "dark:bg-background/25 dark:text-background bg-white/20 text-white"
             : "bg-muted text-foreground/75 group-hover/item:bg-foreground/10 group-hover/item:text-foreground"
         }`}
       >
@@ -66,10 +66,10 @@ export function SideNav({ isAdmin = false, home = DASHBOARD_PATH }: { isAdmin?: 
 
   return (
     <nav aria-label="Side menu" className={`${SHOW} sticky top-0 h-dvh w-72 shrink-0 flex-col p-3 print:hidden`}>
-      <div className="flex h-full flex-col gap-1 overflow-y-auto rounded-3xl bg-card p-3 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
+      <div className="bg-card ring-foreground/10 flex h-full flex-col gap-1 overflow-y-auto rounded-3xl p-3 shadow-[var(--shadow-sheet)] ring-1">
         <Link
           href={home}
-          className="mb-3 flex items-center gap-2.5 rounded-2xl px-2 py-2 font-display font-extrabold text-xl tracking-tight outline-none focus-visible:ring-4 focus-visible:ring-amber/40"
+          className="font-display focus-visible:ring-amber/40 mb-3 flex items-center gap-2.5 rounded-2xl px-2 py-2 text-xl font-extrabold tracking-tight outline-none focus-visible:ring-4"
         >
           <LogoMark className="size-7 shrink-0" aria-hidden />
           UseHourly
@@ -77,14 +77,14 @@ export function SideNav({ isAdmin = false, home = DASHBOARD_PATH }: { isAdmin?: 
         {groups.map((g) => (
           <div
             key={g.title}
-            className="not-first:mt-3 flex flex-col gap-1 not-first:border-foreground/10 not-first:border-t not-first:pt-3"
+            className="not-first:border-foreground/10 flex flex-col gap-1 not-first:mt-3 not-first:border-t not-first:pt-3"
           >
             {g.items.map((l) => (
               <Item key={l.id} item={l} active={isActive(l.url)} />
             ))}
           </div>
         ))}
-        <p className="mt-auto px-3 pt-4 font-mono text-[10px] text-foreground/60 uppercase tracking-widest">
+        <p className="text-foreground/60 mt-auto px-3 pt-4 font-mono text-[10px] tracking-widest uppercase">
           Free · open source
         </p>
       </div>

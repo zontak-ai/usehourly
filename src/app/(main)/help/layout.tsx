@@ -29,12 +29,12 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
     <SidebarProvider style={{ "--sidebar-width": "calc(var(--spacing) * 68)" } as React.CSSProperties}>
       {signedIn && <SideNav />}
       <SidebarInset className={cn("min-w-0 overflow-x-clip", "[--dashboard-header-height:--spacing(12)]")}>
-        <header className="sticky top-0 z-50 flex h-12 shrink-0 items-center gap-2 bg-background/50 backdrop-blur-md">
+        <header className="bg-background/50 sticky top-0 z-50 flex h-12 shrink-0 items-center gap-2 backdrop-blur-md">
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
             <Link
               href={signedIn ? DASHBOARD_PATH : "/"}
               className={cn(
-                "flex items-center gap-2 font-semibold text-base",
+                "flex items-center gap-2 text-base font-semibold",
                 signedIn && "lg:[html[data-nav-position=left]_&]:hidden",
               )}
             >
@@ -50,7 +50,7 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
                     href="/dashboard/account"
                     aria-label="Account"
                     title="Account"
-                    className="grid size-10 place-items-center rounded-lg border bg-card outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="bg-card hover:bg-muted focus-visible:ring-ring/50 grid size-10 place-items-center rounded-lg border outline-none focus-visible:ring-3"
                   >
                     <UserRound aria-hidden className="size-4" />
                   </Link>
@@ -59,13 +59,13 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
                 <>
                   <Link
                     href="/auth/v2/login"
-                    className="whitespace-nowrap rounded-lg px-2.5 py-2 font-medium text-sm hover:bg-muted sm:px-3"
+                    className="hover:bg-muted rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap sm:px-3"
                   >
                     Log in
                   </Link>
                   <Link
                     href="/auth/v2/register"
-                    className="whitespace-nowrap rounded-lg border border-tint-edge bg-tint px-2.5 py-2 font-medium text-foreground text-sm hover:bg-tint-hover sm:px-3"
+                    className="border-tint-edge bg-tint text-foreground hover:bg-tint-hover rounded-lg border px-2.5 py-2 text-sm font-medium whitespace-nowrap sm:px-3"
                   >
                     Create account
                   </Link>
@@ -77,7 +77,7 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
         </header>
         {signedIn && <MobileNav />}
         <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-2 max-sm:pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-6">
-          <main className="mx-auto w-full min-w-0 max-w-2xl px-2 pt-4 pb-12 sm:px-0 sm:pt-8">{children}</main>
+          <main className="mx-auto w-full max-w-2xl min-w-0 px-2 pt-4 pb-12 sm:px-0 sm:pt-8">{children}</main>
         </div>
       </SidebarInset>
     </SidebarProvider>

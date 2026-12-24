@@ -243,8 +243,7 @@ export function tooLongMessage(kind: LimitedKind, lines: number): string {
 }
 
 export type AccountingCsvResult =
-  | { ok: true; csv: string }
-  | { ok: false; lines: number; limit: number; message: string };
+  { ok: true; csv: string } | { ok: false; lines: number; limit: number; message: string };
 
 /** The file for `kind`, or why it is not made: the rows are counted first, so a file that is too long is never built. */
 export function buildAccountingCsv(

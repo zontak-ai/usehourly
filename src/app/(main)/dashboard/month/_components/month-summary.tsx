@@ -15,8 +15,8 @@ export function MonthSummary(props: {
 }) {
   const worked = Object.values(props.dayTotals).some((m) => m > 0);
   return (
-    <section aria-label="This month" className="order-3 flex flex-col gap-3 rounded-2xl border bg-card p-4 md:flex-1">
-      <h2 className="font-semibold text-sm">This month</h2>
+    <section aria-label="This month" className="bg-card order-3 flex flex-col gap-3 rounded-2xl border p-4 md:flex-1">
+      <h2 className="text-sm font-semibold">This month</h2>
       <MonthProgress month={props.month} entries={props.entries} goal={props.goal} />
       {worked ? (
         <MonthFacts dayTotals={props.dayTotals} />

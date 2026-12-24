@@ -340,7 +340,7 @@ export function QuickAdd({
                   durationRef.current?.focus();
                 }}
               >
-                <Plus className="size-3.5 text-foreground/60" aria-hidden strokeWidth={3} />
+                <Plus className="text-foreground/60 size-3.5" aria-hidden strokeWidth={3} />
                 <span className="sm:hidden" aria-hidden="true">
                   {c.short}
                 </span>
@@ -382,7 +382,7 @@ export function QuickAdd({
         )}
 
         <div className="flex min-w-0 items-start gap-2 sm:col-span-2">
-          <span id={projectLabel} className="mt-2 shrink-0 text-muted-foreground text-sm">
+          <span id={projectLabel} className="text-muted-foreground mt-2 shrink-0 text-sm">
             on
           </span>
           <UnknownClientRow voice={voice}>
@@ -432,13 +432,13 @@ export function QuickAdd({
   );
   if (bare) return body;
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border bg-card">
+    <section aria-labelledby={headingId} className="bg-card overflow-hidden rounded-xl border">
       {/* Same tinted header band as every other card (see "Page and card layout" in CLAUDE.md). */}
-      <div className="border-b bg-band-2 px-3 py-3 sm:px-4">
-        <h2 id={headingId} className="font-semibold text-base">
+      <div className="bg-band-2 border-b px-3 py-3 sm:px-4">
+        <h2 id={headingId} className="text-base font-semibold">
           Log time
           {showDate && (
-            <span className="font-normal text-muted-foreground"> · {formatDate(date, "dayWithWeekday")}</span>
+            <span className="text-muted-foreground font-normal"> · {formatDate(date, "dayWithWeekday")}</span>
           )}
         </h2>
       </div>
@@ -469,7 +469,7 @@ function SavedLine({
 }) {
   const where = whereLogged(saved);
   return (
-    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 rounded-lg bg-muted py-1 pr-1 pl-3 text-foreground text-sm sm:col-span-2">
+    <div className="bg-muted text-foreground flex min-h-11 flex-wrap items-center justify-between gap-x-2 rounded-lg py-1 pr-1 pl-3 text-sm sm:col-span-2">
       <p role="status" className="flex min-w-0 items-center gap-2">
         {!saved.undone && <Check className="size-4 shrink-0" strokeWidth={3} aria-hidden />}
         <span>
@@ -481,7 +481,7 @@ function SavedLine({
           type="button"
           onClick={onUndo}
           disabled={undoing}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-medium text-sm hover:bg-background disabled:opacity-50 sm:min-h-9"
+          className="hover:bg-background inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium disabled:opacity-50 sm:min-h-9"
         >
           <Undo2 className="size-3.5" aria-hidden /> Undo
         </button>
@@ -552,11 +552,11 @@ function LogTimeButton({
       // After a save it says what went in; the field is empty by then (so the button is off), but it stays at full colour
       // for the moment it says "Logged".
       style={logged ? { opacity: 1 } : undefined}
-      className="group relative flex h-12 w-full items-center justify-center gap-3 rounded-2xl bg-amber-fill px-6 font-bold font-display text-lg text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-[filter,transform] hover:brightness-105 active:scale-[0.99] disabled:opacity-70 sm:col-start-2 sm:row-start-1 sm:h-11 sm:w-auto sm:text-base dark:text-[var(--background)]"
+      className="group bg-amber-fill font-display relative flex h-12 w-full items-center justify-center gap-3 rounded-2xl px-6 text-lg font-bold text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-[filter,transform] hover:brightness-105 active:scale-[0.99] disabled:opacity-70 sm:col-start-2 sm:row-start-1 sm:h-11 sm:w-auto sm:text-base dark:text-[var(--background)]"
     >
       <span
         ref={iconRef}
-        className="grid size-7 place-items-center rounded-full bg-white/20 text-white transition-transform group-hover:-rotate-12 sm:size-6 dark:bg-background/25 dark:text-background"
+        className="dark:bg-background/25 dark:text-background grid size-7 place-items-center rounded-full bg-white/20 text-white transition-transform group-hover:-rotate-12 sm:size-6"
       >
         {/* Only the disc's child changes, so `spin()` on the disc and its size stay as they are. */}
         {showSpinner ? (

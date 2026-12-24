@@ -21,7 +21,7 @@ const unitButton = (on: boolean) =>
 /** The stored amount of a credit kept on the client, as text in the client's currency. */
 function PendingAmount({ value }: { value: string }) {
   const money = useMoney();
-  return <span className="font-medium font-mono text-sm">{money(rateCents(value))}</span>;
+  return <span className="font-mono text-sm font-medium">{money(rateCents(value))}</span>;
 }
 
 function CreditRowFields({
@@ -47,7 +47,7 @@ function CreditRowFields({
       <div className="flex flex-wrap items-center gap-2">
         {kept && (
           <>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">From earlier</span>
+            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">From earlier</span>
             <PendingAmount value={row.value} />
             <span className="min-w-0 flex-1 text-sm">{row.reason}</span>
           </>
@@ -86,7 +86,7 @@ function CreditRowFields({
           />
         )}
         {hours && <span className="text-muted-foreground text-sm">h</span>}
-        {free && <span className="min-w-0 flex-1 font-medium text-sm">{FREE_HOURS_REASON}</span>}
+        {free && <span className="min-w-0 flex-1 text-sm font-medium">{FREE_HOURS_REASON}</span>}
         {!free && !kept && (
           <Input
             type="text"
@@ -139,8 +139,8 @@ export function InvoiceCreditsCard({ credits, lines }: { credits: InvoiceCredits
   const full = rows.length >= MAX_INVOICE_CREDITS;
   const hasFree = rows.some((r) => r.kind === "freeHours");
   return (
-    <section className="grid gap-3 rounded-lg border bg-card p-4" aria-label="Credits">
-      <h2 className="font-semibold text-base">Credits</h2>
+    <section className="bg-card grid gap-3 rounded-lg border p-4" aria-label="Credits">
+      <h2 className="text-base font-semibold">Credits</h2>
       {rows.length > 0 && (
         <ClientCurrency currency={currency}>
           <ul className="grid gap-2">

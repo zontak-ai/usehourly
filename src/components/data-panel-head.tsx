@@ -30,11 +30,11 @@ export function DataPanelHead({
         <Icon className="size-5" />
       </span>
       <div className="grid min-w-0 gap-1.5">
-        <h3 className="inline-flex flex-wrap items-center gap-2 font-bold font-display text-xl leading-tight">
+        <h3 className="font-display inline-flex flex-wrap items-center gap-2 text-xl leading-tight font-bold">
           {title}
           {aside}
         </h3>
-        <p className="max-w-prose text-foreground/75 text-sm leading-relaxed">{children}</p>
+        <p className="text-foreground/75 max-w-prose text-sm leading-relaxed">{children}</p>
       </div>
     </div>
   );

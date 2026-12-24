@@ -70,7 +70,7 @@ export function LayoutControls() {
       <PopoverContent align="end">
         <div className="flex flex-col gap-5">
           <div className="space-y-1.5">
-            <h4 className="font-medium text-sm leading-none">{extras ? "Preferences" : "Appearance"}</h4>
+            <h4 className="text-sm leading-none font-medium">{extras ? "Preferences" : "Appearance"}</h4>
             <p className="text-muted-foreground text-xs">
               {extras ? "Customize your dashboard layout preferences." : "Light, dark, or the same as your device."}
             </p>
@@ -78,7 +78,7 @@ export function LayoutControls() {
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
             {extras && (
               <div className="space-y-1">
-                <Label className="font-medium text-xs">Fonts</Label>
+                <Label className="text-xs font-medium">Fonts</Label>
                 <Select value={font} onValueChange={onFontChange}>
                   <SelectTrigger size="sm" className="w-full text-xs">
                     <SelectValue placeholder="Select font" />
@@ -97,7 +97,7 @@ export function LayoutControls() {
             )}
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Theme Mode</Label>
+              <Label className="text-xs font-medium">Theme Mode</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -121,7 +121,7 @@ export function LayoutControls() {
             {extras && (
               <>
                 <div className="space-y-1">
-                  <Label className="font-medium text-xs">Page Layout</Label>
+                  <Label className="text-xs font-medium">Page Layout</Label>
                   <ToggleGroup
                     size="sm"
                     spacing={0}
@@ -140,7 +140,7 @@ export function LayoutControls() {
                 </div>
 
                 <div className="hidden space-y-1 lg:block">
-                  <Label className="font-medium text-xs">Navigation</Label>
+                  <Label className="text-xs font-medium">Navigation</Label>
                   <ToggleGroup
                     size="sm"
                     spacing={0}
@@ -159,7 +159,7 @@ export function LayoutControls() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="font-medium text-xs">Navbar Behavior</Label>
+                  <Label className="text-xs font-medium">Navbar Behavior</Label>
                   <ToggleGroup
                     size="sm"
                     spacing={0}

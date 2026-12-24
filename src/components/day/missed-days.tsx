@@ -46,7 +46,7 @@ export function MissedDays({
       {nudge && (
         <section
           aria-label="Missed day"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-foreground/80 text-sm"
+          className="text-foreground/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
         >
           <span className="inline-flex items-center gap-1.5">
             <CalendarX aria-hidden className="size-4" />
@@ -77,7 +77,7 @@ export function MissedDays({
       )}
       {shown.length > 0 && (
         <nav aria-label="Days with no time" className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-foreground/75">
+          <span className="text-foreground/75 inline-flex items-center gap-1.5">
             <CalendarX aria-hidden className="size-3.5" />
             No time:
           </span>
@@ -87,7 +87,7 @@ export function MissedDays({
               type="button"
               onClick={() => onPick(d)}
               aria-label={`${full.format(fromISODate(d))}: no time logged, open it`}
-              className="inline-flex min-h-8 items-center rounded-full border border-foreground/30 border-dashed px-2.5 font-medium hover:bg-muted"
+              className="border-foreground/30 hover:bg-muted inline-flex min-h-8 items-center rounded-full border border-dashed px-2.5 font-medium"
             >
               {short(fromISODate(d))}
             </button>
