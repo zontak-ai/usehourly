@@ -88,9 +88,6 @@ jobs:
           # All branches, so origin/main and origin/next are both here.
           fetch-depth: 0
           persist-credentials: false
-<<<<<<< HEAD
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-=======
       # Without the first checkout the scripts that open the issue are not on disk. Not `== 'failure'`: a checkout that
       # hangs until the job's timeout, or is cancelled by hand, has the outcome `cancelled`. The job keeps its result.
       - name: Check out again for the issue
@@ -100,7 +97,6 @@ jobs:
           persist-credentials: false
       - name: Set up Node
         id: node
->>>>>>> origin/next
         if: env.STOP != '1'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
