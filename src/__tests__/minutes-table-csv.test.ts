@@ -32,6 +32,16 @@ describe("the minutes to decimal table as CSV", () => {
     expect((await lines("?separator=tab"))[1]).toBe("5\t0.08");
   });
 
+  it("#1158: names the allowed separators when asked for an unknown one", async () => {
+    for (const query of ["?separator=pipe", "?separator=%3B", "?separator=Comma", "?separator=constructor"]) {
+      const response = download(query);
+      expect(response.status).toBe(400);
+      expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+      expect(response.headers.has("content-disposition")).toBe(false);
+      expect(await response.text()).toBe("The separator in the address must be one of: comma, semicolon, tab.");
+    }
+  });
+
   it("is open to every visitor and left out of the sitemap", () => {
     expect(accessDecision(PATH, false)).toBe("allow");
     expect(sitemap().map((entry) => entry.url)).not.toContain(`https://usehourly.app${PATH}`);

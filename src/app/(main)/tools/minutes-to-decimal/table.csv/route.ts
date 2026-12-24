@@ -8,9 +8,19 @@ const SEPARATORS: Record<string, { mark: string }> = {
   tab: { mark: "\t" },
 };
 
-/** The minutes to decimal hours table in steps of 5, as a CSV download. Without `?separator=` it uses commas. */
+/**
+ * The minutes to decimal hours table in steps of 5, as a CSV download. Without `?separator=` it uses commas;
+ * an unknown separator answers 400 with the allowed names.
+ */
 export function GET(request: Request) {
   const chosen = new URL(request.url).searchParams.get("separator") || "comma";
+  if (!Object.hasOwn(SEPARATORS, chosen)) {
+    const allowed = Object.keys(SEPARATORS).join(", ");
+    return new Response(`The separator in the address must be one of: ${allowed}.`, {
+      status: 400,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
   const mark = SEPARATORS[chosen].mark;
   const rows = Array.from(new Array(MINUTES_PER_HOUR / STEP), (_, row) => {
     const minutes = (row + 1) * STEP;
