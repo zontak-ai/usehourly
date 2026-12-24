@@ -53,10 +53,12 @@ describe("the prompt keep_my_timesheet", () => {
     const { result } = await w.rpc<{ tools: { name: string }[] }>("tools/list");
     const tools = result.tools.map((t) => t.name);
 
-    for (const tool of ["whoami", "list_projects", "list_entries", "list_drafts", "list_questions", "log_time"]) {
+    const reads = ["whoami", "list_projects", "list_entries", "list_drafts", "list_questions", "list_corrections"];
+    for (const tool of [...reads, "log_time"]) {
       expect(text).toContain(tool);
       expect(tools).toContain(tool);
     }
+    expect(text).toContain("a changed row can also hold your own later edits");
     expect(text).toContain("call ask_owner, one short question at a time");
     expect(tools).toContain("ask_owner");
     expect(text).toContain("Never approve time: only I do that, in the Inbox.");

@@ -302,8 +302,8 @@ describe("the change and its record are one step", () => {
     w.add();
     w.add({ id: "d2" });
     w.add({ id: "d3" });
-    const rejecting = (id: string) =>
-      w.asToken({}, withEntryWriteHooks(w.prisma, { before: () => w.c.entry.rejectDraft({ id }) }));
+    const reject = async (id: string) => w.c.entry.rejectDraft(await w.versionShown(id));
+    const rejecting = (id: string) => w.asToken({}, withEntryWriteHooks(w.prisma, { before: () => reject(id) }));
 
     await expect(rejecting("d1").entry.update({ id: "d1", minutes: 60 })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(rejecting("d3").entry.merge({ ids: ["d2", "d3"] })).rejects.toMatchObject({ code: "CONFLICT" });

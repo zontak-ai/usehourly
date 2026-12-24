@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { type RefObject, useRef, useState } from "react";
 
 import { Check, Pencil } from "lucide-react";
 import { flushSync } from "react-dom";
@@ -12,47 +12,65 @@ import { ROW_FIGURE } from "@/lib/figures";
 import { draftProjectName, type InboxDraft } from "@/lib/inbox";
 import type { EntryListItem } from "@/lib/optimistic-entries";
 
-const FINISH_EDIT = "Save or cancel the open edit first";
+import { ReasonField, RejectConfirm } from "./inbox-reason";
+
+/** Why a button is off while an edit form or the question before a rejection is open. */
+export const FINISH_OPEN = "Finish or cancel what is open first";
 
 /**
- * One draft that waits: project, note, proof, time, Edit and Approve. Edit opens the entry's form in place of the line's
- * details. The note is shown whole, because an approval confirms all of it.
+ * One draft that waits: project, note, proof, time, Reject, Edit and Approve. Edit opens the entry's form in place of
+ * the line's details; Reject opens its question in place of the buttons. Both have the optional reason field. The note
+ * is shown whole, because an approval confirms all of it.
  */
 export function InboxDraftRow({
   draft,
   project,
   isEditing,
-  isOtherEditing,
+  isRejecting,
+  isOtherOpen,
   isBusy,
   onEdit,
-  onCancelEdit,
+  onAskReject,
+  onCancel,
   onApprove,
   onSave,
+  onReject,
 }: {
   draft: InboxDraft;
   /** The draft's project from the client list; null while that loads, or when the project is archived. */
   project: EntryListItem["project"] | null;
   isEditing: boolean;
-  /** Another line's edit form is open: one thing at a time, so what is typed there is never lost. */
-  isOtherEditing: boolean;
+  /** The question before this line's rejection is open. */
+  isRejecting: boolean;
+  /** Another edit form or question is open: one thing at a time, so what is typed there is never lost. */
+  isOtherOpen: boolean;
   /** A decision is being sent. */
   isBusy: boolean;
   onEdit: () => void;
-  onCancelEdit: () => void;
+  /** Reject, before its question is answered. */
+  onAskReject: () => void;
+  /** Cancel in the edit form or in the question. */
+  onCancel: () => void;
   onApprove: () => void;
-  /** "Save and approve" in the edit form. */
-  onSave: (values: EntryFormValues) => void;
+  /** "Save and approve" in the edit form, with the reason as typed. */
+  onSave: (values: EntryFormValues, reason: string) => void;
+  /** The confirmed rejection, with the reason as typed. */
+  onReject: (reason: string) => void;
 }) {
   const editButton = useRef<HTMLButtonElement>(null);
+  const rejectButton = useRef<HTMLButtonElement>(null);
+  const [reason, setReason] = useState("");
   const isRunning = draft.started_at !== null;
   const name = draftProjectName(draft.project);
   const time = formatDuration(draft.minutes);
-  const isOff = isRunning || isBusy || isOtherEditing;
+  const isOff = isRunning || isBusy || isOtherOpen;
+  const title = isOtherOpen ? FINISH_OPEN : undefined;
 
-  function cancel() {
-    if (isBusy) return; // the approval is already sent: closing the form would look as if it had been cancelled
-    flushSync(onCancelEdit); // Edit is back on the page before it takes the focus
-    editButton.current?.focus();
+  function cancel(openedBy: RefObject<HTMLButtonElement | null>) {
+    if (isBusy) return; // the decision is already sent: closing would look as if it had been cancelled
+    setReason("");
+    flushSync(onCancel); // the button is back on the page before it takes the focus
+    openedBy.current?.focus();
   }
 
   return (
@@ -89,33 +107,60 @@ export function InboxDraftRow({
           )}
         </div>
         {!isEditing && (
-          <div className="flex items-center justify-end gap-2 max-sm:w-full">
+          <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full">
             <span className={`${ROW_FIGURE} max-sm:mr-auto`}>{time}</span>
-            <Button
-              ref={editButton}
-              variant="outline"
-              className="h-10 px-3"
-              aria-label={`Edit ${name} ${time}`}
-              title={isOtherEditing ? FINISH_EDIT : undefined}
-              disabled={isOff}
-              onClick={onEdit}
-            >
-              <Pencil /> Edit
-            </Button>
-            <Button
-              data-approve
-              variant="outline"
-              className="h-10 px-3"
-              aria-label={`Approve ${name} ${time}`}
-              title={isOtherEditing ? FINISH_EDIT : undefined}
-              disabled={isOff}
-              onClick={onApprove}
-            >
-              <Check /> Approve
-            </Button>
+            {!isRejecting && (
+              <>
+                <Button
+                  ref={rejectButton}
+                  variant="ghost"
+                  className="h-10 px-3"
+                  aria-label={`Reject ${name} ${time}`}
+                  title={title}
+                  disabled={isOff}
+                  onClick={onAskReject}
+                >
+                  Reject
+                </Button>
+                <Button
+                  ref={editButton}
+                  variant="outline"
+                  className="h-10 px-3"
+                  aria-label={`Edit ${name} ${time}`}
+                  title={title}
+                  disabled={isOff}
+                  onClick={() => {
+                    setReason("");
+                    onEdit();
+                  }}
+                >
+                  <Pencil /> Edit
+                </Button>
+                <Button
+                  data-approve
+                  variant="outline"
+                  className="h-10 px-3"
+                  aria-label={`Approve ${name} ${time}`}
+                  title={title}
+                  disabled={isOff}
+                  onClick={onApprove}
+                >
+                  <Check /> Approve
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
+      {isRejecting && (
+        <RejectConfirm
+          title="Reject this draft?"
+          confirmLabel="Reject draft"
+          isBusy={isBusy}
+          onConfirm={onReject}
+          onCancel={() => cancel(rejectButton)}
+        />
+      )}
       {isEditing && (
         // The minute buttons grow to a thumb's size on a phone here.
         <div className="max-md:[&_[data-variant=quick]]:h-10">
@@ -124,8 +169,9 @@ export function InboxDraftRow({
             names={{ project: project?.name ?? name, client: project?.client.name ?? "" }}
             saveLabel="Save and approve"
             busy={isBusy}
-            onSave={onSave}
-            onCancel={cancel}
+            onSave={(values) => onSave(values, reason)}
+            onCancel={() => cancel(editButton)}
+            notice={<ReasonField value={reason} onChange={setReason} onEscape={() => cancel(editButton)} />}
           />
         </div>
       )}
