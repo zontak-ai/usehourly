@@ -12,7 +12,7 @@ export function GuideLink({ topic, label }: { topic: string; label: string }) {
       rel="noopener noreferrer"
       aria-label={`Help: ${label}`}
       title={`Help: ${label}`}
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+      className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-6 shrink-0 items-center justify-center rounded-full"
     >
       <CircleHelp className="size-4" aria-hidden />
     </a>

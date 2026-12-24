@@ -15,14 +15,14 @@ export function CopyBox({ label, text }: { label?: string; text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="grid gap-1.5">
-      {label && <span className="font-medium text-sm">{label}</span>}
+      {label && <span className="text-sm font-medium">{label}</span>}
       <div
         className={cn(
-          "relative rounded-xl bg-muted ring-1 ring-foreground/10 transition-shadow duration-300",
-          copied && "ring-2 ring-amber",
+          "bg-muted ring-foreground/10 relative rounded-xl ring-1 transition-shadow duration-300",
+          copied && "ring-amber ring-2",
         )}
       >
-        <pre className="min-h-11 overflow-x-auto whitespace-pre-wrap break-all py-3 pr-24 pl-3 font-mono text-xs">
+        <pre className="min-h-11 overflow-x-auto py-3 pr-24 pl-3 font-mono text-xs break-all whitespace-pre-wrap">
           {text}
         </pre>
         <button
@@ -37,8 +37,8 @@ export function CopyBox({ label, text }: { label?: string; text: string }) {
             }
           }}
           className={cn(
-            "absolute top-1.5 right-1.5 inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-medium text-xs shadow-xs ring-1 ring-foreground/10 transition-colors",
-            copied ? "bg-amber text-white dark:text-background" : "bg-card text-foreground hover:bg-background",
+            "ring-foreground/10 absolute top-1.5 right-1.5 inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium shadow-xs ring-1 transition-colors",
+            copied ? "bg-amber dark:text-background text-white" : "bg-card text-foreground hover:bg-background",
           )}
         >
           {copied ? <Check className="size-3.5 text-current" /> : <Copy className="size-3.5" />}

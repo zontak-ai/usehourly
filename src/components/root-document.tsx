@@ -37,7 +37,7 @@ export function RootDocument({ nonce, children }: Readonly<{ nonce?: string; chi
       </head>
       <body className={`${fontVars} min-h-dvh antialiased`}>
         {isStaging() && (
-          <p role="note" className="bg-amber-200 px-3 py-1 text-center font-medium text-amber-950 text-xs">
+          <p role="note" className="bg-amber-200 px-3 py-1 text-center text-xs font-medium text-amber-950">
             Staging copy: test data only. This is not the real site.
           </p>
         )}

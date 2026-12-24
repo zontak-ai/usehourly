@@ -148,7 +148,7 @@ export function SetupForm({
       <Button type="submit" disabled={pending} className={bar ? "px-6" : undefined}>
         {pending ? "Saving…" : "Add"}
       </Button>
-      <p id={hintId} className="basis-full text-muted-foreground text-xs max-sm:col-span-2">
+      <p id={hintId} className="text-muted-foreground basis-full text-xs max-sm:col-span-2">
         {RATE_HINT}
       </p>
     </form>

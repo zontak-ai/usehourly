@@ -27,8 +27,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   }));
   return (
     <>
-      <h1 className="font-bold font-display text-4xl tracking-tight sm:text-5xl">Help</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">
+      <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Help</h1>
+      <p className="text-muted-foreground mt-2 mb-6">
         {topic ? `You came here looking for “${topic}”.` : "Short answers to common questions. Search finds the rest."}
       </p>
       {/* reading the address (?a=, ?q=) needs a Suspense boundary for the static part of the page */}

@@ -6,7 +6,7 @@ export function DemoBanner() {
     <div
       role="status"
       data-testid="demo-banner"
-      className="flex items-center justify-center gap-x-3 border-b bg-card px-4 py-1 text-center text-foreground text-sm max-sm:gap-x-2 max-sm:whitespace-nowrap max-sm:px-3 max-sm:text-xs"
+      className="bg-card text-foreground flex items-center justify-center gap-x-3 border-b px-4 py-1 text-center text-sm max-sm:gap-x-2 max-sm:px-3 max-sm:text-xs max-sm:whitespace-nowrap"
     >
       <span className="min-w-0 truncate">
         <strong>

@@ -124,7 +124,7 @@ export function ReportView() {
               aria-label="Currency"
               value={data.currency}
               onChange={(e) => setPicked(e.target.value)}
-              className="h-10 rounded-lg border border-input bg-card px-2 sm:order-first dark:bg-input/30"
+              className="border-input bg-card dark:bg-input/30 h-10 rounded-lg border px-2 sm:order-first"
             >
               {data.currencies.map((c) => (
                 <option key={c} value={c}>
@@ -164,7 +164,7 @@ export function ReportView() {
       }
     >
       {report.error ? (
-        <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
+        <p className="border-destructive/40 text-destructive rounded-lg border p-3 text-sm">
           Couldn't load the report: {report.error.message}
         </p>
       ) : report.isLoading || !data ? (
@@ -176,7 +176,7 @@ export function ReportView() {
           ) : (
             <>
               {data.currencies.length > 1 && (
-                <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
+                <p className="bg-muted/60 rounded-lg px-3 py-2 text-sm">
                   Showing the clients billed in <strong>{data.currency}</strong>. Your other currencies have their own
                   figures: pick one above. Amounts in different currencies are never added together.
                 </p>

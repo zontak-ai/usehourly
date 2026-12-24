@@ -100,14 +100,14 @@ export function MonthCalendar({
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-sheet)]">
-      <div className="grid select-none grid-cols-[repeat(7,minmax(0,1fr))_40px] text-sm sm:grid-cols-[repeat(7,minmax(0,1fr))_3.25rem]">
+    <div className="bg-card overflow-hidden rounded-2xl border shadow-[var(--shadow-sheet)]">
+      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_40px] text-sm select-none sm:grid-cols-[repeat(7,minmax(0,1fr))_3.25rem]">
         {[...weekdayNames, "Week"].map((n, i) => (
           <div
             key={n}
             className={`border-b px-0.5 py-2 text-center font-mono uppercase ${
               n === "Week"
-                ? `${WEEK_RIBBON} border-b-amber/15 text-[10px] text-amber tracking-normal sm:text-xs sm:tracking-wider`
+                ? `${WEEK_RIBBON} border-b-amber/15 text-amber text-[10px] tracking-normal sm:text-xs sm:tracking-wider`
                 : i >= 5
                   ? "text-muted-foreground text-xs tracking-wider"
                   : "text-foreground/75 text-xs tracking-wider"
@@ -180,12 +180,12 @@ export function MonthCalendar({
               <div data-week-total className={`flex items-center justify-center p-1 ${WEEK_RIBBON}`}>
                 <span className="sr-only">Week of {weekOf.format(fromISODate(w[0]))}: </span>
                 {weekTotal ? (
-                  <span className="font-mono font-semibold text-amber text-sm tabular-nums tracking-tight max-md:text-[12px]">
+                  <span className="text-amber font-mono text-sm font-semibold tracking-tight tabular-nums max-md:text-[12px]">
                     {formatDuration(weekTotal)}
                   </span>
                 ) : (
                   // An empty week is a faint dash, not a bold "0:00".
-                  <span aria-hidden className="font-mono text-amber/35 text-sm">
+                  <span aria-hidden className="text-amber/35 font-mono text-sm">
                     –
                   </span>
                 )}

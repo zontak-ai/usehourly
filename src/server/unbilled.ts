@@ -80,7 +80,9 @@ async function dueInvoices(
   const ids = [...periods.keys()];
   if (ids.length === 0) return out;
   const all = [...periods.values()];
+  // biome-ignore lint/complexity/useMathMinMax: these are dates as text; Math gives NaN
   const from = all.reduce((a, p) => (p.from < a ? p.from : a), all[0].from);
+  // biome-ignore lint/complexity/useMathMinMax: these are dates as text; Math gives NaN
   const to = all.reduce((a, p) => (p.to > a ? p.to : a), all[0].to);
   const byId = new Map(projects.map((p) => [p.id, p]));
   const minutesByProject = new Map<string, Map<string, number>>(); // client -> project -> minutes

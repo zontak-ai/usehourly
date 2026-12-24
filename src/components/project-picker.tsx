@@ -177,7 +177,7 @@ export function ProjectPicker({
       aria-expanded={open}
       // On a computer the popover's own trigger opens and closes it; on a phone this opens the dialog.
       onClick={phone ? () => setOpen(true) : undefined}
-      className="h-9 gap-1.5 rounded-full px-3 text-muted-foreground"
+      className="text-muted-foreground h-9 gap-1.5 rounded-full px-3"
     >
       <Search className="size-4" aria-hidden />
       More…
@@ -187,7 +187,7 @@ export function ProjectPicker({
     <div className="relative">
       <Search
         aria-hidden
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
       />
       <Input
         autoFocus={autoFocus}

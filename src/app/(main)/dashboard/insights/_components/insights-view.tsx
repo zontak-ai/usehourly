@@ -21,12 +21,12 @@ function Columns({ items }: { items: { key: string; label: string; value: number
           className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
           title={`${i.label}: ${i.value}`}
         >
-          <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{i.value || ""}</span>
+          <span className="text-muted-foreground font-mono text-[10px] tabular-nums">{i.value || ""}</span>
           <span
             className={`w-full rounded-t-md ${n === items.length - 1 ? "bg-amber-fill" : "bg-foreground/20"}`}
             style={{ height: `${Math.max(i.value > 0 ? 3 : 0, (i.value / max) * 100)}%` }}
           />
-          <span className="max-w-full truncate font-mono text-[9px] text-muted-foreground">{i.label.slice(-5)}</span>
+          <span className="text-muted-foreground max-w-full truncate font-mono text-[9px]">{i.label.slice(-5)}</span>
         </div>
       ))}
     </div>
@@ -38,9 +38,9 @@ function BarRow({ label, value, max, suffix }: { label: string; value: number; m
   const width = max > 0 ? Math.max(value > 0 ? 3 : 0, Math.round((value / max) * 100)) : 0;
   return (
     <div className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 text-sm">
-      <span className="truncate text-muted-foreground">{label}</span>
-      <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-amber-fill" style={{ width: `${width}%` }} />
+      <span className="text-muted-foreground truncate">{label}</span>
+      <div className="bg-muted h-2.5 overflow-hidden rounded-full">
+        <div className="bg-amber-fill h-full rounded-full" style={{ width: `${width}%` }} />
       </div>
       <span className="min-w-8 text-right tabular-nums">
         {value}
@@ -52,8 +52,8 @@ function BarRow({ label, value, max, suffix }: { label: string; value: number; m
 
 function Card({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-3xl border bg-card shadow-[var(--shadow-sheet)]">
-      <div className="border-b bg-band-2 px-4 py-3">
+    <section className="bg-card overflow-hidden rounded-3xl border shadow-[var(--shadow-sheet)]">
+      <div className="bg-band-2 border-b px-4 py-3">
         <CardTitle title={title} note={note} />
       </div>
       <div className="flex flex-col gap-3 p-4">{children}</div>
@@ -65,7 +65,7 @@ export function InsightsView() {
   const q = trpc.insights.overview.useQuery(undefined, { staleTime: 60_000 });
   if (q.isLoading) return <Skeleton className="m-4 h-96 lg:m-6" />;
   if (q.error || !q.data) {
-    return <p className="m-4 text-muted-foreground lg:m-6">Couldn't load the numbers. Try again in a moment.</p>;
+    return <p className="text-muted-foreground m-4 lg:m-6">Couldn't load the numbers. Try again in a moment.</p>;
   }
   const d = q.data;
   const maxPage = Math.max(0, ...d.pages.map((p) => p.views30));

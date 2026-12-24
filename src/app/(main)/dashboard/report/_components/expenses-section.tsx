@@ -129,20 +129,20 @@ export function ExpensesSection({
 
       {summary.count > 0 && (
         <>
-          <h3 className="border-t px-4 pt-3 font-medium text-sm">By category</h3>
+          <h3 className="border-t px-4 pt-3 text-sm font-medium">By category</h3>
           <Table
             head={["Category", "Count", "Amount"]}
             rows={summary.byCategory.map((c) => [c.label, String(c.count), money(c.cents)])}
             total={["Total", String(summary.count), money(summary.totalCents)]}
             phoneSummary={{ valueIndex: 2, detail: (r) => `${r[1]} item${r[1] === "1" ? "" : "s"}` }}
           />
-          <h3 className="border-t px-4 pt-3 font-medium text-sm">By quarter</h3>
+          <h3 className="border-t px-4 pt-3 text-sm font-medium">By quarter</h3>
           <Table
             head={["Quarter", "Amount"]}
             rows={summary.byQuarter.map((q) => [`Q${q.quarter}`, q.cents ? money(q.cents) : "–"])}
             phoneSummary={{ valueIndex: 1, detail: () => "" }}
           />
-          <h3 className="border-t px-4 pt-3 font-medium text-sm">All expenses in {year}</h3>
+          <h3 className="border-t px-4 pt-3 text-sm font-medium">All expenses in {year}</h3>
           <ul aria-label={`Expenses in ${year}`} className="divide-y">
             {shown.map((r) => (
               <li key={r.id} className="px-4 py-3">
@@ -162,7 +162,7 @@ export function ExpensesSection({
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">
                         {categoryLabel(r.category)}
-                        {r.client && <span className="ml-2 text-muted-foreground text-sm">{r.client.name}</span>}
+                        {r.client && <span className="text-muted-foreground ml-2 text-sm">{r.client.name}</span>}
                       </p>
                       <p className="text-muted-foreground text-sm">
                         {[

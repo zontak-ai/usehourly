@@ -26,12 +26,12 @@ export function FridayReminderCard({ me, emailEnabled }: { me: AccountMe; emailE
         {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d) => (
           <li
             key={d}
-            className={`rounded-2xl py-2 text-center font-mono text-[11px] uppercase tracking-widest ${
+            className={`rounded-2xl py-2 text-center font-mono text-[11px] tracking-widest uppercase ${
               d === "Fri" ? "bg-amber-fill text-white dark:text-[var(--background)]" : "bg-muted text-foreground/70"
             }`}
           >
             {d}
-            <span className="mt-1 block font-sans text-[10px] normal-case tracking-normal">
+            <span className="mt-1 block font-sans text-[10px] tracking-normal normal-case">
               {d === "Fri" ? "email at 4pm" : "—"}
             </span>
           </li>

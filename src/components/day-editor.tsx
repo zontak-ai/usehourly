@@ -84,7 +84,7 @@ export function DayEditorPanel({
 
   if (entries.error) {
     return (
-      <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
+      <p className="border-destructive/40 text-destructive rounded-lg border p-3 text-sm">
         Couldn't load entries: {entries.error.message}
       </p>
     );
@@ -98,7 +98,7 @@ export function DayEditorPanel({
             {onStep && <StepButton next={false} onClick={() => onStep(-1)} />}
             <div className="min-w-0">
               {/* The day's own name, so the card still says which day it is once the day row has scrolled away. */}
-              <h2 className="font-semibold text-base">{dayTitle.format(fromISODate(date))}</h2>
+              <h2 className="text-base font-semibold">{dayTitle.format(fromISODate(date))}</h2>
               <p className="text-foreground/75 text-sm">
                 {rows.length === 0 ? "No entries yet" : `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`}
               </p>

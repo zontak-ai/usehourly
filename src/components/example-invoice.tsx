@@ -12,7 +12,7 @@ export function ExampleInvoice() {
         target="_blank"
         rel="noopener"
         title="Open the example invoice (PDF)"
-        className="group block overflow-hidden rounded-md shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)] ring-1 ring-foreground/10 transition-transform hover:-translate-y-0.5 dark:brightness-[0.75]"
+        className="group ring-foreground/10 block overflow-hidden rounded-md shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)] ring-1 transition-transform hover:-translate-y-0.5 dark:brightness-[0.75]"
       >
         {/* biome-ignore lint/performance/noImgElement: a small static preview; next/image adds nothing here */}
         <img
@@ -23,7 +23,7 @@ export function ExampleInvoice() {
           className="block h-auto w-full"
         />
       </a>
-      <figcaption className="mt-3 text-center text-foreground/70 text-sm">
+      <figcaption className="text-foreground/70 mt-3 text-center text-sm">
         An example invoice.{" "}
         <a href="/examples/example-invoice.pdf" target="_blank" rel="noopener" className="underline underline-offset-4">
           Open the PDF

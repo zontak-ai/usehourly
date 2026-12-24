@@ -40,7 +40,7 @@ export function ProfileProjects({
       {c.projects.length > 0 && !editingHere && (
         // Column titles (wide screens), the same columns as every row below.
         <div
-          className={`${PROJECT_COLS} gap-x-3 px-3 pb-1.5 font-mono text-[10.5px] text-foreground/60 uppercase tracking-wider max-sm:hidden`}
+          className={`${PROJECT_COLS} text-foreground/60 gap-x-3 px-3 pb-1.5 font-mono text-[10.5px] tracking-wider uppercase max-sm:hidden`}
           aria-hidden
         >
           <span>Project</span>
@@ -76,16 +76,16 @@ export function ProfileProjects({
       </ul>
 
       {c.projects.length === 0 && !adding && (
-        <p className="px-3 py-3 text-foreground/70 text-sm">
-          No projects yet. Use <span className="font-medium text-foreground">Add a project</span> to start logging time
+        <p className="text-foreground/70 px-3 py-3 text-sm">
+          No projects yet. Use <span className="text-foreground font-medium">Add a project</span> to start logging time
           for {c.name}.
         </p>
       )}
 
       {adding ? (
-        <div className="mt-2 flex flex-col gap-2 rounded-lg bg-muted/60 p-3 sm:p-4">
+        <div className="bg-muted/60 mt-2 flex flex-col gap-2 rounded-lg p-3 sm:p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate font-semibold text-sm">New project for {c.name}</p>
+            <p className="truncate text-sm font-semibold">New project for {c.name}</p>
             <Button
               type="button"
               size="icon"
@@ -105,7 +105,7 @@ export function ProfileProjects({
         <Button
           type="button"
           variant="ghost"
-          className="h-11 gap-1.5 text-foreground/80"
+          className="text-foreground/80 h-11 gap-1.5"
           aria-expanded={adding}
           aria-label={`Add a project for ${c.name}`}
           onClick={() => onAddingChange(!adding)}

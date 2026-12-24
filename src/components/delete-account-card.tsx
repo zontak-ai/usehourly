@@ -38,7 +38,7 @@ export function DeleteAccountCard({ hasPassword, email }: { hasPassword: boolean
   return (
     <section
       aria-label="Delete account"
-      className="grid gap-4 rounded-3xl bg-card p-5 shadow-[var(--shadow-sheet)] ring-1 ring-destructive/40 sm:p-6"
+      className="bg-card ring-destructive/40 grid gap-4 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1 sm:p-6"
     >
       <div className="grid gap-3">
         <DataPanelHead icon={Trash2} title="Delete my account" danger>
@@ -93,7 +93,7 @@ export function DeleteAccountCard({ hasPassword, email }: { hasPassword: boolean
           <Button
             type="button"
             variant="outline"
-            className="h-11 justify-self-start rounded-full px-5 text-destructive"
+            className="text-destructive h-11 justify-self-start rounded-full px-5"
             onClick={() => setOpen(true)}
           >
             Delete my account…

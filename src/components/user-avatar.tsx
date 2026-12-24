@@ -19,7 +19,7 @@ export function UserAvatar({
     <span
       aria-hidden
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-full border bg-muted font-semibold text-foreground text-xs",
+        "bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
         className,
       )}
     >

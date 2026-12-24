@@ -114,7 +114,7 @@ export function SlideToConfirm({
       <div
         ref={track}
         data-no-swipe
-        className={`relative h-14 touch-none select-none overflow-hidden rounded-full border-2 ${
+        className={`relative h-14 touch-none overflow-hidden rounded-full border-2 select-none ${
           atEnd ? "border-destructive" : "border-foreground/20"
         } ${off && !pending ? "opacity-50" : ""} bg-muted`}
       >
@@ -126,8 +126,8 @@ export function SlideToConfirm({
         />
         <p
           aria-hidden
-          className={`pointer-events-none absolute inset-0 grid place-items-center pr-4 pl-16 text-center font-semibold text-sm ${
-            atEnd ? "text-white dark:text-background" : "text-foreground/80"
+          className={`pointer-events-none absolute inset-0 grid place-items-center pr-4 pl-16 text-center text-sm font-semibold ${
+            atEnd ? "dark:text-background text-white" : "text-foreground/80"
           }`}
         >
           {pending ? pendingLabel : label}
@@ -155,7 +155,7 @@ export function SlideToConfirm({
           onBlur={() => {
             if (!fired.current && !pending) setValue(0);
           }}
-          className={`absolute top-1 grid size-12 place-items-center rounded-full bg-card shadow-md outline-none ring-1 ring-foreground/15 focus-visible:ring-4 focus-visible:ring-ring/50 ${
+          className={`bg-card ring-foreground/15 focus-visible:ring-ring/50 absolute top-1 grid size-12 place-items-center rounded-full shadow-md ring-1 outline-none focus-visible:ring-4 ${
             off ? "cursor-not-allowed" : dragging ? "cursor-grabbing" : "cursor-grab"
           } ${atEnd ? "text-destructive" : "text-foreground"} ${springs || ""}`}
           style={{ left: `calc(4px + (100% - ${KNOB + 8}px) * ${shown / 100})` }}

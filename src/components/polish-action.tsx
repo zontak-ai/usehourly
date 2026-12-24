@@ -78,7 +78,7 @@ export function PolishButtons({ polish }: { polish: ReturnType<typeof usePolish>
             onClick={polish.undo}
             aria-label="Undo"
             title="No: put your own text back"
-            className="grid size-7 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
+            className="bg-card text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/30 grid size-7 place-items-center rounded-full border shadow-sm transition-colors focus-visible:ring-3"
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -87,7 +87,7 @@ export function PolishButtons({ polish }: { polish: ReturnType<typeof usePolish>
             onClick={polish.keep}
             aria-label="Keep"
             title="Yes: keep the polished text"
-            className="grid size-7 place-items-center rounded-full border bg-card shadow-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30"
+            className="bg-card hover:bg-muted focus-visible:ring-ring/30 grid size-7 place-items-center rounded-full border shadow-sm transition-colors focus-visible:ring-3"
           >
             <Check className="size-4" aria-hidden />
           </button>

@@ -60,14 +60,14 @@ export function FoldedNote({ note }: { note: string }) {
         note={note}
         expanded={expanded}
         onClipped={setClipped}
-        className="block whitespace-pre-wrap break-words text-sm"
+        className="block text-sm break-words whitespace-pre-wrap"
       />
       {(clipped || expanded) && (
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="mt-1 min-h-6 text-foreground/75 text-xs underline underline-offset-2 hover:text-foreground"
+          className="text-foreground/75 hover:text-foreground mt-1 min-h-6 text-xs underline underline-offset-2"
         >
           {expanded ? "Show less" : "Show more"}
         </button>

@@ -58,28 +58,28 @@ const PROMISES: Pledge[] = [
 
 export default function LandingPage() {
   return (
-    <div className="landing relative isolate min-h-dvh overflow-x-clip bg-[var(--landing-page)] text-foreground">
+    <div className="landing text-foreground relative isolate min-h-dvh overflow-x-clip bg-[var(--landing-page)]">
       <SignedInRedirect />
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: our own constant JSON, not user input */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(LANDING_JSON_LD) }} />
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-6 py-5">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-base sm:text-lg">
+        <Link href="/" className="flex items-center gap-2 text-base font-semibold sm:text-lg">
           <LogoMark className="size-7 sm:size-8" aria-hidden />
           {APP_CONFIG.name}
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2">
-          <Link href="/help" className="rounded-lg px-4 py-2 font-medium text-sm hover:bg-muted max-sm:hidden">
+          <Link href="/help" className="hover:bg-muted rounded-lg px-4 py-2 text-sm font-medium max-sm:hidden">
             Help
           </Link>
           <Link
             href="/auth/v2/login"
-            className="whitespace-nowrap rounded-lg px-2.5 py-2 font-medium text-sm hover:bg-muted sm:px-4"
+            className="hover:bg-muted rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap sm:px-4"
           >
             Log in
           </Link>
           <Link
             href="/auth/v2/register"
-            className="whitespace-nowrap rounded-lg border border-tint-edge bg-tint px-3 py-2 font-medium text-foreground text-sm hover:bg-tint-hover max-sm:hidden sm:px-4"
+            className="border-tint-edge bg-tint text-foreground hover:bg-tint-hover rounded-lg border px-3 py-2 text-sm font-medium whitespace-nowrap max-sm:hidden sm:px-4"
           >
             Create account
           </Link>
@@ -92,29 +92,29 @@ export default function LandingPage() {
         <section className="mx-auto max-w-6xl px-6 pt-6 pb-16 md:pt-12 md:pb-24">
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
             <div className="flex flex-col items-start">
-              <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 font-medium text-sm">
+              <p className="bg-card inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium">
                 <Bot className="size-4" aria-hidden />
                 Free, open source, agent-first
               </p>
               {/* The headline (chosen by the owner 2026-12-16): the agent does the work, the person decides. The line
                   under it says how, and promises only what works today. */}
-              <h1 className="mt-6 text-balance font-extrabold text-5xl leading-[1.02] tracking-tight md:text-6xl xl:text-7xl">
+              <h1 className="mt-6 text-5xl leading-[1.02] font-extrabold tracking-tight text-balance md:text-6xl xl:text-7xl">
                 Your agent keeps your timesheet. <span className="text-amber">You say yes.</span>
               </h1>
-              <p className="mt-6 max-w-xl text-pretty text-lg text-muted-foreground md:text-xl">
+              <p className="text-muted-foreground mt-6 max-w-xl text-lg text-pretty md:text-xl">
                 It drafts your time as it works, with proof of what it did when it has any. You check the drafts in your
                 Inbox and approve. Only approved time goes on an invoice.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   href="/auth/v2/register?next=%2Fdashboard%2Fagents"
-                  className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-xl bg-amber-fill px-6 font-semibold text-base text-white transition-[filter] hover:brightness-110 max-sm:w-full dark:text-[var(--background)]"
+                  className="bg-amber-fill inline-flex h-12 items-center justify-center rounded-xl px-6 text-base font-semibold whitespace-nowrap text-white transition-[filter] hover:brightness-110 max-sm:w-full dark:text-[var(--background)]"
                 >
                   Connect your agent
                 </Link>
                 <TryDemoButton className={OUTLINE_BUTTON}>Try the demo, no sign-up</TryDemoButton>
               </div>
-              <p className="mt-3 text-muted-foreground text-sm">
+              <p className="text-muted-foreground mt-3 text-sm">
                 No agent? It is still the fastest timesheet to type in.
               </p>
             </div>
@@ -131,13 +131,13 @@ export default function LandingPage() {
             <div id="ai-assistants" className="w-full max-w-4xl scroll-mt-6">
               {/* The AI connection is a main reason to pick UseHourly, so it is said in words, not only shown. */}
               <div className="mx-auto mb-8 flex max-w-2xl flex-col items-center gap-3 text-center">
-                <p className="font-mono text-muted-foreground text-xs uppercase tracking-[0.3em]">
+                <p className="text-muted-foreground font-mono text-xs tracking-[0.3em] uppercase">
                   Built-in MCP server
                 </p>
-                <h2 className="text-balance font-display font-extrabold text-3xl tracking-tight md:text-5xl">
+                <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance md:text-5xl">
                   Ask it in your own words.
                 </h2>
-                <p className="text-balance text-lg text-muted-foreground">
+                <p className="text-muted-foreground text-lg text-balance">
                   Connect Claude, ChatGPT or Cursor and say what you need: it drafts your time, finds the gaps, builds
                   timesheets and prepares invoices.
                 </p>
@@ -150,13 +150,13 @@ export default function LandingPage() {
                   ].map(({ name, Mark }) => (
                     <li
                       key={name}
-                      className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 font-medium text-sm"
+                      className="bg-card inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium"
                     >
                       <Mark aria-hidden className="size-4" />
                       {name}
                     </li>
                   ))}
-                  <li className="inline-flex items-center rounded-full border border-dashed px-3 py-1.5 font-medium text-muted-foreground text-sm">
+                  <li className="text-muted-foreground inline-flex items-center rounded-full border border-dashed px-3 py-1.5 text-sm font-medium">
                     + any MCP app
                   </li>
                 </ul>
@@ -175,10 +175,10 @@ export default function LandingPage() {
         </section>
 
         <section id="see-it" className="mx-auto max-w-6xl px-6 py-16 md:py-20">
-          <h2 className="text-center font-display font-extrabold text-3xl tracking-tight md:text-5xl">
+          <h2 className="font-display text-center text-3xl font-extrabold tracking-tight md:text-5xl">
             See it working.
           </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-muted-foreground">
+          <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-center text-lg">
             Two real screens, with sample data: the day you log, and the invoice it becomes.
           </p>
           <div className="mt-8">
@@ -192,27 +192,27 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-6 py-16 md:py-20">
             <h2
               id="promises-heading"
-              className="text-center font-display font-extrabold text-3xl tracking-tight md:text-5xl"
+              className="font-display text-center text-3xl font-extrabold tracking-tight md:text-5xl"
             >
               Free. Open. <span className="text-amber">Honest.</span>
             </h2>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {PROMISES.map(({ Icon, title, body, link }) => (
-                <li key={title} className="flex flex-col gap-2 rounded-2xl border bg-card p-5">
+                <li key={title} className="bg-card flex flex-col gap-2 rounded-2xl border p-5">
                   <span
                     aria-hidden
-                    className="grid size-10 place-items-center rounded-xl bg-foreground/[0.06] text-foreground"
+                    className="bg-foreground/[0.06] text-foreground grid size-10 place-items-center rounded-xl"
                   >
                     <Icon className="size-5" />
                   </span>
-                  <h3 className="mt-1 font-bold font-display text-lg">{title}</h3>
+                  <h3 className="font-display mt-1 text-lg font-bold">{title}</h3>
                   <p className="text-muted-foreground text-sm">{body}</p>
                   {link && (
                     <a
                       href={link.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-auto inline-flex items-center gap-1 pt-1 font-semibold text-amber text-sm underline-offset-4 hover:underline"
+                      className="text-amber mt-auto inline-flex items-center gap-1 pt-1 text-sm font-semibold underline-offset-4 hover:underline"
                     >
                       {link.label} <ArrowRight className="size-4" aria-hidden />
                     </a>
@@ -225,25 +225,25 @@ export default function LandingPage() {
         <Supporters />
 
         <section aria-labelledby="start-heading" className="mx-auto max-w-6xl px-6 py-16 md:py-20">
-          <Reveal className="relative isolate overflow-hidden rounded-2xl border bg-card px-6 py-12 text-center text-foreground md:py-16">
-            <p className="font-mono text-xs uppercase tracking-[0.3em] opacity-70">Ready when you are</p>
-            <h2 id="start-heading" className="mt-3 font-display font-extrabold text-4xl tracking-tight md:text-6xl">
+          <Reveal className="bg-card text-foreground relative isolate overflow-hidden rounded-2xl border px-6 py-12 text-center md:py-16">
+            <p className="font-mono text-xs tracking-[0.3em] uppercase opacity-70">Ready when you are</p>
+            <h2 id="start-heading" className="font-display mt-3 text-4xl font-extrabold tracking-tight md:text-6xl">
               Start tracking today.
             </h2>
-            <p className="mx-auto mt-4 max-w-md text-balance text-lg text-muted-foreground">
+            <p className="text-muted-foreground mx-auto mt-4 max-w-md text-lg text-balance">
               It takes a minute to set up, and seconds a day after that.
             </p>
             <div className="mt-10 flex flex-col items-center gap-3">
               <Link
                 href="/auth/v2/register"
-                className="group/cta relative inline-flex h-16 items-center gap-4 rounded-full bg-amber-fill py-2 pr-3 pl-8 font-bold font-display text-white text-xl shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-transform duration-300 hover:brightness-110 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] dark:text-background"
+                className="group/cta bg-amber-fill font-display dark:text-background relative inline-flex h-16 items-center gap-4 rounded-full py-2 pr-3 pl-8 text-xl font-bold text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-transform duration-300 hover:brightness-110 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98]"
               >
                 Create a free account
-                <span className="grid size-12 place-items-center rounded-full bg-white/20 text-white transition-transform dark:bg-background/25 dark:text-background duration-300 group-hover/cta:translate-x-1 group-hover/cta:rotate-[-12deg]">
+                <span className="dark:bg-background/25 dark:text-background grid size-12 place-items-center rounded-full bg-white/20 text-white transition-transform duration-300 group-hover/cta:translate-x-1 group-hover/cta:rotate-[-12deg]">
                   <ArrowRight className="size-6" aria-hidden />
                 </span>
               </Link>
-              <TryDemoButton className="inline-flex items-center rounded-full border border-foreground/20 bg-card/60 px-5 py-2 font-semibold text-foreground text-sm transition-colors hover:bg-card">
+              <TryDemoButton className="border-foreground/20 bg-card/60 text-foreground hover:bg-card inline-flex items-center rounded-full border px-5 py-2 text-sm font-semibold transition-colors">
                 or try the demo first, no sign-up
               </TryDemoButton>
             </div>
@@ -251,7 +251,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="mx-auto flex max-w-6xl flex-col gap-3 border-foreground/10 border-t px-6 py-8 text-muted-foreground text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <footer className="border-foreground/10 text-muted-foreground mx-auto flex max-w-6xl flex-col gap-3 border-t px-6 py-8 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span>{APP_CONFIG.copyright} · Proudly created with AI</span>
         <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
           {donateUrl() && (
@@ -259,7 +259,7 @@ export default function LandingPage() {
               href={donateUrl() ?? "#"}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block whitespace-nowrap py-2 hover:text-foreground"
+              className="hover:text-foreground inline-block py-2 whitespace-nowrap"
             >
               Support UseHourly
             </a>
@@ -268,20 +268,20 @@ export default function LandingPage() {
             href="https://github.com/zontak-ai/usehourly/issues/new"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block whitespace-nowrap py-2 hover:text-foreground"
+            className="hover:text-foreground inline-block py-2 whitespace-nowrap"
           >
             Report a bug
           </a>
-          <Link href="/help" className="inline-block whitespace-nowrap py-2 hover:text-foreground">
+          <Link href="/help" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
             Help
           </Link>
-          <Link href="/privacy" className="inline-block whitespace-nowrap py-2 hover:text-foreground">
+          <Link href="/privacy" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
             Privacy
           </Link>
-          <Link href="/terms" className="inline-block whitespace-nowrap py-2 hover:text-foreground">
+          <Link href="/terms" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
             Terms
           </Link>
-          <Link href="/auth/v2/login" className="inline-block whitespace-nowrap py-2 hover:text-foreground">
+          <Link href="/auth/v2/login" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
             Log in
           </Link>
         </span>

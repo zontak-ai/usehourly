@@ -151,12 +151,12 @@ function SourceChoice({
   return (
     <>
       <fieldset className="grid gap-2">
-        <legend className="mb-2 font-semibold text-sm">Where is your time now?</legend>
-        <div className="flex flex-wrap gap-1 justify-self-start rounded-3xl bg-muted p-1 sm:rounded-full">
+        <legend className="mb-2 text-sm font-semibold">Where is your time now?</legend>
+        <div className="bg-muted flex flex-wrap gap-1 justify-self-start rounded-3xl p-1 sm:rounded-full">
           {SOURCES.map((s) => (
             <label
               key={s.id}
-              className={`${segmentClass(source === s.id)} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-foreground/40`}
+              className={`${segmentClass(source === s.id)} has-[:focus-visible]:ring-foreground/40 cursor-pointer has-[:focus-visible]:ring-2`}
             >
               <input
                 type="radio"
@@ -174,13 +174,13 @@ function SourceChoice({
 
       {source && (
         <div className="grid gap-3">
-          <ol aria-label="How to export the file" className="grid list-decimal gap-1 pl-5 text-foreground/75 text-sm">
+          <ol aria-label="How to export the file" className="text-foreground/75 grid list-decimal gap-1 pl-5 text-sm">
             {STEPS[source].map((step, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of steps that never reorders
               <li key={i}>{step}</li>
             ))}
           </ol>
-          <label className="inline-flex h-11 cursor-pointer items-center gap-2 justify-self-start rounded-full border border-border bg-background px-5 font-medium text-sm hover:bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-foreground/40">
+          <label className="border-border bg-background hover:bg-muted has-[:focus-visible]:ring-foreground/40 inline-flex h-11 cursor-pointer items-center gap-2 justify-self-start rounded-full border px-5 text-sm font-medium has-[:focus-visible]:ring-2">
             <FileUp className="size-4" aria-hidden />
             Choose the CSV file
             <input type="file" accept=".csv,text/csv" className="sr-only" onChange={onPick} disabled={busy} />
@@ -324,7 +324,7 @@ export function ImportTime() {
   return (
     <section
       aria-label="Import history"
-      className="grid gap-5 rounded-3xl bg-card p-5 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10 sm:p-6"
+      className="bg-card ring-foreground/10 grid gap-5 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1 sm:p-6"
     >
       <DataPanelHead icon={Upload} title="Move here in two minutes.">
         Bring your history over from Toggl Track, Clockify, Harvest or any CSV. Clients and projects are made for you,
@@ -378,7 +378,7 @@ export function ImportTime() {
 
           <PreviewFigures p={p} checked={checked} />
 
-          <ul className="grid gap-0.5 text-foreground/75">
+          <ul className="text-foreground/75 grid gap-0.5">
             {p.projects.slice(0, 6).map((x) => (
               <li key={`${x.client}/${x.project}`}>
                 {x.client} / {x.project}: {formatCount(x.entries)} {word(x.entries, "entry", "entries")},{" "}
@@ -399,7 +399,7 @@ export function ImportTime() {
               <summary className="cursor-pointer">
                 {p.skipped.length} {word(p.skipped.length, "row")} in the file can't be used
               </summary>
-              <ul className="mt-1 grid gap-0.5 text-foreground/75">
+              <ul className="text-foreground/75 mt-1 grid gap-0.5">
                 {p.skipped.slice(0, 8).map((s) => (
                   <li key={s.line}>
                     Line {s.line}: {s.reason}

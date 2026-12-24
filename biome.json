@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "extends": ["./packages/quality-gates/biome.preset.json"],
   "assist": {
     "enabled": true,
@@ -40,10 +40,11 @@
       "!worker-configuration.d.ts"
     ]
   },
+  "markdown": { "formatter": { "enabled": false }, "linter": { "enabled": false } },
   "linter": {
     "rules": {
       "nursery": {
-        "useSortedClasses": "on"
+        "useTailwindSortedClasses": "on"
       },
       "performance": {
         "noImgElement": "warn"

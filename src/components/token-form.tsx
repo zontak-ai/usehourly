@@ -31,7 +31,7 @@ function AccessPicture({ Badge, on }: { Badge: LucideIcon; on: boolean }) {
     >
       <FileText className="size-6 opacity-70" strokeWidth={1.5} />
       <span
-        className={`absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full ring-2 ring-card ${
+        className={`ring-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full ring-2 ${
           on ? "bg-background text-foreground" : "bg-foreground text-background"
         }`}
       >
@@ -71,7 +71,7 @@ export function TokenForm({
       }}
     >
       <div className="grid gap-2">
-        <label htmlFor="token-name" className="font-medium text-sm">
+        <label htmlFor="token-name" className="text-sm font-medium">
           What is it for?
         </label>
         <Input
@@ -94,13 +94,13 @@ export function TokenForm({
       </div>
 
       <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
-        <legend className="mb-2 font-medium text-sm">What may it do?</legend>
+        <legend className="mb-2 text-sm font-medium">What may it do?</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {ACCESS.map((a) => (
             <label
               key={a.id}
               className={`flex cursor-pointer items-center gap-3 rounded-2xl p-3 ring-1 transition-colors has-[:focus-visible]:ring-2 ${
-                access === a.id ? "bg-muted/60 ring-2 ring-foreground" : "ring-foreground/15 hover:bg-muted/60"
+                access === a.id ? "bg-muted/60 ring-foreground ring-2" : "ring-foreground/15 hover:bg-muted/60"
               }`}
             >
               <input
@@ -113,7 +113,7 @@ export function TokenForm({
               />
               <AccessPicture Badge={a.Badge} on={access === a.id} />
               <span className="grid min-w-0 gap-0.5">
-                <span className="font-semibold text-sm">{a.title}</span>
+                <span className="text-sm font-semibold">{a.title}</span>
                 <span className="text-muted-foreground text-sm">{a.text}</span>
               </span>
             </label>
@@ -122,7 +122,7 @@ export function TokenForm({
       </fieldset>
 
       <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
-        <legend className="mb-2 font-medium text-sm">How long should it work?</legend>
+        <legend className="mb-2 text-sm font-medium">How long should it work?</legend>
         <div className="flex flex-wrap gap-2">
           {EXPIRY_CHOICES.map((c) => (
             <button

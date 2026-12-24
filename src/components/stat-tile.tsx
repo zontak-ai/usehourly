@@ -9,9 +9,9 @@ export function ShareBar({ fraction, label }: { fraction: number; label: string 
   const f = Math.min(1, Math.max(0, Number.isFinite(fraction) ? fraction : 0));
   const shown = useSweepIn(f);
   return (
-    <div role="img" aria-label={label} className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+    <div role="img" aria-label={label} className="bg-muted h-1.5 w-20 overflow-hidden rounded-full">
       <div
-        className="h-full rounded-full bg-foreground/40 transition-[width] duration-700"
+        className="bg-foreground/40 h-full rounded-full transition-[width] duration-700"
         style={{ width: `${shown * 100}%` }}
       />
     </div>
@@ -52,21 +52,21 @@ export function StatTile({
   return (
     <dl
       style={accent ? { borderTop: `3px solid ${accent}` } : undefined}
-      className={`relative flex gap-3 overflow-hidden rounded-3xl bg-card p-5 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10 ${corner ? "flex-col justify-end" : "items-center justify-between"} ${className}`}
+      className={`bg-card ring-foreground/10 relative flex gap-3 overflow-hidden rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1 ${corner ? "flex-col justify-end" : "items-center justify-between"} ${className}`}
     >
       <div className="min-w-0">
         {title && (
-          <p className="mb-3 flex items-center gap-2 truncate font-display font-extrabold text-lg leading-tight">
+          <p className="font-display mb-3 flex items-center gap-2 truncate text-lg leading-tight font-extrabold">
             {title}
           </p>
         )}
         <dd
-          className={`order-1 font-display font-extrabold ${corner ? "text-2xl sm:text-3xl" : "truncate text-4xl"} tabular-nums leading-none ${tone}`}
+          className={`font-display order-1 font-extrabold ${corner ? "text-2xl sm:text-3xl" : "truncate text-4xl"} leading-none tabular-nums ${tone}`}
         >
           {display(value)}
         </dd>
-        <dt className="order-2 mt-2 font-mono text-[11px] text-foreground/75 uppercase tracking-widest">{label}</dt>
-        {hint && <p className="mt-1 text-muted-foreground text-xs">{hint}</p>}
+        <dt className="text-foreground/75 order-2 mt-2 font-mono text-[11px] tracking-widest uppercase">{label}</dt>
+        {hint && <p className="text-muted-foreground mt-1 text-xs">{hint}</p>}
       </div>
       {children && (
         <div aria-hidden className={corner ? "absolute top-4 right-4 origin-top-right scale-75" : "shrink-0"}>

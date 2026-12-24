@@ -32,7 +32,7 @@ export function JoinView({ token }: { token: string }) {
   }, [notSignedIn, token]);
 
   /** Logs this account out, forgetting its saved copy on the device, and returns to this same invitation to sign in as the right person. */
-  const useDifferentAccount = () =>
+  const switchAccount = () =>
     signOutOfDevice({ callbackUrl: `/auth/v2/login?next=${encodeURIComponent(`/team/join/${token}`)}` });
 
   async function join() {
@@ -47,7 +47,7 @@ export function JoinView({ token }: { token: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 font-semibold text-lg">
+      <div className="flex items-center gap-2 text-lg font-semibold">
         <LogoMark className="size-7" />
         UseHourly
       </div>
@@ -55,7 +55,7 @@ export function JoinView({ token }: { token: string }) {
         <p className="text-muted-foreground">One moment…</p>
       ) : joined ? (
         <div className="space-y-4">
-          <h1 className="font-semibold text-xl">You're on {joined}'s team</h1>
+          <h1 className="text-xl font-semibold">You're on {joined}'s team</h1>
           <p className="text-muted-foreground text-sm">You can log time on the clients they chose for you.</p>
           <Link href="/dashboard/team" className={buttonVariants({ variant: "primary" })}>
             Open the Team page
@@ -63,13 +63,13 @@ export function JoinView({ token }: { token: string }) {
         </div>
       ) : (
         <div className="space-y-4">
-          <h1 className="font-semibold text-xl">Join a team</h1>
+          <h1 className="text-xl font-semibold">Join a team</h1>
           <p className="text-muted-foreground text-sm">
             Someone invited you to log time on their clients in UseHourly. You will see only the clients they choose,
             and never their rates, invoices or other people's time. They can remove you at any time.
           </p>
           {problem && (
-            <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
+            <div role="alert" className="border-destructive/40 bg-destructive/10 rounded-lg border p-4 text-sm">
               {problem}
             </div>
           )}
@@ -78,8 +78,8 @@ export function JoinView({ token }: { token: string }) {
           </Button>
           {me.data && (
             <p className="text-muted-foreground text-sm">
-              Signed in as <span className="font-medium text-foreground">{me.data.email}</span>.{" "}
-              <button type="button" className="py-1 underline" onClick={useDifferentAccount}>
+              Signed in as <span className="text-foreground font-medium">{me.data.email}</span>.{" "}
+              <button type="button" className="py-1 underline" onClick={switchAccount}>
                 Use a different account
               </button>
             </p>

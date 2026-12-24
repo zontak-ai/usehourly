@@ -101,7 +101,7 @@ export function OfflineSync() {
     <section
       aria-label="Offline status"
       aria-live="polite"
-      className="mx-auto mb-3 w-full max-w-5xl rounded-xl border bg-card p-3 text-sm"
+      className="bg-card mx-auto mb-3 w-full max-w-5xl rounded-xl border p-3 text-sm"
     >
       <p className="flex items-center gap-2 font-medium">
         {online ? (
@@ -117,7 +117,7 @@ export function OfflineSync() {
             : `${mine.length} saved ${mine.length === 1 ? "entry" : "entries"} to sync`)}
       </p>
       {!online && (
-        <p className="mt-1 text-muted-foreground">
+        <p className="text-muted-foreground mt-1">
           Entries you add are saved on this device and sent when you're back online. Timers, edits and deletes need a
           connection.
         </p>
@@ -133,7 +133,7 @@ export function OfflineSync() {
                   · {day.format(fromISODate(e.date))} · {formatDuration(e.minutes)}
                   {e.note ? ` · ${e.note.slice(0, 60)}` : ""}
                 </span>
-                {e.error && <span className="block text-destructive text-xs">Not saved: {e.error}</span>}
+                {e.error && <span className="text-destructive block text-xs">Not saved: {e.error}</span>}
               </span>
               <Button
                 type="button"

@@ -123,7 +123,7 @@ export function EntryEditForm({
             }}
             rows={3}
             placeholder="What did you work on?"
-            className="min-h-24 resize-none py-2 font-normal text-foreground text-sm"
+            className="text-foreground min-h-24 resize-none py-2 text-sm font-normal"
           />
         </div>
       </div>
@@ -141,7 +141,7 @@ export function EntryEditForm({
             if (e.key === "Enter") save();
             if (e.key === "Escape") onCancel();
           }}
-          className="h-11 font-mono font-semibold text-base tabular-nums"
+          className="h-11 font-mono text-base font-semibold tabular-nums"
           placeholder="1:30"
           aria-invalid={durationRead.error !== undefined}
           aria-describedby={durationHintId(`${uid}-time`)}
@@ -174,7 +174,7 @@ export function EntryEditForm({
         />
       </div>
       {notice}
-      <div className="flex items-center justify-between gap-3 border-foreground/10 border-t pt-3 lg:col-span-2">
+      <div className="border-foreground/10 flex items-center justify-between gap-3 border-t pt-3 lg:col-span-2">
         {remove}
         <div className="ml-auto flex gap-2 max-sm:w-full">
           <Button ref={cancelButton} variant="cancel" onClick={onCancel} className="max-sm:flex-1">

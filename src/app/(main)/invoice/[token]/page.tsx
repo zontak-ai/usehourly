@@ -19,9 +19,9 @@ export const dynamic = "force-dynamic";
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="bg-background text-foreground min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center px-4 py-5 print:hidden">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-lg">
+        <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
           <LogoMark className="size-7" />
           UseHourly
         </Link>
@@ -35,9 +35,9 @@ function Frame({ children }: { children: React.ReactNode }) {
 function Unavailable() {
   return (
     <Frame>
-      <div className="rounded-xl border bg-card p-6">
-        <h1 className="font-semibold text-xl">This link isn't available any more</h1>
-        <p className="mt-2 text-muted-foreground">
+      <div className="bg-card rounded-xl border p-6">
+        <h1 className="text-xl font-semibold">This link isn't available any more</h1>
+        <p className="text-muted-foreground mt-2">
           The invoice link was turned off or has expired. Ask the person who sent it for a new one.
         </p>
       </div>

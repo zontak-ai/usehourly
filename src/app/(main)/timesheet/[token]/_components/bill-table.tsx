@@ -11,12 +11,12 @@ type Bill = NonNullable<ShareSnapshot["bill"]>;
  */
 export function BillTable({ bill }: { bill: Bill }) {
   return (
-    <section aria-label="Bill" className="break-inside-avoid overflow-hidden rounded-xl border bg-card">
-      <h2 className="border-b bg-band-2 px-4 py-3 font-semibold text-base">Bill</h2>
+    <section aria-label="Bill" className="bg-card break-inside-avoid overflow-hidden rounded-xl border">
+      <h2 className="bg-band-2 border-b px-4 py-3 text-base font-semibold">Bill</h2>
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="text-muted-foreground border-b text-left">
               <th className="px-3 py-2 font-medium">Project</th>
               <th className="px-3 py-2 text-right font-medium">Hours</th>
               <th className="px-3 py-2 text-right font-medium">Rate</th>
@@ -28,7 +28,7 @@ export function BillTable({ bill }: { bill: Bill }) {
               <tr key={line.project} className="border-b">
                 <td className="px-3 py-2 font-medium">{line.project}</td>
                 <td className="px-3 py-2 text-right">{formatDuration(line.minutes)}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-right">
+                <td className="px-3 py-2 text-right whitespace-nowrap">
                   {`${formatMoney(line.rateCents, bill.currency)}/h`}
                 </td>
                 <td className="px-3 py-2 text-right">{formatMoney(line.amountCents, bill.currency)}</td>

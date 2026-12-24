@@ -71,10 +71,10 @@ export function RangeExport({
   const today = toISODate(new Date());
 
   return (
-    <section aria-label="Export a date range" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
+    <section aria-label="Export a date range" className="bg-card flex flex-col gap-4 rounded-xl border p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-semibold text-base">Export a date range</h2>
+          <h2 className="text-base font-semibold">Export a date range</h2>
           <p className="text-foreground/75 text-sm">Pick any start and end date. You get an Excel file.</p>
         </div>
         <Button
@@ -134,7 +134,7 @@ export function RangeExport({
       </Button>
 
       <div className="border-t pt-3">
-        <p className="mb-2 text-muted-foreground text-sm">Need all of it? Every client, all time.</p>
+        <p className="text-muted-foreground mb-2 text-sm">Need all of it? Every client, all time.</p>
         <ExportEverything variant="ghost" className="w-full justify-start" />
       </div>
     </section>

@@ -38,12 +38,12 @@ export function SplitView({
     <div
       data-headerless={headerless}
       data-view={view}
-      className={`group/split grid overflow-clip rounded-xl border bg-card print:block print:border-0 ${
+      className={`group/split bg-card grid overflow-clip rounded-xl border print:block print:border-0 ${
         wideList ? "md:grid-cols-[20rem_minmax(0,1fr)]" : "md:grid-cols-[17rem_minmax(0,1fr)]"
       }`}
     >
       {/* Printing shows the chosen item only (also from a phone's list screen). */}
-      <div className="min-w-0 bg-muted/40 group-data-[view=detail]/split:max-md:hidden md:border-r print:hidden">
+      <div className="bg-muted/40 min-w-0 group-data-[view=detail]/split:max-md:hidden md:border-r print:hidden">
         {list}
       </div>
       <div
@@ -55,7 +55,7 @@ export function SplitView({
             e.preventDefault();
             back.onBack();
           }}
-          className="flex min-h-11 items-center gap-1 px-3 pt-2 text-foreground/80 text-sm md:hidden print:hidden"
+          className="text-foreground/80 flex min-h-11 items-center gap-1 px-3 pt-2 text-sm md:hidden print:hidden"
         >
           <ChevronLeft className="size-4" aria-hidden /> {back.label}
         </Link>
@@ -105,20 +105,20 @@ export function SplitRow({
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       aria-current={selected ? "page" : undefined}
       className={`grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-2 text-left ${
-        selected ? "bg-card shadow-sm ring-1 ring-foreground/15" : "hover:bg-card/70"
+        selected ? "bg-card ring-foreground/15 shadow-sm ring-1" : "hover:bg-card/70"
       }`}
     >
       {leading}
       <span className="min-w-0">
-        <span className={`block truncate text-sm ${quiet ? "font-medium text-foreground/80" : "font-semibold"}`}>
+        <span className={`block truncate text-sm ${quiet ? "text-foreground/80 font-medium" : "font-semibold"}`}>
           {title}
         </span>
-        <span className="block truncate text-foreground/70 text-xs">{line}</span>
+        <span className="text-foreground/70 block truncate text-xs">{line}</span>
       </span>
       {/* A link that leaves the app says so: an arrow you can see, and words for a screen reader (walkthrough
           2026-10-25: "Support UseHourly" opened GitHub in a new tab with no sign it would). */}
       {external ? (
-        <span className="flex items-center text-foreground/70">
+        <span className="text-foreground/70 flex items-center">
           <ArrowUpRight aria-hidden className="size-4" />
           <span className="sr-only">(opens in a new tab)</span>
         </span>
@@ -148,7 +148,7 @@ export function SplitGroup({
     <>
       <p
         id={id}
-        className="flex items-baseline justify-between gap-2 px-2 pt-2 pb-1 font-mono font-semibold text-[10.5px] text-foreground/70 uppercase tracking-wider"
+        className="text-foreground/70 flex items-baseline justify-between gap-2 px-2 pt-2 pb-1 font-mono text-[10.5px] font-semibold tracking-wider uppercase"
       >
         <span>{title}</span>
         {aside && <span className="font-medium tabular-nums">{aside}</span>}
@@ -165,7 +165,7 @@ export function SplitTile({ icon: Icon, quiet = false }: { icon: LucideIcon; qui
   return (
     <span
       aria-hidden
-      className={`grid size-10 shrink-0 place-items-center rounded-xl bg-card ring-1 ring-foreground/10 ${quiet ? "opacity-60" : ""}`}
+      className={`bg-card ring-foreground/10 grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${quiet ? "opacity-60" : ""}`}
     >
       <Icon className="size-5" />
     </span>
@@ -270,10 +270,10 @@ export function SplitPane({
   return (
     <section aria-labelledby={`${id}-heading`} className={className}>
       <div className={headClassName}>
-        <h2 id={`${id}-heading`} className="font-bold text-xl leading-tight sm:text-2xl">
+        <h2 id={`${id}-heading`} className="text-xl leading-tight font-bold sm:text-2xl">
           {title}
         </h2>
-        {description && <p className="mt-2 text-foreground/75">{description}</p>}
+        {description && <p className="text-foreground/75 mt-2">{description}</p>}
       </div>
       {children}
     </section>

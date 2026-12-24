@@ -45,7 +45,7 @@ export function ClientListPane({
         <ListSearch label="Search clients and projects" value={search} onChange={onSearch} className="mb-1" />
       )}
       {nothing && search && (
-        <p className="px-2 py-4 text-center text-muted-foreground text-sm">No client or project matches that.</p>
+        <p className="text-muted-foreground px-2 py-4 text-center text-sm">No client or project matches that.</p>
       )}
       <Group title="To bill" items={toBill} selectedId={selectedId} onOpen={onOpen} />
       <Group title="All billed up" items={billed} selectedId={selectedId} onOpen={onOpen} />
@@ -89,7 +89,7 @@ function Row({ item, selected, onOpen }: { item: ListItem; selected: boolean; on
       quiet={item.quiet}
       trailing={
         item.amount && (
-          <span className="font-mono font-semibold text-[13px] tabular-nums tracking-tight">{item.amount}</span>
+          <span className="font-mono text-[13px] font-semibold tracking-tight tabular-nums">{item.amount}</span>
         )
       }
     />

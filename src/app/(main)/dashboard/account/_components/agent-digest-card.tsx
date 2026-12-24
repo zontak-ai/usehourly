@@ -53,7 +53,7 @@ export function AgentDigestCard({ me, emailEnabled }: { me: AccountMe; emailEnab
           <p>Set your time zone so the email comes at 6pm your time.</p>
           <button
             type="button"
-            className="h-9 rounded-lg border border-tint-edge bg-tint px-4 font-medium hover:bg-tint-hover"
+            className="border-tint-edge bg-tint hover:bg-tint-hover h-9 rounded-lg border px-4 font-medium"
             disabled={setDigest.isPending}
             onClick={() => save(true, zone)}
           >

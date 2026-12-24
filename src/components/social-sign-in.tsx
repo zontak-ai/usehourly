@@ -55,7 +55,7 @@ export function SocialSignIn() {
   if (enabled.isLoading) return <div aria-hidden className="h-32" />;
 
   const alert = problem ? (
-    <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-destructive text-sm">
+    <p role="alert" className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
       {problem}
     </p>
   ) : null;
@@ -80,16 +80,16 @@ export function SocialSignIn() {
               setBusy(null);
             }
           }}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-md border bg-background font-medium text-sm hover:bg-muted disabled:opacity-60"
+          className="bg-background hover:bg-muted flex h-11 w-full items-center justify-center gap-2 rounded-md border text-sm font-medium disabled:opacity-60"
         >
           <Mark provider={provider} />
           {busy === provider ? `Opening ${LABEL[provider]}…` : `Continue with ${LABEL[provider]}`}
         </button>
       ))}
-      <div className="flex items-center gap-3 text-muted-foreground text-xs">
-        <span className="h-px flex-1 bg-border" />
+      <div className="text-muted-foreground flex items-center gap-3 text-xs">
+        <span className="bg-border h-px flex-1" />
         or with email
-        <span className="h-px flex-1 bg-border" />
+        <span className="bg-border h-px flex-1" />
       </div>
     </div>
   );

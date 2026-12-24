@@ -80,7 +80,7 @@ export function InvoicePane({
     return selectedId ? (
       <Skeleton className="m-4 h-96" />
     ) : (
-      <p className="p-6 text-center text-muted-foreground text-sm">Pick an invoice on the left to see it here.</p>
+      <p className="text-muted-foreground p-6 text-center text-sm">Pick an invoice on the left to see it here.</p>
     );
   }
 

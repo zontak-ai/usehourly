@@ -65,10 +65,10 @@ export function TokenRow({
       </span>
       <div className="grid min-w-0 flex-1 gap-0.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold font-display text-base">{t.name}</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs">{t.prefix}…</span>
+          <span className="font-display text-base font-bold">{t.name}</span>
+          <span className="bg-muted rounded-full px-2 py-0.5 font-mono text-xs">{t.prefix}…</span>
           <span
-            className={`rounded-full px-2 py-0.5 font-mono text-[11px] uppercase tracking-widest ${
+            className={`rounded-full px-2 py-0.5 font-mono text-[11px] tracking-widest uppercase ${
               live ? "bg-success-soft text-success" : "bg-destructive/10 text-destructive"
             }`}
           >

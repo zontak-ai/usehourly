@@ -29,9 +29,9 @@ export function ApproveForm({ token }: { token: string }) {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-card p-4 print:hidden">
+    <form method="post" onSubmit={submit} className="bg-card flex flex-col gap-3 rounded-xl border p-4 print:hidden">
       <div>
-        <h2 className="font-semibold text-base">Do these hours look right?</h2>
+        <h2 className="text-base font-semibold">Do these hours look right?</h2>
         <p className="text-muted-foreground text-sm">
           Type your name to approve them. This only tells {`the sender`} you agree with the hours; nothing is paid or
           billed here.

@@ -36,9 +36,9 @@ export function InvoiceSummary({
 
   return (
     <>
-      <div className="flex flex-col gap-1 rounded-3xl border bg-card p-4 shadow-[var(--shadow-sheet)] sm:relative sm:p-5">
+      <div className="bg-card flex flex-col gap-1 rounded-3xl border p-4 shadow-[var(--shadow-sheet)] sm:relative sm:p-5">
         {clientName ? (
-          <p className="break-words font-semibold sm:pr-20">{clientName}</p>
+          <p className="font-semibold break-words sm:pr-20">{clientName}</p>
         ) : (
           <p className="text-muted-foreground">No client chosen</p>
         )}
@@ -59,7 +59,7 @@ export function InvoiceSummary({
           aria-expanded={open}
           aria-controls={foldId}
           onClick={() => setOpen(!open)}
-          className="mt-1 -ml-1 inline-flex min-h-11 items-center self-start px-1 font-medium text-sm underline sm:absolute sm:top-3 sm:right-4 sm:mt-0"
+          className="mt-1 -ml-1 inline-flex min-h-11 items-center self-start px-1 text-sm font-medium underline sm:absolute sm:top-3 sm:right-4 sm:mt-0"
         >
           Change
         </button>

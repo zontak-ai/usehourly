@@ -237,7 +237,7 @@ export function AiPolishCard() {
           </div>
         </div>
       )}
-      <ul className="list-disc space-y-1 pl-5 text-muted-foreground text-xs">
+      <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-xs">
         <li>
           The key stays in this browser. It is never sent to UseHourly: your browser talks to the AI service directly.
           It is forgotten when you sign out.

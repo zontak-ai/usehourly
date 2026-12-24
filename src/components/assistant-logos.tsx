@@ -6,6 +6,7 @@ import type { SVGProps } from "react";
  * button is for, drawn in the text colour so they follow the button.
  */
 const mark = (d: string, label: string) =>
+  // biome-ignore lint/correctness/noComponentHookFactories: called once per component, at module level
   function Mark(props: SVGProps<SVGSVGElement>) {
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" role="img" aria-label={label} {...props}>

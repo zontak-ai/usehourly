@@ -98,7 +98,7 @@ export function CalendarConnect() {
       </ul>
       {typing && (
         <form method="post" onSubmit={submit} className="flex flex-col gap-2 border-t pt-3">
-          <label htmlFor="calendar-address" className="font-medium text-sm">
+          <label htmlFor="calendar-address" className="text-sm font-medium">
             Private calendar address
           </label>
           <p className="text-muted-foreground text-xs">
@@ -115,7 +115,7 @@ export function CalendarConnect() {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="https://calendar.google.com/calendar/ical/…"
-              className="h-11 min-w-0 flex-1 rounded-lg border bg-card px-3 text-sm"
+              className="bg-card h-11 min-w-0 flex-1 rounded-lg border px-3 text-sm"
             />
             <Button type="submit" size="sm" variant="outline" className="h-11" disabled={cal.busy || !address.trim()}>
               {cal.busy ? "Connecting…" : "Connect"}
@@ -133,9 +133,9 @@ export function CalendarConnect() {
 /** One way to connect a calendar: its own column with a title, one line of help and its button. */
 function Way({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
   return (
-    <li className="flex flex-col gap-2 rounded-lg bg-muted/40 p-3 ring-1 ring-foreground/10">
+    <li className="bg-muted/40 ring-foreground/10 flex flex-col gap-2 rounded-lg p-3 ring-1">
       <div>
-        <p className="font-medium text-sm">{title}</p>
+        <p className="text-sm font-medium">{title}</p>
         <p className="text-muted-foreground text-xs">{hint}</p>
       </div>
       <div className="mt-auto [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal">{children}</div>

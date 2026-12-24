@@ -12,7 +12,7 @@ function InlineText({ parts }: { parts: Inline[] }) {
         if (p.t === "bold") return <strong key={key}>{p.text}</strong>;
         if (p.t === "code") {
           return (
-            <code key={key} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.9em]">
+            <code key={key} className="bg-muted rounded px-1.5 py-0.5 font-mono text-[0.9em]">
               {p.text}
             </code>
           );
@@ -44,7 +44,7 @@ function InlineText({ parts }: { parts: Inline[] }) {
 function BlockView({ block }: { block: Block }): ReactNode {
   switch (block.t) {
     case "h":
-      return <h2 className="mt-6 font-semibold text-lg">{block.text}</h2>;
+      return <h2 className="mt-6 text-lg font-semibold">{block.text}</h2>;
     case "p":
       return (
         <p>
@@ -53,7 +53,7 @@ function BlockView({ block }: { block: Block }): ReactNode {
       );
     case "note":
       return (
-        <p className="rounded-xl border bg-card p-3 text-sm">
+        <p className="bg-card rounded-xl border p-3 text-sm">
           <InlineText parts={block.inline} />
         </p>
       );

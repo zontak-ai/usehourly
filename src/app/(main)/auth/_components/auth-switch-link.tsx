@@ -18,12 +18,12 @@ export function AuthSwitchLink() {
       ? ["New here?", "Create an account", "/auth/v2/register"]
       : [null, "Back to log in", "/auth/v2/login"];
   return (
-    <span className="whitespace-nowrap text-muted-foreground text-sm">
+    <span className="text-muted-foreground text-sm whitespace-nowrap">
       {/* On a phone only the link shows, so it never runs into the logo. */}
       {lead && <span className="max-sm:hidden">{lead} </span>}
       <Link
         prefetch={false}
-        className="inline-block py-2 font-medium text-foreground"
+        className="text-foreground inline-block py-2 font-medium"
         href={next ? `${href}?next=${encodeURIComponent(next)}` : href}
       >
         {label}

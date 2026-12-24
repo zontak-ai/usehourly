@@ -41,7 +41,7 @@ export function CurrencyCard({ me }: { me: AccountMe }) {
         {/* A fixed currency is plain text with a lock, not a greyed-out drop-down that still looks clickable. */}
         {locked ? (
           <p className="inline-flex items-center gap-1.5 font-medium">
-            <Lock aria-hidden className="size-4 text-foreground/60" />
+            <Lock aria-hidden className="text-foreground/60 size-4" />
             {me.currency} · {CURRENCIES.find((c) => c.code === me.currency)?.name ?? me.currency} (
             {currencySymbol(me.currency)})
           </p>

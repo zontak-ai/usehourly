@@ -35,11 +35,11 @@ export function SectionCard({
       className={cn(
         grouped
           ? cn(
-              "rounded-3xl bg-card shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10",
+              "bg-card ring-foreground/10 rounded-3xl shadow-[var(--shadow-sheet)] ring-1",
               tone === "danger" && "ring-destructive/40",
             )
           : cn(
-              "overflow-hidden rounded-3xl border bg-card shadow-[var(--shadow-sheet)]",
+              "bg-card overflow-hidden rounded-3xl border shadow-[var(--shadow-sheet)]",
               tone === "danger" && "border-destructive/40",
             ),
       )}
@@ -56,11 +56,11 @@ export function SectionCard({
             as="h3"
             title={title}
             note={typeof description === "string" ? description : undefined}
-            className={grouped ? "font-display font-extrabold text-xl" : undefined}
+            className={grouped ? "font-display text-xl font-extrabold" : undefined}
           />
         ) : (
           <>
-            <h3 className={cn("font-semibold text-base", grouped && "font-display font-extrabold text-xl")}>{title}</h3>
+            <h3 className={cn("text-base font-semibold", grouped && "font-display text-xl font-extrabold")}>{title}</h3>
             {description && <p className="text-foreground/75 text-sm">{description}</p>}
           </>
         )}

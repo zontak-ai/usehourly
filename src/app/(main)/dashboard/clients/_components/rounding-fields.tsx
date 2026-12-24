@@ -6,7 +6,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 export function RoundingFields({ step, mode, min }: { step: number; mode: string; min: number }) {
   return (
     <fieldset className="grid gap-1.5">
-      <legend className="flex items-center gap-1 font-medium text-sm">
+      <legend className="flex items-center gap-1 text-sm font-medium">
         Round the time on invoices <GuideLink topic="invoice-rounding" label="rounding time on invoices" />
       </legend>
       <div className="grid gap-4 sm:grid-cols-2">

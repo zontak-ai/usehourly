@@ -32,32 +32,32 @@ function InvitePreview({
   return (
     <aside
       aria-label="How their card will look"
-      className="flex flex-col overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10 lg:sticky lg:top-32"
+      className="bg-card ring-foreground/10 flex flex-col overflow-hidden rounded-3xl shadow-[var(--shadow-sheet)] ring-1 lg:sticky lg:top-32"
     >
       <div
         style={{ ["--h" as string]: hue }}
         className="h-20 bg-[linear-gradient(135deg,hsl(var(--h)_80%_60%/0.4),hsl(var(--h)_80%_60%/0.06))] transition-colors duration-500"
       />
       <div className="flex flex-col gap-3 px-5 pb-5">
-        <Avatar label={shown} className="-mt-9 size-[4.5rem] text-3xl ring-4 ring-card" />
+        <Avatar label={shown} className="ring-card -mt-9 size-[4.5rem] text-3xl ring-4" />
         <div className="min-w-0">
-          <p className="truncate font-bold font-display text-xl">{shown}</p>
-          <p className="truncate text-muted-foreground text-sm">{label && email ? email : "\u00a0"}</p>
+          <p className="font-display truncate text-xl font-bold">{shown}</p>
+          <p className="text-muted-foreground truncate text-sm">{label && email ? email : "\u00a0"}</p>
           <span
             aria-hidden
-            className="mt-2 inline-flex rounded-full bg-muted px-3 py-0.5 font-mono text-[11px] uppercase tracking-widest"
+            className="bg-muted mt-2 inline-flex rounded-full px-3 py-0.5 font-mono text-[11px] tracking-widest uppercase"
           >
             Waiting
           </span>
         </div>
-        <div className="flex flex-col gap-2 border-foreground/10 border-t pt-3">
-          <span className="font-mono text-[11px] text-foreground/75 uppercase tracking-widest">Logs time for</span>
+        <div className="border-foreground/10 flex flex-col gap-2 border-t pt-3">
+          <span className="text-foreground/75 font-mono text-[11px] tracking-widest uppercase">Logs time for</span>
           <div className="flex flex-wrap gap-1.5 text-sm">
             {clients.length === 0 && <span className="text-muted-foreground">Pick a client</span>}
             {clients.map((c) => (
               <span
                 key={c.id}
-                className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 ring-1 ring-foreground/10"
+                className="bg-muted ring-foreground/10 inline-flex items-center gap-1.5 rounded-full px-3 py-1 ring-1"
               >
                 <span aria-hidden className="size-2 rounded-full" style={{ background: c.color ?? "var(--amber)" }} />
                 {c.name}
@@ -116,7 +116,7 @@ export function InviteCard({ onClose }: { onClose: () => void }) {
       header={
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="font-semibold text-base">Invite someone</h2>
+            <h2 className="text-base font-semibold">Invite someone</h2>
             <p className="text-foreground/75 text-sm">
               We email them a link. They sign in with their own UseHourly account and can log time only on the clients
               you choose.
@@ -189,11 +189,11 @@ export function InviteCard({ onClose }: { onClose: () => void }) {
           className="disabled:from-muted disabled:to-muted disabled:text-foreground/55 disabled:opacity-100 disabled:shadow-none"
         />
         {(!email.includes("@") || picked.length === 0) && (
-          <p className="mt-2 text-foreground/75 text-sm">Add their email and pick at least one client.</p>
+          <p className="text-foreground/75 mt-2 text-sm">Add their email and pick at least one client.</p>
         )}
       </div>
       {sent && (
-        <div className="flex flex-col gap-2 rounded-lg bg-card p-3 ring-1 ring-foreground/10">
+        <div className="bg-card ring-foreground/10 flex flex-col gap-2 rounded-lg p-3 ring-1">
           <p className="text-sm">
             {sent.note} You can also send this link yourself. It works once and for 7 days, and you can't see it again.
           </p>

@@ -291,7 +291,7 @@ function ProjectChip({ timer }: { timer: TodayTimer }) {
   const running = timer.entry;
   if (!running) return null;
   return (
-    <p className="relative inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 text-sm">
+    <p className="relative inline-flex min-h-9 max-w-full min-w-0 items-center gap-2 text-sm">
       <span className="sr-only">Timer project: </span>
       <span
         aria-hidden
@@ -325,7 +325,7 @@ function NoteField({ timer }: { timer: TodayTimer }) {
           }
         }}
         enterKeyHint="done"
-        className="h-10 w-full rounded-xl bg-background px-3 text-base ring-1 ring-foreground/15 placeholder:text-muted-foreground focus:outline-none focus:ring-foreground/40 sm:text-sm"
+        className="bg-background ring-foreground/15 placeholder:text-muted-foreground focus:ring-foreground/40 h-10 w-full rounded-xl px-3 text-base ring-1 focus:outline-none sm:text-sm"
       />
       <span role="status" className={`min-h-4 text-right ${SMALL_TEXT}`}>
         {timer.note.state === "saving" ? "Saving…" : timer.note.state === "saved" ? "Saved" : ""}
@@ -378,7 +378,7 @@ function StillWorking({ timer }: { timer: TodayTimer }) {
     void timer.onStop(ago);
   }
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-2 rounded-xl border-0 bg-muted/60 p-3">
+    <fieldset className="bg-muted/60 m-0 flex min-w-0 flex-col gap-2 rounded-xl border-0 p-3">
       <legend className="sr-only">Still working?</legend>
       <p className="text-sm">
         Running for {formatDuration(run)}. Still working?{" "}
@@ -402,7 +402,7 @@ function StillWorking({ timer }: { timer: TodayTimer }) {
           aria-label="Stopped at"
           value={time}
           onChange={(e) => setTime(e.target.value)}
-          className="h-9 min-w-0 rounded-full bg-background px-3 text-base ring-1 ring-foreground/15 focus:outline-none focus:ring-foreground/40 sm:text-sm"
+          className="bg-background ring-foreground/15 focus:ring-foreground/40 h-9 min-w-0 rounded-full px-3 text-base ring-1 focus:outline-none sm:text-sm"
         />
         <button type="button" className={PILL} disabled={!time || timer.busy} onClick={stopAtTime}>
           Stop at this time
@@ -427,7 +427,7 @@ function timerIsActive(timer: TodayTimer): boolean {
 export function TimerControls({ timer }: { timer: TodayTimer }) {
   if (!timerIsActive(timer)) return null;
   return (
-    <section aria-label="Timer" className="flex flex-col gap-3 rounded-xl p-3 ring-1 ring-foreground/10">
+    <section aria-label="Timer" className="ring-foreground/10 flex flex-col gap-3 rounded-xl p-3 ring-1">
       {timer.stopped ? (
         <TimeTicket timer={timer} />
       ) : timer.entry ? (
@@ -441,7 +441,7 @@ export function TimerControls({ timer }: { timer: TodayTimer }) {
               role="timer"
               aria-live="off"
               aria-label={`Timer ${timer.text}`}
-              className="font-mono font-semibold text-2xl tabular-nums"
+              className="font-mono text-2xl font-semibold tabular-nums"
             >
               {timer.text}
             </span>
@@ -492,7 +492,7 @@ export function TimerStartLine({ timer, online }: { timer: TodayTimer; online: b
           onClick={timer.onStart}
           disabled={timer.busy || !online || !p || typedReason !== null}
           // Secondary to Log time: a quiet ghost button, not an outlined one that looks like the main action.
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 font-semibold text-foreground/85 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+          className="text-foreground/85 hover:bg-muted hover:text-foreground inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 font-semibold transition-colors disabled:opacity-50"
         >
           <Play className="size-3.5" fill="currentColor" aria-hidden />
           Start timer
@@ -509,7 +509,7 @@ export function TimerStartLine({ timer, online }: { timer: TodayTimer; online: b
           </span>
         )}
       </div>
-      {typedReason && <p className="pl-1 text-muted-foreground text-xs">{typedReason}</p>}
+      {typedReason && <p className="text-muted-foreground pl-1 text-xs">{typedReason}</p>}
     </section>
   );
 }
