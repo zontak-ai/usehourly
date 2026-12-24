@@ -5,7 +5,9 @@ import TimeBetweenPage from "@/app/(main)/tools/time-between/page";
 import sitemap from "@/app/sitemap";
 import { accessDecision } from "@/lib/route-access";
 
-async function page(search: { from?: string; to?: string }) {
+type Search = { from?: string | string[]; to?: string | string[] };
+
+async function page(search: Search) {
   return renderToStaticMarkup(await TimeBetweenPage({ searchParams: Promise.resolve(search) }));
 }
 
@@ -49,6 +51,24 @@ describe("the time between two times", () => {
     expect(await page({ to: "12:00" })).toContain("3:00, or 3.00 hours");
     expect(await page({ from: "10:00" })).toContain("7:30, or 7.50 hours");
     expect(await answer("9: 15 ", "10:00")).toBe("0:45, or 0.75 hours");
+  });
+
+  it("#1174: asks again for a time given twice instead of crashing", async () => {
+    for (const search of [
+      { from: ["9:00", "10:00"], to: "17:30" },
+      { from: "9:00", to: ["17:30", "18:00"] },
+      { from: ["9:00", "10:00"], to: ["17:30", "18:00"] },
+      { from: ["9:00", "9:00"], to: "17:30" },
+      { from: ["", ""], to: "17:30" },
+    ]) {
+      const html = await page(search);
+      expect(html).toContain("Write each time as hours and minutes");
+      expect(html).not.toContain("<strong>");
+      for (const example of ["9:00 to 17:30", "22:00 to 6:30", "8:15 to 12:00"]) {
+        expect(html).toContain(`>${example}</a>`);
+      }
+      expect(html).not.toContain('aria-current="page"');
+    }
   });
 
   it("links to three examples and marks the one for the times shown", async () => {
