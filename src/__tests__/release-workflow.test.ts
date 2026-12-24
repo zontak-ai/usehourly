@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { RELEASE_ISSUE_TITLES } from "../../scripts/release.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -141,6 +142,9 @@ describe("the release workflow", () => {
       "Open the sync PR",
       "Merge the sync PR into next",
       "Report a failed live check",
+      "Release is live",
+      "Check out again for the issue",
+      "Describe an unplanned failure",
       "Open the issue",
     ]) {
       expect(stepNamed(name), name).toContain("env.DRY_RUN != 'true'");
@@ -263,15 +267,65 @@ describe("the release workflow's sync steps", () => {
     ]);
   });
 
-  it("merges the sync PR into next after the release is live, right before the final issue step", () => {
+  it("merges the sync PR into next after the release is live, right before the two issue steps", () => {
     const at = names.indexOf("name: Merge the sync PR into next");
     expect(at).toBe(names.indexOf("name: Release is live") + 1);
-    expect(at).toBe(names.length - 2);
+    expect(names.slice(at + 1)).toEqual([
+      "name: Describe an unplanned failure",
+      "name: Open the issue, or comment on the open one with the same title",
+    ]);
   });
 
   it("allows 230 minutes, with 60 minutes for the sync PR's checks", () => {
     expect(workflow).toContain("timeout-minutes: 230");
     expect(workflow).toContain("SYNC_CHECKS_TIMEOUT_MINUTES: 60");
+  });
+});
+
+describe("#1181: what every failed step needs for its issue", () => {
+  const AGAIN = "name: Check out again for the issue";
+  const DESCRIBE = "name: Describe an unplanned failure";
+  const names = steps.map((step) => step.split("\n")[0]);
+  const conditionOf = (step: string) => step.match(/\n {8}if: (.+)\n/)?.[1];
+
+  it("checks out again, right after the first checkout, whenever that one did not succeed", () => {
+    const at = names.indexOf(AGAIN);
+    expect(names[at - 1]).toBe("name: Check out the code");
+    expect(steps[at - 1]).toContain("\n        id: checkout\n");
+    // Not only `failure`: a checkout stopped by the timeout or by hand is `cancelled`.
+    expect(conditionOf(steps[at])).toBe("always() && env.DRY_RUN != 'true' && steps.checkout.outcome != 'success'");
+    const action = /uses: (actions\/checkout@\S+)/;
+    expect(steps[at].match(action)?.[1]).toBe(steps[at - 1].match(action)?.[1]);
+    expect(steps[at]).toContain("persist-credentials: false");
+  });
+
+  it("describes the failure of a failed and of a cancelled run", () => {
+    expect(conditionOf(stepNamed("Describe an unplanned failure"))).toBe(
+      "(failure() || cancelled()) && env.DRY_RUN != 'true'",
+    );
+  });
+
+  it("lists every step before it by name and id, in step order, with the sync steps last", () => {
+    expect(names.filter((name) => !name.startsWith("name: "))).toEqual([]);
+    const before = steps.slice(0, names.indexOf(DESCRIBE)).filter((step) => !step.startsWith(AGAIN));
+    const isSync = (step: string) => step.includes("continue-on-error: true");
+    const inOrder = [...before.filter((step) => !isSync(step)), ...before.filter(isSync)];
+    const expected = inOrder.map((step) => {
+      const name = step.split("\n")[0].replace("name: ", "");
+      const id = step.match(/\n {8}id: (\w+)\n/)?.[1];
+      expect(id, name).toBeDefined();
+      return `${name}=\${{ steps.${id}.outcome }}`;
+    });
+    const block = stepNamed("Describe an unplanned failure").match(/\n {10}OUTCOMES: \|\n((?: {12}.+\n)+)/)?.[1] ?? "";
+    expect(block.trim().split(/\n\s*/)).toEqual(expected);
+    expect(expected.slice(-2).join()).toMatch(/^Open the sync PR=.*,Merge the sync PR into next=/);
+  });
+
+  it("knows every title the release writes, so a live release can close its issue", () => {
+    const written = [...workflow.matchAll(/ISSUE_TITLE=([^"\n]+)"/g)].map(([, title]) => title);
+    expect(written).toHaveLength(6);
+    const sync = readFileSync("scripts/release-sync-fail.sh", "utf8").match(/release-issue\.sh "([^"]+)"/)?.[1];
+    expect([...RELEASE_ISSUE_TITLES].sort()).toEqual([...written, sync, "Release: a step failed"].sort());
   });
 });
 
@@ -285,6 +339,19 @@ describe("the commands the workflow calls", () => {
     expect(cli(["action"], input)).toBe("release\n");
     expect(cli(["verdict"], "[]")).toBe("pending\n");
     expect(cli(["verdict"], JSON.stringify([{ status: "COMPLETED", conclusion: "SUCCESS" }]))).toBe("green\n");
+  });
+
+  it.each([
+    ["unplanned-issue", "{", "stdin is not JSON"],
+    ["unplanned-issue", '{"issueTitle":"","outcomes":""}', '"mergeOutput" on stdin'],
+    ["resolved-issues", '{"issues":[{"number":"1"}],"syncSha":""}', '"issues" on stdin'],
+  ])("%s refuses the input %s and says what is wrong", (command, input, problem) => {
+    const { status, stderr } = spawnSync(process.execPath, ["scripts/release.mjs", command], {
+      input,
+      encoding: "utf8",
+    });
+    expect(status).not.toBe(0);
+    expect(stderr).toContain(`${command}: ${problem}`);
   });
 
   it("writes the PR body, ending with one newline", () => {

@@ -7,6 +7,9 @@
 //     body                     stdin: JSON { files, commits }   prints the release PR body
 //     sync-message <pr>        prints the commit message of the sync that follows release PR <pr>
 //     sync-hand-fix <pr>       prints the one-line hand fix for a sync that failed
+//     unplanned-issue          stdin: JSON { issueTitle, outcomes, mergeOutput }   prints the ISSUE_TITLE and ISSUE_BODY
+//                              lines for a failed run, or nothing when a step already set its own title
+//     resolved-issues          stdin: JSON { issues, syncSha }   prints the numbers of the issues a live release closes
 // No disk or network: it only reads stdin and prints.
 import { pathToFileURL } from "node:url";
 
@@ -95,6 +98,90 @@ export function syncHandFix(prNumber) {
 
 const nonEmptyLines = (text) => text.split("\n").filter((line) => line.trim() !== "");
 
+const UNPLANNED_TITLE = "Release: a step failed";
+const NOT_SYNCED_TITLE = "Release: next not synced with main";
+
+/**
+ * Every issue title the release writes (release.yml and release-sync-fail.sh). Exact titles, not a prefix: an issue
+ * that a person wrote is never closed.
+ */
+export const RELEASE_ISSUE_TITLES = [
+  "Release skipped: RELEASE_TOKEN is not set",
+  "Release held: checks on next are not green",
+  "Release held: D1 Time Travel bookmark unknown",
+  "Release: deploy run not found",
+  "Release: deploy run failed",
+  "Release: site or health check failed",
+  NOT_SYNCED_TITLE,
+  UNPLANNED_TITLE,
+];
+
+const MERGE_STEP = "Merge the release PR";
+/** GitHub's own words when it refuses to merge a branch that is behind its base. */
+const BEHIND_BASE = "not up to date with the base branch";
+/** An empty outcome is a step that never started. */
+const OUTCOME_LINE = /^(.+)=(success|failure|cancelled|skipped|)$/;
+
+/** One `<step name>=<outcome>` line. */
+function parseOutcome(line) {
+  const match = OUTCOME_LINE.exec(line.trim());
+  if (!match) throw new Error(`Cannot read the step outcome "${line}": expected <step name>=<outcome>`);
+  return { step: match[1], outcome: match[2] };
+}
+
+/**
+ * The GITHUB_ENV lines (ISSUE_TITLE, ISSUE_BODY) for a run that failed or was cancelled at a step without an issue of
+ * its own. Empty when `issueTitle` is set: that step already described its failure.
+ * @param {{ issueTitle: string, outcomes: string, mergeOutput: string }} run `outcomes` has one
+ *   `<step name>=<outcome>` line per step; `mergeOutput` is what `gh pr merge` printed.
+ */
+export function unplannedIssue({ issueTitle, outcomes, mergeOutput }) {
+  if (issueTitle !== "") return "";
+  const ended = nonEmptyLines(outcomes)
+    .map(parseOutcome)
+    .find(({ outcome }) => outcome === "failure" || outcome === "cancelled");
+  let body = "The release run failed or was cancelled, but the step is not known.";
+  if (ended?.outcome === "failure") body = `The release run failed at the step \`${ended.step}\`.`;
+  if (ended?.outcome === "cancelled") {
+    body = `The release run was cancelled (by hand or by a timeout) at the step \`${ended.step}\`.`;
+  }
+  if (ended?.step === MERGE_STEP && mergeOutput.includes(BEHIND_BASE)) {
+    body +=
+      " Cause: `next` is behind `main`. Remedy: merge `main` into `next` through a PR with a merge commit, never a squash.";
+  }
+  return `ISSUE_TITLE=${UNPLANNED_TITLE}\nISSUE_BODY=${body}`;
+}
+
+/**
+ * The numbers of the open issues that a live release resolves. Without `syncSha` this run could not open its own sync
+ * PR, so the issue about the sync is current and stays open.
+ * @param {{ issues: { number: number, title: string }[], syncSha: string }} open
+ */
+export function resolvedIssues({ issues, syncSha }) {
+  return issues
+    .filter(({ title }) => RELEASE_ISSUE_TITLES.includes(title))
+    .filter(({ title }) => syncSha !== "" || title !== NOT_SYNCED_TITLE)
+    .map(({ number }) => number);
+}
+
+const isText = (value) => typeof value === "string";
+const isIssueList = (value) =>
+  Array.isArray(value) && value.every((issue) => Number.isInteger(issue?.number) && isText(issue.title));
+
+/** The JSON object that `command` reads from stdin, with each field in `checks` checked. */
+function parseFields(command, input, checks) {
+  let fields;
+  try {
+    fields = JSON.parse(input);
+  } catch (cause) {
+    throw new Error(`${command}: stdin is not JSON`, { cause });
+  }
+  for (const [name, isValid] of Object.entries(checks)) {
+    if (!isValid(fields?.[name])) throw new Error(`${command}: "${name}" on stdin is missing or has the wrong type`);
+  }
+  return fields;
+}
+
 const COMMANDS = {
   "added-migrations": (input) => addedMigrations(nonEmptyLines(input)).join("\n"),
   action: (input) => releaseAction(JSON.parse(input)),
@@ -102,6 +189,12 @@ const COMMANDS = {
   body: (input) => releaseBody(JSON.parse(input)),
   "sync-message": (_input, prNumber) => syncMessage(prNumber),
   "sync-hand-fix": (_input, prNumber) => syncHandFix(prNumber),
+  "unplanned-issue": (input) =>
+    unplannedIssue(
+      parseFields("unplanned-issue", input, { issueTitle: isText, outcomes: isText, mergeOutput: isText }),
+    ),
+  "resolved-issues": (input) =>
+    resolvedIssues(parseFields("resolved-issues", input, { issues: isIssueList, syncSha: isText })).join("\n"),
 };
 const NEEDS_ARGUMENT = {
   "sync-message": "the release PR number",

@@ -4,8 +4,11 @@ import {
   addedMigrations,
   checksVerdict,
   MAX_LISTED_COMMITS,
+  RELEASE_ISSUE_TITLES,
   releaseAction,
   releaseBody,
+  resolvedIssues,
+  unplannedIssue,
 } from "../../scripts/release.mjs";
 
 const run = (status: string, conclusion: string | null = null) => ({ status, conclusion });
@@ -58,6 +61,67 @@ describe("the verdict on the release PR's checks", () => {
 
   it("is pending, never green, when there are no checks yet", () => {
     expect(checksVerdict([])).toBe("pending");
+  });
+});
+
+describe("the issue of a run that failed without one", () => {
+  const REFUSED = "Pull request #1169 is not mergeable: the head branch is not up to date with the base branch";
+  const describeRun = (outcomes: string[], options: { issueTitle?: string; mergeOutput?: string } = {}) =>
+    unplannedIssue({ issueTitle: "", mergeOutput: "", ...options, outcomes: `${outcomes.join("\n")}\n` });
+
+  it("names the first step that failed or was cancelled, and says which of the two it was", () => {
+    expect(
+      describeRun(["Install the packages=success", "Open the release PR=failure", "Release is live=cancelled"]),
+    ).toBe("ISSUE_TITLE=Release: a step failed\nISSUE_BODY=The release run failed at the step `Open the release PR`.");
+    expect(describeRun(["Check out the code=cancelled", "Set up Node=skipped", "Install the packages="])).toBe(
+      "ISSUE_TITLE=Release: a step failed\nISSUE_BODY=The release run was cancelled (by hand or by a timeout) at the step `Check out the code`.",
+    );
+  });
+
+  it("writes nothing when a step already set its own title", () => {
+    expect(describeRun(["Report a failed live check=failure"], { issueTitle: "Release: deploy run failed" })).toBe("");
+  });
+
+  it("gives the cause and the remedy when next is behind main, only for the merge step, without GitHub's text", () => {
+    const merge = describeRun(["Merge the release PR=failure"], { mergeOutput: REFUSED });
+    expect(merge).toContain("`next` is behind `main`");
+    expect(merge).toContain("merge `main` into `next` through a PR with a merge commit, never a squash");
+    expect(merge).not.toContain("#1169");
+    expect(merge.split("\n")).toHaveLength(2);
+
+    const other = describeRun(["Merge the release PR=success", "Read the merge commit=failure"], {
+      mergeOutput: REFUSED,
+    });
+    expect(other).not.toContain("behind");
+    expect(describeRun(["Merge the release PR=failure"], { mergeOutput: "HTTP 502" })).not.toContain("behind");
+  });
+
+  it("says that the step is not known when none failed", () => {
+    expect(describeRun(["Check out the code=success"])).toContain("the step is not known");
+  });
+
+  it("refuses an outcome line it cannot read, and quotes it", () => {
+    for (const line of ["Check out the code", "Check out the code=exploded", "=failure"]) {
+      expect(() => describeRun([line])).toThrow(`"${line}"`);
+    }
+  });
+});
+
+describe("the issues a live release resolves", () => {
+  const issues = [...RELEASE_ISSUE_TITLES, "Release: my own plan", "Live site broken after deploy abcdef1"].map(
+    (title, index) => ({ number: index + 1, title }),
+  );
+
+  it("are the ones with an exact release title", () => {
+    expect(resolvedIssues({ issues, syncSha: "abc" })).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(resolvedIssues({ issues: [], syncSha: "abc" })).toEqual([]);
+  });
+
+  it("leave out the sync issue when this run opened no sync PR", () => {
+    const sync = issues.find(({ title }) => title === "Release: next not synced with main")?.number;
+    const resolved = resolvedIssues({ issues, syncSha: "" });
+    expect(resolved).toHaveLength(7);
+    expect(resolved).not.toContain(sync);
   });
 });
 
