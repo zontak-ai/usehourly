@@ -33,6 +33,7 @@ const PUBLIC_FOR_EVERYONE = new Set([
   "/account-deleted",
   "/oauth/authorize",
   "/tools/hours-calculator",
+  "/tools/minutes-to-decimal",
   "/manifest.webmanifest",
   // The offline service worker and its fallback page: the browser fetches them before anyone is signed in.
   "/sw.js",
