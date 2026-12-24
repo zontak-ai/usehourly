@@ -110,9 +110,10 @@ const oneLine = (value: string, max: number) => stripControl(value).replace(/\s+
 /** Tells the freelancer a client approved a shared timesheet. */
 export function timesheetApprovedMessage(
   to: string,
-  d: { approver: string; title: string; note: string | null; link: string },
+  d: { approver: string; byAgent?: boolean; title: string; note: string | null; link: string },
 ): MailMessage {
-  const approver = oneLine(d.approver, 80) || "Your client";
+  const name = oneLine(d.approver, 80);
+  const approver = d.byAgent ? `An agent on behalf of ${name || "your client"}` : name || "Your client";
   const mail = renderEmail({
     title: "A client approved your timesheet",
     greeting: "Hi,",

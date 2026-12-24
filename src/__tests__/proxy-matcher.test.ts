@@ -97,6 +97,41 @@ describe("a page address with broken percent-encoding", () => {
   });
 });
 
+describe("the data form of a sign-off link (issue 879)", () => {
+  const LINK = "/timesheet/abcDEF123";
+  /** Where the proxy sends the request instead, or null when it goes on to the page. */
+  const rewrittenTo = (path: string, headers: Record<string, string>, method = "GET") => {
+    const res = answer(new NextRequest(`http://localhost${path}`, { method, headers }));
+    const target = res.headers.get("x-middleware-rewrite");
+    return target && new URL(target, "http://localhost").pathname;
+  };
+
+  it("goes to the API route when a read accepts JSON or a POST sends JSON", () => {
+    expect(rewrittenTo(LINK, { accept: "application/json" })).toBe(`/api${LINK}`);
+    expect(rewrittenTo(LINK, { accept: "Application/JSON;q=0.9, text/plain" })).toBe(`/api${LINK}`);
+    expect(rewrittenTo(LINK, { accept: "application/json" }, "HEAD")).toBe(`/api${LINK}`);
+    expect(rewrittenTo(LINK, { "content-type": "application/json" }, "POST")).toBe(`/api${LINK}`);
+    expect(rewrittenTo(LINK, { "content-type": "application/json; charset=utf-8" }, "POST")).toBe(`/api${LINK}`);
+  });
+
+  it("is not what a browser, a plain fetch or a Server Action gets: they keep the page with its CSP", () => {
+    const browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    expect(rewrittenTo(LINK, { accept: browser })).toBeNull();
+    expect(rewrittenTo(LINK, { accept: "text/html, application/json" })).toBeNull();
+    expect(rewrittenTo(LINK, { accept: "*/*" })).toBeNull();
+    expect(rewrittenTo(LINK, {})).toBeNull();
+    const action = { accept: "text/x-component", "content-type": "text/plain;charset=UTF-8", "next-action": "7f3a9c" };
+    expect(rewrittenTo(LINK, action, "POST")).toBeNull();
+    expect(visit(LINK).headers.get("content-security-policy")).toContain("nonce-");
+  });
+
+  it("exists only for a sign-off link", () => {
+    for (const path of ["/invoice/abcDEF123", "/dashboard/month", "/timesheet/", `${LINK}/more`]) {
+      expect(rewrittenTo(path, { accept: "application/json" }), path).toBeNull();
+    }
+  });
+});
+
 /** Every file under `public/`, as the address it is served at. */
 function publicAddresses(): string[] {
   const publicDir = join(process.cwd(), "public");

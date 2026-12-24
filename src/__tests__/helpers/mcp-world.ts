@@ -25,6 +25,8 @@ export const CHECKED_ELSEWHERE = new Set([
   "list_corrections",
   "ask_owner",
   "list_questions",
+  "share_timesheet",
+  "list_shared_timesheets",
 ]);
 const URL_MCP = "https://usehourly.app/api/mcp";
 /** The app's own origin. */
@@ -157,6 +159,7 @@ export function setup(over: Partial<TokenRow> = {}) {
     timesheetShare: {
       count: vi.fn(async () => 0),
       create: vi.fn(async (_a: { data: Record<string, unknown> }) => ({ id: "s1" })),
+      findMany: vi.fn(async (_a: { where: Record<string, unknown> }) => [] as unknown[]),
     },
     authUser: {
       findUnique: vi.fn(async () => ({

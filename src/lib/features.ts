@@ -44,8 +44,8 @@ export const FEATURES = {
    * issue 227: people send from their own mail app); the server code stays, so turning this on also needs a button again.
    */
   invoiceEmail: false,
-  /** Sign-off timesheet links for a client. */
-  signOff: false,
+  /** Sign-off timesheet links for a client: on since 2026-12-23 (issue 879). */
+  signOff: true,
   /** "Email me this" on the Year summary. */
   reportEmail: false,
   /** The Friday "log your hours" email. */

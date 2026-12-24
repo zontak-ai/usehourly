@@ -205,6 +205,15 @@ describe("questions and sign-offs in the log", () => {
     expect(eventText(event)).toBe('Ann signed off "Acme · Oct 1 – Oct 7"');
     expect(event.at).toBe(new Date(2026, 9, 20, 11, 2).toISOString());
   });
+
+  it("an approval by the client's agent is one line that names the agent and the person", async () => {
+    const w = world();
+    const { token } = await w.step(
+      w.c.timesheetShare.create({ from: "2026-10-01", to: "2026-10-07", title: "Acme · Oct 1 – Oct 7" }),
+    );
+    await w.step(w.c.timesheetShare.approve({ token, name: "Ann", byAgent: true }));
+    expect(await w.sentences()).toEqual(['An agent signed off "Acme · Oct 1 – Oct 7" on behalf of Ann']);
+  });
 });
 
 /**
@@ -351,7 +360,7 @@ describe("the log card", () => {
   it("shows markup and Markdown from an agent or a client as the characters typed", () => {
     const markup = card([
       { ...asked, agent: "<u>Flow</u>", question: "<b>x</b> [open](https://x.invalid)" },
-      { kind: "signedOff", id: "2", at: asked.at, name: "<i>Ann</i>", title: "**Week**" },
+      { kind: "signedOff", id: "2", at: asked.at, name: "<i>Ann</i>", title: "**Week**", byAgent: false },
     ]);
     expect(words(markup)).toContain("&lt;u&gt;Flow&lt;/u&gt; asked: &lt;b&gt;x&lt;/b&gt; [open](https://x.invalid)");
     expect(words(markup)).toContain("&lt;i&gt;Ann&lt;/i&gt; signed off &quot;**Week**&quot;");
