@@ -36,6 +36,7 @@ const PUBLIC_FOR_EVERYONE = new Set([
   "/tools/minutes-to-decimal",
   "/tools/minutes-to-decimal/table.csv",
   "/tools/time-between",
+  "/tools/time-zone",
   "/manifest.webmanifest",
   // The offline service worker and its fallback page: the browser fetches them before anyone is signed in.
   "/sw.js",
