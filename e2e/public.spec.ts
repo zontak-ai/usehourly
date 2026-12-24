@@ -34,6 +34,15 @@ test.describe("public pages", () => {
     });
   }
 
+  test("time between: an example link shows its times and is marked as current", async ({ page }) => {
+    await page.goto("/tools/time-between");
+    const example = page.getByRole("link", { name: "22:00 to 6:30" });
+    await example.click();
+    await expect(page.getByText("8:30, or 8.50 hours")).toBeVisible();
+    await expect(page.getByText("From 22:00 to 6:30")).toBeVisible();
+    await expect(example).toHaveAttribute("aria-current", "page");
+  });
+
   test("the privacy page says how voice entry handles your speech", async ({ page }) => {
     await page.goto("/privacy");
     const uses = page.getByRole("heading", { name: "What we do with it" }).locator("xpath=following-sibling::ul[1]");
