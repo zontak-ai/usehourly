@@ -81,7 +81,7 @@ jobs:
     container:
       # The browsers come with this image (/ms-playwright), so there is no browser download.
       # The tag must match @playwright/test in package-lock.json: the step below checks it (change deploy's tag too).
-      image: mcr.microsoft.com/playwright:v1.64.1-jammy
+      image: mcr.microsoft.com/playwright:v1.66.1-jammy
     strategy:
       fail-fast: false
       matrix:
@@ -95,7 +95,7 @@ jobs:
       - run: npm ci
       - name: Playwright version matches the image
         run: |
-          IMAGE_VERSION=1.64.1
+          IMAGE_VERSION=1.66.1
           INSTALLED=$(node -p "require('./node_modules/@playwright/test/package.json').version")
           if [ "$INSTALLED" != "$IMAGE_VERSION" ]; then
             echo "Playwright in package-lock.json is $INSTALLED but the e2e image is v$IMAGE_VERSION: change the image tag in .github/workflows/ci.yml (e2e and deploy) to match"
@@ -171,7 +171,7 @@ jobs:
       name: production
       url: ${{ vars.APP_URL }}
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-jammy
+      image: mcr.microsoft.com/playwright:v1.66.1-jammy
     # Not secret. The token is given only to the steps that need it, never to `npm ci` or the smoke test.
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
