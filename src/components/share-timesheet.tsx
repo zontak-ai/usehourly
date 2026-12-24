@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { checkRange, describeRange } from "@/lib/export-range";
 import { amountsClientId, shareCreateInput } from "@/lib/share-create-input";
 import { shareIntroText } from "@/lib/share-intro";
-import { DEFAULT_SHARE_EXPIRY_DAYS, SHARE_EXPIRY_DAYS, type ShareStatus } from "@/lib/timesheet-share";
+import { approverText, DEFAULT_SHARE_EXPIRY_DAYS, SHARE_EXPIRY_DAYS, type ShareStatus } from "@/lib/timesheet-share";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
@@ -225,7 +225,7 @@ export function ShareTimesheet({
                 <div className="min-w-0">
                   <p className="break-words font-medium">{s.title}</p>
                   <p className="text-muted-foreground text-xs">
-                    {s.status === "approved" ? `Approved by ${s.approved_name}` : STATUS_LABEL[s.status]}
+                    {s.status === "approved" ? `Approved by ${approverText(s)}` : STATUS_LABEL[s.status]}
                   </p>
                 </div>
                 {s.status === "waiting" && (

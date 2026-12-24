@@ -3259,6 +3259,182 @@
       }
     },
     {
+      "name": "share_timesheet",
+      "title": "Create a timesheet link for a client",
+      "description": "Freeze the hours of a date range (optionally one client or project) into a private link a client can open without an account, read, print and approve. The link shows hours and, unless include_notes is false, the work descriptions. It shows rates, amounts and the total only when include_amounts is true, and include_amounts works only with one client. Anyone with the link can read it until it expires, so confirm the range, the client, whether to include notes and whether to show amounts with the user before calling. The link is returned only once: pass it on to the user. The client's own agent can read and approve the same link by requesting it with Accept: application/json. Not available on demo accounts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day to include, YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day to include (inclusive), YYYY-MM-DD"
+          },
+          "client": {
+            "description": "Only this client: id or exact name",
+            "type": "string",
+            "minLength": 1
+          },
+          "project": {
+            "description": "Only this project: id or \"Client / Project\"",
+            "type": "string",
+            "minLength": 1
+          },
+          "include_notes": {
+            "default": true,
+            "description": "Show the work descriptions to the client (default true)",
+            "type": "boolean"
+          },
+          "include_amounts": {
+            "default": false,
+            "description": "Show the client each project's rate, the amounts and the total (default false). Needs `client`: amounts are shown only on a link for one client",
+            "type": "boolean"
+          },
+          "expires_in_days": {
+            "default": 30,
+            "description": "How long the link works: 7, 30, 90 days (default 30)",
+            "type": "number"
+          },
+          "title": {
+            "description": "A heading for the sheet (default: client and dates)",
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": ["from", "to"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The private link to send to the client. Shown only once"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "includes_notes": {
+            "type": "boolean"
+          },
+          "includes_amounts": {
+            "type": "boolean"
+          },
+          "expires_in_days": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["url", "from", "to", "includes_notes", "includes_amounts", "expires_in_days", "note"],
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Create a timesheet link for a client",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_shared_timesheets",
+      "title": "List shared timesheets",
+      "description": "The timesheet links made for clients, newest first, at most 50: what each one covers, whether it still waits for approval, and who approved it. approved_by says whether a person or the client's agent approved; approved_name is the person who approved or whom the agent acted for. The link itself is never listed: it was shown once, when it was made.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["waiting", "approved", "revoked", "expired"],
+                  "description": "revoked: turned off before approval. An approved link stays approved after it stops working"
+                },
+                "made_at": {
+                  "type": "string",
+                  "description": "ISO time the link was made"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "description": "ISO time the link stops working"
+                },
+                "approved_by": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["person", "agent"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A person on the page, or an agent on behalf of approved_name; null until approved"
+                },
+                "approved_name": {
+                  "type": ["string", "null"]
+                },
+                "approved_at": {
+                  "type": ["string", "null"],
+                  "description": "ISO time of the approval"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "from",
+                "to",
+                "status",
+                "made_at",
+                "expires_at",
+                "approved_by",
+                "approved_name",
+                "approved_at"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Newest first, at most 50"
+          }
+        },
+        "required": ["links"],
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "List shared timesheets",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "ask_owner",
       "title": "Ask the person a question",
       "description": "Ask the person one short question with ready answers. It shows in their UseHourly Inbox, where they tap an answer or skip it. Use it only when you are unsure (time with no project, two possible clients), instead of guessing. Ask one question at a time; at most 5 can wait. The answer does not come back from this call: read it later with list_questions. An answer does not log or change any time by itself; do that with the other tools.",
@@ -3497,7 +3673,7 @@
     {
       "name": "client_timesheet",
       "title": "Prepare a timesheet for a client",
-      "description": "Build a client's timesheet for a date range and flag gaps.",
+      "description": "Build a client's timesheet for a date range, flag gaps, and create a link to send for sign-off after confirmation.",
       "arguments": [
         {
           "name": "client",

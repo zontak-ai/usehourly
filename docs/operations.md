@@ -69,7 +69,7 @@ Events you may see (all `level: "error"`), and what they mean:
 
 | `event` | Meaning | What to do |
 |---|---|---|
-| `trpc_internal_error` | A tRPC call failed with an unexpected error (`path`, `requestId`) | Find the `requestId`, read the `error`; reproduce with the path's scenario test |
+| `trpc_internal_error`, `timesheet_data_failed` | A tRPC call (`path`, `requestId`), or reading or approving a sign-off link as JSON (`operation`: `read` or `approve`; `requestId` for an approval), failed with an unexpected error; the caller got a 500 | Find the `requestId`, read the `error`; reproduce with the path's scenario test, or `timesheet-data-journey.test.ts` |
 | `d1_overloaded` | (`level: "warn"`) D1 refused a rate-limit counter write as over capacity; the visitor got a 503 "busy, try again" (`where`: `write_limit`, `read_limit` or `register_limit`; `message`) | Usually a short burst. If it keeps coming, check D1 metrics and who is sending the burst |
 | `render_error` | A server render (page, layout or server component) threw (`path` without query, `routePath`, `routeType`, `digest`, `requestId`) | Find the `requestId`/`digest`, read `error.message`, and open the follow-up fix ticket from that path with a failing test first |
 | `health_check_failed` | The database did not answer | Check Cloudflare status; D1 dashboard |

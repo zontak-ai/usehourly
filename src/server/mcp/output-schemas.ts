@@ -124,6 +124,29 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
       expires_in_days: z.number(),
       note: z.string(),
     }),
+    list_shared_timesheets: obj({
+      links: z
+        .array(
+          obj({
+            id: z.string(),
+            title: z.string(),
+            from: z.string(),
+            to: z.string(),
+            status: z
+              .enum(["waiting", "approved", "revoked", "expired"])
+              .describe("revoked: turned off before approval. An approved link stays approved after it stops working"),
+            made_at: z.string().describe("ISO time the link was made"),
+            expires_at: z.string().describe("ISO time the link stops working"),
+            approved_by: z
+              .enum(["person", "agent"])
+              .nullable()
+              .describe("A person on the page, or an agent on behalf of approved_name; null until approved"),
+            approved_name: z.string().nullable(),
+            approved_at: z.string().nullable().describe("ISO time of the approval"),
+          }),
+        )
+        .describe("Newest first, at most 50"),
+    }),
   }),
   list_entries: obj({
     from: z.string(),

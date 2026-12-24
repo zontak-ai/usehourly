@@ -41,8 +41,18 @@ export function parseSnapshot(json: string): ShareSnapshot | null {
   }
 }
 
-/** A client's sign-off of a shared timesheet: their name (required) and an optional note, for request inputs. */
+/**
+ * A client's sign-off of a shared timesheet: their name (required), an optional note, and whether an agent gives it on
+ * behalf of that person, for request inputs.
+ */
 export const approvalSchema = z.object({
   name: z.string().trim().min(1, "Please type your name.").max(MAX_APPROVER_NAME),
   note: z.string().trim().max(MAX_APPROVER_NOTE).optional(),
+  byAgent: z.boolean().default(false),
+});
+
+/** The body of a sign-off sent as data, which always counts as given by an agent: the person's name and a note. */
+export const agentApprovalSchema = z.object({
+  onBehalfOf: approvalSchema.shape.name,
+  note: approvalSchema.shape.note,
 });

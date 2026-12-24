@@ -6,7 +6,7 @@ import { LogoMark } from "@/components/logo";
 import { formatDate, formatInstant } from "@/lib/dates";
 import { formatDecimalHours, formatDuration } from "@/lib/duration";
 import { getPrisma } from "@/lib/prisma";
-import type { ShareSnapshot } from "@/lib/timesheet-share";
+import { approverText, isLinkOpen, type ShareSnapshot, showsDayGrid } from "@/lib/timesheet-share";
 import { parseSnapshot } from "@/server/schemas/timesheet-share";
 import { findShareByToken } from "@/server/timesheet-share";
 
@@ -53,7 +53,7 @@ function Unavailable() {
 
 function Grid({ s }: { s: ShareSnapshot }) {
   // A few worked days read best as a grid; a long range reads best as a list by day.
-  if (s.days.length <= 14) {
+  if (showsDayGrid(s.days)) {
     return (
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm tabular-nums">
@@ -149,7 +149,7 @@ export default async function SharedTimesheetPage({ params }: { params: Promise<
   const share = await findShareByToken(await getPrisma(), token);
   const now = Math.floor(Date.now() / 1000);
   const snapshot = share ? parseSnapshot(share.snapshot) : null;
-  if (!share || !snapshot || share.revoked_at !== null || share.expires_at <= now) return <Unavailable />;
+  if (!share || !snapshot || !isLinkOpen(share, now)) return <Unavailable />;
 
   return (
     <Frame>
@@ -173,7 +173,7 @@ export default async function SharedTimesheetPage({ params }: { params: Promise<
       {share.approved_at !== null ? (
         <section className="flex flex-col gap-1 rounded-xl border border-success/40 bg-success-soft p-4">
           <h2 className="font-semibold text-base text-success">
-            Approved by {share.approved_name} on {formatInstant(share.approved_at * 1000, "full", "UTC")}
+            Approved by {approverText(share)} on {formatInstant(share.approved_at * 1000, "full", "UTC")}
           </h2>
           {share.approved_note && <p className="whitespace-pre-wrap break-words text-sm">{share.approved_note}</p>}
         </section>
@@ -183,7 +183,8 @@ export default async function SharedTimesheetPage({ params }: { params: Promise<
 
       <p className="text-muted-foreground text-xs print:hidden">
         Shared with UseHourly. This page shows {snapshot.bill ? "hours and amounts" : "hours only"}, and works until{" "}
-        {formatInstant(share.expires_at * 1000, "full", "UTC")}.
+        {formatInstant(share.expires_at * 1000, "full", "UTC")}. An AI agent can read and approve this too: request this
+        address with Accept: application/json.
       </p>
     </Frame>
   );

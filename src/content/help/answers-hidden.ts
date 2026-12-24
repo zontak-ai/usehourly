@@ -58,11 +58,12 @@ Your own records are **never** changed: entries, the week and month totals, and 
 - The Bill's total is what a new invoice would bill for that client and those dates: billable time not yet invoiced, rounded like your invoices.
 - The page is a frozen copy, hours and Bill alike, so what they approve is exactly what they saw.
 - They type their name (and an optional note) and press **Approve**. You get an email saying so.
+- Their **AI agent** can open the same link as data and approve on their behalf. You see that an agent approved.
 - They can print the page or save it as a PDF.
 - You can turn a link off at any time. It then shows "isn't available any more".
 - The link is shown to you **once**. Copy it when it appears.
 
-The hours show your real logged time, even if you round for invoices. An AI assistant can do the same with the \`share_timesheet\` tool's \`include_amounts\` option; it also needs one client.`,
+The hours show your real logged time, even if you round for invoices. Your AI assistant can make links too: \`share_timesheet\`, with \`include_amounts\` for one client.`,
   },
   {
     id: "xero-quickbooks",

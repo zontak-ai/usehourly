@@ -976,31 +976,6 @@ describe("timesheets", () => {
     expect(stranger.isError).toBe(true);
     expect(stranger.text).toContain("No client matches");
   });
-
-  // Sign-off links are hidden in this release (real switches); mcp-share-timesheet-journey.test.ts runs them on.
-  it("does not offer share_timesheet while sign-off is hidden", async () => {
-    const s = setup();
-    const { tools } = (await s.rpc("tools/list")).result as { tools: { name: string }[] };
-    expect(tools.map((t) => t.name)).not.toContain("share_timesheet");
-  });
-
-  it("refuses a call to share_timesheet anyway and stores nothing", async () => {
-    const s = await withWeek();
-    const r = await s.rpc("tools/call", { name: "share_timesheet", arguments: { ...week, client: "Acme" } });
-    expect(r.error.code).toBe(-32602); // an unknown tool, the same answer as any other name
-    expect(r.result).toBeUndefined();
-    expect(s.prisma.timesheetShare.create).not.toHaveBeenCalled();
-  });
-
-  it("offers a prompt that builds a client's timesheet without sharing it", async () => {
-    const r = await setup().rpc("prompts/get", {
-      name: "client_timesheet",
-      arguments: { client: "Acme", from: week.from, to: week.to },
-    });
-    const text = JSON.stringify(r.result);
-    expect(text).toContain("get_timesheet");
-    expect(text).not.toContain("share_timesheet");
-  });
 });
 
 describe("every tool's output is checked", () => {

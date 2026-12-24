@@ -11,6 +11,7 @@ import { describeWait, hitRateLimit } from "@/lib/rate-limit";
 import {
   buildShareSnapshot,
   DEFAULT_SHARE_EXPIRY_DAYS,
+  isLinkOpen,
   MAX_LIVE_SHARES,
   MAX_SNAPSHOT_CHARS,
   SHARE_EXPIRY_DAYS,
@@ -24,7 +25,8 @@ import { type Context, featureProcedure, protectedProcedure, publicProcedure, ro
 import { CONFIRMED_ONLY } from "../unbilled";
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
-const UNAVAILABLE = "This link isn't available any more.";
+/** The one answer for an unknown, turned-off or expired link, so it does not tell which it was. */
+export const UNAVAILABLE = "This link isn't available any more.";
 
 /**
  * Hours only: the sheet shows project and client names, not rates (hourly_rate is read only to satisfy its type).
@@ -49,7 +51,7 @@ const forSheet = {
 async function tellOwner(
   ctx: Pick<Context, "prisma" | "mailer" | "baseUrl">,
   share: { id: string; user_id: string; title: string },
-  input: { name: string; note?: string },
+  input: { name: string; note?: string; byAgent: boolean },
 ) {
   if (!ctx.mailer) return;
   try {
@@ -61,6 +63,7 @@ async function tellOwner(
     await ctx.mailer.send(
       timesheetApprovedMessage(owner.email, {
         approver: input.name,
+        byAgent: input.byAgent,
         title: share.title,
         note: input.note || null,
         link: `${ctx.baseUrl ?? ""}/dashboard/month`,
@@ -201,6 +204,7 @@ export const timesheetShareRouter = router({
         revoked_at: true,
         approved_name: true,
         approved_at: true,
+        approved_by_agent: true,
       },
     });
     return rows.map((r) => ({ ...r, status: shareStatus(r, now) }));
@@ -217,11 +221,13 @@ export const timesheetShareRouter = router({
   }),
 
   /**
-   * The client approves from the shared page; no sign-in. Throttled per connection and per link, and the claim is one
-   * conditional update, so two clicks (or two people) can never both approve, and a revoked or expired link cannot.
+   * The client approves from the shared page, or their agent does through the link's data form; no sign-in. Throttled
+   * per connection and per link, and the claim is one conditional update, so two clicks (or two people) can never both
+   * approve, and a revoked or expired link cannot.
    */
   approve: publicProcedure
-    .input(approvalSchema.extend({ token: z.string().min(20).max(100) }))
+    // No length limits: findShareByToken knows no link of a wrong length, so such a token gets the answer of any other.
+    .input(approvalSchema.extend({ token: z.string() }))
     .mutation(async ({ ctx, input }) => {
       if (ctx.ip) {
         const r = await hitRateLimit(ctx.prisma, `share-approve-ip:${ctx.ip}`, 20, 3600);
@@ -242,14 +248,19 @@ export const timesheetShareRouter = router({
         });
       }
       const now = nowSeconds();
-      const status = shareStatus(share, now);
-      if (status === "approved") {
+      // First, so an approved link that was then turned off or expired does not tell that it was approved.
+      if (!isLinkOpen(share, now)) throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
+      if (share.approved_at !== null) {
         throw new TRPCError({ code: "CONFLICT", message: "This timesheet has already been approved." });
       }
-      if (status !== "waiting") throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
       const claimed = await ctx.prisma.timesheetShare.updateMany({
         where: { id: share.id, approved_at: null, revoked_at: null, expires_at: { gt: now } },
-        data: { approved_name: input.name, approved_note: input.note || null, approved_at: now },
+        data: {
+          approved_name: input.name,
+          approved_note: input.note || null,
+          approved_at: now,
+          approved_by_agent: input.byAgent,
+        },
       });
       if (claimed.count === 0) {
         throw new TRPCError({ code: "CONFLICT", message: "This timesheet can no longer be approved." });

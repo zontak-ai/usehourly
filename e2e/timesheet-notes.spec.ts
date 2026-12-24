@@ -16,6 +16,7 @@ test("the client's timesheet lists what was worked on as a table: date once per 
     await page.getByLabel("Description").fill(note);
     await page.getByRole("button", { name: /^Log time/ }).click();
     await expect(page.getByText(note)).toBeVisible();
+    await expect(page.getByLabel("Time to add")).toHaveValue(""); // the form clears itself just after the entry shows
   }
   await page.goto("/dashboard/month?view=month"); // Export lives in the Month view's list
   await page.getByRole("button", { name: "Share & export" }).click();

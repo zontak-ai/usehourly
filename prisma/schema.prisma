@@ -480,22 +480,24 @@ model AppSetting {
 }
 
 // A timesheet a freelancer sends a client for sign-off (issue #34). The link is a random token (only its SHA-256
-// is kept); `snapshot` is frozen JSON of the hours, shown without rates or money. Approval is one conditional update.
+// is kept); `snapshot` is frozen JSON of the hours, with a bill only when the freelancer chose to show amounts. Approval
+// is one conditional update; `approved_by_agent` records whether the client's agent gave it, on behalf of `approved_name`.
 model TimesheetShare {
-  id            String   @id @default(uuid())
-  user_id       String
-  token_hash    String   @unique
-  token_prefix  String
-  title         String
-  period_from   String
-  period_to     String
-  snapshot      String
-  expires_at    Int
-  revoked_at    Int?
-  approved_name String?
-  approved_note String?
-  approved_at   Int?
-  created_at    DateTime @default(now())
+  id                String   @id @default(uuid())
+  user_id           String
+  token_hash        String   @unique
+  token_prefix      String
+  title             String
+  period_from       String
+  period_to         String
+  snapshot          String
+  expires_at        Int
+  revoked_at        Int?
+  approved_name     String?
+  approved_note     String?
+  approved_at       Int?
+  approved_by_agent Boolean  @default(false)
+  created_at        DateTime @default(now())
 
   user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
