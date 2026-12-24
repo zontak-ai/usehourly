@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { checkLandingAssets } from "../../scripts/landing-static.mjs";
 import { landingHeaders } from "../../scripts/landing-static-headers.mjs";
-import { FLIGHT, JSON_LD, landingPage, policyOf, STRICT, sha, THEME } from "./fixtures/landing-page";
+import { FLIGHT, landingPage, policyOf, STRICT, sha, THEME } from "./fixtures/landing-page";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,13 +61,21 @@ describe("landing-static as a command, after opennextjs-cloudflare build", () =>
     return { status: result.status, stderr: result.stderr.toString() };
   };
 
-  it("copies the page to the static assets and writes _headers with every inline script's hash", () => {
+  it("writes the page to the static assets and writes _headers with every inline script's hash", () => {
     setUp({ html: landingPage("https://staging.usehourly.app") });
     expect(run("https://staging.usehourly.app").status).toBe(0);
     expect(readFileSync(join(assets(), "index.html"), "utf8")).toBe(landingPage("https://staging.usehourly.app"));
     const headers = readFileSync(join(assets(), "_headers"), "utf8");
-    for (const hash of [sha(THEME), sha(JSON_LD), sha(FLIGHT)]) expect(headers).toContain(hash);
+    for (const hash of [sha(THEME), sha(FLIGHT)]) expect(headers).toContain(hash);
     expect(headers).toContain("X-Robots-Tag: noindex");
+  });
+
+  it("ships neighbouring __next_f scripts as one, under one hash", () => {
+    setUp({ html: landingPage("https://usehourly.app", `${FLIGHT}</script><script>${FLIGHT}`) });
+    expect(run("https://usehourly.app").status).toBe(0);
+    const joined = `${FLIGHT}\n;${FLIGHT}`;
+    expect(readFileSync(join(assets(), "index.html"), "utf8")).toBe(landingPage("https://usehourly.app", joined));
+    expect(policyOf(readFileSync(join(assets(), "_headers"), "utf8"))).toContain(sha(joined));
   });
 
   it("keeps the rules already in _headers and adds the / rule after them; a second run is refused", () => {

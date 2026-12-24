@@ -1,6 +1,6 @@
 import { test as plainTest } from "@playwright/test";
 
-import { landingHeaders, landingPolicy } from "../scripts/landing-static-headers.mjs";
+import { joinFlightScripts, landingHeaders, landingPolicy } from "../scripts/landing-static-headers.mjs";
 import { isSpeculativePrefetch } from "./browser-problems";
 import { watchCspViolations } from "./csp-violations";
 import { expect, holdRoute, signUpByApi, startDemo, test } from "./helpers";
@@ -136,9 +136,12 @@ test.describe("public pages", () => {
   });
 
   // Local browser tests run `next start`, which never reads `_headers`. So the build's real landing page is served here
-  // under the exact policy scripts/landing-static.mjs writes for it: its hashes must cover Next.js's own inline scripts.
+  // as scripts/landing-static.mjs writes it, under the policy it writes: the hashes must cover Next.js's own inline
+  // scripts, and React must still hydrate from the joined ones.
   test("the built landing page runs under its by-hash policy with no violation", async ({ page, request }) => {
-    const html = await (await request.get("/")).text();
+    const built = await (await request.get("/")).text();
+    const html = joinFlightScripts(built);
+    expect(html).not.toBe(built);
     const csp = landingPolicy(landingHeaders({ html, isProd: false, upgradeToHttps: false, isStaging: false }));
     expect(csp).toContain("'sha256-");
     expect(csp).not.toContain("'nonce-");
@@ -157,6 +160,8 @@ test.describe("public pages", () => {
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
     // the theme boot script (an inline script) ran: it sets the colour scheme on <html>
     await expect.poll(() => page.evaluate(() => document.documentElement.style.colorScheme)).toMatch(/^(light|dark)$/);
+    // enabled only once React has hydrated the page
+    await expect(page.getByRole("button", { name: /try the demo/i }).first()).toBeEnabled();
     await page.waitForLoadState("networkidle");
     expect(await violations()).toEqual([]);
   });
