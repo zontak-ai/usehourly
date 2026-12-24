@@ -340,6 +340,16 @@ describe("the token only ever goes somewhere safe", () => {
     await elsewhere.close();
   });
 
+  it("ends promptly when a refused redirect carries a body nobody reads", async () => {
+    remote = await fakeRemote(() => ({ status: 302, json: "x".repeat(100_000), headers: { location: "/elsewhere" } }));
+    const r = await runBridge(
+      [{ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "whoami", arguments: {} } }],
+      { USEHOURLY_MCP_URL: remote.url, USEHOURLY_API_TOKEN: TOKEN },
+    );
+    expect(r.code).toBe(0);
+    expect((r.byId(1).result as { isError: boolean }).isError).toBe(true);
+  });
+
   it("tells people to run a package that really is published, and the registry entry points at the same thing", () => {
     const pkg = JSON.parse(readFileSync(join(BRIDGE_DIR, "package.json"), "utf8")) as {
       name: string;
