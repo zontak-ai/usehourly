@@ -1,5 +1,6 @@
 import { toISODate } from "../src/lib/dates";
 import { warmRanges } from "../src/lib/warm-pages";
+import { isReadableRouterState } from "../src/server/schemas/router-state-tree";
 import { dayTotal, expect, startFreshAccount, test } from "./helpers";
 
 /**
@@ -7,6 +8,7 @@ import { dayTotal, expect, startFreshAccount, test } from "./helpers";
  * 1. once a page has settled, the busy tab pages' data is pre-cached, so opening Month asks the server for no entries;
  * 2. a slow switch shows a thin progress line at the top (the old page stays until the new one is in), and the line
  *    goes away when the new page arrives.
+ * The last test checks that the Worker's header check (issue 1166) accepts what the browser sends on a page switch.
  */
 
 test("Time opens on pre-cached entries after another page has settled", async ({ page }) => {
@@ -56,4 +58,23 @@ test("a slow page switch shows the progress line until the page arrives", async 
   await expect(page.getByLabel("Time to add")).toBeVisible();
   await expect(page).toHaveURL(/dashboard\/account/, { timeout: 10_000 });
   await expect(bar).toHaveCount(0);
+});
+
+test("the router state the browser sends on a page switch is readable for the Worker", async ({ page }) => {
+  await startFreshAccount(page);
+  await page.goto("/dashboard/invoices");
+  await expect(page.getByRole("heading", { name: "Invoices", level: 1 })).toBeVisible();
+
+  // This app runs `next start` without custom-worker.ts, so the check is called on the real headers here instead of
+  // reading the Worker's answer.
+  const headers: string[] = [];
+  page.on("request", (r) => {
+    const header = r.headers()["next-router-state-tree"];
+    if (header !== undefined) headers.push(header);
+  });
+  await page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: "Time" }).click();
+  await expect(page.getByRole("heading", { name: /Monthly calendar/, level: 1 })).toBeVisible();
+
+  expect(headers.length).toBeGreaterThan(0);
+  for (const header of headers) expect(isReadableRouterState(header), header).toBe(true);
 });
