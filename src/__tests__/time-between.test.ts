@@ -51,6 +51,20 @@ describe("the time between two times", () => {
     expect(await answer("9: 15 ", "10:00")).toBe("0:45, or 0.75 hours");
   });
 
+  it("offers a form that asks for the two times in the address, filled with the times shown", async () => {
+    const example = await page({});
+    expect(example).toMatch(/<form(?=[^>]*method="get")[^>]*action="\/tools\/time-between"/);
+    expect(example).toMatch(/<label[^>]*for="from"[^>]*>From<\/label>/);
+    expect(example).toMatch(/<label[^>]*for="to"[^>]*>To<\/label>/);
+    expect(example).toMatch(/<input(?=[^>]*name="from")(?=[^>]*type="time")[^>]*value="09:00"/);
+    expect(example).toMatch(/<input(?=[^>]*name="to")(?=[^>]*type="time")[^>]*value="17:30"/);
+    expect(example).toMatch(/<button[^>]*type="submit"[^>]*>Calculate<\/button>/);
+
+    const chosen = await page({ from: "8:15", to: "12:00" });
+    expect(chosen).toContain('value="08:15"');
+    expect(chosen).toContain('value="12:00"');
+  });
+
   it("is open to every visitor and listed in the sitemap", () => {
     expect(accessDecision("/tools/time-between", false)).toBe("allow");
     expect(sitemap().map((entry) => entry.url)).toContain("https://usehourly.app/tools/time-between");

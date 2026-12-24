@@ -184,7 +184,7 @@ These are the general UI/UX habits every screen is judged against, by a person a
 - Radius: cards `xl`, tiles and inputs `lg`, pills full.
 
 ## Forms and states
-- Every `<form>` declares `method="post"` **[checked]**. Every control has a visible or accessible name **[checked]**. Inputs are white.
+- Every `<form>` declares `method="post"` **[checked]**; the only GET form is the clock-time form on `/tools/time-between`, whose values belong in the address **[checked]**. Every control has a visible or accessible name **[checked]**. Inputs are white.
 - **No clear (×) buttons (2026-10-24, the owner):** text fields have no × to empty them (issue 220's button was removed). A Copy button lives INSIDE the box it copies, top right (`CopyBox`), and turns the accent with "Copied" for a moment.
 - Destructive actions that cannot be undone ask first, **inside the card they belong to** (`InlineConfirm`: it names what will go, the safe choice comes first and is focused, Escape cancels): deleting an entry, deleting an invoice. Reversible ones do not ask: archiving a client or project happens at once and the toast offers Undo.
 - **Deleting the whole account is a slide, not a button (issue 210):** `SlideToConfirm` (`components/slide-to-confirm.tsx`): drag the knob all the way right (or End on the keyboard) and let go; let go before 90% and it springs back. It stays off until the password (or email) box is filled, Enter in that box only moves to the slider, and it carries `data-no-swipe`. Use it only for an action that cannot be undone AND wipes a lot; ordinary deletes keep `InlineConfirm`.

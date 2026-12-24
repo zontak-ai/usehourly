@@ -3,6 +3,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { LogoMark } from "@/components/logo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export const metadata: Metadata = {
   title: "Time between two times: hours and decimal hours | UseHourly",
@@ -25,15 +28,25 @@ function minutesAfterMidnight(clock: string): number | null {
 
 const hoursAndMinutes = (total: number) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 
+type Search = { from?: string; to?: string };
+
+/** A labelled clock box holding `time`. The browser's clock box needs a two-digit hour ("09:00"). */
+function TimeField({ name, label, time }: { name: keyof Search; label: string; time: string }) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={name}>{label}</Label>
+      <Input id={name} name={name} type="time" defaultValue={time.padStart(5, "0")} className="w-36" />
+    </div>
+  );
+}
+
 /** `?from=9:00&to=17:30` picks the two times. An end before the start is on the next day. */
-export default async function TimeBetweenPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ from?: string | string[]; to?: string | string[] }>;
-}) {
-  const { from, to } = await searchParams;
-  const start = minutesAfterMidnight(String(from || "9:00"));
-  const end = minutesAfterMidnight(String(to || "17:30"));
+export default async function TimeBetweenPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const search = await searchParams;
+  const from = search.from || "9:00";
+  const to = search.to || "17:30";
+  const start = minutesAfterMidnight(String(from));
+  const end = minutesAfterMidnight(String(to));
   const between = start === null || end === null ? null : (end - start + DAY) % DAY;
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -48,6 +61,13 @@ export default async function TimeBetweenPage({
         <p className="text-muted-foreground">
           Enter two clock times to get the time between them, in hours and minutes and in decimal hours.
         </p>
+        <form method="get" action="/tools/time-between" className="flex flex-wrap items-end gap-3">
+          <TimeField name="from" label="From" time={from} />
+          <TimeField name="to" label="To" time={to} />
+          <Button type="submit" variant="primary" className="h-10 px-4 max-md:h-11">
+            Calculate
+          </Button>
+        </form>
         {start === null || end === null || between === null ? (
           <p>Write each time as hours and minutes on a 24-hour clock, such as 9:00 or 17:30.</p>
         ) : (
