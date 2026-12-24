@@ -63,16 +63,28 @@ export function screen(view: { readonly value: ReactNode }) {
     },
     /** Where the link with this text leads, or undefined when there is none. A test draws next/link as a plain "a". */
     link: (name: string) => nodes().find((n) => n.type === "a" && words(n.children) === name)?.props.href,
-    /** Replaces the text of the combobox. */
-    type(value: string) {
-      const box = nodes().find((n) => n.type === "input" && n.props.role === "combobox");
-      if (!box) throw new Error("No combobox is shown");
+    /** Replaces the text of the combobox, or with `field` of the text box with this label. */
+    type(value: string, field?: string) {
+      const drawn = nodes();
+      const label = drawn.find((n) => n.type === "label" && words(n.children) === field);
+      const isWanted = (box: Drawn) =>
+        field === undefined
+          ? box.props.role === "combobox"
+          : label !== undefined && box.props.id === label.props.htmlFor;
+      const box = drawn.find((n) => n.type === "input" && isWanted(n));
+      if (!box) throw new Error(field === undefined ? "No combobox is shown" : `No text box "${field}"`);
       (box.props.onChange as (e: { target: { value: string } }) => void)({ target: { value } });
     },
     form() {
       const form = nodes().find((n) => n.type === EntryEditForm);
       if (!form) throw new Error("No edit form is open");
       return form.props as ComponentProps<typeof EntryEditForm>;
+    },
+    /** What the page hands to a component drawn in it: a nested component keeps no state here, so a test acts through this. */
+    propsOf<P>(component: (props: P) => ReactNode): P {
+      const found = nodes().find((n) => n.type === component);
+      if (!found) throw new Error(`No ${component.name} is shown`);
+      return found.props as P;
     },
   };
 }

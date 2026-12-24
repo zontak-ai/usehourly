@@ -1,10 +1,14 @@
+import type { ComponentProps } from "react";
+
 import { TRPCClientError } from "@trpc/client";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InboxCount } from "@/app/(main)/dashboard/_components/header/inbox-count";
 import { useProjectEditing } from "@/app/(main)/dashboard/clients/_components/use-project-editing";
 import { InboxDraftRow } from "@/app/(main)/dashboard/inbox/_components/inbox-draft-row";
 import { InboxQuestions } from "@/app/(main)/dashboard/inbox/_components/inbox-questions";
+import { RejectConfirm, RejectSeveral } from "@/app/(main)/dashboard/inbox/_components/inbox-reason";
 import { InboxView } from "@/app/(main)/dashboard/inbox/_components/inbox-view";
 import { entryFormText } from "@/components/day/entry-edit-form";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
@@ -179,25 +183,30 @@ describe("the Inbox page", () => {
     api.queries["clients.list"] = { data: listed };
     return screen(mount(InboxView, undefined));
   }
+  const rowProps: ComponentProps<typeof InboxDraftRow> = {
+    draft,
+    project: null,
+    isEditing: false,
+    isRejecting: false,
+    isOtherOpen: false,
+    isBusy: false,
+    onEdit: vi.fn(),
+    onAskReject: vi.fn(),
+    onCancel: vi.fn(),
+    onApprove: vi.fn(),
+    onSave: vi.fn(),
+    onReject: vi.fn(),
+  };
 
   it.each([
     { isBusy: true, closed: 0 },
     { isBusy: false, closed: 1 },
   ])("cancel closes the edit form only while nothing is being sent (busy: $isBusy)", ({ isBusy, closed }) => {
-    const onCancelEdit = vi.fn();
-    const row = mount(InboxDraftRow, {
-      draft,
-      project: null,
-      isEditing: true,
-      isOtherEditing: false,
-      isBusy,
-      onEdit: vi.fn(),
-      onCancelEdit,
-      onApprove: vi.fn(),
-      onSave: vi.fn(),
-    });
-    screen(row).form().onCancel();
-    expect(onCancelEdit).toHaveBeenCalledTimes(closed);
+    const onCancel = vi.fn();
+    screen(mount(InboxDraftRow, { ...rowProps, isEditing: true, isBusy, onCancel }))
+      .form()
+      .onCancel();
+    expect(onCancel).toHaveBeenCalledTimes(closed);
   });
 
   it("a failed load of the drafts offers a retry and never says that nothing is waiting", () => {
@@ -295,10 +304,183 @@ describe("the Inbox page", () => {
     await vi.waitFor(() => expect(page.announced()).toBe(text));
   });
 
-  describe("Save and approve after the draft changed elsewhere (issue 1022)", () => {
-    const refusal = (code: string) =>
-      TRPCClientError.from({ error: { message: "No.", code: -32000, data: { code, httpStatus: 400 } } });
+  const refusal = (code: string) =>
+    TRPCClientError.from({ error: { message: "No.", code: -32000, data: { code, httpStatus: 400 } } });
 
+  describe("rejecting, and saying why (issue 1097)", () => {
+    const REASON = "Reason (optional)";
+    const LINE = "Acme / Website 1:30";
+    const sameDay = { ...draft, id: "d2", updated_at: "2026-10-20T10:05:00.000Z" };
+    const dayBefore = { ...draft, id: "d3", date: "2026-10-19", updated_at: "2026-10-20T10:10:00.000Z" };
+    const running = { ...draft, id: "d4", started_at: "2026-10-20T10:00:00.000Z" };
+    const shown = (...drafts: InboxDraft[]) => drafts.map((d) => ({ id: d.id, updatedAt: d.updated_at }));
+    /** The page with these drafts, what it sends, and a way to reload its list. */
+    function openRecorded(...drafts: InboxDraft[]) {
+      const sent: unknown[] = [];
+      const answers: Record<string, unknown> = {};
+      api.answer = async (name, input) => {
+        sent.push([name, input]);
+        return answers[name] ?? {};
+      };
+      api.queries["entry.drafts"] = { data: { drafts, recent: [] } };
+      api.queries["clients.list"] = { data: clients };
+      const view = mount(InboxView, undefined);
+      const reload = (...next: InboxDraft[]) => {
+        api.queries["entry.drafts"] = { data: { drafts: next, recent: [] } };
+        view.rerender(undefined);
+      };
+      return { page: screen(view), sent, answers, reload };
+    }
+    const dayButton = (page: ReturnType<typeof screen>, count: number) => {
+      const several = page.propsOf(RejectSeveral);
+      expect([several.children, several.count]).toEqual(["Reject day", count]);
+      return several;
+    };
+
+    it("the question keeps the typed reason and hands it over on the confirming press; Cancel hands over nothing", () => {
+      const onConfirm = vi.fn();
+      const onCancel = vi.fn();
+      const ask = { title: "Reject this draft?", confirmLabel: "Reject draft", isBusy: false, onConfirm, onCancel };
+      const question = mount(RejectConfirm, ask);
+      screen(question).type("not my work", REASON);
+      screen(question).press("Cancel");
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      expect(onConfirm).not.toHaveBeenCalled();
+      screen(question).press("Reject draft");
+      expect(onConfirm.mock.calls).toEqual([["not my work"]]);
+
+      question.rerender({ ...ask, isBusy: true });
+      screen(question).press("Cancel");
+      expect(onCancel).toHaveBeenCalledTimes(1); // the rejection is already sent
+    });
+
+    it("the edit form hands over the typed reason, and opening it again starts empty", () => {
+      const onSave = vi.fn();
+      const row = mount(InboxDraftRow, { ...rowProps, isEditing: true, onSave });
+      const typeReason = (text: string) => screen({ value: screen(row).form().notice }).type(text, REASON);
+      const values = { ...entryFormText(draft), minutes: 45 };
+      typeReason("round to 15 minutes");
+      screen(row).form().onSave(values);
+      screen(row).form().onCancel();
+      screen(row).form().onSave(values);
+      expect(onSave.mock.calls).toEqual([
+        [values, "round to 15 minutes"],
+        [values, ""],
+      ]);
+    });
+
+    it("Save and approve sends the reason; Approve sends none", async () => {
+      const { page, sent } = openRecorded(draft);
+      page.press(`Edit ${LINE}`);
+      const values = { projectId: "p1", date: draft.date, note: "typed", minutes: 45 };
+      page.propsOf(InboxDraftRow).onSave({ ...values, duration: "0:45" }, " round to 15 minutes ");
+      await vi.waitFor(() => expect(page.announced()).toBe("Approved Acme / Website 0:45."));
+      page.press(`Approve ${LINE}`);
+      await vi.waitFor(() => expect(page.announced()).toBe("Approved Acme / Website 1:30."));
+
+      const [version] = shown(draft);
+      expect(sent).toEqual([
+        ["entry.editAndApprove", { ...version, ...values, reason: "round to 15 minutes" }],
+        ["entry.approveDraft", version],
+      ]);
+    });
+
+    it("Reject on a line asks first, then sends the version from when it was pressed and the reason", async () => {
+      const { page, sent, reload } = openRecorded(draft);
+      page.press(`Reject ${LINE}`);
+      expect(page.text()).toContain("login fix"); // the note stays in view
+      page.press("Cancel");
+      page.press(`Reject ${LINE}`);
+      expect(() => page.press("Approve all")).toThrow("No enabled button");
+      reload({ ...draft, minutes: 60, updated_at: "2026-10-20T11:00:00.000Z" });
+      expect(sent).toEqual([]);
+
+      page.propsOf(RejectConfirm).onConfirm(" not my work ");
+
+      await vi.waitFor(() => expect(page.announced()).toBe("Rejected Acme / Website 1:00."));
+      expect(sent).toEqual([["entry.rejectDraft", { ...shown(draft)[0], reason: "not my work" }]]);
+      expect(api.invalidated).toEqual(expect.arrayContaining(["entry.drafts", "agentLog.list"]));
+    });
+
+    it("Reject day sends that day's stopped drafts as shown when it was pressed", async () => {
+      const { page, sent, answers, reload } = openRecorded(draft, sameDay, running, dayBefore);
+      dayButton(page, 2).onOpen();
+      expect(() => page.press(`Approve ${LINE}`)).toThrow("No enabled button");
+      page.press("Cancel");
+      dayButton(page, 2).onOpen();
+      reload({ ...draft, updated_at: "2026-10-20T11:00:00.000Z" }, sameDay, dayBefore);
+      expect(sent).toEqual([]);
+
+      answers["entry.rejectMany"] = { rejected: 1, running: 0, changed: 1 };
+      page.press("Reject 2 drafts");
+
+      const left = "Rejected 1 of 2. The others changed after this page loaded: check them again.";
+      await vi.waitFor(() => expect(page.announced()).toBe(left));
+      expect(sent).toEqual([["entry.rejectMany", { drafts: shown(draft, sameDay) }]]);
+    });
+
+    it("Reject all sends every stopped draft and the reason", async () => {
+      const { page, sent, answers } = openRecorded(draft, sameDay, dayBefore, running);
+      answers["entry.rejectMany"] = { rejected: 3, running: 0, changed: 0 };
+      page.press("Reject all");
+      page.press("Cancel");
+      page.press("Reject all");
+      expect(sent).toEqual([]);
+
+      page.propsOf(RejectConfirm).onConfirm("wrong week");
+
+      await vi.waitFor(() => expect(page.announced()).toBe("Rejected 3 drafts."));
+      expect(sent).toEqual([["entry.rejectMany", { drafts: shown(draft, sameDay, dayBefore), reason: "wrong week" }]]);
+    });
+
+    it("one draft has no button for several, and drafts of one day have no Reject all", () => {
+      expect(openRecorded(draft, running).page.text()).not.toMatch(/Reject (day|all)/);
+      const oneDay = openRecorded(draft, sameDay).page.text();
+      expect(oneDay).toContain("Reject day");
+      expect(oneDay).not.toContain("Reject all");
+    });
+
+    it("a question whose drafts are all gone closes, also when a day's drafts moved to another day", () => {
+      const { page, reload } = openRecorded(draft, sameDay, dayBefore);
+      page.press(`Reject ${LINE}`);
+      reload(sameDay, dayBefore);
+      page.press("Approve all"); // on again
+
+      const moved = openRecorded(draft, sameDay, dayBefore);
+      dayButton(moved.page, 2).onOpen();
+      moved.reload(...[draft, sameDay].map((d) => ({ ...d, date: "2026-10-18" })), dayBefore);
+      moved.page.press("Approve all");
+    });
+
+    it.each([
+      { code: "CONFLICT", isOpen: false },
+      { code: "BAD_REQUEST", isOpen: false },
+      { code: "INTERNAL_SERVER_ERROR", isOpen: true },
+    ])("after $code the question is open: $isOpen", async ({ code, isOpen }) => {
+      const { page } = openRecorded(draft);
+      page.press(`Reject ${LINE}`);
+      api.answer = async () => {
+        throw refusal(code);
+      };
+      page.press("Reject draft");
+      if (isOpen) {
+        await vi.waitFor(() => expect(page.propsOf(RejectConfirm).isBusy).toBe(false));
+        page.press("Cancel");
+      }
+      await vi.waitFor(() => page.press(`Approve ${LINE}`));
+      expect(api.invalidated).toContain("entry.drafts");
+    });
+
+    it("a rejection that fails with no message of its own says that it could not reject", async () => {
+      const { page } = openRecorded(draft);
+      page.press(`Reject ${LINE}`);
+      api.answer = () => Promise.reject("lost"); // not an Error, so the page's own words are shown
+      page.press("Reject draft");
+      await vi.waitFor(() => expect(toast.error).toHaveBeenLastCalledWith("Couldn't reject that."));
+    });
+  });
+
+  describe("Save and approve after the draft changed elsewhere (issue 1022)", () => {
     it("sends the version from when Edit was pressed, also after the list reloaded with a newer one", async () => {
       const sent: unknown[] = [];
       api.answer = async (name, input) => {

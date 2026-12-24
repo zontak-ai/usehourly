@@ -340,12 +340,15 @@ describe("what the page and the menus draw", () => {
         draft: { ...draft, ...over },
         project: null,
         isEditing: false,
-        isOtherEditing: false,
+        isRejecting: false,
+        isOtherOpen: false,
         isBusy: false,
         onEdit: vi.fn(),
-        onCancelEdit: vi.fn(),
+        onAskReject: vi.fn(),
+        onCancel: vi.fn(),
         onApprove: vi.fn(),
         onSave: vi.fn(),
+        onReject: vi.fn(),
       }),
     );
   const buttons = (markup: string) => markup.match(/<button[^>]*>/g) ?? [];
@@ -353,18 +356,19 @@ describe("what the page and the menus draw", () => {
 
   it("a line shows the project, note, proof and time, and its buttons name the project and time", () => {
     const markup = row();
-    expect(words(markup)).toBe("Acme / Website login fix PR 12 merged CI green 1:30 Edit Approve");
+    expect(words(markup)).toBe("Acme / Website login fix PR 12 merged CI green 1:30 Reject Edit Approve");
     expect(buttons(markup).map((b) => b.match(/aria-label="([^"]*)"/)?.[1])).toEqual([
+      "Reject Acme / Website 1:30",
       "Edit Acme / Website 1:30",
       "Approve Acme / Website 1:30",
     ]);
-    expect(buttons(markup).map(isOff)).toEqual([false, false]);
+    expect(buttons(markup).map(isOff)).toEqual([false, false, false]);
   });
 
-  it("a line with a running timer says so and has both buttons off", () => {
+  it("a line with a running timer says so and has its buttons off", () => {
     const markup = row({ started_at: SEEDED_AT });
     expect(words(markup)).toContain("Timer running");
-    expect(buttons(markup).map(isOff)).toEqual([true, true]);
+    expect(buttons(markup).map(isOff)).toEqual([true, true, true]);
   });
 
   it("the week card's confirmed and waiting add up to its total, and drafts of other weeks are not in it", async () => {

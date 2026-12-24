@@ -264,7 +264,7 @@ export async function trpc<T>(page: Page, path: string, data: unknown): Promise<
   return ((await res.json()) as { result: { data: T } }).result.data;
 }
 
-/** Calls one MCP tool the way an AI assistant does: with an access token, not the signed-in session. */
+/** Calls one MCP tool the way an AI assistant does, with an access token, not the signed-in session; returns its answer. */
 export async function callToolWithToken(
   page: Page,
   { token, name, args }: { token: string; name: string; args: Record<string, unknown> },
@@ -278,8 +278,9 @@ export async function callToolWithToken(
       params: { name, arguments: args },
     },
   });
-  const body = (await res.json()) as { result?: { isError?: boolean } };
+  const body = (await res.json()) as { result?: { isError?: boolean; structuredContent?: Record<string, unknown> } };
   expect(res.ok() && body.result?.isError !== true, `${name} answered ${res.status()}`).toBe(true);
+  return body.result?.structuredContent;
 }
 
 /** Logs time the way an AI assistant does: the MCP `log_time` tool. */

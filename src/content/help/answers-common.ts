@@ -52,12 +52,26 @@ For an app that wants a token instead, choose **Make a token** on the same page.
     id: "working-with-agent",
     common: true,
     question: "Working with your agent: who does what?",
-    keywords: ["agent", "assistant", "ai", "inbox", "draft", "drafts only", "approve", "reject", "proof", "question"],
+    keywords: [
+      "agent",
+      "assistant",
+      "ai",
+      "inbox",
+      "draft",
+      "drafts only",
+      "approve",
+      "reject",
+      "reason",
+      "correction",
+      "proof",
+      "question",
+    ],
     answer: `Your agent keeps the timesheet; you check it and say yes.
 
 - **The agent** logs time as **drafts**, each with proof of the work when it has any. When it is unsure, it asks you a short question.
 - **You** open **Inbox** and approve or edit each draft, and answer or skip its questions. No agent can do that for you.
-- **To reject a wrong draft,** remove it: on **Time**, press **Edit** on the entry, then **Delete**.
+- **To reject a wrong draft,** press **Reject** in **Inbox**: on the line, on a day, or for all. You can say why in one short line, also when you edit a draft.
+- **Your agent learns from it:** it reads your corrections with \`list_corrections\` before it drafts again.
 - **Only approved time goes on an invoice.** If an agent later changes time you approved, it becomes a draft again.
 
 **Time** shows drafts too, marked **Draft**; press the mark to open the Inbox. You can still type time yourself: it needs no approval.
