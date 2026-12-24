@@ -15,6 +15,7 @@ const PUBLIC_PAGES: [string, string][] = [
   ["/tools/hours-calculator", "hours calculator"],
   ["/tools/minutes-to-decimal", "minutes to decimal"],
   ["/tools/time-between", "time between"],
+  ["/tools/time-zone", "time zone"],
   ["/help", "help"],
 ];
 
