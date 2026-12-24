@@ -12,8 +12,9 @@ export const metadata: Metadata = {
   description: "Short answers to common questions about UseHourly, and a search that finds the rest.",
 };
 
-export default async function HelpPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const topic = (await searchParams).q?.trim();
+export default async function HelpPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  // Next.js passes a repeated key as an array; the first value is the one HelpCenter's search box shows.
+  const topic = [(await searchParams).q].flat()[0]?.trim();
   // Only a yes/no: the page is kept by the service worker, so it never holds a name or address (as in layout.tsx).
   const signedIn = Boolean((await auth())?.user);
   const answers = ANSWERS.map((a) => ({
