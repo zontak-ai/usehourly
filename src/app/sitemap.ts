@@ -12,6 +12,7 @@ const PUBLIC_ROUTES = [
   "/terms",
   "/tools/hours-calculator",
   "/tools/minutes-to-decimal",
+  "/tools/time-between",
 ] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {
