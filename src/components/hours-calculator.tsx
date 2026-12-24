@@ -5,8 +5,8 @@ import { useState } from "react";
 import { readLines, summarize } from "@/lib/hours-calc";
 import { formatMoney } from "@/lib/money";
 
-export function HoursCalculator() {
-  const [text, setText] = useState("1:30\n2h\n45m\n1.25");
+export function HoursCalculator({ initialText = "1:30\n2h\n45m\n1.25" }: { initialText?: string }) {
+  const [text, setText] = useState(initialText);
   const [rate, setRate] = useState("");
   const lines = readLines(text);
   const rateNum = rate.trim() === "" || Number.isNaN(Number(rate)) ? null : Number(rate);
