@@ -25,7 +25,7 @@ function minutesAfterMidnight(clock: string): number | null {
 
 const hoursAndMinutes = (total: number) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 
-type Search = { from?: string; to?: string };
+type Search = { from?: string | string[]; to?: string | string[] };
 
 const EXAMPLES = [
   { from: "9:00", to: "17:30" },
@@ -55,13 +55,17 @@ function Examples({ shown }: { shown: string }) {
   );
 }
 
-/** `?from=9:00&to=17:30` picks the two times. An end before the start is on the next day. */
+/**
+ * `?from=9:00&to=17:30` picks the two times. An end before the start is on the next day.
+ * A time given twice (`?from=9:00&from=10:00`) is not a time of day, so the page asks for the times again.
+ */
 export default async function TimeBetweenPage({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
-  const from = search.from || "9:00";
-  const to = search.to || "17:30";
-  const start = minutesAfterMidnight(String(from));
-  const end = minutesAfterMidnight(String(to));
+  // Next.js passes a repeated key as an array; as a string it holds a comma, which no time of day does.
+  const from = String(search.from || "9:00");
+  const to = String(search.to || "17:30");
+  const start = minutesAfterMidnight(from);
+  const end = minutesAfterMidnight(to);
   const between = start === null || end === null ? null : (end - start + DAY) % DAY;
   return (
     <div className="min-h-dvh bg-background text-foreground">
