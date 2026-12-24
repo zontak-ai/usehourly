@@ -1,5 +1,7 @@
 import { createElement } from "react";
 
+import * as htmlParser from "next/dist/compiled/node-html-parser";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -13,31 +15,32 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/app/(main)/dashboard/_components/header/theme-switcher", () => ({ ThemeSwitcher: () => null }));
 
 const html = renderToStaticMarkup(createElement(LandingPage));
-const textOf = (part: string) =>
-  part
-    .replace(/<script[\s\S]*?<\/script>/g, "")
-    .replace(/<[^>]+>/g, "")
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&amp;", "&");
-const text = textOf(html);
-const all = (tag: string) => [...html.matchAll(new RegExp(`<${tag}[ >][\\s\\S]*?</${tag}>`, "g"))].map((m) => m[0]);
-const count = (words: string) => text.split(words).length - 1;
+// A parser, never a regex on HTML (CodeQL js/bad-tag-filter). Scripts are left out: a visitor does not read them.
+const page = htmlParser.parse(html, { blockTextElements: { script: false } });
+type Node = typeof page;
+const texts = (selector: string, within: Node = page) => within.querySelectorAll(selector).map((el) => el.text.trim());
+/** Where each link with exactly these words goes. */
+const linksNamed = (words: string, within: Node = page) =>
+  within
+    .querySelectorAll("a")
+    .filter((a) => a.text.trim() === words)
+    .map((a) => a.getAttribute("href"));
 
 describe("the homepage", () => {
   it("opens with the promise, both ways in, and a word for people without an agent", () => {
-    expect(all("h1").map(textOf)).toEqual(["Your agent keeps your timesheet. You say yes."]);
-    const [hero] = all("section");
-    expect(textOf(hero)).toContain("Free, open source, agent-first");
-    expect(textOf(hero)).toContain("No agent? It is still the fastest timesheet to type in.");
-    expect(hero).toMatch(/<button[^>]*>Try the demo, no sign-up<\/button>/);
+    expect(texts("h1")).toEqual(["Your agent keeps your timesheet. You say yes."]);
+    const [hero] = page.querySelectorAll("section");
+    expect(hero.text).toContain("Free, open source, agent-first");
+    expect(hero.text).toContain("No agent? It is still the fastest timesheet to type in.");
+    expect(texts("button", hero)).toEqual(["Try the demo, no sign-up"]);
 
-    const connect = (part: string) => part.match(/<a [^>]*>Connect your agent<\/a>/g) ?? [];
-    expect(connect(html)).toHaveLength(1);
-    expect(connect(hero)[0]).toContain('href="/auth/v2/register?next=%2Fdashboard%2Fagents"');
+    const agentsPage = ["/auth/v2/register?next=%2Fdashboard%2Fagents"];
+    expect(linksNamed("Connect your agent")).toEqual(agentsPage);
+    expect(linksNamed("Connect your agent", hero)).toEqual(agentsPage);
   });
 
   it("then shows the three steps, the two doors and the four promises, in that order", () => {
-    const headings = [...all("h2"), ...all("h3")].map(textOf);
+    const headings = [...texts("h2"), ...texts("h3")];
     const expected = [
       "Three steps. One of them is yours.",
       "Come in as a person or as an agent.",
@@ -50,37 +53,38 @@ describe("the homepage", () => {
       ...["Connect your agent", "It drafts with proof", "You say yes"],
       ...["Free, really", "Open source", "Private by design", "Still a timesheet"],
     ]) {
-      expect(headings.map((h) => h.trim())).toContain(title);
+      expect(headings).toContain(title);
     }
   });
 
   it("gives people an account and agents the two commands, each once and with a Copy button", () => {
-    const [people, agents] = all("article");
-    expect(people).toMatch(/<a [^>]*href="\/auth\/v2\/register"[^>]*>Create a free account<\/a>/);
+    const [people, agents] = page.querySelectorAll("article");
+    expect(linksNamed("Create a free account", people)).toEqual(["/auth/v2/register"]);
     for (const command of [
       "claude mcp add --transport http usehourly https://usehourly.app/api/mcp",
       "claude mcp login usehourly",
     ]) {
-      expect(textOf(agents)).toContain(`${command}Copy`);
-      expect(count(command)).toBe(1);
+      expect(agents.text).toContain(`${command}Copy`);
+      expect(page.text.split(command)).toHaveLength(2); // once on the page
     }
   });
 
   it("draws an Inbox whose times add up, with nothing in it to press", () => {
-    const [picture] = all("figure");
-    const minutes = [...textOf(picture).matchAll(/(\d+):(\d\d)/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
+    const [picture] = page.querySelectorAll("figure");
+    const minutes = [...picture.text.matchAll(/(\d+):(\d\d)/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
     const [total, ...drafts] = minutes;
-    expect(textOf(picture)).toContain("3:45 waiting · 3 drafts");
+    expect(picture.text).toContain("3:45 waiting · 3 drafts");
     expect(drafts).toEqual([90, 45, 90]);
     expect(total).toBe(225);
-    expect(picture).not.toMatch(/<(button|a)[ >]/);
-    expect(picture).toMatch(/^<figure role="img" aria-label="[^"]+"/);
+    expect(picture.querySelectorAll("button, a")).toHaveLength(0);
+    expect(picture.getAttribute("role")).toBe("img");
+    expect(picture.getAttribute("aria-label")).toMatch(/^The Inbox in UseHourly: 3 drafts from an agent, 3:45 in all/);
   });
 
   it("promises proof only when there is some, and approval only by the person", () => {
-    expect(text).toContain("with proof of what it did when it has any");
-    expect(text).toContain("with proof of the work when it has any");
-    expect(text).toContain("an agent cannot approve time");
+    expect(page.text).toContain("with proof of what it did when it has any");
+    expect(page.text).toContain("with proof of the work when it has any");
+    expect(page.text).toContain("an agent cannot approve time");
   });
 
   it("says the same to search engines and on pages without a title of their own", () => {
