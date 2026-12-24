@@ -10,15 +10,24 @@ export const metadata: Metadata = {
   alternates: { canonical: "/tools/minutes-to-decimal" },
 };
 
-/** `?step=15` lists every 15 minutes; without it the table goes in steps of 5. */
+const MINUTES_PER_HOUR = 60;
+const DEFAULT_STEP = 5;
+
+/**
+ * `?step=15` lists every 15 minutes; without it the table goes in steps of 5.
+ * A step must be a whole number of minutes that divides 60, so the table ends at the hour.
+ * Any other step shows the table in steps of 5 with a message.
+ */
 export default async function MinutesToDecimalPage({
   searchParams,
 }: {
   searchParams: Promise<{ step?: string | string[] }>;
 }) {
   const { step: chosen } = await searchParams;
-  const step = chosen ? Number.parseInt(String(chosen), 10) : 5;
-  const minutes = Array.from(new Array(60 / step), (_, row) => (row + 1) * step);
+  const requested = chosen ? Number(String(chosen)) : DEFAULT_STEP;
+  const isValidStep = Number.isInteger(requested) && requested > 0 && MINUTES_PER_HOUR % requested === 0;
+  const step = isValidStep ? requested : DEFAULT_STEP;
+  const minutes = Array.from(new Array(MINUTES_PER_HOUR / step), (_, row) => (row + 1) * step);
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-3xl items-center px-6 py-5">
@@ -32,6 +41,12 @@ export default async function MinutesToDecimalPage({
         <p className="text-muted-foreground">
           Find the minutes you worked and read off the decimal hours, rounded to two places.
         </p>
+        {!isValidStep && (
+          <p className="text-muted-foreground">
+            The step in the address must be a whole number of minutes that divides {MINUTES_PER_HOUR}, such as 5, 10 or
+            15. This table uses steps of {DEFAULT_STEP}.
+          </p>
+        )}
         <table className="w-full max-w-sm text-left tabular-nums">
           <thead>
             <tr className="border-b">
@@ -47,7 +62,7 @@ export default async function MinutesToDecimalPage({
             {minutes.map((count) => (
               <tr key={count} className="border-b">
                 <td className="py-2">{count}</td>
-                <td className="py-2">{(count / 60).toFixed(2)}</td>
+                <td className="py-2">{(count / MINUTES_PER_HOUR).toFixed(2)}</td>
               </tr>
             ))}
           </tbody>
