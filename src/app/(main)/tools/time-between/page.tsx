@@ -16,7 +16,8 @@ const DAY = 24 * 60;
 function minutesAfterMidnight(clock: string): number | null {
   const [hours, minutes] = clock.split(":");
   const hour = Number(hours);
-  const minute = Number(minutes.trim());
+  // Without a colon, `minutes` is undefined and becomes NaN, so the result is null.
+  const minute = Number(minutes);
   const inDay = Number.isInteger(hour) && hour >= 0 && hour < 24;
   const inHour = Number.isInteger(minute) && minute >= 0 && minute < 60;
   return inDay && inHour ? hour * 60 + minute : null;
