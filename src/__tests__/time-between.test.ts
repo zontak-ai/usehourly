@@ -51,6 +51,27 @@ describe("the time between two times", () => {
     expect(await answer("9: 15 ", "10:00")).toBe("0:45, or 0.75 hours");
   });
 
+  it("links to three examples and marks the one for the times shown", async () => {
+    const links = async (search: { from?: string; to?: string }) =>
+      [...(await page(search)).matchAll(/<a\b([^>]*)>([^<]* to [^<]*)<\/a>/g)].map(([, attributes, text]) => ({
+        text,
+        href: attributes.match(/href="([^"]*)"/)?.[1].replace("&amp;", "&"),
+        isCurrent: attributes.includes('aria-current="page"'),
+      }));
+    const current = async (search: { from?: string; to?: string }) =>
+      (await links(search)).filter((link) => link.isCurrent).map((link) => link.text);
+
+    expect((await links({})).map((link) => [link.text, link.href])).toEqual([
+      ["9:00 to 17:30", "/tools/time-between?from=9:00&to=17:30"],
+      ["22:00 to 6:30", "/tools/time-between?from=22:00&to=6:30"],
+      ["8:15 to 12:00", "/tools/time-between?from=8:15&to=12:00"],
+    ]);
+    expect(await current({})).toEqual(["9:00 to 17:30"]);
+    expect(await current({ from: "22:00", to: "6:30" })).toEqual(["22:00 to 6:30"]);
+    expect(await current({ from: "08:15", to: "12:00" })).toEqual(["8:15 to 12:00"]);
+    expect(await current({ from: "10:00", to: "11:00" })).toEqual([]);
+  });
+
   it("is open to every visitor and listed in the sitemap", () => {
     expect(accessDecision("/tools/time-between", false)).toBe("allow");
     expect(sitemap().map((entry) => entry.url)).toContain("https://usehourly.app/tools/time-between");

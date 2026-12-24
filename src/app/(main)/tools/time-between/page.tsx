@@ -25,15 +25,43 @@ function minutesAfterMidnight(clock: string): number | null {
 
 const hoursAndMinutes = (total: number) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 
+type Search = { from?: string; to?: string };
+
+const EXAMPLES = [
+  { from: "9:00", to: "17:30" },
+  { from: "22:00", to: "6:30" },
+  { from: "8:15", to: "12:00" },
+];
+
+/** The two times with two-digit hours, so that "9:00" and "09:00" count as the same choice. */
+const choiceOf = (from: string, to: string) => `${from.padStart(5, "0")} ${to.padStart(5, "0")}`;
+
+/** Links that open the page with example times. The one for the times shown is marked as current. */
+function Examples({ shown }: { shown: string }) {
+  return (
+    <ul aria-label="Examples" className="flex flex-wrap gap-x-6 gap-y-2">
+      {EXAMPLES.map(({ from, to }) => (
+        <li key={`${from} ${to}`}>
+          <Link
+            href={`/tools/time-between?from=${from}&to=${to}`}
+            aria-current={choiceOf(from, to) === shown ? "page" : undefined}
+            className="inline-block py-1 underline underline-offset-4 aria-[current=page]:font-semibold aria-[current=page]:no-underline"
+          >
+            {`${from} to ${to}`}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** `?from=9:00&to=17:30` picks the two times. An end before the start is on the next day. */
-export default async function TimeBetweenPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ from?: string | string[]; to?: string | string[] }>;
-}) {
-  const { from, to } = await searchParams;
-  const start = minutesAfterMidnight(String(from || "9:00"));
-  const end = minutesAfterMidnight(String(to || "17:30"));
+export default async function TimeBetweenPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const search = await searchParams;
+  const from = search.from || "9:00";
+  const to = search.to || "17:30";
+  const start = minutesAfterMidnight(String(from));
+  const end = minutesAfterMidnight(String(to));
   const between = start === null || end === null ? null : (end - start + DAY) % DAY;
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -46,8 +74,9 @@ export default async function TimeBetweenPage({
       <main className="mx-auto max-w-3xl space-y-6 px-6 pb-16">
         <h1 className="font-semibold text-3xl tracking-tight">Time between two times</h1>
         <p className="text-muted-foreground">
-          Enter two clock times to get the time between them, in hours and minutes and in decimal hours.
+          Put two clock times in the address to get the time between them, in hours and minutes and in decimal hours.
         </p>
+        <Examples shown={choiceOf(from, to)} />
         {start === null || end === null || between === null ? (
           <p>Write each time as hours and minutes on a 24-hour clock, such as 9:00 or 17:30.</p>
         ) : (
