@@ -433,7 +433,7 @@ textarea,
 
 /* The home page's own surfaces (2026-11-08, v5). Mixed only from the theme's tokens, so light and dark both follow and
    no new colour enters the palette: the page is the paper, and the bands between sections are one step lighter (a step
-   up in the dark), each drawn with a hairline edge. The hero's picture is a drawing (components/day-ruler.tsx); the
+   up in the dark), each drawn with a hairline edge. The hero's picture is a drawing (components/inbox-picture.tsx); the
    faint grid and the glow behind the headline were removed. */
 .landing {
   --landing-page: var(--background);
