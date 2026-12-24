@@ -27,7 +27,14 @@ const loggedEventSchema = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("asked"), id: z.string(), agent: z.string(), question: z.string() }),
   z.object({ kind: z.literal("closed"), id: z.string(), agent: z.string(), answer: z.string().nullable() }),
-  z.object({ kind: z.literal("signedOff"), id: z.string(), name: z.string(), title: z.string() }),
+  z.object({
+    kind: z.literal("signedOff"),
+    id: z.string(),
+    name: z.string(),
+    title: z.string(),
+    // SQLite has no boolean: json_object gives the stored 0 or 1.
+    byAgent: z.union([z.literal(0), z.literal(1)]).transform((stored) => stored === 1),
+  }),
 ]);
 type LoggedEvent = z.infer<typeof loggedEventSchema>;
 
@@ -101,12 +108,13 @@ function closedEvents(userId: string, cursor: string | null | undefined): Prisma
     FROM (${newestOf(closed, cursor)})`;
 }
 
-/** The timesheet links a client approved; `approved_at` is in epoch seconds. A link revoked afterwards stays. */
+/** The timesheet links a client, or their agent, approved; `approved_at` is in epoch seconds. A link revoked afterwards stays. */
 function signedOffEvents(userId: string, cursor: string | null | undefined): Prisma.Sql {
   const approved = Prisma.sql`SELECT ${eventId("signedOff", Prisma.sql`approved_at, 'unixepoch'`, 1)} AS id,
-      approved_name, title
+      approved_name, approved_by_agent, title
     FROM timesheet_shares WHERE user_id = ${userId} AND approved_at IS NOT NULL`;
-  return Prisma.sql`SELECT json_object('kind', 'signedOff', 'id', id, 'name', approved_name, 'title', title) AS event
+  return Prisma.sql`SELECT json_object('kind', 'signedOff', 'id', id, 'name', approved_name, 'title', title,
+      'byAgent', approved_by_agent) AS event
     FROM (${newestOf(approved, cursor)})`;
 }
 

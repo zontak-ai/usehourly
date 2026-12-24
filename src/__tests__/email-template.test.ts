@@ -76,6 +76,23 @@ describe("the real messages carry both parts and say the same thing", () => {
     expect(m.html).toContain("All good");
     expect(m.html).toContain("Kirk Smith approved the hours you shared:");
   });
+
+  it.each(["Kirk Smith", "K".repeat(80)])(
+    "a client's agent approved: the subject and both parts name the agent and %s",
+    (approver) => {
+      const m = timesheetApprovedMessage("ada@example.com", {
+        approver,
+        byAgent: true,
+        title: "Acme · Oct 12 – Oct 18, 2026",
+        note: null,
+        link: "https://usehourly.app/dashboard/week",
+      });
+      expect(m.subject).toBe(`An agent on behalf of ${approver} approved your timesheet`);
+      for (const part of [m.text, m.html as string]) {
+        expect(part).toContain(`An agent on behalf of ${approver} approved the hours you shared:`);
+      }
+    },
+  );
 });
 
 describe("evening email of AI-logged time", () => {

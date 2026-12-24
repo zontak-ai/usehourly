@@ -4,7 +4,14 @@ import NextAuth from "next-auth";
 
 import authConfig from "@/lib/auth.config";
 import { newNonce } from "@/lib/csp";
-import { accessDecision, DASHBOARD_PATH, isMalformedPath, isStrayFormPost, LOGIN_PATH } from "@/lib/route-access";
+import {
+  accessDecision,
+  asksForTimesheetData,
+  DASHBOARD_PATH,
+  isMalformedPath,
+  isStrayFormPost,
+  LOGIN_PATH,
+} from "@/lib/route-access";
 import { buildCsp } from "@/lib/security-policy.mjs";
 
 const { auth } = NextAuth(authConfig);
@@ -19,6 +26,19 @@ export default auth((req) => {
     isMalformedPath(req.nextUrl.pathname)
   ) {
     return new Response("Bad request", { status: 400, headers: { "content-type": "text/plain" } });
+  }
+  // A sign-off link has two forms at one address. Next.js cannot have a page and a route handler at the same address, so
+  // the data form lives under /api and is reached from here (issue 879).
+  const { pathname } = req.nextUrl;
+  if (
+    asksForTimesheetData({
+      method: req.method,
+      pathname,
+      accept: req.headers.get("accept"),
+      contentType: req.headers.get("content-type"),
+    })
+  ) {
+    return NextResponse.rewrite(new URL(`/api${pathname}`, req.nextUrl));
   }
   const decision = accessDecision(req.nextUrl.pathname, Boolean(req.auth));
   if (decision === "to-login") {

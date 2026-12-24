@@ -73,6 +73,29 @@ export function isStrayFormPost(method: string, contentType: string | null, next
   );
 }
 
+/** The media types a header lists, in lower case and without their parameters. */
+const mediaTypes = (header: string | null): string[] =>
+  (header ?? "").split(",").map((part) => (part.split(";")[0] ?? "").trim().toLowerCase());
+
+/**
+ * Whether a request to a sign-off link (`/timesheet/<token>`) wants its data form instead of the page: a read that
+ * accepts JSON and not HTML, or a POST that sends JSON. A browser, a plain fetch (which accepts anything) and a Server
+ * Action all get the page.
+ */
+export function asksForTimesheetData(req: {
+  method: string;
+  pathname: string;
+  accept: string | null;
+  contentType: string | null;
+}): boolean {
+  if (!/^\/timesheet\/[^/]+$/.test(req.pathname)) return false;
+  const method = req.method.toUpperCase();
+  if (method === "POST") return mediaTypes(req.contentType)[0] === "application/json";
+  if (method !== "GET" && method !== "HEAD") return false;
+  const accepted = mediaTypes(req.accept);
+  return accepted.includes("application/json") && !accepted.includes("text/html");
+}
+
 /**
  * A page address whose percent-encoding cannot be decoded, such as `/help/%`: true when `decodeURIComponent` throws a
  * `URIError` for it. Any other error is thrown on.

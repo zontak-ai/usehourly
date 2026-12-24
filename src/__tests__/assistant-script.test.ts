@@ -51,7 +51,7 @@ describe("the home page terminal scene", () => {
     const made = FINISHED.filter((p) => p.c === "link").map((p) => p.t);
     expect(made).toHaveLength(3);
     for (const [n, l] of made.entries()) expect(l).toMatch(new RegExp(`^INV-2026-01${4 + n}  \\$[\\d,]+\\.00\\n*$`));
-    // sign-off links are switched off in this release, so the scene never shows one
+    // the scene ends with invoices, so it never shows a sign-off link
     expect(FINISHED_TEXT).not.toMatch(/timesheet\/|share_timesheet|sign-off/);
     expect(FINISHED.every((p) => typeof p.t === "string")).toBe(true);
   });

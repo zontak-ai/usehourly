@@ -125,3 +125,21 @@ export function shareStatus(
   if (row.expires_at <= nowSeconds) return "expired";
   return "waiting";
 }
+
+/** Whether a link still opens: not turned off and not expired, approved or not. */
+export function isLinkOpen(row: { revoked_at: number | null; expires_at: number }, nowSeconds: number): boolean {
+  return row.revoked_at === null && row.expires_at > nowSeconds;
+}
+
+/** The most worked days a sheet shows as a grid; a longer one shows totals per project and per day only. */
+const MAX_GRID_DAYS = 14;
+
+/** Whether a sheet over these days shows each project's time per day. */
+export function showsDayGrid(days: readonly string[]): boolean {
+  return days.length <= MAX_GRID_DAYS;
+}
+
+/** Who approved, for "Approved by …": the name, or that an agent did it on behalf of that person. */
+export function approverText(share: { approved_name: string | null; approved_by_agent: boolean }): string {
+  return share.approved_by_agent ? `an agent on behalf of ${share.approved_name}` : `${share.approved_name}`;
+}

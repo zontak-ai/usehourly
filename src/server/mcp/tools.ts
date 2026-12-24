@@ -10,7 +10,7 @@ import { listProjects } from "./tools/lookup";
 import { QUESTION_TOOLS } from "./tools/question-tools";
 import { READ_TOOLS } from "./tools/read-tools";
 import { MERGE_TOOLS, TIME_TOOLS } from "./tools/time-tools";
-import { TIMESHEET_READ_TOOLS, TIMESHEET_WRITE_TOOLS } from "./tools/timesheet-tools";
+import { TIMESHEET_READ_TOOLS, TIMESHEET_SHARE_TOOLS } from "./tools/timesheet-tools";
 
 /**
  * The tools the MCP server offers. Every tool calls the same tRPC procedures the website uses,
@@ -38,8 +38,8 @@ export const TOOLS: McpTool[] = [
   ...CLIENT_PROJECT_TOOLS,
   ...CLIENT_CREDIT_TOOLS,
   ...INVOICE_WRITE_TOOLS,
-  // Hidden features are not offered; the procedure behind it refuses too (featureProcedure).
-  ...(feature("signOff") ? TIMESHEET_WRITE_TOOLS : []),
+  // Hidden features are not offered; the procedure that makes a link refuses too (featureProcedure).
+  ...(feature("signOff") ? TIMESHEET_SHARE_TOOLS : []),
   ...QUESTION_TOOLS,
 ];
 

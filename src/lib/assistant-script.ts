@@ -36,7 +36,7 @@ const invoiceLine = (lead: string, client: string, number: string, amount: strin
   pause(260),
 ];
 
-// The ending makes invoices, a feature this release shows (it used to make sign-off links, which are switched off).
+// The ending makes invoices. It once made sign-off links; it changed while those were switched off, and stays.
 export const SCRIPT: Seg[] = [
   type("prompt", "❯ "),
   type("you", "Make last week's timesheet for every client. Flag any gaps, then make the invoices.\n"),

@@ -119,7 +119,7 @@ export function ShareExportMenu({
   className?: string;
 }) {
   const accountCurrency = useAccountCurrency();
-  // Sign-off links are hidden in this release; the menu is then only about exporting, and says so.
+  // With sign-off links switched off, the menu is only about exporting, and says so.
   const signOff = feature("signOff");
 
   async function download(format: "xlsx" | "csv") {

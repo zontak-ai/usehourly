@@ -98,7 +98,9 @@ export function eventText(event: InboxEvent): string {
         ? `You skipped a question from ${event.agent}`
         : `You answered ${event.agent}: ${event.answer}`;
     case "signedOff":
-      return `${event.name} signed off "${event.title}"`;
+      return event.byAgent
+        ? `An agent signed off "${event.title}" on behalf of ${event.name}`
+        : `${event.name} signed off "${event.title}"`;
   }
 }
 

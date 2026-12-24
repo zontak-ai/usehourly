@@ -90,12 +90,16 @@ export const TIMESHEET_READ_TOOLS: McpTool[] = [
   }),
 ];
 
-export const TIMESHEET_WRITE_TOOLS: McpTool[] = [
+/** An epoch in seconds, as the links store it, as ISO text. */
+const isoFromSeconds = (seconds: number) => new Date(seconds * 1000).toISOString();
+
+/** Making sign-off links and seeing which ones the clients approved. */
+export const TIMESHEET_SHARE_TOOLS: McpTool[] = [
   defineTool({
     name: "share_timesheet",
     title: "Create a timesheet link for a client",
     description:
-      "Freeze the hours of a date range (optionally one client or project) into a private link a client can open without an account, read, print and approve. The link shows hours and, unless include_notes is false, the work descriptions. It shows rates, amounts and the total only when include_amounts is true, and include_amounts works only with one client. Anyone with the link can read it until it expires, so confirm the range, the client, whether to include notes and whether to show amounts with the user before calling. The link is returned only once: pass it on to the user. Not available on demo accounts.",
+      "Freeze the hours of a date range (optionally one client or project) into a private link a client can open without an account, read, print and approve. The link shows hours and, unless include_notes is false, the work descriptions. It shows rates, amounts and the total only when include_amounts is true, and include_amounts works only with one client. Anyone with the link can read it until it expires, so confirm the range, the client, whether to include notes and whether to show amounts with the user before calling. The link is returned only once: pass it on to the user. The client's own agent can read and approve the same link by requesting it with Accept: application/json. Not available on demo accounts.",
     access: "write",
     idempotent: false,
     input: z
@@ -143,8 +147,32 @@ export const TIMESHEET_WRITE_TOOLS: McpTool[] = [
         includes_notes: a.include_notes,
         includes_amounts: a.include_amounts,
         expires_in_days: a.expires_in_days,
-        note: "Give this link to the user to send to their client. It is not shown again. It can be turned off under Time > Share & export.",
+        note: "Give this link to the user to send to their client. It is not shown again. It can be turned off under Time > Share & export. The client's own agent can read and approve the same link by requesting it with Accept: application/json.",
       };
     },
+  }),
+
+  defineTool({
+    name: "list_shared_timesheets",
+    title: "List shared timesheets",
+    description:
+      "The timesheet links made for clients, newest first, at most 50: what each one covers, whether it still waits for approval, and who approved it. approved_by says whether a person or the client's agent approved; approved_name is the person who approved or whom the agent acted for. The link itself is never listed: it was shown once, when it was made.",
+    access: "read",
+    idempotent: true,
+    input: z.object({}),
+    run: async (c) => ({
+      links: (await c.timesheetShare.list()).map((s) => ({
+        id: s.id,
+        title: s.title,
+        from: s.period_from,
+        to: s.period_to,
+        status: s.status,
+        made_at: s.created_at.toISOString(),
+        expires_at: isoFromSeconds(s.expires_at),
+        approved_by: s.approved_at === null ? null : s.approved_by_agent ? "agent" : "person",
+        approved_name: s.approved_name,
+        approved_at: s.approved_at === null ? null : isoFromSeconds(s.approved_at),
+      })),
+    }),
   }),
 ];
