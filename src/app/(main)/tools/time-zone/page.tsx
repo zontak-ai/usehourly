@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { LogoMark } from "@/components/logo";
+import { isValidTimeZone } from "@/lib/reminder";
 
 export const metadata: Metadata = {
   title: "Time in another time zone and its UTC offset | UseHourly",
@@ -30,11 +31,11 @@ function readZone(timeZone: string, moment: Date) {
   return { time: clock.format(moment), name: namePart("long"), offset };
 }
 
-/** `?zone=Europe/Warsaw` picks the time zone; without it the page shows UTC. */
+/** `?zone=Europe/Warsaw` picks the time zone; without it the page shows UTC. An unknown zone shows a message. */
 export default async function TimeZonePage({ searchParams }: { searchParams: Promise<{ zone?: string | string[] }> }) {
   const { zone: chosen } = await searchParams;
   const zone = String(chosen || "UTC");
-  const { time, name, offset } = readZone(zone, new Date());
+  const reading = isValidTimeZone(zone) ? readZone(zone, new Date()) : null;
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-3xl items-center px-6 py-5">
@@ -48,20 +49,24 @@ export default async function TimeZonePage({ searchParams }: { searchParams: Pro
         <p className="text-muted-foreground">
           See the time in another zone and how far it is from UTC, before you write to a client abroad.
         </p>
-        <dl className="space-y-3 tabular-nums">
-          <div>
-            <dt className="text-muted-foreground">Time zone</dt>
-            <dd className="font-medium">{`${zone} (${name})`}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Time there now</dt>
-            <dd className="font-medium">{time}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Offset from UTC</dt>
-            <dd className="font-medium">{offset}</dd>
-          </div>
-        </dl>
+        {reading ? (
+          <dl className="space-y-3 tabular-nums">
+            <div>
+              <dt className="text-muted-foreground">Time zone</dt>
+              <dd className="font-medium">{`${zone} (${reading.name})`}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Time there now</dt>
+              <dd className="font-medium">{reading.time}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Offset from UTC</dt>
+              <dd className="font-medium">{reading.offset}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p>The zone in the address is not a known time zone. Use a name such as Europe/Warsaw or Asia/Kolkata.</p>
+        )}
       </main>
     </div>
   );
