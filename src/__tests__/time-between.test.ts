@@ -33,6 +33,24 @@ describe("the time between two times", () => {
     }
   });
 
+  it("#1151: asks again for a time without a colon instead of crashing", async () => {
+    for (const search of [
+      { from: "9", to: "17:30" },
+      { from: "9:00", to: "17" },
+      { from: "abc", to: "17:30" },
+    ]) {
+      const html = await page(search);
+      expect(html).toContain("Write each time as hours and minutes");
+      expect(html).not.toContain("<strong>");
+    }
+  });
+
+  it("#1151: uses the example's time for a missing one and ignores spaces around the minutes", async () => {
+    expect(await page({ to: "12:00" })).toContain("3:00, or 3.00 hours");
+    expect(await page({ from: "10:00" })).toContain("7:30, or 7.50 hours");
+    expect(await answer("9: 15 ", "10:00")).toBe("0:45, or 0.75 hours");
+  });
+
   it("is open to every visitor and listed in the sitemap", () => {
     expect(accessDecision("/tools/time-between", false)).toBe("allow");
     expect(sitemap().map((entry) => entry.url)).toContain("https://usehourly.app/tools/time-between");
