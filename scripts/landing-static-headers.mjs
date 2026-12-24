@@ -1,4 +1,4 @@
-// The landing page's `_headers` rule, built from its prerendered HTML: pure functions, no files. Used by the
+// The landing page as it ships and its `_headers` rule, built from its prerendered HTML: pure functions, no files. Used by the
 // post-build step (scripts/landing-static.mjs) and by e2e/public.spec.ts, which serves the real build under this rule.
 // No `import.meta` here: Playwright loads this file as CommonJS.
 
@@ -22,11 +22,53 @@ export const RULE_MARK = "# The landing page / (scripts/landing-static.mjs): a s
 /** The page as a tree. Script and style text is kept exactly as written, so its hash matches what the browser hashes. */
 const parsePage = (html) => parse(html, { comment: false, blockTextElements: { script: true, style: true } });
 
-/** The `'sha256-…'` source of every inline script in the page (each `<script>` with no `src`), in page order. */
+// How Next.js starts the scripts that hand the page's data to React, one per chunk.
+const FLIGHT_STARTS = ["self.__next_f.push(", "(self.__next_f=self.__next_f||[]).push("];
+
+/**
+ * A data script that may be joined with its neighbour: a `<script>` with no attributes that pushes to `self.__next_f`.
+ * `<!--` is refused because inside a joined script it could change where the HTML parser ends the script.
+ */
+function isFlightScript(html, script) {
+  const text = script.rawText;
+  return (
+    FLIGHT_STARTS.some((start) => text.startsWith(start)) &&
+    !text.includes("<!--") &&
+    html.slice(...script.range) === `<script>${text}</script>`
+  );
+}
+
+/**
+ * The page with each run of neighbouring `__next_f` scripts (nothing at all between them) written as one script, in the
+ * same order: one hash per run instead of one per chunk keeps the policy line short. Each script's text is unchanged;
+ * the separator starts with a newline so that a line comment cannot swallow the next statement.
+ */
+export function joinFlightScripts(html) {
+  const runs = [];
+  for (const script of parsePage(html).querySelectorAll("script")) {
+    if (!isFlightScript(html, script)) continue;
+    const [start, end] = script.range;
+    const run = runs.at(-1);
+    if (run?.end === start) {
+      run.texts.push(script.rawText);
+      run.end = end;
+    } else runs.push({ start, end, texts: [script.rawText] });
+  }
+  // From the last run backwards, so the earlier positions stay valid.
+  return runs.reduceRight(
+    (page, { start, end, texts }) => `${page.slice(0, start)}<script>${texts.join("\n;")}</script>${page.slice(end)}`,
+    html,
+  );
+}
+
+/**
+ * The `'sha256-…'` source of every inline script the browser runs (each `<script>` with no `src`), in page order.
+ * JSON-LD is data: the policy does not apply to it.
+ */
 export function inlineScriptHashes(html) {
   const hashes = parsePage(html)
     .querySelectorAll("script")
-    .filter((script) => !script.hasAttribute("src"))
+    .filter((script) => !script.hasAttribute("src") && script.getAttribute("type") !== "application/ld+json")
     .map((script) => `'sha256-${createHash("sha256").update(script.rawText, "utf8").digest("base64")}'`);
   return [...new Set(hashes)];
 }

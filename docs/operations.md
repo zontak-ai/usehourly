@@ -261,12 +261,12 @@ unknown address: its 404 is `src/app/global-not-found.tsx` (`experimental.global
 reads the proxy's nonce. `npm run build` fails if that 404 (`/_not-found`) or any page but `/` is built static.
 
 - **The post-build step:** `npm run landing:static` (`scripts/landing-static.mjs`) runs right after
-  `opennextjs-cloudflare build`. It copies the prerendered `.next/server/app/index.html` to `.open-next/assets/index.html`
-  and adds a `/` rule to `.open-next/assets/_headers` (rules already in that file are kept). The rule holds a
-  Content-Security-Policy that allows the page's inline scripts by their sha256 hash (the theme boot script, the JSON-LD
-  and Next.js's own `self.__next_f.push` scripts; no nonce, no `'unsafe-inline'`), plus the same security headers
-  `next.config.mjs` sets on every other page (HSTS, X-Frame-Options and the rest, X-Robots-Tag on staging). Both come
-  from `src/lib/security-policy.mjs`. Each build (staging, production) computes its own hashes from its own HTML.
+  `opennextjs-cloudflare build`. It writes the prerendered `.next/server/app/index.html` to `.open-next/assets/index.html`
+  with neighbouring `self.__next_f` scripts joined (same order and text; one hash per run), and adds a `/` rule to
+  `.open-next/assets/_headers`, keeping the rules already there. The rule holds a Content-Security-Policy that allows the
+  page's inline scripts by sha256 hash (the theme boot script and Next.js's own; JSON-LD needs none; no nonce, no
+  `'unsafe-inline'`), plus the security headers `next.config.mjs` sets on every other page (HSTS, X-Frame-Options and the
+  rest, X-Robots-Tag on staging), both from `src/lib/security-policy.mjs`. Each build computes its own hashes.
 - **Its three callers:** `npm run deploy` (the GitHub Actions `deploy` job in `ci.yml`), `npm run preview` and
   `scripts/staging-deploy.mjs` (`npm run staging:deploy`). `src/__tests__/landing-static-callers.test.ts` fails if one of them loses the step.
 - **When it fails the deploy:** the prerendered page is missing (`/` is no longer static), the page's canonical origin
