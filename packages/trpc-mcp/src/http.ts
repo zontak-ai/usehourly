@@ -32,8 +32,7 @@ export const jsonResponse = (status: number, body: unknown, headers: Record<stri
 
 /** The answer of `authenticate`: a context for the request, or a refusal with its status and headers. */
 export type AuthOutcome<Ctx> =
-  | { ok: true; ctx: Ctx }
-  | { ok: false; status: number; message: string; headers?: Record<string, string> };
+  { ok: true; ctx: Ctx } | { ok: false; status: number; message: string; headers?: Record<string, string> };
 
 export type McpHttpOptions<Ctx extends BaseContext> = {
   /** The server from `createMcpServer` (or anything with its `handle` and `maxBatch`). */

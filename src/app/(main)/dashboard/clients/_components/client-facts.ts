@@ -13,10 +13,7 @@ export type InvoiceFact = {
 
 /** Where an invoice stands on `today` (the browser's date): paid on a date, so many days late, due on a date, or open with no due date. */
 type InvoiceStatus =
-  | { kind: "paid"; date: string }
-  | { kind: "late"; days: number }
-  | { kind: "due"; date: string }
-  | { kind: "open" };
+  { kind: "paid"; date: string } | { kind: "late"; days: number } | { kind: "due"; date: string } | { kind: "open" };
 
 /** The latest invoice per client, by issue date. On the same issue date the first one in the list wins (`invoice.list` is newest first). */
 export function latestInvoiceByClient<T extends InvoiceFact>(invoices: readonly T[]): Map<string, T> {

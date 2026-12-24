@@ -31,10 +31,10 @@ export function TeamStrip({ people }: { people: Person[] }) {
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: five fixed seats
               key={i}
-              className={`grid size-8 place-items-center rounded-full ring-2 ring-card ${
+              className={`ring-card grid size-8 place-items-center rounded-full ring-2 ${
                 i < active.length
                   ? "bg-amber-fill text-white dark:text-[var(--background)]"
-                  : "border-2 border-foreground/35 border-dashed bg-card"
+                  : "border-foreground/35 bg-card border-2 border-dashed"
               }`}
             >
               {i < active.length && <span className="size-2 rounded-full bg-[#12151b]" />}

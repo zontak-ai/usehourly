@@ -9,7 +9,7 @@ export function Caret({ open, className = "" }: { open?: boolean; className?: st
   return (
     <span
       aria-hidden
-      className={`inline-grid size-6 shrink-0 place-items-center text-foreground/85 transition-transform duration-300 group-data-[state=open]:rotate-180 ${open ? "rotate-180" : ""} ${className}`}
+      className={`text-foreground/85 inline-grid size-6 shrink-0 place-items-center transition-transform duration-300 group-data-[state=open]:rotate-180 ${open ? "rotate-180" : ""} ${className}`}
     >
       <ChevronDown className="size-5" strokeWidth={2.25} />
     </span>

@@ -106,7 +106,7 @@ export function HelpCenter({ answers, signedIn }: { answers: HelpItem[]; signedI
         <div className="relative">
           <Search
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
           />
           <input
             ref={box}
@@ -117,12 +117,12 @@ export function HelpCenter({ answers, signedIn }: { answers: HelpItem[]; signedI
             placeholder="Search: try “timer” or “invoice”"
             aria-label="Search help"
             autoComplete="off"
-            className="h-14 w-full rounded-2xl border border-input bg-card pr-12 pl-12 text-base shadow-[var(--shadow-sheet)] outline-none transition-[box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/30 [&::-webkit-search-cancel-button]:hidden"
+            className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/30 h-14 w-full rounded-2xl border pr-12 pl-12 text-base shadow-[var(--shadow-sheet)] transition-[box-shadow,border-color] outline-none focus-visible:ring-4 [&::-webkit-search-cancel-button]:hidden"
           />
           {!query && (
             <kbd
               aria-hidden
-              className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-md border bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs max-sm:hidden"
+              className="bg-muted text-muted-foreground pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-md border px-1.5 py-0.5 font-mono text-xs max-sm:hidden"
             >
               /
             </kbd>
@@ -138,7 +138,7 @@ export function HelpCenter({ answers, signedIn }: { answers: HelpItem[]; signedI
                     setQuery(word);
                     box.current?.focus();
                   }}
-                  className="min-h-9 rounded-full border bg-card px-3.5 text-sm transition-colors hover:border-foreground/30 hover:bg-muted"
+                  className="bg-card hover:border-foreground/30 hover:bg-muted min-h-9 rounded-full border px-3.5 text-sm transition-colors"
                 >
                   {word}
                 </button>
@@ -150,11 +150,11 @@ export function HelpCenter({ answers, signedIn }: { answers: HelpItem[]; signedI
 
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: it only catches clicks on the links inside the answers, which are real links (Enter on them is a click) */}
       <section aria-labelledby="help-list" className="flex flex-col gap-3" onClick={onAnswerLink}>
-        <h2 id="help-list" aria-live="polite" className="font-medium text-muted-foreground text-sm">
+        <h2 id="help-list" aria-live="polite" className="text-muted-foreground text-sm font-medium">
           {q ? (hits.length === 0 ? `No answer matches “${q}”` : answerCount(hits.length)) : "Common questions"}
         </h2>
         {shown.length > 0 && (
-          <ul className="divide-y divide-foreground/10 overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
+          <ul className="divide-foreground/10 bg-card ring-foreground/10 divide-y overflow-hidden rounded-3xl shadow-[var(--shadow-sheet)] ring-1">
             {shown.map((a) => (
               <AnswerRow key={a.id} item={a} terms={terms} open={open.has(a.id)} onToggle={() => toggle(a.id)} />
             ))}
@@ -199,7 +199,7 @@ function AnswerRow({
           aria-expanded={open}
           aria-controls={body}
           onClick={onToggle}
-          className="flex w-full items-center gap-4 px-5 py-4 text-left font-semibold text-base outline-none hover:bg-muted/60 focus-visible:bg-muted/60 sm:px-6 sm:text-lg"
+          className="hover:bg-muted/60 focus-visible:bg-muted/60 flex w-full items-center gap-4 px-5 py-4 text-left text-base font-semibold outline-none sm:px-6 sm:text-lg"
         >
           <span className="min-w-0 flex-1">
             <Highlight text={item.question} terms={terms} />
@@ -207,14 +207,14 @@ function AnswerRow({
           <ChevronDown
             aria-hidden
             className={cn(
-              "size-5 shrink-0 text-muted-foreground transition-transform duration-200",
+              "text-muted-foreground size-5 shrink-0 transition-transform duration-200",
               open && "rotate-180",
             )}
           />
         </button>
       </h3>
       {open && (
-        <div id={body} className="px-5 pb-5 text-foreground/85 sm:px-6 [&_a]:text-foreground">
+        <div id={body} className="text-foreground/85 [&_a]:text-foreground px-5 pb-5 sm:px-6">
           <GuideBody markdown={item.answer} />
         </div>
       )}
@@ -241,7 +241,7 @@ function Highlight({ text, terms }: { text: string; terms: string[] }) {
         hit ? (
           <mark
             key={start}
-            className="rounded bg-amber/30 px-0.5 text-foreground dark:bg-transparent dark:px-0 dark:text-amber"
+            className="bg-amber/30 text-foreground dark:text-amber rounded px-0.5 dark:bg-transparent dark:px-0"
           >
             {part}
           </mark>

@@ -84,7 +84,7 @@ export function MonthExportMenu({
 }) {
   return (
     <ShareExportMenu
-      className="h-9 border-foreground/25 bg-card dark:bg-card"
+      className="border-foreground/25 bg-card dark:bg-card h-9"
       entries={shown}
       days={monthDays}
       filename={`usehourly-${first.slice(0, 7)}.xlsx`}

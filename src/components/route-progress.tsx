@@ -77,7 +77,7 @@ export function RouteProgress() {
       data-testid="route-progress"
     >
       <div
-        className={`h-full bg-amber motion-safe:transition-[width,opacity] motion-safe:duration-300 motion-safe:ease-out ${width === 100 ? "opacity-0 delay-100" : "opacity-100"}`}
+        className={`bg-amber h-full motion-safe:transition-[width,opacity] motion-safe:duration-300 motion-safe:ease-out ${width === 100 ? "opacity-0 delay-100" : "opacity-100"}`}
         style={{ width: `${width}%` }}
       />
     </div>

@@ -88,12 +88,12 @@ export function WorkItems({
   return (
     <section
       aria-label={`All entries this ${period}`}
-      className="overflow-hidden rounded-3xl border bg-card shadow-[var(--shadow-sheet)]"
+      className="bg-card overflow-hidden rounded-3xl border shadow-[var(--shadow-sheet)]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 bg-band-2 px-3 py-3 sm:px-4">
+      <header className="bg-band-2 flex flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-4">
         <div className={`flex min-w-0 items-center justify-between gap-2 ${actions ? "w-full" : "flex-1"}`}>
-          <h2 className="font-semibold text-base">
-            All entries this {period} <span className="font-normal text-foreground/75 text-sm">({matches.length})</span>
+          <h2 className="text-base font-semibold">
+            All entries this {period} <span className="text-foreground/75 text-sm font-normal">({matches.length})</span>
           </h2>
           {actions}
         </div>
@@ -119,7 +119,7 @@ export function WorkItems({
 
       <div className="flex flex-col gap-4 p-3 sm:p-4">
         {view.total === 0 ? (
-          <p className="py-6 text-center text-muted-foreground text-sm">
+          <p className="text-muted-foreground py-6 text-center text-sm">
             {query.trim() ? "Nothing matches that search." : `No entries this ${period}.`}
           </p>
         ) : (
@@ -135,14 +135,14 @@ export function WorkItems({
                 <DateBlock date={g.date} onPick={onOpenDay} />
                 <div className="flex min-w-0 flex-col gap-2">
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <h3 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 font-medium text-sm">
+                    <h3 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium">
                       <span className="sr-only">{dayFmt.format(fromISODate(g.date))}</span>
                       <HoursChip label="Total">
                         {formatDuration(g.minutes)}
                         {g.items.length === 1 && g.items[0].minutes === g.minutes && g.items[0].started_at ? " +" : ""}
                       </HoursChip>
                       {nonBillable?.has(g.date) && (
-                        <span className="flex shrink-0 items-center gap-1 rounded-full border border-rose-600/40 px-2 py-0.5 font-medium text-foreground/80 text-xs dark:border-rose-400/40">
+                        <span className="text-foreground/80 flex shrink-0 items-center gap-1 rounded-full border border-rose-600/40 px-2 py-0.5 text-xs font-medium dark:border-rose-400/40">
                           <NoDollar className="size-3" /> Non-billable
                         </span>
                       )}
@@ -167,7 +167,7 @@ export function WorkItems({
                     </Button>
                   </div>
                   {/* The day is the card; its entries are rows in one list (cards group, rows list). Each row carries Edit and a ··· menu. */}
-                  <ul className="divide-y divide-foreground/10">
+                  <ul className="divide-foreground/10 divide-y">
                     {g.items.map((e) => (
                       <EntryRow
                         // The card reads "start in edit mode" only when it is first shown, so a change of that flag (the

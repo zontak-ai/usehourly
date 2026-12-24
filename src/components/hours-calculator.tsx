@@ -13,9 +13,9 @@ export function HoursCalculator({ initialText = "1:30\n2h\n45m\n1.25" }: { initi
   const total = summarize(lines, rateNum);
 
   return (
-    <div className="grid gap-6 rounded-xl border bg-card p-5 sm:grid-cols-2">
+    <div className="bg-card grid gap-6 rounded-xl border p-5 sm:grid-cols-2">
       <div className="space-y-2">
-        <label htmlFor="hc-times" className="font-medium text-sm">
+        <label htmlFor="hc-times" className="text-sm font-medium">
           One time per line
         </label>
         <textarea
@@ -23,10 +23,10 @@ export function HoursCalculator({ initialText = "1:30\n2h\n45m\n1.25" }: { initi
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={8}
-          className="w-full rounded-md border bg-card p-3 font-mono text-base"
+          className="bg-card w-full rounded-md border p-3 font-mono text-base"
           placeholder={"1:30\n2h\n45m\n1.5"}
         />
-        <label htmlFor="hc-rate" className="block font-medium text-sm">
+        <label htmlFor="hc-rate" className="block text-sm font-medium">
           Hourly rate (optional, USD)
         </label>
         <input
@@ -34,13 +34,13 @@ export function HoursCalculator({ initialText = "1:30\n2h\n45m\n1.25" }: { initi
           inputMode="decimal"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
-          className="h-11 w-full rounded-md border bg-card px-3 text-base"
+          className="bg-card h-11 w-full rounded-md border px-3 text-base"
           placeholder="85"
         />
       </div>
       <div className="space-y-3" aria-live="polite">
         <p className="text-muted-foreground text-sm">Total</p>
-        <p className="font-semibold text-4xl tabular-nums">{total.decimal} hours</p>
+        <p className="text-4xl font-semibold tabular-nums">{total.decimal} hours</p>
         <p className="text-lg tabular-nums">{total.clock} (hours:minutes)</p>
         {total.amountCents !== null && (
           <p className="text-lg tabular-nums">Amount: {formatMoney(total.amountCents, "USD")}</p>

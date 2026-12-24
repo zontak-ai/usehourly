@@ -34,9 +34,9 @@ export function StopSlider({
     <div className="grid gap-1">
       <input type="hidden" name={name} value={options[index].value} />
       <div className="relative h-6">
-        <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-muted">
+        <div className="bg-muted absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full">
           <div
-            className="h-full rounded-full bg-amber transition-[width] duration-200"
+            className="bg-amber h-full rounded-full transition-[width] duration-200"
             style={{ width: `calc(12px + (100% - 24px) * ${index / last})` }}
           />
         </div>
@@ -56,14 +56,14 @@ export function StopSlider({
           className={RANGE_INPUT_CLASS}
         />
       </div>
-      <div aria-hidden className="relative flex justify-between px-1 font-mono text-[10px] text-muted-foreground">
+      <div aria-hidden className="text-muted-foreground relative flex justify-between px-1 font-mono text-[10px]">
         {options.map((o, i) => (
-          <span key={o.value} className={i === index ? "font-semibold text-foreground" : ""}>
+          <span key={o.value} className={i === index ? "text-foreground font-semibold" : ""}>
             {o.label}
           </span>
         ))}
       </div>
-      <p className="font-display font-extrabold text-base">{options[index].label}</p>
+      <p className="font-display text-base font-extrabold">{options[index].label}</p>
     </div>
   );
 }

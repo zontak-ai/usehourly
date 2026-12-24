@@ -14,7 +14,7 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
   return (
     <main className="relative flex min-h-dvh flex-col overflow-hidden">
       <header className="relative z-20 flex items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-bold font-display text-lg">
+        <Link href="/" className="font-display flex shrink-0 items-center gap-2 text-lg font-bold">
           <LogoMark className="size-7" /> UseHourly
         </Link>
         <div className="flex min-w-0 items-center gap-3">

@@ -31,7 +31,7 @@ function Go({ href, children }: { href: string; children: ReactNode }) {
     <a
       href={href}
       {...(outside ? { target: "_blank", rel: "noreferrer" } : {})}
-      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 font-semibold text-background text-sm transition-opacity hover:opacity-90"
+      className="bg-foreground text-background inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-opacity hover:opacity-90"
     >
       {children}
       {outside && <ExternalLink className="size-3.5" aria-hidden />}
@@ -145,14 +145,14 @@ export function ConnectAssistant() {
     >
       <div className="grid gap-5">
         <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
-          <legend className="mb-2 font-medium text-sm">Which assistant do you use?</legend>
+          <legend className="mb-2 text-sm font-medium">Which assistant do you use?</legend>
           {CHOICES.map((c) => (
             <button
               key={c.id}
               type="button"
               aria-pressed={choice === c.id}
               onClick={() => setChoice(c.id)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold text-sm ring-1 ring-foreground/15 transition-colors ${
+              className={`ring-foreground/15 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 transition-colors ${
                 choice === c.id ? "bg-foreground text-background ring-transparent" : "hover:bg-muted"
               }`}
             >
@@ -167,7 +167,7 @@ export function ConnectAssistant() {
             <li key={i} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-3">
               <span
                 aria-hidden
-                className="grid size-7 place-items-center rounded-full bg-muted font-bold font-mono text-xs"
+                className="bg-muted grid size-7 place-items-center rounded-full font-mono text-xs font-bold"
               >
                 {i + 1}
               </span>

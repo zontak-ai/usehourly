@@ -116,12 +116,12 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               {session?.user?.demo === true && <DemoBanner />}
               {/* No backdrop-filter on a phone: it would make the fixed bottom tab bar (inside this header) position itself against the header instead of the screen. */}
               {/* Stuck to the top on a phone (a slim bar) and on a wide screen (one row); in between, the menu pills take a second row, so it scrolls away instead of covering the page. */}
-              <header className="top-0 z-40 shrink-0 border-b max-sm:sticky max-sm:bg-background sm:bg-background/85 sm:backdrop-blur-md lg:sticky print:hidden">
+              <header className="max-sm:bg-background sm:bg-background/85 top-0 z-40 shrink-0 border-b max-sm:sticky sm:backdrop-blur-md lg:sticky print:hidden">
                 <div className="flex w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 lg:px-6">
                   <div className="flex min-w-0 items-center gap-1 lg:flex-1 lg:gap-2">
                     <Link
                       href={home}
-                      className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display font-extrabold text-lg lg:[html[data-nav-position=left]_&]:hidden"
+                      className="font-display flex shrink-0 items-center gap-2 text-lg font-extrabold whitespace-nowrap lg:[html[data-nav-position=left]_&]:hidden"
                     >
                       <LogoMark className="size-6 shrink-0" aria-hidden />
                       {/* From 1024 to 1280px the six tabs need the room: the clock alone shows there (the word was cut to "Usel"). */}

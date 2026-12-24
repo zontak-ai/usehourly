@@ -69,14 +69,14 @@ export function InvoiceDetail({
       <header className="flex flex-wrap items-start gap-x-3 gap-y-2 print:hidden">
         <ClientInitial name={i.client_name} colour={colour} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-bold font-display text-2xl leading-tight">{i.number}</h2>
-          <p className="truncate text-foreground/70 text-sm">
+          <h2 className="font-display truncate text-2xl leading-tight font-bold">{i.number}</h2>
+          <p className="text-foreground/70 truncate text-sm">
             {i.client_name} · {short.format(fromISODate(i.period_from))} – {short.format(fromISODate(i.period_to))} ·{" "}
             {formatDuration(i.total_minutes)} h
           </p>
         </div>
         <div className="shrink-0 text-right max-sm:flex max-sm:basis-full max-sm:items-baseline max-sm:justify-between max-sm:text-left">
-          <p className="font-bold font-display text-2xl tabular-nums leading-tight tracking-tight">
+          <p className="font-display text-2xl leading-tight font-bold tracking-tight tabular-nums">
             {formatMoney(i.total_cents, i.currency)}
           </p>
           <p className="inline-flex items-center gap-1.5 text-sm" data-testid="invoice-state">
@@ -150,7 +150,7 @@ export function InvoiceDetail({
 
       {panel && (
         // The panels were made to open under a list row (their own top rule); here they sit in one framed box.
-        <div className="overflow-hidden rounded-xl ring-1 ring-foreground/10 print:hidden [&>section]:border-t-0">
+        <div className="ring-foreground/10 overflow-hidden rounded-xl ring-1 print:hidden [&>section]:border-t-0">
           {panel === "paid" && (
             <PaidPanel invoice={i} today={today ?? ""} busy={paidBusy} onSave={onSavePaid} onClose={close} />
           )}
@@ -173,18 +173,18 @@ export function InvoiceDetail({
 
       <div className="flex flex-col gap-2" data-testid="invoice-preview">
         <div className="flex items-center justify-between gap-2 print:hidden">
-          <p className="font-mono font-semibold text-[10.5px] text-foreground/70 uppercase tracking-wider">
+          <p className="text-foreground/70 font-mono text-[10.5px] font-semibold tracking-wider uppercase">
             What your client sees
           </p>
           <Link
             href={`${invoicePath(i.id)}?full=1`}
-            className="inline-flex min-h-11 items-center gap-1.5 px-1 font-medium text-sm underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+            className="decoration-foreground/30 hover:decoration-foreground inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium underline underline-offset-4"
           >
             <Expand className="size-4" aria-hidden /> Open full size
           </Link>
         </div>
         {/* A smaller copy from 768px (zoom keeps the layout true, unlike a transform); full size on a phone and on paper. */}
-        <div className="paper flex flex-col gap-5 rounded-xl bg-background p-4 ring-1 ring-foreground/10 md:[zoom:0.8] print:bg-transparent print:p-0 print:ring-0 print:[zoom:1]">
+        <div className="paper bg-background ring-foreground/10 flex flex-col gap-5 rounded-xl p-4 ring-1 md:[zoom:0.8] print:[zoom:1] print:bg-transparent print:p-0 print:ring-0">
           {doc ? (
             <InvoiceDocument s={doc.snapshot} paidDate={doc.paidDate} preview />
           ) : (

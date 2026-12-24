@@ -94,7 +94,7 @@ function TeamLog({ team }: { team: Team }) {
     <HeaderCard
       header={
         <div>
-          <h2 className="font-semibold text-base">Log time for {team.ownerName}</h2>
+          <h2 className="text-base font-semibold">Log time for {team.ownerName}</h2>
           <p className="text-muted-foreground text-sm">
             You can add and delete your own entries here. You can't see their rates, invoices or other people's time.
           </p>
@@ -109,7 +109,7 @@ function TeamLog({ team }: { team: Team }) {
             id={`proj-${team.id}`}
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="h-10 rounded-md border bg-background px-2 text-sm"
+            className="bg-background h-10 rounded-md border px-2 text-sm"
           >
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -149,11 +149,11 @@ function TeamLog({ team }: { team: Team }) {
           {mine.data?.map((e) => (
             <li
               key={e.id}
-              className="flex items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-sm ring-1 ring-foreground/10"
+              className="bg-card ring-foreground/10 flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ring-1"
             >
               <span className="min-w-0">
                 <span className="font-medium">{formatDuration(e.minutes)}</span> · {e.client} · {e.project} · {e.date}
-                {e.note && <span className="block truncate text-muted-foreground">{e.note}</span>}
+                {e.note && <span className="text-muted-foreground block truncate">{e.note}</span>}
               </span>
               <Button
                 type="button"

@@ -107,7 +107,7 @@ export function InvoicesView() {
       {invoices.isLoading && <Skeleton className="h-96 w-full" />}
       {invoices.data && empty && (
         <EmptyState className="flex flex-col items-center gap-2 py-14">
-          <FileText className="size-8 text-muted-foreground" />
+          <FileText className="text-muted-foreground size-8" />
           <p className="font-medium">No invoices yet.</p>
           <p className="text-muted-foreground text-sm">Create one from the time you've already logged.</p>
         </EmptyState>

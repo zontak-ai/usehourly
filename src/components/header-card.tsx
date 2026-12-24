@@ -34,8 +34,8 @@ export function HeaderCard({
       // A white ("light") header is a deliberate exception to "every card has a tinted header" (see e2e auditPage).
       data-headerless={light ? "light header on purpose" : undefined}
       className={cn(
-        "overflow-hidden bg-card",
-        tile ? "rounded-lg ring-1 ring-foreground/25" : "rounded-3xl border shadow-[var(--shadow-sheet)]",
+        "bg-card overflow-hidden",
+        tile ? "ring-foreground/25 rounded-lg ring-1" : "rounded-3xl border shadow-[var(--shadow-sheet)]",
         className,
       )}
     >

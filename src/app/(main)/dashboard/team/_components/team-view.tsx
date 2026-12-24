@@ -55,7 +55,7 @@ export function TeamView() {
         !inviting && (
           <EmptyState className="flex flex-col items-center gap-2 p-8">
             <UsersRound className="size-6" aria-hidden />
-            <span className="font-medium text-foreground">Nobody on your team yet</span>
+            <span className="text-foreground font-medium">Nobody on your team yet</span>
             <span className="max-w-md">
               They can log time on the clients you choose. Each person you invite gets a row here.
             </span>

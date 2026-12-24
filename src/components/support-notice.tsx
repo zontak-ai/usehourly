@@ -44,7 +44,7 @@ export function SupportNotice({ cost, url }: { cost: number | null; url: string 
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border bg-background px-4 font-medium text-sm transition-colors hover:bg-muted"
+          className="bg-background hover:bg-muted inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors"
         >
           <Heart className="size-4 text-rose-500" aria-hidden />
           Chip in

@@ -14,7 +14,7 @@ export function Notice({
   return (
     <div
       className={cn(
-        "rounded-xl border bg-card p-3 text-sm",
+        "bg-card rounded-xl border p-3 text-sm",
         tone === "danger" && "border-destructive/40 text-destructive",
         className,
       )}

@@ -16,7 +16,7 @@ export default async function AgentDigestOffPage({ searchParams }: Props) {
   const valid = await verifyAgentDigestOffToken(process.env.AUTH_SECRET ?? "", u, t);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 text-center">
-      <h1 className="font-semibold text-2xl">Evening email</h1>
+      <h1 className="text-2xl font-semibold">Evening email</h1>
       {done ? (
         <p>Done. You won&rsquo;t get the evening email any more. You can turn it back on any time under Account.</p>
       ) : valid ? (
@@ -26,7 +26,7 @@ export default async function AgentDigestOffPage({ searchParams }: Props) {
             <input type="hidden" name="page" value="1" />
             <button
               type="submit"
-              className="h-11 rounded-lg border border-tint-edge bg-tint px-6 font-medium text-foreground hover:bg-tint-hover"
+              className="border-tint-edge bg-tint text-foreground hover:bg-tint-hover h-11 rounded-lg border px-6 font-medium"
             >
               Yes, turn it off
             </button>

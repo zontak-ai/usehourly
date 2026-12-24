@@ -87,7 +87,7 @@ export function CalendarSuggestions({
       className="border-tint-edge bg-tint"
       header={
         <div className="flex items-center gap-2">
-          <h2 className="font-semibold text-base">From your calendar</h2>
+          <h2 className="text-base font-semibold">From your calendar</h2>
           <GuideLink topic="calendar-suggestions" label="Time entries from your calendar" />
         </div>
       }
@@ -112,7 +112,7 @@ export function CalendarSuggestions({
         </ul>
       )}
 
-      <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground text-xs">
+      <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
         <span>
           {cal.calendar.name}, read {day.format(cal.calendar.importedAt)}.
         </span>
@@ -202,7 +202,7 @@ function SuggestionRow({
         }}
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-sm" title={s.title}>
+          <p className="truncate text-sm font-medium" title={s.title}>
             {s.title}
           </p>
           <p className="text-muted-foreground text-xs tabular-nums">
@@ -214,7 +214,7 @@ function SuggestionRow({
           aria-label={`Project for ${s.title}`}
           value={projectId}
           onChange={(e) => setProjectId(e.target.value)}
-          className="h-10 rounded-lg border bg-card px-2 text-sm sm:max-w-48"
+          className="bg-card h-10 rounded-lg border px-2 text-sm sm:max-w-48"
         >
           <option value="">Pick a project</option>
           {clients.map((c) => (

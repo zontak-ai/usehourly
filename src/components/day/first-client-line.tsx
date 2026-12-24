@@ -11,7 +11,7 @@ import type { FirstClient } from "./first-run";
  */
 export function FirstClientLine({ made, onDismiss }: { made: FirstClient; onDismiss: () => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted py-1 pr-1 pl-3 text-sm">
+    <div className="bg-muted flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg py-1 pr-1 pl-3 text-sm">
       <p role="status" className="py-1.5">
         {made.client} is your first client, with the project {made.project}. Set a rate or add projects on{" "}
         <Link href={`/dashboard/clients/${made.clientId}`} className="font-medium underline underline-offset-4">
@@ -22,7 +22,7 @@ export function FirstClientLine({ made, onDismiss }: { made: FirstClient; onDism
       <button
         type="button"
         onClick={onDismiss}
-        className="inline-flex min-h-11 items-center rounded-full px-3 font-medium text-sm hover:bg-background sm:min-h-9"
+        className="hover:bg-background inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium sm:min-h-9"
       >
         Got it
       </button>

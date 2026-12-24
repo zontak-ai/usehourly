@@ -102,12 +102,12 @@ export function QuickCreate({
   }
 
   return (
-    <div className="relative flex flex-col gap-3 rounded-xl border border-primary/40 bg-card p-4 pr-12">
+    <div className="border-primary/40 bg-card relative flex flex-col gap-3 rounded-xl border p-4 pr-12">
       <Button
         type="button"
         size="icon"
         variant="ghost"
-        className="absolute top-2 right-2 size-8 text-muted-foreground"
+        className="text-muted-foreground absolute top-2 right-2 size-8"
         onClick={onExit}
         aria-label="Close and go back to editing single days"
         title="Close: hide this and go back to editing single days"
@@ -116,7 +116,7 @@ export function QuickCreate({
       </Button>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
         {/* Two lines tall either way, so the calendar below does not jump when the first day is picked. */}
-        <p className="min-h-10 font-medium text-sm">
+        <p className="min-h-10 text-sm font-medium">
           {dates.length === 0
             ? "Pick the days: click them or drag across them. Close this with the X."
             : `${dates.length} day${dates.length === 1 ? "" : "s"} selected`}
@@ -142,7 +142,7 @@ export function QuickCreate({
             setDuration(formatDuration(t.entry.minutes));
             setNote(t.entry.note);
           }}
-          className="h-9 rounded-lg border border-input bg-card px-2 text-sm dark:bg-input/30"
+          className="border-input bg-card dark:bg-input/30 h-9 rounded-lg border px-2 text-sm"
         >
           <option value="">Copy from an entry in this month…</option>
           {templates.map(({ key, entry }) => (
@@ -159,7 +159,7 @@ export function QuickCreate({
           value={projectId}
           onChange={(e) => setProjectId(e.target.value)}
           aria-label="Project"
-          className="h-9 rounded-lg border border-input bg-card px-2 text-sm dark:bg-input/30"
+          className="border-input bg-card dark:bg-input/30 h-9 rounded-lg border px-2 text-sm"
         >
           {clients.data?.map((c) => (
             <optgroup key={c.id} label={c.name}>

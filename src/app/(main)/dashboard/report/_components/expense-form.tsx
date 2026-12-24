@@ -216,7 +216,7 @@ export function ExpenseForm({
 
       <div className="flex flex-wrap items-center gap-2">
         {onDelete && (
-          <Button type="button" variant="ghost" className="mr-auto h-10 text-destructive" onClick={onDelete}>
+          <Button type="button" variant="ghost" className="text-destructive mr-auto h-10" onClick={onDelete}>
             Delete
           </Button>
         )}

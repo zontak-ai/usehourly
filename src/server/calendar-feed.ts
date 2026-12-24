@@ -6,8 +6,7 @@ const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 15_000;
 
 export type FeedResult =
-  | { ok: true; text: string }
-  | { ok: false; status: 400 | 403 | 413 | 502 | 504; message: string };
+  { ok: true; text: string } | { ok: false; status: 400 | 403 | 413 | 502 | 504; message: string };
 
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 

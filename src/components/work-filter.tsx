@@ -30,7 +30,7 @@ export function WorkFilter({
   return (
     <fieldset
       aria-label="Filter by project"
-      className="m-0 -mx-1 flex gap-2 overflow-x-auto border-0 px-1 py-1.5 [scrollbar-width:thin]"
+      className="m-0 -mx-1 flex [scrollbar-width:thin] gap-2 overflow-x-auto border-0 px-1 py-1.5"
     >
       <button
         type="button"
@@ -56,7 +56,7 @@ export function WorkFilter({
               style={{ backgroundColor: shade(p.projectId, p.color) }}
             />
             {p.project}
-            <span className="font-mono text-foreground/70 text-xs tabular-nums">{formatDuration(p.total)}</span>
+            <span className="text-foreground/70 font-mono text-xs tabular-nums">{formatDuration(p.total)}</span>
           </button>
         );
       })}
@@ -101,19 +101,19 @@ export function ProjectGroups({
   return groups.map((g) => (
     <section key={g.projectId} aria-label={`${g.project} · ${g.client}`} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h3 className="flex min-w-0 items-center gap-2 font-medium text-sm">
+        <h3 className="flex min-w-0 items-center gap-2 text-sm font-medium">
           <span
             aria-hidden
             className="size-2.5 shrink-0 rounded-full"
             style={{ backgroundColor: shade(g.projectId, g.color) }}
           />
           <span className="truncate">
-            {g.project} <span className="font-normal text-muted-foreground">· {g.client}</span>
+            {g.project} <span className="text-muted-foreground font-normal">· {g.client}</span>
           </span>
         </h3>
         <HoursChip label="Total">{formatDuration(g.minutes)}</HoursChip>
       </div>
-      <ul className="divide-y divide-foreground/10">
+      <ul className="divide-foreground/10 divide-y">
         {g.items.map((e) => (
           <EntryRow
             key={`${savedId(e.id)}-${editInPlace && editing.has(e.id) ? "edit" : "view"}`}
@@ -172,9 +172,9 @@ export function DateBlock({ date, onPick }: { date: string; onPick?: (date: stri
     "sticky top-32 flex w-full flex-col items-center rounded-2xl bg-muted py-2 text-center ring-1 ring-foreground/10";
   const face = (
     <>
-      <span className="font-mono text-[10px] text-foreground/70 uppercase tracking-widest">{weekdayFmt.format(d)}</span>
-      <span className="font-display font-extrabold text-2xl tabular-nums leading-none">{d.getDate()}</span>
-      <span className="font-mono text-[10px] text-foreground/70 uppercase tracking-widest">{monthFmt.format(d)}</span>
+      <span className="text-foreground/70 font-mono text-[10px] tracking-widest uppercase">{weekdayFmt.format(d)}</span>
+      <span className="font-display text-2xl leading-none font-extrabold tabular-nums">{d.getDate()}</span>
+      <span className="text-foreground/70 font-mono text-[10px] tracking-widest uppercase">{monthFmt.format(d)}</span>
     </>
   );
   if (!onPick) {
@@ -190,7 +190,7 @@ export function DateBlock({ date, onPick }: { date: string; onPick?: (date: stri
         type="button"
         onClick={() => onPick(date)}
         aria-label={`Open ${longDayFmt.format(d)}`}
-        className={`${leaf} cursor-pointer transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring`}
+        className={`${leaf} hover:bg-foreground/10 focus-visible:outline-ring cursor-pointer transition-colors focus-visible:outline-2`}
       >
         {face}
       </button>

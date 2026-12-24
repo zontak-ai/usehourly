@@ -46,7 +46,7 @@ export function SearchField({ placeholder, className = "" }: { placeholder: stri
       aria-label="Search"
       title="Search (Ctrl or Cmd + K)"
       onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
-      className={`flex h-10 items-center gap-2 rounded-lg border bg-background px-3 text-left text-foreground/70 text-sm hover:bg-muted ${className}`}
+      className={`bg-background text-foreground/70 hover:bg-muted flex h-10 items-center gap-2 rounded-lg border px-3 text-left text-sm ${className}`}
     >
       <Search aria-hidden className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{placeholder}</span>
@@ -180,10 +180,9 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
           <div className="relative">
             <Search
               aria-hidden
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground/60"
+              className="text-foreground/60 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
             <input
-              // biome-ignore lint/a11y/noAutofocus: the box opens in order to be typed in
               autoFocus
               ref={boxRef}
               role="combobox"
@@ -198,7 +197,7 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
               }}
               onKeyDown={onKeyDown}
               placeholder="Search: password, Acme, invoice maths, INV-2026…"
-              className="h-11 w-full rounded-lg border bg-background pr-10 pl-9 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="bg-background focus-visible:ring-ring h-11 w-full rounded-lg border pr-10 pl-9 text-base outline-none focus-visible:ring-2"
             />
           </div>
           {failed.length > 0 && (
@@ -210,13 +209,13 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
           )}
           <div id={listId} role="listbox" aria-label="Results" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
             {groups.length === 0 && failed.length === 0 && (
-              <p className="px-2 py-6 text-center text-foreground/70 text-sm">
+              <p className="text-foreground/70 px-2 py-6 text-center text-sm">
                 {waiting ? "Searching…" : `Nothing found for “${typed}”.`}
               </p>
             )}
             {groups.map((g) => (
               <div key={g.group} role="presentation" className="mb-2">
-                <p className="px-2 pt-2 pb-1 font-mono text-[11px] text-foreground/70 uppercase tracking-widest">
+                <p className="text-foreground/70 px-2 pt-2 pb-1 font-mono text-[11px] tracking-widest uppercase">
                   {g.group}
                 </p>
                 {g.items.map((r) => {
@@ -238,15 +237,15 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
                         i === active ? "bg-muted" : ""
                       }`}
                     >
-                      <span className="truncate font-medium text-sm">{r.title}</span>
-                      {r.detail && <span className="truncate text-foreground/70 text-xs">{r.detail}</span>}
+                      <span className="truncate text-sm font-medium">{r.title}</span>
+                      {r.detail && <span className="text-foreground/70 truncate text-xs">{r.detail}</span>}
                     </div>
                   );
                 })}
               </div>
             ))}
           </div>
-          <p className="hidden text-foreground/60 text-xs sm:block">
+          <p className="text-foreground/60 hidden text-xs sm:block">
             Up and down to move · Enter to open · Esc to close
           </p>
         </DialogContent>

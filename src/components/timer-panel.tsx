@@ -154,7 +154,7 @@ export function TimerPanel() {
             type="button"
             onClick={onDiscard}
             disabled={discard.isPending}
-            className="inline-flex h-11 items-center gap-2 rounded-full border px-4 font-medium text-sm transition-colors hover:border-foreground/40 disabled:opacity-60"
+            className="hover:border-foreground/40 inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors disabled:opacity-60"
           >
             <Trash2 className="size-4" aria-hidden />
             Discard
@@ -162,7 +162,7 @@ export function TimerPanel() {
           <button
             type="button"
             onClick={() => Date.now() >= lockedUntil.current && setStopped(null)}
-            className="inline-flex h-11 items-center rounded-full bg-foreground px-5 font-semibold text-background text-sm transition-opacity hover:opacity-90"
+            className="bg-foreground text-background inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold transition-opacity hover:opacity-90"
           >
             Keep
           </button>
@@ -176,26 +176,26 @@ export function TimerPanel() {
   return (
     <section aria-label="Timer running" className={shell}>
       <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
-        <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-amber" aria-hidden />
+        <span className="bg-amber size-2.5 shrink-0 animate-pulse rounded-full" aria-hidden />
         <div className="min-w-0">
-          <p className="font-mono text-[11px] text-muted-foreground uppercase tracking-widest">Timer running</p>
+          <p className="text-muted-foreground font-mono text-[11px] tracking-widest uppercase">Timer running</p>
           <p className="truncate font-medium">
             {entry.project.name}
             <span className="text-muted-foreground"> · {entry.project.client.name}</span>
           </p>
-          {entry.note && <p className="line-clamp-1 break-words text-muted-foreground text-xs">{entry.note}</p>}
+          {entry.note && <p className="text-muted-foreground line-clamp-1 text-xs break-words">{entry.note}</p>}
         </div>
       </div>
-      <span role="timer" aria-live="off" className="font-display font-extrabold text-3xl tabular-nums leading-none">
+      <span role="timer" aria-live="off" className="font-display text-3xl leading-none font-extrabold tabular-nums">
         {t.text}
       </span>
       <button
         type="button"
         onClick={() => stopTimer()}
         disabled={stopping}
-        className="group inline-flex h-11 items-center gap-2 rounded-full border bg-muted px-5 font-medium text-sm transition-colors hover:border-foreground/40 hover:bg-card disabled:opacity-60"
+        className="group bg-muted hover:border-foreground/40 hover:bg-card inline-flex h-11 items-center gap-2 rounded-full border px-5 text-sm font-medium transition-colors disabled:opacity-60"
       >
-        <span className="grid size-5 place-items-center rounded-full bg-amber-fill text-white dark:text-[var(--background)]">
+        <span className="bg-amber-fill grid size-5 place-items-center rounded-full text-white dark:text-[var(--background)]">
           <Square className="size-2.5" fill="currentColor" aria-hidden />
         </span>
         Stop

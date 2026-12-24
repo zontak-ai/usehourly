@@ -69,7 +69,7 @@ export function InvoiceDetailsCard({
   const due = dueLabel(today, netDays);
 
   return (
-    <div className="flex flex-col gap-6 rounded-3xl border bg-card p-4 shadow-[var(--shadow-sheet)] sm:p-5">
+    <div className="bg-card flex flex-col gap-6 rounded-3xl border p-4 shadow-[var(--shadow-sheet)] sm:p-5">
       <FormStep n={1} title="Who is it for?">
         <div className="grid gap-1.5 sm:max-w-sm">
           <Label htmlFor="client">Client</Label>
@@ -120,7 +120,7 @@ export function InvoiceDetailsCard({
 
       <FormStep n={3} title="When is it due?">
         <div className="flex flex-col gap-2">
-          <p className="font-medium text-foreground text-sm">{due}</p>
+          <p className="text-foreground text-sm font-medium">{due}</p>
           <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
             <legend className="sr-only">Payment due</legend>
             {TERMS.map((t) => (
@@ -178,9 +178,9 @@ export function InvoiceDetailsCard({
           />
         </div>
         <details ref={moreRef}>
-          <summary className="cursor-pointer font-medium text-sm">
+          <summary className="cursor-pointer text-sm font-medium">
             More options
-            {number && <span className="ml-2 font-mono font-normal text-muted-foreground text-xs">{number}</span>}
+            {number && <span className="text-muted-foreground ml-2 font-mono text-xs font-normal">{number}</span>}
           </summary>
           <div className="mt-3 flex flex-col gap-2">
             <div className="grid gap-1.5 sm:max-w-xs">

@@ -20,10 +20,10 @@ export function MonthWeekCard({ day, entries }: { day: string; entries: SheetEnt
   const title = `Week of ${weekOf.format(fromISODate(start))}`;
 
   return (
-    <section aria-label={title} className="order-4 flex flex-col gap-3 rounded-2xl border bg-card p-4 md:col-span-2">
+    <section aria-label={title} className="bg-card order-4 flex flex-col gap-3 rounded-2xl border p-4 md:col-span-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-semibold text-sm">{title}</h2>
-        <span data-week-total-card className="font-mono font-semibold text-sm tabular-nums">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <span data-week-total-card className="font-mono text-sm font-semibold tabular-nums">
           {formatDuration(sheet.total)}
         </span>
       </div>
@@ -33,7 +33,7 @@ export function MonthWeekCard({ day, entries }: { day: string; entries: SheetEnt
         <div className="flex flex-col gap-1.5">
           <div
             aria-hidden
-            className={`hidden gap-1 px-3 text-right text-muted-foreground text-xs uppercase md:grid ${BAND_COLUMNS}`}
+            className={`text-muted-foreground hidden gap-1 px-3 text-right text-xs uppercase md:grid ${BAND_COLUMNS}`}
           >
             <span />
             {DAY_NAMES.map((n) => (
@@ -45,7 +45,7 @@ export function MonthWeekCard({ day, entries }: { day: string; entries: SheetEnt
             <div
               key={r.projectId}
               data-week-project
-              className={`grid items-center gap-x-1 gap-y-2 rounded-xl bg-muted/50 px-3 py-2.5 font-mono text-xs tabular-nums ${BAND_COLUMNS}`}
+              className={`bg-muted/50 grid items-center gap-x-1 gap-y-2 rounded-xl px-3 py-2.5 font-mono text-xs tabular-nums ${BAND_COLUMNS}`}
             >
               <p className="order-1 col-span-5 flex min-w-0 items-center gap-2 font-sans text-sm md:col-span-1">
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: r.color }} />
@@ -58,7 +58,7 @@ export function MonthWeekCard({ day, entries }: { day: string; entries: SheetEnt
                     key={d}
                     data-week-day={DAY_NAMES[i]}
                     data-day-name={DAY_NAMES[i].slice(0, 2)}
-                    className={`order-3 flex flex-col items-end text-foreground/85 before:text-[10px] before:text-muted-foreground before:uppercase before:content-[attr(data-day-name)] md:order-2 md:before:hidden ${minutes ? "" : "after:text-muted-foreground/40 after:content-['·']"}`}
+                    className={`text-foreground/85 before:text-muted-foreground order-3 flex flex-col items-end before:text-[10px] before:uppercase before:content-[attr(data-day-name)] md:order-2 md:before:hidden ${minutes ? "" : "after:text-muted-foreground/40 after:content-['·']"}`}
                   >
                     {minutes ? formatDuration(minutes) : ""}
                   </span>
@@ -66,7 +66,7 @@ export function MonthWeekCard({ day, entries }: { day: string; entries: SheetEnt
               })}
               <span
                 data-week-project-total
-                className="order-2 col-span-2 text-right font-semibold text-sm md:order-3 md:col-span-1 md:text-xs"
+                className="order-2 col-span-2 text-right text-sm font-semibold md:order-3 md:col-span-1 md:text-xs"
               >
                 {formatDuration(r.total)}
               </span>

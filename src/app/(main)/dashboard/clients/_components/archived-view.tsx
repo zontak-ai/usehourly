@@ -70,14 +70,14 @@ export function ArchivedView() {
       ) : error ? (
         <p className="text-destructive text-sm">Couldn't load: {error.message}</p>
       ) : empty ? (
-        <p className="py-6 text-center text-muted-foreground text-sm">Nothing archived.</p>
+        <p className="text-muted-foreground py-6 text-center text-sm">Nothing archived.</p>
       ) : (
         <HeaderCard
           label="Archived"
           header={
-            <h2 className="font-semibold text-base">
+            <h2 className="text-base font-semibold">
               Archived{" "}
-              <span className="font-normal text-foreground/75 text-sm">
+              <span className="text-foreground/75 text-sm font-normal">
                 ({(clients.data?.length ?? 0) + (projects.data?.length ?? 0)})
               </span>
             </h2>

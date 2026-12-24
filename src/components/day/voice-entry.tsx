@@ -107,7 +107,7 @@ export function MicButton({ voice }: { voice: VoiceEntryState }) {
       aria-label="Say it"
       aria-pressed={speech.isListening}
       onClick={speech.isListening ? speech.stop : speech.start}
-      className={`absolute top-0 right-0 size-11 rounded-full text-muted-foreground hover:text-foreground ${
+      className={`text-muted-foreground hover:text-foreground absolute top-0 right-0 size-11 rounded-full ${
         speech.isListening ? "bg-muted text-foreground motion-safe:animate-[mic-pulse_1.4s_ease-in-out_infinite]" : ""
       }`}
     >
@@ -133,14 +133,14 @@ export function VoiceLines({ voice }: { voice: VoiceEntryState }) {
     );
   if (!heard) return null;
   return (
-    <p className="flex flex-wrap items-center gap-x-1 text-muted-foreground text-xs sm:col-span-2">
+    <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs sm:col-span-2">
       <span>
         Heard: “{heard}”{voice.hasTime ? "" : ` · ${VOICE_NO_TIME}`}
       </span>
       <button
         type="button"
         onClick={voice.clear}
-        className="min-h-8 rounded px-1 font-semibold text-foreground underline underline-offset-2"
+        className="text-foreground min-h-8 rounded px-1 font-semibold underline underline-offset-2"
       >
         Clear
       </button>
@@ -183,7 +183,7 @@ export function UnknownClientRow({ voice, children }: { voice: VoiceEntryState; 
           className="h-9 gap-1 rounded-full px-3"
           onClick={() => voice.setAdding(!voice.isAdding)}
         >
-          <Plus className="size-3.5 text-foreground/60" aria-hidden strokeWidth={3} />
+          <Plus className="text-foreground/60 size-3.5" aria-hidden strokeWidth={3} />
           Add {unknown}
         </Button>
       </div>

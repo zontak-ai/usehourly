@@ -54,11 +54,11 @@ export function NewClientCard({
     return (
       <section
         aria-label="New client"
-        className="flex flex-col gap-3 rounded-3xl border bg-card p-3 shadow-[var(--shadow-sheet)]"
+        className="bg-card flex flex-col gap-3 rounded-3xl border p-3 shadow-[var(--shadow-sheet)]"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="font-semibold text-base">New client</h2>
+            <h2 className="text-base font-semibold">New client</h2>
             <p className="text-foreground/75 text-sm">
               The company or person you do the work for. Add projects to it next.
             </p>
@@ -99,13 +99,13 @@ export function NewClientCard({
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="flex min-h-52 w-full flex-col items-center justify-center gap-2 rounded-xl border border-foreground/30 border-dashed p-4 text-center text-muted-foreground text-sm transition-colors hover:border-foreground/50 hover:bg-card hover:text-foreground"
+      className="border-foreground/30 text-muted-foreground hover:border-foreground/50 hover:bg-card hover:text-foreground flex min-h-52 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-center text-sm transition-colors"
     >
-      <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+      <span className="bg-muted flex size-12 items-center justify-center rounded-full">
         <UsersRound className="size-6" aria-hidden />
       </span>
-      <span className="font-medium text-foreground">No clients yet</span>
-      <span className="font-medium text-foreground">New client</span>
+      <span className="text-foreground font-medium">No clients yet</span>
+      <span className="text-foreground font-medium">New client</span>
       <span className="max-w-md">
         The people or companies you do the work for. Each one gets its own projects and rates.
       </span>

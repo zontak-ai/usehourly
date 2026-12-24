@@ -63,8 +63,8 @@ export function DeleteEntryConfirm({ entry, onClose }: { entry: EntryToDelete | 
       onConfirm={() => void remove(entry.id)}
       onCancel={onClose}
     >
-      <p className="font-medium text-foreground">
-        {entry.project.name} <span className="font-normal text-muted-foreground">· {entry.project.client.name}</span>
+      <p className="text-foreground font-medium">
+        {entry.project.name} <span className="text-muted-foreground font-normal">· {entry.project.client.name}</span>
       </p>
       <p>
         {dayFmt.format(fromISODate(entry.date))} · {formatDuration(entry.minutes)} · this can't be undone.

@@ -37,7 +37,7 @@ export function ConnectSnippets({ endpoint, token }: { endpoint: string; token: 
       <div
         role="tablist"
         aria-label="Your assistant"
-        className="flex flex-wrap gap-1 rounded-full bg-muted p-1 sm:w-fit"
+        className="bg-muted flex flex-wrap gap-1 rounded-full p-1 sm:w-fit"
       >
         {TABS.map((t) => (
           <button
@@ -46,7 +46,7 @@ export function ConnectSnippets({ endpoint, token }: { endpoint: string; token: 
             role="tab"
             aria-selected={t === tab}
             onClick={() => setTab(t)}
-            className={`min-h-9 rounded-full px-4 font-semibold text-sm ${
+            className={`min-h-9 rounded-full px-4 text-sm font-semibold ${
               t === tab ? "bg-foreground text-background" : "text-foreground/75 hover:text-foreground"
             }`}
           >

@@ -15,11 +15,11 @@ const COLS = "sm:grid-cols-[6.5rem_minmax(0,13rem)_minmax(0,1fr)_4rem]";
 export function NotesTable({ notes }: { notes: Note[] }) {
   const several = new Set(notes.map((n) => n.client)).size > 1;
   return (
-    <section aria-label="What was worked on" className="overflow-hidden rounded-xl border bg-card">
-      <h2 className="border-b bg-band-2 px-4 py-3 font-semibold text-base">What was worked on</h2>
+    <section aria-label="What was worked on" className="bg-card overflow-hidden rounded-xl border">
+      <h2 className="bg-band-2 border-b px-4 py-3 text-base font-semibold">What was worked on</h2>
       <div
         aria-hidden
-        className={`hidden ${GRID} gap-x-3 border-b px-4 py-2 text-muted-foreground text-xs sm:grid print:grid`}
+        className={`hidden ${GRID} text-muted-foreground gap-x-3 border-b px-4 py-2 text-xs sm:grid print:grid`}
       >
         <span>Date</span>
         <span>Project</span>
@@ -39,11 +39,11 @@ export function NotesTable({ notes }: { notes: Note[] }) {
               >
                 {formatDate(n.date, "dayWithWeekday")}
               </span>
-              <span className="min-w-0 text-foreground/80 max-sm:col-start-1 max-sm:row-start-2 max-sm:text-xs">
-                <span className="font-medium text-foreground">{n.project}</span>
-                {several && <span className="block text-muted-foreground text-xs sm:truncate">{n.client}</span>}
+              <span className="text-foreground/80 min-w-0 max-sm:col-start-1 max-sm:row-start-2 max-sm:text-xs">
+                <span className="text-foreground font-medium">{n.project}</span>
+                {several && <span className="text-muted-foreground block text-xs sm:truncate">{n.client}</span>}
               </span>
-              <span className="min-w-0 whitespace-pre-wrap break-words text-foreground/90 max-sm:col-span-2 max-sm:row-start-3">
+              <span className="text-foreground/90 min-w-0 break-words whitespace-pre-wrap max-sm:col-span-2 max-sm:row-start-3">
                 {n.note || <span className="text-muted-foreground">No description</span>}
               </span>
               <span className="text-right font-mono tabular-nums max-sm:col-start-2 max-sm:row-start-2">

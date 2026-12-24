@@ -40,10 +40,10 @@ export function DocButton({
       aria-busy={busy || undefined}
       {...props}
       className={cn(
-        "group/doc relative inline-flex min-h-14 items-center gap-3 overflow-hidden rounded-2xl py-2 pr-5 pl-2 text-left outline-none transition-all duration-200 focus-visible:ring-4 focus-visible:ring-amber/40 disabled:pointer-events-none disabled:opacity-50 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
+        "group/doc focus-visible:ring-amber/40 relative inline-flex min-h-14 items-center gap-3 overflow-hidden rounded-2xl py-2 pr-5 pl-2 text-left transition-all duration-200 outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
         tone === "amber"
-          ? "bg-amber-fill text-white dark:text-[var(--background)] shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:brightness-105"
-          : "bg-gradient-to-b from-card to-muted text-foreground shadow-[0_1px_0_rgb(255_255_255/0.06)_inset,0_10px_24px_-14px_rgb(0_0_0/0.6)] ring-1 ring-foreground/15 hover:shadow-[0_1px_0_rgb(255_255_255/0.06)_inset,0_0_0_4px_color-mix(in_oklab,var(--amber)_16%,transparent),0_16px_30px_-12px_color-mix(in_oklab,var(--amber)_45%,transparent)] hover:ring-amber/70",
+          ? "bg-amber-fill text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:brightness-105 dark:text-[var(--background)]"
+          : "from-card to-muted text-foreground ring-foreground/15 hover:ring-amber/70 bg-gradient-to-b shadow-[0_1px_0_rgb(255_255_255/0.06)_inset,0_10px_24px_-14px_rgb(0_0_0/0.6)] ring-1 hover:shadow-[0_1px_0_rgb(255_255_255/0.06)_inset,0_0_0_4px_color-mix(in_oklab,var(--amber)_16%,transparent),0_16px_30px_-12px_color-mix(in_oklab,var(--amber)_45%,transparent)]",
         className,
       )}
     >
@@ -53,14 +53,14 @@ export function DocButton({
           "grid size-10 shrink-0 place-items-center rounded-xl transition-transform duration-500 [&_svg]:size-5",
           // The ink button's tile is ink too: amber is kept for the main action (drawing audit, 2026-10-23).
           tone === "amber"
-            ? "bg-white/20 text-white dark:bg-background/25 dark:text-background"
+            ? "dark:bg-background/25 dark:text-background bg-white/20 text-white"
             : "bg-foreground text-background",
         )}
       >
         {showSpinner ? <Spinner size="md" label={busyLabel} /> : icon}
       </span>
       <span aria-hidden className="flex flex-col leading-tight">
-        <span className="font-display font-extrabold text-base">{title}</span>
+        <span className="font-display text-base font-extrabold">{title}</span>
         <span className="text-xs">{hint}</span>
       </span>
     </button>

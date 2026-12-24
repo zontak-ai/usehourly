@@ -40,5 +40,6 @@ export function nextInvoiceNumber(year: number, used: string[]): string {
 export function invoicePeriodStart(today: string, unbilledFrom: string | undefined): string {
   const earliest = addDays(today, -(MAX_QUERY_DAYS - 1));
   const start = unbilledFrom && unbilledFrom < today ? unbilledFrom : `${today.slice(0, 7)}-01`;
+  // biome-ignore lint/complexity/useMathMinMax: these are dates as text; Math gives NaN
   return start < earliest ? earliest : start;
 }

@@ -70,13 +70,13 @@ export function TimeTicket({ timer }: { timer: TodayTimer }) {
           Done
         </button>
       </div>
-      <p className="mt-1 px-2 text-muted-foreground text-xs">
+      <p className="text-muted-foreground mt-1 px-2 text-xs">
         Need a pause?{" "}
         <a
           href={POND_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-9 items-center underline-offset-4 hover:text-foreground hover:underline"
+          className="hover:text-foreground inline-flex min-h-9 items-center underline-offset-4 hover:underline"
         >
           🌙 Visit the pond
         </a>
