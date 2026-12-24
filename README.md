@@ -1,6 +1,6 @@
 # UseHourly
 
-**The free, open-source time tracker your AI assistant can use.** Connect Claude, ChatGPT, Cursor or any MCP assistant and say "log 3 hours on Acme, then make this week's timesheet for sign-off". Or log your day in seconds yourself: type `1.5`, `1:30` or `90m`, press Enter, done.
+**Your agent keeps your timesheet. You say yes.** UseHourly is a free, open-source, agent-first timesheet: Claude, ChatGPT, Cursor or any MCP agent drafts your time, with proof when it has any, and you approve it in the Inbox. Or log your day in seconds yourself: type `1.5`, `1:30` or `90m`, press Enter, done.
 
 **Live:** https://usehourly.app · Free to use, no paywall, no ads.
 

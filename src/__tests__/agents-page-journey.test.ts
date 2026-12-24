@@ -234,8 +234,8 @@ describe("the ways to the Agents page", () => {
       if (!isValidElement<{ children?: ReactNode }>(node)) return [];
       return [node, ...elements(node.props.children)];
     };
-    const button = elements(LandingPage()).find((e) => e.props.children === "Connect your agent");
-    expect(button?.props.href).toBe("/auth/v2/register?next=/dashboard/agents");
+    const links = elements(LandingPage()).filter((e) => e.props.children === "Connect your agent" && e.props.href);
+    expect(links.map((e) => e.props.href)).toEqual(["/auth/v2/register?next=%2Fdashboard%2Fagents"]);
   });
 
   /** Fills in the sign-up form at this address and sends it; returns where the person goes. */

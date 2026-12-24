@@ -1,4 +1,57 @@
-import { expect, test } from "./helpers";
+import type { Locator } from "@playwright/test";
+
+import { expect, setTheme, test } from "./helpers";
+
+const edges = async (el: Locator) => {
+  const box = await el.boundingBox();
+  if (!box) throw new Error("not on the page");
+  return { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height };
+};
+
+// The desktop project checks 1440, the phone project 390.
+test("the hero and the two doors sit side by side at 1440 and stack at 390, in light and dark", async ({
+  page,
+  isPhone,
+  shot,
+}) => {
+  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto("/");
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    const pairs = [
+      [page.getByRole("heading", { level: 1 }), page.getByRole("img", { name: /^The Inbox in UseHourly/ })],
+      [page.getByRole("article", { name: "For people" }), page.getByRole("article", { name: "For agents" })],
+    ];
+    for (const [first, second] of pairs) {
+      const [a, b] = [await edges(first), await edges(second)];
+      if (isPhone) expect(b.top).toBeGreaterThanOrEqual(a.bottom);
+      else {
+        expect(b.left).toBeGreaterThanOrEqual(a.right);
+        expect(b.top).toBeLessThan(a.bottom); // the same row
+      }
+    }
+    const { wide, screen } = await page.evaluate(() => ({
+      wide: document.documentElement.scrollWidth,
+      screen: window.innerWidth,
+    }));
+    expect(wide).toBeLessThanOrEqual(screen + 1); // no sideways scroll
+    await shot(`home-${theme}`);
+  }
+});
+
+test("Copy on the agent card copies the command and says Copied", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  // The demo button is enabled once the page's script has run; before that a press on Copy does nothing.
+  await expect(page.getByRole("button", { name: "Try the demo, no sign-up", exact: true })).toBeEnabled();
+  const card = page.getByRole("article", { name: "For agents" });
+  await expect(card.getByRole("button", { name: "Copy", exact: true })).toHaveCount(2);
+  await card.getByRole("button", { name: "Copy", exact: true }).first().click();
+  await expect(card.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "claude mcp add --transport http usehourly https://usehourly.app/api/mcp",
+  );
+});
 
 /**
  * The home page lines up (issue 252): every framed block (header, the promises, the closing panel,
