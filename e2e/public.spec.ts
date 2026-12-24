@@ -34,17 +34,13 @@ test.describe("public pages", () => {
     });
   }
 
-  // A browser with scripts off: the form is plain HTML.
-  plainTest("time between: choosing two times shows the time between them, without JavaScript", async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
+  test("time between: an example link shows its times and is marked as current", async ({ page }) => {
     await page.goto("/tools/time-between");
-    await page.getByLabel("From", { exact: true }).fill("22:00");
-    await page.getByLabel("To", { exact: true }).fill("06:30");
-    await page.getByRole("button", { name: "Calculate" }).click();
-    await expect(page).toHaveURL(/\/tools\/time-between\?from=22%3A00&to=06%3A30$/);
+    const example = page.getByRole("link", { name: "22:00 to 6:30" });
+    await example.click();
     await expect(page.getByText("8:30, or 8.50 hours")).toBeVisible();
-    await context.close();
+    await expect(page.getByText("From 22:00 to 6:30")).toBeVisible();
+    await expect(example).toHaveAttribute("aria-current", "page");
   });
 
   test("the privacy page says how voice entry handles your speech", async ({ page }) => {

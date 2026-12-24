@@ -3,9 +3,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { LogoMark } from "@/components/logo";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export const metadata: Metadata = {
   title: "Time between two times: hours and decimal hours | UseHourly",
@@ -30,13 +27,31 @@ const hoursAndMinutes = (total: number) => `${Math.floor(total / 60)}:${String(t
 
 type Search = { from?: string; to?: string };
 
-/** A labelled clock box holding `time`. The browser's clock box needs a two-digit hour ("09:00"). */
-function TimeField({ name, label, time }: { name: keyof Search; label: string; time: string }) {
+const EXAMPLES = [
+  { from: "9:00", to: "17:30" },
+  { from: "22:00", to: "6:30" },
+  { from: "8:15", to: "12:00" },
+];
+
+/** The two times with two-digit hours, so that "9:00" and "09:00" count as the same choice. */
+const choiceOf = (from: string, to: string) => `${from.padStart(5, "0")} ${to.padStart(5, "0")}`;
+
+/** Links that open the page with example times. The one for the times shown is marked as current. */
+function Examples({ shown }: { shown: string }) {
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>{label}</Label>
-      <Input id={name} name={name} type="time" defaultValue={time.padStart(5, "0")} className="w-36" />
-    </div>
+    <ul aria-label="Examples" className="flex flex-wrap gap-x-6 gap-y-2">
+      {EXAMPLES.map(({ from, to }) => (
+        <li key={`${from} ${to}`}>
+          <Link
+            href={`/tools/time-between?from=${from}&to=${to}`}
+            aria-current={choiceOf(from, to) === shown ? "page" : undefined}
+            className="inline-block py-1 underline underline-offset-4 aria-[current=page]:font-semibold aria-[current=page]:no-underline"
+          >
+            {`${from} to ${to}`}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -59,15 +74,9 @@ export default async function TimeBetweenPage({ searchParams }: { searchParams: 
       <main className="mx-auto max-w-3xl space-y-6 px-6 pb-16">
         <h1 className="font-semibold text-3xl tracking-tight">Time between two times</h1>
         <p className="text-muted-foreground">
-          Enter two clock times to get the time between them, in hours and minutes and in decimal hours.
+          Put two clock times in the address to get the time between them, in hours and minutes and in decimal hours.
         </p>
-        <form method="get" action="/tools/time-between" className="flex flex-wrap items-end gap-3">
-          <TimeField name="from" label="From" time={from} />
-          <TimeField name="to" label="To" time={to} />
-          <Button type="submit" variant="primary" className="h-10 px-4 max-md:h-11">
-            Calculate
-          </Button>
-        </form>
+        <Examples shown={choiceOf(from, to)} />
         {start === null || end === null || between === null ? (
           <p>Write each time as hours and minutes on a 24-hour clock, such as 9:00 or 17:30.</p>
         ) : (

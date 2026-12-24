@@ -51,18 +51,25 @@ describe("the time between two times", () => {
     expect(await answer("9: 15 ", "10:00")).toBe("0:45, or 0.75 hours");
   });
 
-  it("offers a form that asks for the two times in the address, filled with the times shown", async () => {
-    const example = await page({});
-    expect(example).toMatch(/<form(?=[^>]*method="get")[^>]*action="\/tools\/time-between"/);
-    expect(example).toMatch(/<label[^>]*for="from"[^>]*>From<\/label>/);
-    expect(example).toMatch(/<label[^>]*for="to"[^>]*>To<\/label>/);
-    expect(example).toMatch(/<input(?=[^>]*name="from")(?=[^>]*type="time")[^>]*value="09:00"/);
-    expect(example).toMatch(/<input(?=[^>]*name="to")(?=[^>]*type="time")[^>]*value="17:30"/);
-    expect(example).toMatch(/<button[^>]*type="submit"[^>]*>Calculate<\/button>/);
+  it("links to three examples and marks the one for the times shown", async () => {
+    const links = async (search: { from?: string; to?: string }) =>
+      [...(await page(search)).matchAll(/<a\b([^>]*)>([^<]* to [^<]*)<\/a>/g)].map(([, attributes, text]) => ({
+        text,
+        href: attributes.match(/href="([^"]*)"/)?.[1].replace("&amp;", "&"),
+        isCurrent: attributes.includes('aria-current="page"'),
+      }));
+    const current = async (search: { from?: string; to?: string }) =>
+      (await links(search)).filter((link) => link.isCurrent).map((link) => link.text);
 
-    const chosen = await page({ from: "8:15", to: "12:00" });
-    expect(chosen).toContain('value="08:15"');
-    expect(chosen).toContain('value="12:00"');
+    expect((await links({})).map((link) => [link.text, link.href])).toEqual([
+      ["9:00 to 17:30", "/tools/time-between?from=9:00&to=17:30"],
+      ["22:00 to 6:30", "/tools/time-between?from=22:00&to=6:30"],
+      ["8:15 to 12:00", "/tools/time-between?from=8:15&to=12:00"],
+    ]);
+    expect(await current({})).toEqual(["9:00 to 17:30"]);
+    expect(await current({ from: "22:00", to: "6:30" })).toEqual(["22:00 to 6:30"]);
+    expect(await current({ from: "08:15", to: "12:00" })).toEqual(["8:15 to 12:00"]);
+    expect(await current({ from: "10:00", to: "11:00" })).toEqual([]);
   });
 
   it("is open to every visitor and listed in the sitemap", () => {

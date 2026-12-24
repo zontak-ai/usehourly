@@ -581,10 +581,7 @@ export async function auditPage(page: Page, label: string, isPhone: boolean) {
       }
     }
     for (const f of document.querySelectorAll("form")) {
-      // A form whose only boxes are clock times may use GET: its values belong in the address and are not private.
-      const clockTimesOnly = [...f.elements].every((el) => el.matches('input[type="time"], button'));
-      const isClockTimeSearch = f.getAttribute("method") === "get" && clockTimesOnly;
-      if ((f.getAttribute("method") ?? "get").toLowerCase() !== "post" && !isClockTimeSearch)
+      if ((f.getAttribute("method") ?? "get").toLowerCase() !== "post")
         out.push(`form without method=post: ${snippet(f)}`);
     }
     for (const i of document.querySelectorAll("img:not([alt])")) out.push(`image without alt text: ${snippet(i)}`);
