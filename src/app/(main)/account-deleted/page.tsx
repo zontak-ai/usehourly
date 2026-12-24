@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { LogoMark } from "@/components/logo";
-import { formatDate } from "@/lib/dates";
+import { addDays, formatDate, isRealDate } from "@/lib/dates";
 
 export const metadata: Metadata = {
   title: "Account deleted · UseHourly",
@@ -15,14 +15,13 @@ const RECOVERY_DAYS = 30;
 
 /** The day the last recovery copy of an account deleted on `deletedOn` (YYYY-MM-DD) has expired. */
 function lastCopyGone(deletedOn: string): string {
-  const day = new Date(`${deletedOn}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + RECOVERY_DAYS);
-  return formatDate(day.toISOString().slice(0, 10), "full");
+  return formatDate(addDays(deletedOn, RECOVERY_DAYS), "full");
 }
 
 /**
  * Where deleting an account lands (issue 219): it used to drop people on the home page with no word.
  * `?on=YYYY-MM-DD`, the day of the deletion, adds the date by which the recovery copies are gone.
+ * An `on` that is malformed, empty or repeated is ignored: the page shows without that date (issue 1129).
  */
 export default async function AccountDeletedPage({
   searchParams,
@@ -30,7 +29,7 @@ export default async function AccountDeletedPage({
   searchParams: Promise<{ on?: string | string[] }>;
 }) {
   const { on } = await searchParams;
-  const goneBy = on ? lastCopyGone(String(on)) : null;
+  const goneBy = typeof on === "string" && isRealDate(on) ? lastCopyGone(on) : null;
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
       <div className="flex w-full max-w-md flex-col gap-4 rounded-3xl bg-card p-6 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
