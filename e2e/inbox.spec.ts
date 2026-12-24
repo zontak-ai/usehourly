@@ -1,13 +1,25 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
-import { FEATURES } from "../src/lib/features";
-import { callToolWithToken, expect, hold, logTimeWithToken, setTheme, signUpReady, test, today, trpc } from "./helpers";
-
-test.skip(!FEATURES.agentInbox, "Inbox is hidden in this release (src/lib/features.ts)");
+import {
+  callToolWithToken,
+  dayEntries,
+  expect,
+  firstClient,
+  hold,
+  logTimeWithToken,
+  makeInvoice,
+  refuseBatchesWith,
+  savedInvoices,
+  setTheme,
+  signUpReady,
+  test,
+  today,
+  trpc,
+} from "./helpers";
 
 /**
- * Inbox: an assistant's drafts by day with their proof, approved one by one, after an edit, or all at once. Four drafts
+ * Inbox: an assistant's drafts by day with their proof, approved or rejected one by one or several at once. Four drafts
  * over two days, logged through the MCP endpoint with a drafts-only token, as an assistant does. What an approval
  * confirms when an assistant writes at the same moment is in src/__tests__/inbox-journey.test.ts. An assistant's
  * questions show above the drafts; their rules are in src/__tests__/agent-questions-journey.test.ts. The log "What the
@@ -19,13 +31,12 @@ const THUMB_PX = 44;
 /** The least space between a button's text and its edge, above and below. */
 const MIN_TEXT_GAP_PX = 8;
 
+const makeWriteToken = (page: Page) =>
+  trpc<{ token: string }>(page, "account.createApiToken", { name: "Claude", access: "write", expires: "never" });
+
 async function seedDrafts(page: Page) {
   await signUpReady(page);
-  const { token } = await trpc<{ token: string }>(page, "account.createApiToken", {
-    name: "Claude",
-    access: "write",
-    expires: "never",
-  });
+  const { token } = await makeWriteToken(page);
   const log = (date: string, minutes: number, note: string, proof?: string[]) =>
     logTimeWithToken(page, { token, project: PROJECT, date, minutes, note, proof });
   const newest = today();
@@ -35,21 +46,6 @@ async function seedDrafts(page: Page) {
   await log(newest, 60, "Login fix", ["PR 12 merged", "CI green"]);
   await log(newest, 30, "Code review");
   return { log, newest, token };
-}
-
-/**
- * Refuses every batch whose address matches `url`, until the returned function is called. Every call of the batch is
- * refused with a 200, so the browser logs no failed request.
- */
-async function refuseBatchesWith(page: Page, url: RegExp) {
-  await page.route(url, (route) => {
-    const calls = new URL(route.request().url()).pathname.split(",").length;
-    const refusal = {
-      error: { message: "No.", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } },
-    };
-    return route.fulfill({ status: 200, json: Array.from({ length: calls }, () => refusal) });
-  });
-  return () => page.unroute(url);
 }
 
 const lines = (page: Page) => page.locator("li[data-draft-id]");
@@ -67,6 +63,64 @@ const edit = (page: Page, time: string) => page.getByRole("button", { name: `Edi
 const announced = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 const waiting = (page: Page) =>
   page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: /^Inbox/ });
+
+test("an account with a connected agent lands on Inbox, at sign-in too; one without, on Time", async ({ page }) => {
+  const user = await signUpReady(page);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/dashboard\/month$/);
+
+  await makeWriteToken(page);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+
+  await page.context().clearCookies();
+  await page.goto("/auth/v2/login");
+  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page
+    .getByRole("button", { name: /log in|sign in/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+  await expect(page.getByText("Nothing is waiting")).toBeVisible();
+});
+
+test("the full journey: an agent drafts, Time marks it, the person approves, the invoice has only approved time", async ({
+  page,
+}) => {
+  await signUpReady(page);
+  const projectId = (await firstClient(page)).projects[0].id;
+  await trpc(page, "project.update", { id: projectId, hourlyRate: 10_000, billable: true });
+  const date = today();
+  await trpc(page, "entry.create", { projectId, date, minutes: 60, note: "Typed by hand" });
+  const { token } = await makeWriteToken(page);
+  await logTimeWithToken(page, { token, project: PROJECT, date, minutes: 120, note: "Checkout page" });
+  await logTimeWithToken(page, { token, project: PROJECT, date, minutes: 30, note: "Still waiting" });
+
+  await page.goto("/dashboard/month");
+  const row = (note: string) => dayEntries(page).filter({ hasText: note });
+  const mark = (note: string) => row(note).getByRole("link", { name: "Draft: check it in the Inbox" });
+  await expect(dayEntries(page)).toHaveCount(3);
+  await expect(mark("Checkout page")).toBeVisible();
+  await expect(mark("Still waiting")).toBeVisible();
+  await expect(mark("Typed by hand")).toHaveCount(0);
+
+  await mark("Checkout page").click();
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+  await approve(page, "2:00").click();
+  await expect(lines(page)).toHaveCount(1);
+
+  await page.goto("/dashboard/month");
+  await expect(row("Checkout page")).toBeVisible();
+  await expect(mark("Checkout page")).toHaveCount(0);
+  await expect(mark("Still waiting")).toBeVisible();
+
+  await page.goto("/dashboard/invoices/new");
+  await makeInvoice(page);
+  await expect
+    .poll(async () => (await savedInvoices(page)).map((i) => [i.total_minutes, i.total_cents]))
+    .toEqual([[180, 30_000]]);
+});
 
 test("four drafts over two days: the layout fits, light and dark, and Approve all empties the list", async ({
   page,
@@ -137,6 +191,93 @@ test("four drafts over two days: the layout fits, light and dark, and Approve al
   await expect(logLines(page)).toHaveCount(11);
   await expect(logLines(page).last()).toContainText("Claude drafted 2:00 for Shared Co");
   await expect(more).toHaveCount(0);
+});
+
+test("the reason field: it fits, light and dark; one line, a day and all are rejected, and the agent reads why", async ({
+  page,
+  isPhone,
+  audit,
+  a11y,
+  shot,
+}) => {
+  const { log, newest, token } = await seedDrafts(page);
+  await log(addDays(newest, -2), 25, "Planning");
+  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto("/dashboard/inbox");
+  await expect(lines(page)).toHaveCount(5);
+  const reason = page.getByLabel("Reason (optional)");
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  const reject = (time: string) => page.getByRole("button", { name: `Reject ${PROJECT} ${time}`, exact: true });
+  const checkThumbs = async () => {
+    if (!isPhone) return;
+    for (const button of await page.getByRole("button", { name: /Reject|Cancel|Save and/ }).all()) {
+      expect((await button.boundingBox())?.height ?? 0, await button.innerText()).toBeGreaterThanOrEqual(THUMB_PX);
+    }
+  };
+
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    await reject("1:00").click();
+    await expect(reason).toBeVisible();
+    await expect(cancel).toBeFocused();
+    await expect(page.getByRole("button", { name: "Approve all" })).toBeDisabled();
+    await checkThumbs();
+    await audit(`Inbox with the question before a rejection, ${theme}`);
+    await a11y(`inbox-reject-${theme}`);
+    await shot(`inbox-reject-${theme}`);
+    await page.keyboard.press("Escape");
+    await expect(reject("1:00")).toBeFocused();
+
+    await edit(page, "1:00").click();
+    await expect(reason).toBeVisible();
+    await checkThumbs();
+    await audit(`Inbox with the reason in the edit form, ${theme}`);
+    await a11y(`inbox-edit-reason-${theme}`);
+    await shot(`inbox-edit-reason-${theme}`);
+    await cancel.click();
+  }
+
+  const html = '<b>not</b> my work <img src=x onerror="document.title=1">';
+  await reject("1:00").click();
+  await reason.fill(html);
+  await page.getByRole("button", { name: "Reject draft", exact: true }).click();
+  await expect(lines(page)).toHaveCount(4);
+  await expect(announced(page, `Rejected ${PROJECT} 1:00.`)).toHaveCount(1);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox 4 waiting");
+  await expect(logLines(page).filter({ hasText: "You rejected 1:00 for Shared Co" })).toHaveCount(1);
+
+  await edit(page, "0:30").click();
+  await page.getByLabel("Time", { exact: true }).fill("0:45");
+  await reason.fill("round to 15 minutes");
+  await page.getByRole("button", { name: "Save and approve" }).click();
+  await expect(lines(page)).toHaveCount(3);
+
+  await page.getByRole("button", { name: /^Reject day/ }).click();
+  await reason.fill("wrong day");
+  await page.getByRole("button", { name: "Reject 2 drafts", exact: true }).click();
+  await expect(lines(page)).toHaveCount(1);
+  await expect(announced(page, "Rejected 2 drafts.")).toHaveCount(1);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox 1 waiting");
+
+  await log(newest, 35, "Again");
+  await page.reload();
+  await expect(lines(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Reject all", exact: true }).click();
+  await page.getByRole("button", { name: "Reject 2 drafts", exact: true }).click();
+  await expect(page.getByText("Nothing is waiting")).toBeVisible();
+  await expect(announced(page, "Rejected 2 drafts.")).toHaveCount(1);
+  await expect(waiting(page)).toHaveAccessibleName("Inbox");
+
+  const answer = await callToolWithToken(page, { token, name: "list_corrections", args: {} });
+  const corrections = answer?.corrections as { note_before: string; decision: string; reason: string | null }[];
+  expect(Object.fromEntries(corrections.map((c) => [c.note_before, [c.decision, c.reason]]))).toEqual({
+    "Login fix": ["rejected", html],
+    "Code review": ["changed", "round to 15 minutes"],
+    "Checkout page": ["rejected", "wrong day"],
+    Standup: ["rejected", "wrong day"],
+    Planning: ["rejected", null],
+    Again: ["rejected", null],
+  });
 });
 
 test("with the keyboard only: approve a line, edit and approve another, and the focus follows", async ({ page }) => {

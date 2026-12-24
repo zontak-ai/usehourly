@@ -36,7 +36,7 @@ const invoiceLine = (lead: string, client: string, number: string, amount: strin
   pause(260),
 ];
 
-// The ending makes invoices, a feature this release shows (it used to make sign-off links, which are switched off).
+// The ending makes invoices. It once made sign-off links; it changed while those were switched off, and stays.
 export const SCRIPT: Seg[] = [
   type("prompt", "❯ "),
   type("you", "Make last week's timesheet for every client. Flag any gaps, then make the invoices.\n"),
@@ -64,9 +64,15 @@ export const SCRIPT: Seg[] = [
   line("ask", "Northwind is missing Tuesday. Should I add something before I make the invoices?\n\n"),
   pause(900),
   type("prompt", "❯ "),
-  type("you", "Log 2h on Support for that Tuesday, then make all three.\n"),
+  type("you", "Log 2h on Support for that Tuesday.\n"),
   pause(700),
-  ...call("log_time", " Northwind / Support · Tue · 2h", line("ok", "✓ logged\n")),
+  ...call("log_time", " Northwind / Support · Tue · 2h", line("ok", "✓ draft, waiting in your Inbox\n\n")),
+  // An agent's time is a draft, and a draft is never invoiced: the person approves it in the Inbox first.
+  line("ask", "Approve the draft in your Inbox, and then I make the invoices.\n\n"),
+  pause(900),
+  type("prompt", "❯ "),
+  type("you", "Approved. Make all three.\n"),
+  pause(700),
   line("tool", "● "),
   line("server", "usehourly"),
   line("dim", " › "),

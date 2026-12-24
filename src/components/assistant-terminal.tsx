@@ -48,8 +48,8 @@ async function perform(show: (parts: Part[]) => void, alive: () => boolean): Pro
 
 /**
  * A Claude Code window that works through a bigger job with the UseHourly tools: it types the request, calls the tools,
- * finds a gap, asks, and ends with three private sign-off links. It plays while on screen and loops; with reduced
- * motion, or before it scrolls into view, it shows the finished screen.
+ * finds a missing Tuesday, asks, drafts two hours, waits for the person's approval, and ends with three invoices. It
+ * plays while on screen and loops; with reduced motion, or before it scrolls into view, it shows the finished screen.
  */
 export function AssistantTerminal() {
   const ref = useRef<HTMLDivElement>(null);
@@ -87,7 +87,7 @@ export function AssistantTerminal() {
     <div
       ref={ref}
       role="img"
-      aria-label="A terminal showing Claude Code with UseHourly connected. It is asked to make last week's timesheet for every client. It builds three, finds a missing Tuesday for one client and asks about it. After a yes it logs two hours and creates three private sign-off links."
+      aria-label="A terminal showing Claude Code with UseHourly connected. It is asked to make last week's timesheet and invoice for every client. It finds a missing Tuesday for one client and asks about it, then drafts two hours. The person approves the draft, and it makes three invoices."
       className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#0b0c10] shadow-[0_30px_90px_-40px_#6EA8FF] dark:shadow-[0_30px_90px_-30px_rgb(0_0_0/0.9)]"
     >
       <div aria-hidden className="flex items-center gap-1.5 border-[#1c1e26] border-b px-4 py-3">

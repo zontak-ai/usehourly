@@ -272,7 +272,7 @@ export async function exchangeCode(
   if (createdId === null) {
     return oauthError(
       "access_denied",
-      "This account has too many active tokens. Revoke one in UseHourly under Account.",
+      "This account has too many active tokens. Turn one off in UseHourly under Agents.",
       403,
     );
   }

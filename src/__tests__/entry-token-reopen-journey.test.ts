@@ -6,12 +6,10 @@ import { sqliteWorld } from "./billed-world";
 import { withEntryWriteHooks } from "./helpers/entry-write-hooks";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox", "merge"]),
-);
+vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["merge"]));
 
 /**
- * With agentInbox on, an access token's change to an entry the person approved makes it a draft again, in the same
+ * An access token's change to an entry the person approved makes it a draft again, in the same
  * statement, and records what was approved and what the token changed (issue 1015). The person's own changes leave it
  * confirmed. The real procedures and Prisma client run over a migrated SQLite standing in for D1. Races with
  * invoice.create are in draft-not-invoiced-journey.test.ts.
@@ -38,7 +36,8 @@ function world() {
       .run(id, user, user === "u1" ? "p1" : "p9", date, minutes, note, state);
   const approved = async (row: Row = {}) => {
     add(row);
-    await w.callerFor(row.user ?? "u1").entry.approveDraft({ id: row.id ?? "d1" });
+    const { id = "d1", user = "u1" } = row;
+    await w.callerFor(user).entry.approveDraft(await w.versionShown(id, user));
   };
   const bill = (id: string) => w.db.prepare("UPDATE time_entries SET invoice_id = 'inv1' WHERE id = ?").run(id);
   /** Every entry but the billed e2 of sqliteWorld, as "id state minutes". */
@@ -122,7 +121,7 @@ describe("an access token changes an entry the person approved", () => {
     await w.approved();
     await w.asToken().entry.update({ id: "d1", minutes: 480 });
 
-    expect(await w.c.entry.approveDraft({ id: "d1" })).toEqual({ id: "d1", decision: "approved" });
+    expect(await w.c.entry.approveDraft(await w.versionShown("d1"))).toEqual({ id: "d1", decision: "approved" });
 
     expect(w.entries()).toEqual(["d1 confirmed 480"]);
     expect(w.records().map((r) => [r.decision, r.minutes])).toEqual([
@@ -286,7 +285,8 @@ describe("the change and its record are one step", () => {
       const w = world();
       w.add();
       w.add({ id: "d2" });
-      const racing = withEntryWriteHooks(w.prisma, { before: () => w.c.entry.approveAll() });
+      const drafts = await w.versionsShown();
+      const racing = withEntryWriteHooks(w.prisma, { before: () => w.c.entry.approveAll({ drafts }) });
       const agent = w.asToken({}, racing);
 
       if (call === "update") await agent.entry.update({ id: "d1", minutes: 60 });
@@ -302,13 +302,62 @@ describe("the change and its record are one step", () => {
     w.add();
     w.add({ id: "d2" });
     w.add({ id: "d3" });
-    const rejecting = (id: string) =>
-      w.asToken({}, withEntryWriteHooks(w.prisma, { before: () => w.c.entry.rejectDraft({ id }) }));
+    const reject = async (id: string) => w.c.entry.rejectDraft(await w.versionShown(id));
+    const rejecting = (id: string) => w.asToken({}, withEntryWriteHooks(w.prisma, { before: () => reject(id) }));
 
     await expect(rejecting("d1").entry.update({ id: "d1", minutes: 60 })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(rejecting("d3").entry.merge({ ids: ["d2", "d3"] })).rejects.toMatchObject({ code: "CONFLICT" });
 
     expect(w.entries()).toEqual(["d2 draft 30"]);
+  });
+
+  it.each([
+    { field: "minutes", sql: "minutes = 45" },
+    { field: "note", sql: "note = 'theirs'" },
+    { field: "date", sql: "date = '2026-10-08'" },
+    { field: "project", sql: "project_id = 'p2'" },
+    { field: "timer", sql: "started_at = '2026-10-09T09:00:00.000Z'" },
+  ])("a merge changes nothing when an entry's $field changed after it was read (issue 1022)", async ({ sql }) => {
+    for (const changed of ["d1", "d2"]) {
+      const w = world();
+      await w.approved();
+      await w.approved({ id: "d2" });
+      const stored = () => w.db.prepare("SELECT * FROM time_entries ORDER BY id").all();
+      let left: unknown[] = [];
+      const racing = withEntryWriteHooks(w.prisma, {
+        before: async () => {
+          w.db.prepare(`UPDATE time_entries SET ${sql} WHERE id = ?`).run(changed);
+          left = stored();
+        },
+      });
+
+      await expect(w.asToken({}, racing).entry.merge({ ids: ["d1", "d2"] }), changed).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: "Some of these entries changed while they were being merged. Check them and try again.",
+      });
+
+      expect(left, changed).toHaveLength(3); // d1, d2 and the billed e2
+      expect(stored(), changed).toEqual(left);
+      expect(w.reopened(), changed).toEqual([]);
+    }
+  });
+
+  it("a change refused for an invoice that is undone right after answers CONFLICT, not NOT_FOUND (issue 1022)", async () => {
+    const w = world();
+    await w.approved();
+    w.bill("d1");
+    const undone = withEntryWriteHooks(w.prisma, {
+      after: async () => w.db.exec("UPDATE time_entries SET invoice_id = NULL WHERE id = 'd1'"),
+    });
+
+    await expect(w.asToken({}, undone).entry.update({ id: "d1", note: "new" })).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "This entry changed while it was being saved. Try again.",
+    });
+
+    expect(await w.row("d1")).toMatchObject({ state: "confirmed", note: "logged", minutes: 30, invoice_id: null });
+    expect(w.reopened()).toEqual([]);
+    expect(await w.asToken().entry.update({ id: "d1", note: "new" })).toMatchObject({ state: "draft", note: "new" });
   });
 
   it("a database failure leaves the entries unchanged, or the whole change done and recorded once", async () => {

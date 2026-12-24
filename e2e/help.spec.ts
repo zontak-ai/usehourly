@@ -4,7 +4,7 @@ import { allMail, expect, mailWhere, signUpReady, startFreshAccount, test } from
 
 const GITHUB_ISSUES = 'a[href*="github.com/zontak-ai/usehourly/issues"]';
 
-/** The Help page (issue #216): one search box, six common questions that open in place, and old guide links that still land. */
+/** The Help page (issue #216): one search box, seven common questions that open in place, and old guide links that still land. */
 test("a visitor finds an answer by searching, opens it in place, and old guide links still land", async ({ page }) => {
   const search = page.getByRole("searchbox", { name: "Search help" });
   await page.goto("/help");
@@ -19,7 +19,7 @@ test("a visitor finds an answer by searching, opens it in place, and old guide l
     await expect(page.getByText(/no paid plans/i)).toBeVisible();
     await free.click();
     await expect(page.getByText(/no paid plans/i)).toBeHidden();
-    await expect(page.getByRole("button", { name: /^(How|Can|Who|Is)/ })).toHaveCount(6);
+    await expect(page.getByRole("button", { name: /^(How|Can|Who|Is|Working)/ })).toHaveCount(7);
   });
 
   await test.step("searching finds deeper answers as you type, with the matching words marked", async () => {
@@ -111,7 +111,7 @@ test("the app links to Help from the account menu and the side menu, and no ? bu
 
   await test.step("Help keeps the app's navigation for a signed-in person, with nothing personal in it", async () => {
     const tabs = page.getByRole("navigation", { name: "Main pages" });
-    await expect(tabs.getByRole("link", { name: "Month" })).toHaveAttribute("href", "/dashboard/month");
+    await expect(tabs.getByRole("link", { name: "Time" })).toHaveAttribute("href", "/dashboard/month");
     await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
     await expect(tabs.getByRole("button", { name: "More" })).toHaveCount(0); // every page is a tab now (issue 217)
     await expect(page.getByRole("button", { name: /^Account menu for/ })).toHaveCount(0);

@@ -64,12 +64,12 @@ export const featureProcedure = (name: Feature) =>
   });
 
 /**
- * An Inbox procedure for the signed-in person only: agentInbox on, and FORBIDDEN with `message` for an access token.
- * Every MCP call carries its access token's id (mcp/tools/core.ts `callerFor`) and a browser call never does, so an
- * assistant can never decide or answer in the person's place.
+ * An Inbox procedure for the signed-in person only: FORBIDDEN with `message` for an access token. Every MCP call
+ * carries its access token's id (mcp/tools/core.ts `callerFor`) and a browser call never does, so an assistant can
+ * never decide or answer in the person's place.
  */
 export const personProcedure = (message: string) =>
-  featureProcedure("agentInbox").use(({ ctx, next }) => {
+  protectedProcedure.use(({ ctx, next }) => {
     if (ctx.loggedByTokenId !== undefined) throw new TRPCError({ code: "FORBIDDEN", message });
     return next();
   });

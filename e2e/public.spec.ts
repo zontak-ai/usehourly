@@ -13,8 +13,13 @@ const PUBLIC_PAGES: [string, string][] = [
   ["/privacy", "privacy"],
   ["/terms", "terms"],
   ["/tools/hours-calculator", "hours calculator"],
+  ["/tools/minutes-to-decimal", "minutes to decimal"],
+  ["/tools/time-between", "time between"],
+  ["/tools/time-zone", "time zone"],
   ["/help", "help"],
 ];
+
+const HEADLINE = "Your agent keeps your timesheet. You say yes.";
 
 test.describe("public pages", () => {
   for (const [path, name] of PUBLIC_PAGES) {
@@ -28,6 +33,15 @@ test.describe("public pages", () => {
       await a11y(name);
     });
   }
+
+  test("time between: an example link shows its times and is marked as current", async ({ page }) => {
+    await page.goto("/tools/time-between");
+    const example = page.getByRole("link", { name: "22:00 to 6:30" });
+    await example.click();
+    await expect(page.getByText("8:30, or 8.50 hours")).toBeVisible();
+    await expect(page.getByText("From 22:00 to 6:30")).toBeVisible();
+    await expect(example).toHaveAttribute("aria-current", "page");
+  });
 
   test("the privacy page says how voice entry handles your speech", async ({ page }) => {
     await page.goto("/privacy");
@@ -90,11 +104,11 @@ test.describe("public pages", () => {
   test("signed out, the landing page shows its headline and stays on /", async ({ page }) => {
     const sessionAsked = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/auth/session");
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Intuitive time tracking. Free." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
     await sessionAsked;
     await page.waitForLoadState("networkidle");
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Intuitive time tracking. Free." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
   });
 
   // The static page paints before its script runs. A tap on Try the demo in that gap did nothing, so a visitor (and a
@@ -115,7 +129,7 @@ test.describe("public pages", () => {
     await expect(page).toHaveURL(/\/dashboard\/month$/);
   });
 
-  test("signed in, the landing page ends on Month", async ({ page }) => {
+  test("signed in with no agent, the landing page ends on Time", async ({ page }) => {
     await startDemo(page);
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard\/month$/);
@@ -140,7 +154,7 @@ test.describe("public pages", () => {
         }),
     );
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Intuitive time tracking. Free." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
     // the theme boot script (an inline script) ran: it sets the colour scheme on <html>
     await expect.poll(() => page.evaluate(() => document.documentElement.style.colorScheme)).toMatch(/^(light|dark)$/);
     await page.waitForLoadState("networkidle");
@@ -164,7 +178,7 @@ test.describe("public pages", () => {
       expect(res?.headers()["content-security-policy"]).toContain("'nonce-");
       await expect(page.getByRole("heading", { name: "Page not found." })).toBeVisible();
       expect(await violations()).toEqual([]);
-      const link = page.getByRole("link", { name: "Go to Month" });
+      const link = page.getByRole("link", { name: "Go to Time" });
       // React attaches its props to the element only once the page has hydrated; without the nonce it never would.
       await expect
         .poll(() =>
@@ -235,11 +249,10 @@ test.describe("public pages", () => {
         screenWidth - 8,
       );
     }
-    // The redesigned hero has two buttons and a text link ("Connect your assistant") under the headline; all stay on the screen.
+    // The hero has two buttons under the headline; both stay on the screen.
     const hero = page.locator("main section").first();
-    await expect(hero.getByRole("link", { name: "Connect your assistant" })).toBeVisible();
     for (const el of [
-      hero.getByRole("link", { name: "Create a free account" }),
+      hero.getByRole("link", { name: "Connect your agent" }),
       hero.getByRole("button", { name: /Try the demo/ }),
     ]) {
       const box = await el.boundingBox();

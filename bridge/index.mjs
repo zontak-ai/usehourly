@@ -192,5 +192,7 @@ const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on("line", (line) => track(onLine(line)));
 rl.on("close", async () => {
   await Promise.allSettled([...pending]);
-  process.exit(0);
+  // stdout to a pipe is asynchronous (macOS): exit once it has drained, or a long reply is cut short. The exit stays
+  // explicit because an unread response body (a refused redirect) would keep the process alive.
+  process.stdout.write("", () => process.exit(0));
 });

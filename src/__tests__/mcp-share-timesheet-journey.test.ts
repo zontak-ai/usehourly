@@ -4,8 +4,7 @@ import { OUTPUT_SCHEMAS } from "@/server/mcp/output-schemas";
 
 import { outputChecked, setup, week, withWeek } from "./helpers/mcp-world";
 
-// The share_timesheet tool itself, with sign-off switched on (the release hides it; mcp-journey checks it is gone).
-// Tools are registered once when the module loads, so the switch has to be on before the import: a hoisted mock.
+// The sign-off tools, with sign-off switched on (sign-off-hidden-journey checks they are gone when it is off). Tools are registered once when the module loads, so the switch has to be on before the import: a hoisted mock.
 vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["signOff"]));
 
 type World = Awaited<ReturnType<typeof withWeek>>;
@@ -142,5 +141,60 @@ describe("an assistant shares a timesheet for sign-off", () => {
     expect(text).toMatch(/confirm/i);
     const { prompts } = (await s.rpc("prompts/list")).result as { prompts: { name: string; description: string }[] };
     expect(prompts.find((p) => p.name === "client_timesheet")?.description).toContain("sign-off");
+  });
+});
+
+describe("an assistant lists the shared timesheets", () => {
+  const DAY_S = 86_400;
+  const made = new Date("2026-10-12T09:00:00.000Z");
+  const madeS = made.getTime() / 1000;
+  const link = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    title: `Acme · ${id}`,
+    period_from: week.from,
+    period_to: week.to,
+    token_prefix: "SECRET",
+    created_at: made,
+    expires_at: Math.floor(Date.now() / 1000) + 30 * DAY_S,
+    revoked_at: null,
+    approved_name: null,
+    approved_at: null,
+    approved_by_agent: false,
+    ...over,
+  });
+
+  it("tells a waiting link, a person's approval and an agent's apart, also with a read-only token", async () => {
+    const s = await withWeek("read");
+    s.prisma.timesheetShare.findMany.mockResolvedValue([
+      link("waiting"),
+      link("person", { approved_name: "Ann", approved_at: madeS + DAY_S }),
+      link("agent", { approved_name: "Kirk", approved_at: madeS + 2 * DAY_S, approved_by_agent: true }),
+    ]);
+
+    const r = await s.call("list_shared_timesheets");
+
+    expect(r.isError).toBe(false);
+    expect(outputChecked.has("list_shared_timesheets")).toBe(true);
+    const { links } = r.data as { links: Record<string, unknown>[] };
+    expect(links[0]).toEqual({
+      id: "waiting",
+      title: "Acme · waiting",
+      from: week.from,
+      to: week.to,
+      status: "waiting",
+      made_at: "2026-10-12T09:00:00.000Z",
+      expires_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+      approved_by: null,
+      approved_name: null,
+      approved_at: null,
+    });
+    expect(links.slice(1).map((l) => [l.status, l.approved_by, l.approved_name, l.approved_at])).toEqual([
+      ["approved", "person", "Ann", "2026-10-13T09:00:00.000Z"],
+      ["approved", "agent", "Kirk", "2026-10-14T09:00:00.000Z"],
+    ]);
+    expect(r.text).not.toContain("SECRET");
+    expect(s.prisma.timesheetShare.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { user_id: "u1" }, take: 50 }),
+    );
   });
 });

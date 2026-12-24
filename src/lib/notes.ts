@@ -3,6 +3,9 @@ import { formatCount } from "@/lib/money";
 /** Longest description of work a time entry can hold. */
 export const NOTE_MAX = 2000;
 
+/** Longest reason the person can give when they reject or change a draft. */
+export const REASON_MAX = 200;
+
 /** The counter appears once a note is this close to the limit (80%). */
 export const NOTE_WARN_AT = Math.floor(NOTE_MAX * 0.8);
 

@@ -58,11 +58,12 @@ Your own records are **never** changed: entries, the week and month totals, and 
 - The Bill's total is what a new invoice would bill for that client and those dates: billable time not yet invoiced, rounded like your invoices.
 - The page is a frozen copy, hours and Bill alike, so what they approve is exactly what they saw.
 - They type their name (and an optional note) and press **Approve**. You get an email saying so.
+- Their **AI agent** can open the same link as data and approve on their behalf. You see that an agent approved.
 - They can print the page or save it as a PDF.
 - You can turn a link off at any time. It then shows "isn't available any more".
 - The link is shown to you **once**. Copy it when it appears.
 
-The hours show your real logged time, even if you round for invoices. An AI assistant can do the same with the \`share_timesheet\` tool's \`include_amounts\` option; it also needs one client.`,
+The hours show your real logged time, even if you round for invoices. Your AI assistant can make links too: \`share_timesheet\`, with \`include_amounts\` for one client.`,
   },
   {
     id: "xero-quickbooks",
@@ -170,7 +171,7 @@ One email arrives each Friday from about 4 pm **your** time, with your week so f
     feature: "expenses",
     question: "Can I record expenses and mileage?",
     keywords: ["expenses", "mileage", "miles", "receipts", "costs", "spending", "deductions", "net income"],
-    answer: `Yes, on the **Year summary**. Open the **Expenses** section and press **Add expense**.
+    answer: `Yes, on **Totals**. Open the **Expenses** section and press **Add expense**.
 
 - **Expense:** the date, the amount, a category (software, equipment, travel and so on), an optional client and a note.
 - **Mileage:** the distance in miles or km and a rate per mile or km. The rate starts at 0.70, the IRS rate for 2025: change it to the rate for your year or country. UseHourly works out the amount.

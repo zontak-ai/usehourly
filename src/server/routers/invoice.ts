@@ -222,6 +222,10 @@ export const invoiceRouter = router({
     let marked: number;
     let isTimeMissing = false;
     try {
+      // Deleting the last older invoice with one of these logos may have removed it before this invoice was inserted.
+      // From the insert on, the clean-up sees this invoice and keeps its logos.
+      await storeInvoiceLogo(ctx.prisma, ctx.userId, withLogos.seller.logo);
+      await storeInvoiceLogo(ctx.prisma, ctx.userId, withLogos.client.logo ?? null);
       await markInvoiced(ctx.prisma, ctx.userId, created.id, billed);
       marked = await countMarked(ctx.prisma, ctx.userId, created.id);
       if (input.includeInvoiced) {

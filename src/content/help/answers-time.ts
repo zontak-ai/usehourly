@@ -32,7 +32,7 @@ A plain number means hours (\`2\` is two hours, \`1,5\` is one and a half). For 
     keywords: ["description", "note", "notes", "later", "add note", "what did you work on", "optional", "invoice text"],
     answer: `No. The description is optional: type the time and press **Enter**, and the time is logged. You can add the note later in one way:
 
-- **In any list of entries** (the open day, or the **Month** view on the Month page): an entry with no note shows **+ Add note**. Press it, type, then press **Enter**. **Escape** cancels.
+- **In any list of entries** (the open day, or the **Month** view on the Time page): an entry with no note shows **+ Add note**. Press it, type, then press **Enter**. **Escape** cancels.
 
 Clients see the descriptions on your invoices, so a short note helps them. If you type the description before you press Log time, it is saved with the entry.`,
   },
@@ -40,7 +40,7 @@ Clients see the descriptions on your invoices, so a short note helps them. If yo
     id: "timer",
     question: "How does the timer work?",
     keywords: ["start", "stop", "running", "stopwatch", "track live", "resume", "forgot", "discard", "undo"],
-    answer: `On **Month**, pick the project in the day's **Log time** form, then press **Start timer** at the foot of the form. The timer runs on that project. While it runs, it shows at the top of the same form, and the time counts up there and in your totals. If a time is typed in the box, log it first; the timer starts from an empty box.
+    answer: `On **Time**, pick the project in the day's **Log time** form, then press **Start timer** at the foot of the form. The timer runs on that project. While it runs, it shows at the top of the same form, and the time counts up there and in your totals. If a time is typed in the box, log it first; the timer starts from an empty box.
 
 - **Stop timer** saves the time at once and says so ("Saved 0:42"). Use − or + 5 min to correct it, **Undo** to throw it away, **Resume timer** to carry on, or **Done**.
 - Forgot to start it? Just after you start, **Started earlier?** moves the start back by 15 min, 30 min or 1 hour. After 4 hours, **Still working?** lets you stop it at the time you really stopped.
@@ -84,10 +84,10 @@ A not billable project has no rate and never goes on an invoice. Its time still 
       "link",
       "sync",
     ],
-    answer: `Open **Account**, **Your data**: **Turn meetings into time entries** offers the ways to connect a calendar. Each day on **Month** then shows **From your calendar**: the day's meetings with their time and length. Press **Add** to log one (its title becomes the description) or **Skip** to hide it for good. Nothing is added unless you press Add.
+    answer: `Open **Account**, **Your data**: **Turn meetings into time entries** offers the ways to connect a calendar. Each day on **Time** then shows **From your calendar**: the day's meetings with their time and length. Press **Add** to log one (its title becomes the description) or **Skip** to hide it for good. Nothing is added unless you press Add.
 
 - **Add a calendar file:** an **.ics** file. Google Calendar: Settings, **Import & export**, **Export** (open the zip). Apple Calendar: File, **Export**. Outlook: save as iCalendar. **Update** reads a newer file.
-- **Use a private address:** Google: Settings, your calendar, **Integrate calendar**, **Secret address in iCal format** (Outlook and iCloud work too). It is read again when you open Month after half an hour; **Refresh** reads it now. Anyone with the address can read the calendar: if it leaks, reset it in Google.
+- **Use a private address:** Google: Settings, your calendar, **Integrate calendar**, **Secret address in iCal format** (Outlook and iCloud work too). It is read again when you open Time after half an hour; **Refresh** reads it now. Anyone with the address can read the calendar: if it leaks, reset it in Google.
 - **Connect Google Calendar**, where this site has it set up: read-only, straight from Google to your browser.
 
 **Remove calendar** forgets it. See [how the project is picked](/help?a=calendar-projects) and what stays on your device.`,
@@ -109,9 +109,9 @@ The calendar is read **in your browser**. Only the title, start and end of meeti
   },
   {
     id: "missed-days",
-    question: 'Month says "Nothing logged on Thursday". What is that?',
+    question: 'Time says "Nothing logged on Thursday". What is that?',
     keywords: ["missed", "forgot", "no time", "empty day", "gap", "reminder", "not now", "yesterday"],
-    answer: `When your last working day has no time, **Month** says so in one line above the open day: **Nothing logged on Thursday**.
+    answer: `When your last working day has no time, **Time** says so in one line above the open day: **Nothing logged on Thursday**.
 
 - **Add it now** opens that day, so you can log what you did.
 - **Not now** hides the line for that day, on this device.

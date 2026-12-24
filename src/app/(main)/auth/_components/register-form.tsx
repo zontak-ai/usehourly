@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { safeNext } from "@/lib/safe-next";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
@@ -40,10 +41,10 @@ export function RegisterForm() {
       const res = await signIn("credentials", { email, password, redirect: false });
       if (res?.error) {
         toast.error("Account created, but automatic login failed. Please log in.");
-        router.replace("/auth/v2/login");
+        router.replace(`/auth/v2/login${window.location.search}`); // keeps `next` for the login form
         return;
       }
-      router.replace("/dashboard/month");
+      router.replace(safeNext(new URLSearchParams(window.location.search).get("next"), "/dashboard/month"));
       router.refresh();
     } catch (err) {
       toastError(err, "Couldn't create your account.");

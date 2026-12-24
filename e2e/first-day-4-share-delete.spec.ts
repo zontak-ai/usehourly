@@ -1,5 +1,5 @@
 import { FEATURES } from "../src/lib/features";
-import { anonymous, expect, mailTo, seedFirstDay, seen, test } from "./helpers";
+import { anonymous, expect, mailTo, seedFirstDay, seen, sql, test } from "./helpers";
 
 /**
  * A new freelancer's first day, part 4 of 4: with 3 hours logged at $60/h (made through the API, issue 331), share the
@@ -14,6 +14,10 @@ test("a new freelancer's first day: share and delete", async ({ page, browser, s
     const toolbar = await page.getByTestId("timesheet-toolbar").locator("button:visible, select:visible").count();
     expect.soft(toolbar, "controls in the Week toolbar").toBeLessThanOrEqual(5);
     if (!FEATURES.signOff) return; // sign-off links are hidden in this release (src/lib/features.ts)
+    // The approval email goes only to a confirmed address; confirming it by its link is in part 2 of the journey.
+    sql(
+      `UPDATE auth_users SET email_verified_at = strftime('%Y-%m-%dT%H:%M:%f+00:00','now') WHERE email='${user.email}'`,
+    );
     await page.getByRole("button", { name: /Share & export/ }).click();
     await shot("share-and-export-menu");
     await page.getByRole("menuitem", { name: /Send to a client for sign-off/ }).click();

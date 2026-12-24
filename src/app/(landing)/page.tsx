@@ -1,12 +1,13 @@
 import Link from "next/link";
 
-import { ArrowRight, Bot, Code2, Heart, type LucideIcon, ShieldCheck, WifiOff } from "lucide-react";
+import { ArrowRight, Bot, Code2, Heart, Keyboard, type LucideIcon, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 
 import { ThemeSwitcher } from "@/app/(main)/dashboard/_components/header/theme-switcher";
 import { ClaudeMark, CursorMark, OpenAIMark } from "@/components/assistant-logos";
 import { AssistantTerminal } from "@/components/assistant-terminal";
-import { DayRuler } from "@/components/day-ruler";
+import { InboxPicture } from "@/components/inbox-picture";
+import { LandingDoors, LandingSteps, OUTLINE_BUTTON } from "@/components/landing-agent-first";
 import { LandingShowcase } from "@/components/landing-showcase";
 import { LogoMark } from "@/components/logo";
 import { Reveal } from "@/components/reveal";
@@ -22,9 +23,9 @@ import { LANDING_JSON_LD } from "@/lib/landing-json-ld";
 export const dynamic = "error";
 
 export const metadata: Metadata = {
-  title: "UseHourly: intuitive time tracking. Free.",
+  title: "UseHourly: your agent keeps your timesheet. You say yes.",
   description:
-    "A free, simple time tracker. Type 1.5, press Enter, done. Your hours become timesheets, invoices and a tax summary, and your AI assistant (Claude, ChatGPT, Cursor) can log time for you. No paywall, no ads.",
+    "A free, open source, agent-first timesheet. Claude, ChatGPT, Cursor or any MCP agent drafts your time, with proof when it has any. You approve it. Or type it yourself in seconds.",
   alternates: { canonical: "/" },
 };
 
@@ -46,17 +47,14 @@ const PROMISES: Pledge[] = [
   {
     Icon: ShieldCheck,
     title: "Private by design",
-    body: "No ads and no trackers. Export everything in files any tool opens, or delete it all.",
+    body: "No ads and no trackers. An agent sees only your account, and you can turn it off at any time. Export everything, or delete it all.",
   },
   {
-    Icon: WifiOff,
-    title: "Works offline",
-    body: "Install it on your phone. Time typed with no connection is sent once you are back.",
+    Icon: Keyboard,
+    title: "Still a timesheet",
+    body: "Type 1.5, press Enter, done. Timer, month calendar, invoices and a tax summary. It works offline too.",
   },
 ];
-
-const secondary =
-  "inline-flex h-12 items-center justify-center whitespace-nowrap rounded-xl border bg-card px-6 font-medium text-base transition-colors hover:bg-muted max-sm:w-full";
 
 export default function LandingPage() {
   return (
@@ -96,38 +94,38 @@ export default function LandingPage() {
             <div className="flex flex-col items-start">
               <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 font-medium text-sm">
                 <Bot className="size-4" aria-hidden />
-                Free, open source, built for AI assistants
+                Free, open source, agent-first
               </p>
-              {/* The headline (chosen by the owner 2026-10-23): what it is and what makes it different, then the price.
-                  The line under it proves "intuitive" at once. */}
+              {/* The headline (chosen by the owner 2026-12-16): the agent does the work, the person decides. The line
+                  under it says how, and promises only what works today. */}
               <h1 className="mt-6 text-balance font-extrabold text-5xl leading-[1.02] tracking-tight md:text-6xl xl:text-7xl">
-                Intuitive time tracking. <span className="text-amber">Free.</span>
+                Your agent keeps your timesheet. <span className="text-amber">You say yes.</span>
               </h1>
               <p className="mt-6 max-w-xl text-pretty text-lg text-muted-foreground md:text-xl">
-                Type <strong className="text-foreground">1.5</strong>, press Enter, done. Your hours become timesheets,
-                invoices and a tax summary. No paywall, no ads.
+                It drafts your time as it works, with proof of what it did when it has any. You check the drafts in your
+                Inbox and approve. Only approved time goes on an invoice.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  href="/auth/v2/register"
+                  href="/auth/v2/register?next=%2Fdashboard%2Fagents"
                   className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-xl bg-amber-fill px-6 font-semibold text-base text-white transition-[filter] hover:brightness-110 max-sm:w-full dark:text-[var(--background)]"
                 >
-                  Create a free account
+                  Connect your agent
                 </Link>
-                <TryDemoButton className={secondary}>Try the demo, no sign-up</TryDemoButton>
+                <TryDemoButton className={OUTLINE_BUTTON}>Try the demo, no sign-up</TryDemoButton>
               </div>
               <p className="mt-3 text-muted-foreground text-sm">
-                The demo has sample data and is deleted after a day.{" "}
-                <a href="#ai-assistants" className="underline underline-offset-4">
-                  Connect your assistant
-                </a>
+                No agent? It is still the fastest timesheet to type in.
               </p>
             </div>
-            <DayRuler />
+            <InboxPicture />
           </div>
         </section>
 
         {/* Bands alternate (page colour, band colour) so each section has a clear start and end. */}
+        <LandingSteps />
+        <LandingDoors />
+
         <section aria-label="Your AI assistant" className="border-y bg-[var(--landing-band)]">
           <div className="mx-auto flex max-w-6xl flex-col items-center px-6 py-16 md:py-20">
             <div id="ai-assistants" className="w-full max-w-4xl scroll-mt-6">
@@ -137,11 +135,11 @@ export default function LandingPage() {
                   Built-in MCP server
                 </p>
                 <h2 className="text-balance font-display font-extrabold text-3xl tracking-tight md:text-5xl">
-                  Or just ask your AI assistant.
+                  Ask it in your own words.
                 </h2>
                 <p className="text-balance text-lg text-muted-foreground">
-                  Connect Claude, ChatGPT or Cursor and say what you need: it logs your time, finds the gaps, builds
-                  timesheets and prepares invoices. It asks you before it shares or bills anything.
+                  Connect Claude, ChatGPT or Cursor and say what you need: it drafts your time, finds the gaps, builds
+                  timesheets and prepares invoices.
                 </p>
                 <ul className="mt-1 flex flex-wrap items-center justify-center gap-2" aria-label="Works with">
                   {[
@@ -164,10 +162,7 @@ export default function LandingPage() {
                 </ul>
               </div>
               <AssistantTerminal />
-              <div className="mt-6 flex flex-col items-center gap-3 text-center">
-                <code className="max-w-full break-all rounded-lg bg-muted px-3 py-2 text-foreground text-sm">
-                  claude mcp add --transport http usehourly https://usehourly.app/api/mcp
-                </code>
+              <div className="mt-6 text-center">
                 <Link
                   href="/help?a=connect-assistant"
                   className="text-muted-foreground text-sm underline underline-offset-4"

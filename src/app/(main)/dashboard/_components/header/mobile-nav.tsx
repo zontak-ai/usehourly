@@ -8,8 +8,7 @@ import { navLinks } from "@/navigation/sidebar/sidebar-items";
 import { InboxCount } from "./inbox-count";
 
 /**
- * The tabs, in order: four, and Inbox before them while agentInbox is on. Account, Help (and Insights for the owner)
- * live in the account menu at the top right.
+ * The five tabs, in order. Account, Help (and Insights for the owner) live in the account menu at the top right.
  */
 export const TAB_IDS = ["inbox", "month", "invoices", "clients", "report"] as const;
 
@@ -54,7 +53,7 @@ export function MobileNav() {
                   <InboxCount />
                 </span>
               ) : (
-                (item.short ?? item.title)
+                item.title
               )}
             </Link>
           );

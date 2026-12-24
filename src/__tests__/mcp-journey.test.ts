@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hashApiToken, newApiToken } from "@/lib/api-token";
@@ -15,6 +16,15 @@ import { APP, acme, CHECKED_ELSEWHERE, entryRow, outputChecked, setup, week, wit
  */
 
 const createCaller = createCallerFactory(appRouter);
+
+/** The text and the bound values of the last raw statement sent: a token's change to an entry is one raw UPDATE. */
+function lastRawStatement(prisma: ReturnType<typeof setup>["prisma"]) {
+  const call = prisma.$queryRaw.mock.lastCall;
+  if (!call) throw new Error("no raw statement was sent");
+  const [strings, ...values] = call;
+  return Prisma.sql(strings, ...values);
+}
+
 vi.mock("@/lib/features", async (orig) => (await import("./helpers/feature-switch")).withFeatures(orig, ["multiDay"]));
 describe("making and managing access tokens", () => {
   const asUser = (prisma: ReturnType<typeof setup>["prisma"], uid: string | null) =>
@@ -310,6 +320,7 @@ describe("the protocol", () => {
       "week_summary",
       "client_timesheet",
       "invoice_client",
+      "keep_my_timesheet",
     ]);
   });
 });
@@ -477,10 +488,10 @@ describe("an assistant tracks a day of work", () => {
       15,
     );
 
-    await s.call("stop_timer");
-    expect(s.prisma.timeEntry.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ started_at: null }) }),
-    );
+    expect((await s.call("stop_timer")).isError).toBe(false);
+    const stop = lastRawStatement(s.prisma);
+    expect(stop.sql).toMatch(/^UPDATE time_entries SET [^;]*started_at = NULL,[^;]* WHERE id = \? AND user_id = \?/);
+    expect(stop.values).toEqual(expect.arrayContaining(["e1", "u1"]));
 
     s.prisma.timeEntry.findFirst.mockResolvedValue(null);
     const none = await s.call("stop_timer");
@@ -492,9 +503,12 @@ describe("an assistant tracks a day of work", () => {
     s.prisma.timeEntry.findFirst.mockResolvedValue(entryRow());
     await s.call("update_entry", { id: "e1", duration: "2h", note: "revised" });
     expect(s.prisma.timeEntry.findFirst).toHaveBeenCalledWith({ where: { id: "e1", user_id: "u1" } });
-    expect(s.prisma.timeEntry.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "e1", user_id: "u1" }, data: { minutes: 120, note: "revised" } }),
-    );
+    const change = lastRawStatement(s.prisma);
+    expect(change.sql).toMatch(/^UPDATE time_entries SET [^;]* WHERE id = \? AND user_id = \?/);
+    expect(change.sql).not.toContain("started_at = NULL");
+    // date, project, minutes, note: only the last two were given, so the others keep the entry's own value.
+    expect(change.values.slice(0, 4)).toEqual([null, null, 120, "revised"]);
+    expect(change.values).toEqual(expect.arrayContaining(["e1", "u1"]));
     expect((await s.call("update_entry", { id: "e1" })).isError).toBe(true);
 
     s.prisma.timeEntry.deleteMany.mockResolvedValueOnce({ count: 0 });
@@ -961,31 +975,6 @@ describe("timesheets", () => {
     const stranger = await s.call("get_timesheet", { ...week, client: "Initech" });
     expect(stranger.isError).toBe(true);
     expect(stranger.text).toContain("No client matches");
-  });
-
-  // Sign-off links are hidden in this release (real switches); mcp-share-timesheet-journey.test.ts runs them on.
-  it("does not offer share_timesheet while sign-off is hidden", async () => {
-    const s = setup();
-    const { tools } = (await s.rpc("tools/list")).result as { tools: { name: string }[] };
-    expect(tools.map((t) => t.name)).not.toContain("share_timesheet");
-  });
-
-  it("refuses a call to share_timesheet anyway and stores nothing", async () => {
-    const s = await withWeek();
-    const r = await s.rpc("tools/call", { name: "share_timesheet", arguments: { ...week, client: "Acme" } });
-    expect(r.error.code).toBe(-32602); // an unknown tool, the same answer as any other name
-    expect(r.result).toBeUndefined();
-    expect(s.prisma.timesheetShare.create).not.toHaveBeenCalled();
-  });
-
-  it("offers a prompt that builds a client's timesheet without sharing it", async () => {
-    const r = await setup().rpc("prompts/get", {
-      name: "client_timesheet",
-      arguments: { client: "Acme", from: week.from, to: week.to },
-    });
-    const text = JSON.stringify(r.result);
-    expect(text).toContain("get_timesheet");
-    expect(text).not.toContain("share_timesheet");
   });
 });
 

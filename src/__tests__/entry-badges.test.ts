@@ -33,3 +33,18 @@ describe("EntryBadges: the 'by <token>' mark on entries an access token logged",
     expect(html({ invoice_id: null })).toBe("");
   });
 });
+
+describe("EntryBadges: the Draft mark on time that waits for the person", () => {
+  it("shows 'Draft' first, as a link to the Inbox, on a draft", () => {
+    const out = html({ state: "draft", logged_by: "Flow" });
+    expect(out).toMatch(
+      /^<a [^>]*aria-label="Draft: check it in the Inbox"[^>]*href="\/dashboard\/inbox"[^>]*>Draft<\/a>/,
+    );
+    expect(text(out)).toContain(">by Flow</span>");
+  });
+
+  it("shows no mark on a confirmed entry, or on one just typed that has no state yet", () => {
+    expect(html({ state: "confirmed" })).toBe("");
+    expect(html({})).toBe("");
+  });
+});

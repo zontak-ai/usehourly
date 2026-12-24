@@ -9,9 +9,21 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
 };
 
-export default function TermsPage() {
+/** Text width of each paper size: the sheet less its side margins, plus the page's own padding. */
+const PAPERS = new Map([
+  ["a4", "max-w-[calc(170mm+3rem)]"],
+  ["letter", "max-w-[calc(7in+3rem)]"],
+]);
+
+/**
+ * `?paper=a4` or `?paper=letter` lays the page out at that paper's text width, ready to print.
+ * Any other value gets the normal width.
+ */
+export default async function TermsPage({ searchParams }: { searchParams: Promise<{ paper?: string | string[] }> }) {
+  const { paper } = await searchParams;
+  const width = paper ? PAPERS.get(String(paper)) : undefined;
   return (
-    <LegalPage title="Terms of use" updated="October 2026">
+    <LegalPage title="Terms of use" updated="October 2026" width={width}>
       <p>By using UseHourly you agree to these simple terms.</p>
       <h2>The service</h2>
       <ul>

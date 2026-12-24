@@ -32,7 +32,10 @@ export function draftsByDay<T extends { date: string; minutes: number }>(drafts:
 
 type Shown = { id: string; started_at: Date | string | null; updated_at: Date | string };
 
-/** What an approval sends for each draft that can be approved: its id and the version shown. Running timers are left out. */
+/**
+ * What an approval sends for each draft that can be approved: its id and the version shown. Running timers are left out.
+ * A rejection in the Inbox sends the same pairs.
+ */
 export function approvable(drafts: readonly Shown[]): { id: string; updatedAt: string }[] {
   return drafts
     .filter((d) => d.started_at === null)
@@ -95,7 +98,9 @@ export function eventText(event: InboxEvent): string {
         ? `You skipped a question from ${event.agent}`
         : `You answered ${event.agent}: ${event.answer}`;
     case "signedOff":
-      return `${event.name} signed off "${event.title}"`;
+      return event.byAgent
+        ? `An agent signed off "${event.title}" on behalf of ${event.name}`
+        : `${event.name} signed off "${event.title}"`;
   }
 }
 

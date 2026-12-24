@@ -7,6 +7,7 @@ import { Blocks, ExternalLink, Sparkle, SquareCode } from "lucide-react";
 import { ClaudeMark, CursorMark, OpenAIMark } from "@/components/assistant-logos";
 import { CopyBox } from "@/components/copy-box";
 import { SectionCard } from "@/components/section-card";
+import { claudeCodeCommands } from "@/lib/claude-code";
 
 type Choice = "claude" | "chatgpt" | "cursor" | "code" | "vscode" | "devin" | "other";
 
@@ -59,11 +60,11 @@ function steps(choice: Choice, endpoint: string): { text: ReactNode; extra?: Rea
     case "claude":
       return [
         {
-          text: "Open Claude's connectors.",
-          extra: <Go href="https://claude.ai/settings/connectors">Open Claude connectors</Go>,
+          text: "Open Claude's connectors page. (On a Team or Enterprise plan, an owner adds the connector first.)",
+          extra: <Go href="https://claude.ai/customize/connectors">Open Claude connectors</Go>,
         },
-        { text: "Choose Add custom connector, name it UseHourly and paste this address:", extra: address },
-        { text: "Choose Connect, then log in to UseHourly and approve." },
+        { text: "Choose Add, then Add custom connector, and enter this address:", extra: address },
+        { text: "Choose Continue, then Add, then Connect. Log in to UseHourly and approve." },
       ];
     case "chatgpt":
       return [
@@ -82,14 +83,16 @@ function steps(choice: Choice, endpoint: string): { text: ReactNode; extra?: Rea
         },
         { text: "In Cursor, choose Install, then log in to UseHourly and approve." },
       ];
-    case "code":
+    case "code": {
+      const { add, login } = claudeCodeCommands(endpoint);
       return [
+        { text: "Run this in your terminal:", extra: <CopyBox text={add} /> },
         {
-          text: "Run this in your terminal:",
-          extra: <CopyBox text={`claude mcp add --transport http usehourly ${endpoint}`} />,
+          text: "Then run this. Your browser opens: log in to UseHourly, choose Read only or Read and change, and approve.",
+          extra: <CopyBox text={login} />,
         },
-        { text: "In Claude Code type /mcp, choose usehourly, and approve in your browser." },
       ];
+    }
     case "vscode":
       return [
         {
@@ -118,7 +121,7 @@ function steps(choice: Choice, endpoint: string): { text: ReactNode; extra?: Rea
           extra: address,
         },
         {
-          text: "When it asks, log in to UseHourly and approve. If the app wants a token instead, make one under API tokens below.",
+          text: "When it asks, log in to UseHourly and approve. If the app wants a token instead, choose Make a token below.",
         },
       ];
   }
@@ -137,7 +140,7 @@ export function ConnectAssistant() {
 
   return (
     <SectionCard
-      title="Connect your assistant"
+      title="Connect an agent"
       description="Let Claude, ChatGPT, Cursor, VS Code or any MCP app log time, make timesheets and prepare invoices for you."
     >
       <div className="grid gap-5">
@@ -175,6 +178,15 @@ export function ConnectAssistant() {
             </li>
           ))}
         </ol>
+        {choice === "claude" && (
+          <p className="text-sm">
+            Do you use Claude Code?{" "}
+            <button type="button" onClick={() => setChoice("code")} className="underline underline-offset-4">
+              Connect with two commands
+            </button>
+            . This connects Claude Code only, not the Claude app.
+          </p>
+        )}
         <p className="text-muted-foreground text-sm">
           Then try: <strong className="text-foreground">&ldquo;Log 2 hours on Acme today.&rdquo;</strong> When you
           approve, Read only lets it look; Read and change also lets it log time and make invoices.

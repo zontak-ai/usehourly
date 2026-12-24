@@ -28,8 +28,17 @@ describe("global search", () => {
   it("finds the API tokens by any of the words people use for them", () => {
     for (const q of ["api key", "API token", "authentication", "api token authentication", "access token", "keys"]) {
       const found = matchPagesAndSettings(q).find((r) => r.title === "API tokens");
-      expect(found?.href, q).toBe("/dashboard/account#ai");
+      expect(found?.href, q).toBe("/dashboard/agents");
     }
+  });
+
+  it("finds the Agents page by what a person wants to do there", () => {
+    for (const q of ["agents", "connect ai", "turn off", "assistant"]) {
+      expect(matchPagesAndSettings(q), q).toContainEqual(
+        expect.objectContaining({ group: "Pages", title: "Agents", href: "/dashboard/agents" }),
+      );
+    }
+    expect(matchPagesAndSettings("claude").map((r) => r.href)).toEqual(["/dashboard/agents"]);
   });
 
   it("matches the start of every typed word, ignoring case and punctuation", () => {
@@ -42,8 +51,10 @@ describe("global search", () => {
 
   it("finds pages and settings from words in their names or keywords", () => {
     const titles = (q: string) => matchPagesAndSettings(q).map((r) => r.title);
-    expect(titles("week")).toContain("Month"); // Week and Today live on Month now (issue 676)
-    expect(titles("today")).toContain("Month");
+    expect(titles("week")).toContain("Time"); // Week and Today live on Time now (issue 676)
+    expect(titles("today")).toContain("Time");
+    expect(titles("month")).toContain("Time"); // the pages' names until issue 878
+    expect(titles("year summary")).toEqual(["Totals"]);
     expect(titles("password")).toContain("Change password");
     expect(titles("currency")).toContain("Currency");
     expect(titles("delete")).toEqual(["Delete account"]);
@@ -51,6 +62,12 @@ describe("global search", () => {
     const pw = matchPagesAndSettings("password").find((r) => r.title === "Change password");
     expect(pw?.href).toBe("/dashboard/account#account"); // a setting scrolls to its section
     expect(pw?.group).toBe("Settings");
+  });
+
+  it("lists the pages in the menu's order", () => {
+    const always = allPages().filter((p) => p.title !== "Team"); // Team is there only with its feature
+    const names = ["Inbox", "Time", "Invoices", "New invoice", "Clients", "Totals", "Agents", "Account", "Help"];
+    expect(always.map((p) => p.title)).toEqual(names);
   });
 
   it("never offers a page or setting whose feature is hidden in this release", () => {

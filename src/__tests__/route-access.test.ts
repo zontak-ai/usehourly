@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { accessDecision, isStrayFormPost } from "@/lib/route-access";
+import {
+  accessDecision,
+  DASHBOARD_PATH,
+  isMalformedAddress,
+  isMalformedPath,
+  isStrayFormPost,
+} from "@/lib/route-access";
 
 describe("Who can see which page", () => {
   describe("a visitor who is not signed in", () => {
@@ -32,6 +38,8 @@ describe("Who can see which page", () => {
 
     it("can open every page in the app", () => {
       for (const path of [
+        DASHBOARD_PATH,
+        "/dashboard/inbox",
         "/dashboard/today",
         "/dashboard/week",
         "/dashboard/month",
@@ -91,5 +99,47 @@ describe("a stray form post (multipart, no action id) is refused by the proxy", 
     expect(isStrayFormPost("POST", "application/x-www-form-urlencoded", null)).toBe(false);
     expect(isStrayFormPost("POST", "text/plain;charset=UTF-8", null)).toBe(false);
     expect(isStrayFormPost("POST", null, null)).toBe(false);
+  });
+});
+
+describe("a page address with broken percent-encoding is refused by the proxy (#1087)", () => {
+  it("is a path with a lone percent sign, a non-hex escape or bytes that are not UTF-8", () => {
+    for (const path of ["/help/%", "/help/%zz", "/help/%C3%28"]) {
+      expect(isMalformedPath(path), path).toBe(true);
+    }
+  });
+
+  it("is not a plain path or a valid escape", () => {
+    for (const path of ["/", "/help", "/help/faq", "/help/100%25", "/help/caf%C3%A9"]) {
+      expect(isMalformedPath(path), path).toBe(false);
+    }
+  });
+});
+
+describe("an address with broken percent-encoding is refused by the Worker (#1092)", () => {
+  const isMalformed = (address: string) => isMalformedAddress(new URL(address, "https://usehourly.app"));
+
+  it("is an image optimizer address whose image path cannot be decoded, or any broken path", () => {
+    for (const address of [
+      "/_next/image?url=%2F%25&w=640&q=75",
+      "/_next/image?url=/%&w=640&q=75",
+      "/_next/image?url=%2Fa%25zz.png&w=640&q=75",
+      "/help/%",
+      "/api/trpc/%",
+    ]) {
+      expect(isMalformed(address), address).toBe(true);
+    }
+  });
+
+  it("is not a valid image path, or a percent sign that is only in a query", () => {
+    for (const address of [
+      "/_next/image",
+      "/_next/image?url=%2Ficons%2Ficon-192.png&w=640&q=75",
+      "/_next/image?url=%2F100%2525.png&w=640&q=75",
+      "/_next/image?url=%2Fa.png%3Fx%3D%25&w=640&q=75",
+      "/help/faq?q=%",
+    ]) {
+      expect(isMalformed(address), address).toBe(false);
+    }
   });
 });

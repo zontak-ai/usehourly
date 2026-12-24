@@ -29,5 +29,13 @@ export function sqliteWorld(billedMinutes = 120) {
     createCallerFactory(appRouter)({ prisma: client, session: { user: { id: userId }, expires: "" } } as never);
   const c = callerFor("u1");
   const row = (id = "e2") => prisma.timeEntry.findUniqueOrThrow({ where: { id } });
-  return { db, prisma, c, callerFor, row, failNext, afterNextWrite };
+  /** What an approval names: every waiting draft with its version as listed now, running ones too. */
+  const versionsShown = async (userId = "u1") =>
+    (await callerFor(userId).entry.drafts()).drafts.map((d) => ({ id: d.id, updatedAt: d.updated_at.toISOString() }));
+  const versionShown = async (id: string, userId = "u1") => {
+    const shown = (await versionsShown(userId)).find((d) => d.id === id);
+    if (!shown) throw new Error(`draft ${id} is not listed`);
+    return shown;
+  };
+  return { db, prisma, c, callerFor, row, failNext, afterNextWrite, versionsShown, versionShown };
 }

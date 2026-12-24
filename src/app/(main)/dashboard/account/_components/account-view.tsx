@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
+
 import { AiPolishCard } from "@/components/ai-polish-card";
-import { ApiTokensCard } from "@/components/api-tokens-card";
 import { ClaimDemoCard } from "@/components/claim-demo-card";
 import { DeleteAccountCard } from "@/components/delete-account-card";
 import { SearchField } from "@/components/global-search";
 import { PageShell } from "@/components/page-shell";
 import { SectionCard } from "@/components/section-card";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocationHash } from "@/components/use-location-hash";
 import { ACCOUNT_SECTION_LABELS, type AccountSectionId, accountSectionFromHash } from "@/lib/account-sections";
@@ -18,7 +20,6 @@ import { Section } from "./account-section";
 import { AccountSectionList } from "./account-section-list";
 import { AgentDigestCard } from "./agent-digest-card";
 import { BusinessDetailsCard } from "./business-details-card";
-import { ConnectAssistant } from "./connect-assistant";
 import { CurrencyCard } from "./currency-card";
 import { DataHub } from "./data-hub";
 import { FridayReminderCard } from "./friday-reminder-card";
@@ -95,17 +96,18 @@ export function AccountView() {
       <Section
         id="ai"
         title={TITLES.ai}
-        description="API tokens for apps and scripts, and connecting an assistant such as Claude or ChatGPT."
+        description="Where to connect an assistant such as Claude or ChatGPT, and where your tokens are."
       >
-        {account.is_demo ? (
-          <SectionCard
-            title="Create a free account first"
-            description="Create a free account to connect an AI assistant such as Claude."
-          />
-        ) : (
+        <SectionCard
+          title="Your agents have their own page"
+          description="Connect an agent, make a token, see what each one may do, or turn it off: it is all on Agents."
+        >
+          <Button asChild variant="outline" className="self-start">
+            <Link href="/dashboard/agents">Open Agents</Link>
+          </Button>
+        </SectionCard>
+        {!account.is_demo && (
           <>
-            <ConnectAssistant />
-            <ApiTokensCard />
             {feature("agentAutoLog") && <AgentDigestCard me={account} emailEnabled={emailEnabled.data} />}
             {feature("aiPolish") && <AiPolishCard />}
           </>

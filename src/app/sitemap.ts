@@ -11,6 +11,9 @@ const PUBLIC_ROUTES = [
   "/privacy",
   "/terms",
   "/tools/hours-calculator",
+  "/tools/minutes-to-decimal",
+  "/tools/time-between",
+  "/tools/time-zone",
 ] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {

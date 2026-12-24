@@ -179,6 +179,9 @@ model TimeEntry {
   drafted_minutes    Int?    @ignore // null while a timer draft has not been stopped yet
   drafted_note       String? @ignore
   decision           String? @ignore
+  // Carries the person's reason from the decision UPDATE to the trigger entry_decisions_reason, which moves it to the
+  // entry_decisions row; null again when that statement ends (migration 0055).
+  decision_reason    String? @ignore
 
   // The invoice this time was billed on; null = not invoiced yet (migration 0035). Deleting the invoice frees it.
   invoice_id String?
@@ -322,6 +325,7 @@ model EntryChange {
 // The person's decision on an assistant's draft (migration 0050), one row per decision, never updated. The trigger
 // time_entries_decision_log (migration 0051) writes it inside the UPDATE that decides. It keeps its own copy of the
 // entry's date, project, minutes and note (a rejected row: as first logged), because a rejected draft's entry is deleted.
+// The trigger entry_decisions_reason (migration 0055) fills `reason` inside that same statement.
 model EntryDecision {
   id                String   @id
   user_id           String
@@ -337,6 +341,7 @@ model EntryDecision {
   project_id_before String? // "reopened" only; a copy, no relation
   minutes_before    Int? // "changed": as first logged; "reopened": before the token's change
   note_before       String? // "changed": as first logged; "reopened": before the token's change
+  reason            String? // "changed" or "rejected" only: the person's own words, untrusted text; null = none given
   batch_id          String // no reader any more; filled only because migration 0050 made it NOT NULL
   decided_at        DateTime @default(now())
 
@@ -475,22 +480,24 @@ model AppSetting {
 }
 
 // A timesheet a freelancer sends a client for sign-off (issue #34). The link is a random token (only its SHA-256
-// is kept); `snapshot` is frozen JSON of the hours, shown without rates or money. Approval is one conditional update.
+// is kept); `snapshot` is frozen JSON of the hours, with a bill only when the freelancer chose to show amounts. Approval
+// is one conditional update; `approved_by_agent` records whether the client's agent gave it, on behalf of `approved_name`.
 model TimesheetShare {
-  id            String   @id @default(uuid())
-  user_id       String
-  token_hash    String   @unique
-  token_prefix  String
-  title         String
-  period_from   String
-  period_to     String
-  snapshot      String
-  expires_at    Int
-  revoked_at    Int?
-  approved_name String?
-  approved_note String?
-  approved_at   Int?
-  created_at    DateTime @default(now())
+  id                String   @id @default(uuid())
+  user_id           String
+  token_hash        String   @unique
+  token_prefix      String
+  title             String
+  period_from       String
+  period_to         String
+  snapshot          String
+  expires_at        Int
+  revoked_at        Int?
+  approved_name     String?
+  approved_note     String?
+  approved_at       Int?
+  approved_by_agent Boolean  @default(false)
+  created_at        DateTime @default(now())
 
   user AuthUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
 

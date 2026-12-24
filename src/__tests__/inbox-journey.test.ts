@@ -17,9 +17,6 @@ import { withEntryWriteHooks } from "./helpers/entry-write-hooks";
 
 const menu = vi.hoisted(() => ({ drafts: [] as unknown[] }));
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/month" }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -29,7 +26,7 @@ vi.mock("@/lib/trpc", () => ({
 }));
 
 /**
- * The Inbox page's approvals, with agentInbox on: an approval confirms only the versions the page showed, whatever an
+ * The Inbox page's approvals: an approval confirms only the versions the page showed, whatever an
  * assistant writes in between. The real procedures and Prisma client run over a migrated SQLite standing in for D1; the
  * page's own rules (lib/inbox.ts) decide what is sent. The layout, the focus and the keyboard are in e2e/inbox.spec.ts.
  */
@@ -115,7 +112,7 @@ describe("approving what the page shows", () => {
     await w.asToken().entry.update({ id: "d2", minutes: 480 });
     const { id: added } = await w.asToken().entry.create({ projectId: "p1", date: "2026-10-20", minutes: 5, note: "" });
 
-    expect(await w.c.entry.approveAll({ drafts: approvable(page) })).toEqual({ approved: 2, running: 0 });
+    expect(await w.c.entry.approveAll({ drafts: approvable(page) })).toEqual({ approved: 2, running: 0, changed: 1 });
 
     expect((await w.shown()).map((d) => [d.id, d.minutes]).sort()).toEqual(
       [
@@ -156,7 +153,7 @@ describe("approving what the page shows", () => {
     const late = find(await w.shown(), "x");
     expect(Date.parse(String(late.updated_at))).toBeLessThan(Date.parse(String(find(page, y).updated_at)));
 
-    expect(await w.c.entry.approveAll({ drafts: approvable(page) })).toEqual({ approved: 1, running: 0 });
+    expect(await w.c.entry.approveAll({ drafts: approvable(page) })).toEqual({ approved: 1, running: 0, changed: 1 });
 
     expect([w.stateOf(y), w.stateOf("x")]).toEqual(["confirmed", "draft"]);
     expect(w.decisions()).toEqual([`${y} approved`]);
@@ -171,7 +168,7 @@ describe("approving what the page shows", () => {
     const page = await w.shown();
     w.draft({ id: "late", at: "2026-10-01T10:00:00.000Z" });
 
-    expect(await w.c.entry.approveAll({ drafts: approvable(page) })).toEqual({ approved: 1, running: 0 });
+    expect(await w.c.entry.approveAll({ drafts: approvable(page) })).toEqual({ approved: 1, running: 0, changed: 0 });
 
     expect([w.stateOf("d1"), w.stateOf("late")]).toEqual(["confirmed", "draft"]);
   });
@@ -192,7 +189,8 @@ describe("approving what the page shows", () => {
     });
     const drafts = approvable(await w.shown());
 
-    expect(await w.callerFor("u1", watched).entry.approveAll({ drafts })).toEqual({ approved: 150, running: 0 });
+    const answer = await w.callerFor("u1", watched).entry.approveAll({ drafts });
+    expect(answer).toEqual({ approved: 150, running: 0, changed: 0 });
 
     expect(await w.shown()).toEqual([]);
     expect(updates).toHaveLength(1);
@@ -205,9 +203,10 @@ describe("approving what the page shows", () => {
     w.draft({ id: "d1" });
     w.draft({ id: "x1", user: "u2" });
 
-    expect(await w.c.entry.approveAll({ drafts: [] })).toEqual({ approved: 0, running: 0 });
+    const nothing = { approved: 0, running: 0, changed: 0 };
+    expect(await w.c.entry.approveAll({ drafts: [] })).toEqual(nothing);
     const theirs = [{ id: "x1", updatedAt: SEEDED_AT }];
-    expect(await w.c.entry.approveAll({ drafts: theirs })).toEqual({ approved: 0, running: 0 });
+    expect(await w.c.entry.approveAll({ drafts: theirs })).toEqual(nothing);
 
     expect([w.stateOf("d1"), w.stateOf("x1"), w.decisions()]).toEqual(["draft", "draft", []]);
   });
@@ -219,11 +218,61 @@ describe("approving what the page shows", () => {
       w.draft({ id: "d1", at });
       for (const updatedAt of ["2026-10-20T10:00:00.499Z", "2026-10-20T10:00:00.501Z"]) {
         await expect(w.c.entry.approveDraft({ id: "d1", updatedAt })).rejects.toMatchObject(CHANGED);
-        expect(await w.c.entry.approveAll({ drafts: [{ id: "d1", updatedAt }] })).toMatchObject({ approved: 0 });
+        const answer = await w.c.entry.approveAll({ drafts: [{ id: "d1", updatedAt }] });
+        expect(answer).toEqual({ approved: 0, running: 0, changed: 1 });
       }
       expect(await w.c.entry.approveDraft(approvable(await w.shown())[0])).toEqual({ id: "d1", decision: "approved" });
     },
   );
+
+  it("Save and approve of a draft that changed since Edit answers CONFLICT and stores nothing (issue 1022)", async () => {
+    const w = world();
+    w.draft({ id: "d1", note: "mine" });
+    const [stale] = approvable(await w.shown());
+    await w.asToken().entry.update({ id: "d1", minutes: 480, note: "theirs" });
+
+    const typed = { projectId: "p2", date: "2026-10-19", minutes: 60, note: "typed" };
+    await expect(w.c.entry.editAndApprove({ ...stale, ...typed })).rejects.toMatchObject(CHANGED);
+
+    const kept = { state: "draft", project_id: "p1", date: "2026-10-20", minutes: 480, note: "theirs" };
+    expect(await w.row("d1")).toMatchObject(kept);
+    expect(w.decisions()).toEqual([]);
+    const [fresh] = approvable(await w.shown());
+    expect(await w.c.entry.editAndApprove({ ...fresh, ...typed })).toEqual({ id: "d1", decision: "changed" });
+  });
+
+  it("approving a day leaves a draft that changed after the page loaded, and says so (issue 1022)", async () => {
+    const w = world();
+    for (const id of ["d1", "d2"]) w.draft({ id });
+    const drafts = approvable(await w.shown());
+    await w.asToken().entry.update({ id: "d2", minutes: 480 });
+    w.draft({ id: "unseen" });
+
+    const answer = await w.c.entry.approveDay({ date: "2026-10-20", drafts });
+
+    expect(answer).toEqual({ approved: 1, running: 0, changed: 1 });
+    expect(["d1", "d2", "unseen"].map(w.stateOf)).toEqual(["confirmed", "draft", "draft"]);
+    expect((await w.row("d2")).minutes).toBe(480);
+    expect(w.decisions()).toEqual(["d1 approved"]);
+  });
+
+  it("an approval that names no version is refused and confirms nothing (issue 1022)", async () => {
+    const w = world();
+    w.draft({ id: "d1" });
+    const { entry } = w.c;
+    const refused = { code: "BAD_REQUEST" };
+    const day = { date: "2026-10-20" };
+
+    await expect(entry.approveDraft({ id: "d1" } as never)).rejects.toMatchObject(refused);
+    await expect(entry.editAndApprove({ id: "d1", minutes: 5 } as never)).rejects.toMatchObject(refused);
+    await expect(entry.approveDay(day as never)).rejects.toMatchObject(refused);
+    await expect(entry.approveDay({ ...day, drafts: [{ id: "d1" }] } as never)).rejects.toMatchObject(refused);
+    await expect(entry.approveAll(undefined as never)).rejects.toMatchObject(refused);
+    await expect(entry.approveAll({ drafts: [{ id: "d1" }] } as never)).rejects.toMatchObject(refused);
+
+    expect(await w.row("d1")).toMatchObject({ state: "draft", minutes: 60 });
+    expect(w.decisions()).toEqual([]);
+  });
 
   it("a running draft is not sent, can't be approved or edited, and stays listed after Approve all", async () => {
     const w = world();
@@ -291,12 +340,15 @@ describe("what the page and the menus draw", () => {
         draft: { ...draft, ...over },
         project: null,
         isEditing: false,
-        isOtherEditing: false,
+        isRejecting: false,
+        isOtherOpen: false,
         isBusy: false,
         onEdit: vi.fn(),
-        onCancelEdit: vi.fn(),
+        onAskReject: vi.fn(),
+        onCancel: vi.fn(),
         onApprove: vi.fn(),
         onSave: vi.fn(),
+        onReject: vi.fn(),
       }),
     );
   const buttons = (markup: string) => markup.match(/<button[^>]*>/g) ?? [];
@@ -304,18 +356,19 @@ describe("what the page and the menus draw", () => {
 
   it("a line shows the project, note, proof and time, and its buttons name the project and time", () => {
     const markup = row();
-    expect(words(markup)).toBe("Acme / Website login fix PR 12 merged CI green 1:30 Edit Approve");
+    expect(words(markup)).toBe("Acme / Website login fix PR 12 merged CI green 1:30 Reject Edit Approve");
     expect(buttons(markup).map((b) => b.match(/aria-label="([^"]*)"/)?.[1])).toEqual([
+      "Reject Acme / Website 1:30",
       "Edit Acme / Website 1:30",
       "Approve Acme / Website 1:30",
     ]);
-    expect(buttons(markup).map(isOff)).toEqual([false, false]);
+    expect(buttons(markup).map(isOff)).toEqual([false, false, false]);
   });
 
-  it("a line with a running timer says so and has both buttons off", () => {
+  it("a line with a running timer says so and has its buttons off", () => {
     const markup = row({ started_at: SEEDED_AT });
     expect(words(markup)).toContain("Timer running");
-    expect(buttons(markup).map(isOff)).toEqual([true, true]);
+    expect(buttons(markup).map(isOff)).toEqual([true, true, true]);
   });
 
   it("the week card's confirmed and waiting add up to its total, and drafts of other weeks are not in it", async () => {
@@ -336,9 +389,31 @@ describe("what the page and the menus draw", () => {
       const link = renderToStaticMarkup(createElement(nav)).match(/<a [^>]*href="\/dashboard\/inbox".*?<\/a>/)?.[0];
       expect(words(link ?? "")).toBe("Inbox 4 4 waiting");
     }
-    expect(words(renderToStaticMarkup(createElement(MobileNav)))).toMatch(/^Inbox .* Month Invoices Clients Year$/);
     menu.drafts = [];
-    expect(words(renderToStaticMarkup(createElement(MobileNav)))).toBe("Inbox Month Invoices Clients Year");
+    expect(words(renderToStaticMarkup(createElement(MobileNav)))).toBe("Inbox Time Invoices Clients Totals");
     expect(matchPagesAndSettings("approve").map((r) => r.href)).toEqual(["/dashboard/inbox"]);
+  });
+
+  it.each([MobileNav, SideNav])("a menu lists its five pages in order, with and without drafts", (nav) => {
+    const pages = () =>
+      [...renderToStaticMarkup(createElement(nav)).matchAll(/<a [^>]*href="(\/dashboard\/\w+)".*?<\/a>/g)]
+        .slice(0, 5)
+        .map(([link, href]) => `${words(link).split(" ")[0]} ${href}`);
+    for (const drafts of [[], [draft]]) {
+      menu.drafts = drafts;
+      expect(pages()).toEqual([
+        "Inbox /dashboard/inbox",
+        "Time /dashboard/month",
+        "Invoices /dashboard/invoices",
+        "Clients /dashboard/clients",
+        "Totals /dashboard/report",
+      ]);
+    }
+  });
+
+  it("the side menu's logo leads to the account's home, or to the page that finds it", () => {
+    const logo = (home?: string) => renderToStaticMarkup(createElement(SideNav, { home })).match(/href="([^"]*)"/)?.[1];
+    expect(logo("/dashboard/inbox")).toBe("/dashboard/inbox");
+    expect(logo()).toBe("/dashboard");
   });
 });

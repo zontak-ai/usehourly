@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { toISODate } from "../src/lib/dates";
 import { ENTRY_GONE } from "../src/lib/entry-gone";
 import { FEATURES } from "../src/lib/features";
+import { logFirstEntry } from "./first-entry";
 import {
   dayEntries,
   dayPanel,
@@ -76,6 +77,7 @@ test("the budget bar sits under the Add button, so it never moves the controls a
 test("a sign-off link must name a client or project when there are several clients (#182)", async ({ page }) => {
   test.skip(!FEATURES.signOff, "Sign-off links are hidden in this release (src/lib/features.ts)");
   await startFreshAccount(page, "Acme");
+  await logFirstEntry(page); // Month shows Share & export from the account's first entry
   await page.goto("/dashboard/clients");
   await page.getByRole("button", { name: "New client" }).click();
   await page.getByLabel("New client name").fill("Beta");

@@ -1,4 +1,4 @@
-import { expect, stamp, test, today, trpc, withSharedAccount } from "./helpers";
+import { expect, refuseBatchesWith, stamp, test, today, trpc, withSharedAccount } from "./helpers";
 
 withSharedAccount(); // its own client and entry, named with stamp()
 
@@ -58,4 +58,58 @@ test("the top-bar search finds a setting, a client and an entry, and takes you t
   await search.click();
   await box.fill("qqqqzzzz");
   await expect(page.getByText(/Nothing found for/)).toBeVisible();
+});
+
+test("a failed search says so at 390 px, keeps the results it has, and Try again repeats it (issue 1060)", async ({
+  page,
+}) => {
+  const PHONE = { width: 390, height: 844 };
+  // The app repeats a failed request once after about a second, so the alert comes later than an answer would.
+  const AFTER_RETRY = { timeout: 15_000 };
+  const id = stamp();
+  const clientName = `Walrus Works ${id}`;
+  const unknown = `nomatch${id}`;
+  await trpc(page, "clients.create", { name: clientName });
+  await page.setViewportSize(PHONE);
+  await page.goto("/dashboard/month");
+  await page.locator("header").getByRole("button", { name: "Search", exact: true }).click();
+
+  const panel = page.getByRole("dialog", { name: "Search" });
+  const box = panel.getByRole("combobox", { name: /Search pages, settings/ });
+  const alert = panel.getByRole("alert");
+  const retry = alert.getByRole("button", { name: "Try again" });
+  const nothingFound = panel.getByText(/Nothing found for/);
+  const expectFits = async () => {
+    for (const part of [alert, retry]) {
+      const bounds = await part.boundingBox();
+      if (!bounds) throw new Error("the alert is not on the page");
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(PHONE.width);
+    }
+    for (const scroller of [panel, page.locator("html")]) {
+      const hiddenWidth = await scroller.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(hiddenWidth, "scrolls sideways").toBeLessThanOrEqual(0);
+    }
+  };
+
+  await expect(box).toBeVisible();
+  const allowSearch = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*(entry\.search|invoice\.list)/);
+  await box.fill(unknown);
+  await expect(alert).toContainText("The search didn't work.", AFTER_RETRY);
+  await expect(retry).toBeVisible();
+  await expect(nothingFound).toHaveCount(0);
+  await expectFits();
+
+  await box.fill(clientName);
+  await expect(alert).toContainText("Part of the search didn't work", AFTER_RETRY);
+  await expect(panel.getByRole("option", { name: new RegExp(clientName) })).toBeVisible();
+  await expectFits();
+
+  await box.fill(unknown);
+  await expect(alert).toContainText("The search didn't work.", AFTER_RETRY);
+  await allowSearch();
+  await retry.click();
+  await expect(nothingFound).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(box).toBeFocused();
 });

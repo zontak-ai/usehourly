@@ -1,13 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { tokenWorld } from "./helpers/token-world";
 
-vi.mock("@/lib/features", async (orig) =>
-  (await import("./helpers/feature-switch")).withFeatures(orig, ["agentInbox"]),
-);
-
 /**
- * With agentInbox on, a new access token starts drafts-only, the token list says so, and the owner can switch it per
+ * A new access token starts drafts-only, the token list says so, and the owner can switch it per
  * token. Tokens made before migration 0049 stay as they were. Real Prisma over a migrated SQLite (tokenWorld).
  */
 
@@ -20,7 +16,7 @@ const listed = async (w: World, id: string) =>
   (await w.as("u1").account.listApiTokens()).find((t) => t.id === id)?.draftsOnly;
 const allRows = (w: World) => w.db.prepare("SELECT id, drafts_only, revoked_at FROM api_tokens ORDER BY id").all();
 
-describe("a new token while agentInbox is on", () => {
+describe("a new token", () => {
   it("starts drafts-only, and the owner turns it off and on again", async () => {
     const w = tokenWorld();
     const { id } = await w.as("u1").account.createApiToken(NEW_TOKEN);
@@ -48,6 +44,22 @@ describe("a new token while agentInbox is on", () => {
     expect(await listed(w, "legacy")).toBe(false);
     expect(await listed(w, id)).toBe(true);
     expect(stored(w, "legacy")).toBe(0);
+  });
+});
+
+describe("a token signed out by a password change or Log out on all devices", () => {
+  it("is listed as revoked, and one made afterwards as active", async () => {
+    const w = tokenWorld();
+    const { id: before } = await w.as("u1", 0).account.createApiToken(NEW_TOKEN);
+    w.db.exec("UPDATE auth_users SET token_version = 1 WHERE id = 'u1'");
+    const signedInAgain = w.as("u1", 1);
+    const { id: after } = await signedInAgain.account.createApiToken(NEW_TOKEN);
+
+    const list = await signedInAgain.account.listApiTokens();
+
+    const states = Object.fromEntries(list.map((t) => [t.id, t.state]));
+    expect(states).toEqual({ [before]: "revoked", [after]: "active" });
+    expect(list[0]).not.toHaveProperty("token_version");
   });
 });
 

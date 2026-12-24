@@ -17,7 +17,8 @@
 export type AccessDecision = "allow" | "to-login" | "to-dashboard";
 
 export const LOGIN_PATH = "/auth/v2/login";
-export const DASHBOARD_PATH = "/dashboard/month";
+/** Where a signed-in person starts. The page there sends each account to its own home (server/home-path.ts). */
+export const DASHBOARD_PATH = "/dashboard";
 
 /** Pages anyone may open, signed in or not: legal pages and the emailed-link pages. */
 const PUBLIC_FOR_EVERYONE = new Set([
@@ -32,6 +33,10 @@ const PUBLIC_FOR_EVERYONE = new Set([
   "/account-deleted",
   "/oauth/authorize",
   "/tools/hours-calculator",
+  "/tools/minutes-to-decimal",
+  "/tools/minutes-to-decimal/table.csv",
+  "/tools/time-between",
+  "/tools/time-zone",
   "/manifest.webmanifest",
   // The offline service worker and its fallback page: the browser fetches them before anyone is signed in.
   "/sw.js",
@@ -70,4 +75,49 @@ export function isStrayFormPost(method: string, contentType: string | null, next
     (contentType ?? "").trimStart().toLowerCase().startsWith("multipart/form-data") &&
     !nextActionHeader
   );
+}
+
+/** The media types a header lists, in lower case and without their parameters. */
+const mediaTypes = (header: string | null): string[] =>
+  (header ?? "").split(",").map((part) => (part.split(";")[0] ?? "").trim().toLowerCase());
+
+/**
+ * Whether a request to a sign-off link (`/timesheet/<token>`) wants its data form instead of the page: a read that
+ * accepts JSON and not HTML, or a POST that sends JSON. A browser, a plain fetch (which accepts anything) and a Server
+ * Action all get the page.
+ */
+export function asksForTimesheetData(req: {
+  method: string;
+  pathname: string;
+  accept: string | null;
+  contentType: string | null;
+}): boolean {
+  if (!/^\/timesheet\/[^/]+$/.test(req.pathname)) return false;
+  const method = req.method.toUpperCase();
+  if (method === "POST") return mediaTypes(req.contentType)[0] === "application/json";
+  if (method !== "GET" && method !== "HEAD") return false;
+  const accepted = mediaTypes(req.accept);
+  return accepted.includes("application/json") && !accepted.includes("text/html");
+}
+
+/**
+ * A page address whose percent-encoding cannot be decoded, such as `/help/%`: true when `decodeURIComponent` throws a
+ * `URIError` for it. Any other error is thrown on.
+ */
+export function isMalformedPath(pathname: string): boolean {
+  try {
+    decodeURIComponent(pathname);
+    return false;
+  } catch (err) {
+    if (err instanceof URIError) return true;
+    throw err;
+  }
+}
+
+/** An address OpenNext or the app would fail to decode: a broken path, or a broken image path in `/_next/image?url=`. */
+export function isMalformedAddress(url: URL): boolean {
+  if (isMalformedPath(url.pathname)) return true;
+  if (url.pathname !== "/_next/image") return false;
+  // The image handler decodes only the part before the inner query.
+  return url.searchParams.getAll("url").some((image) => isMalformedPath(image.split("?")[0] ?? ""));
 }

@@ -34,14 +34,24 @@ describe("the home page terminal scene", () => {
     expect(text.indexOf("Should I add something")).toBeGreaterThan(-1);
     expect(text.indexOf("Should I add something")).toBeLessThan(text.indexOf("create_invoice"));
     const typed = SCRIPT.filter((s) => s.k === "type" && s.c === "you").map(said);
-    expect(typed).toHaveLength(2);
+    expect(typed).toHaveLength(3);
+  });
+
+  it("logs the 2 hours as a draft, and makes the invoices only after the person approved it", () => {
+    const order = ["log_time", "2h", "draft, waiting in your Inbox", "Approved.", "create_invoice"];
+    const places = order.map((words) => FINISHED_TEXT.indexOf(words, FINISHED_TEXT.indexOf("log_time")));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    expect(FINISHED_TEXT.indexOf("create_invoice")).toBe(places.at(-1)); // no invoice before the approval
+    const approval = SCRIPT.find((s) => said(s).startsWith("Approved."));
+    expect(approval).toMatchObject({ k: "type", c: "you" }); // the person says it, not the agent
   });
 
   it("shows three invoices with numbers in a row, no hidden feature, and a finished screen without pauses", () => {
     const made = FINISHED.filter((p) => p.c === "link").map((p) => p.t);
     expect(made).toHaveLength(3);
     for (const [n, l] of made.entries()) expect(l).toMatch(new RegExp(`^INV-2026-01${4 + n}  \\$[\\d,]+\\.00\\n*$`));
-    // sign-off links are switched off in this release, so the scene never shows one
+    // the scene ends with invoices, so it never shows a sign-off link
     expect(FINISHED_TEXT).not.toMatch(/timesheet\/|share_timesheet|sign-off/);
     expect(FINISHED.every((p) => typeof p.t === "string")).toBe(true);
   });

@@ -54,6 +54,7 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 - CSV exports escape `= + - @` at the start of a cell (`src/lib/csv.ts`).
 - Server logs: `logError(event, err, fields)` / `logWarn` from `src/lib/log.ts`, snake_case event names listed in `docs/operations.md`. No prose `console.error`; never log bind values, headers, cookies or secrets.
 - Rate limits are atomic (`hitRateLimit` with a conditional UPDATE). Never go back to read-then-write.
+- This repository is public; the ticket of a security fault is not. Until its fix is live, the branch name, commit messages, test names, pull request text and comments describe the new behaviour only ("Validate the zone parameter"), never the fault, its effect, its trigger or the private ticket. A test that must hold the triggering input is added after the release.
 
 ## Architecture rules
 - `trpc.ts` must not import next-auth or Prisma at runtime (context lives in `context.ts`). `lib` never imports server code; browser code never imports `src/server` (`architecture.test.ts`).

@@ -4,7 +4,14 @@ import NextAuth from "next-auth";
 
 import authConfig from "@/lib/auth.config";
 import { newNonce } from "@/lib/csp";
-import { accessDecision, DASHBOARD_PATH, isStrayFormPost, LOGIN_PATH } from "@/lib/route-access";
+import {
+  accessDecision,
+  asksForTimesheetData,
+  DASHBOARD_PATH,
+  isMalformedPath,
+  isStrayFormPost,
+  LOGIN_PATH,
+} from "@/lib/route-access";
 import { buildCsp } from "@/lib/security-policy.mjs";
 
 const { auth } = NextAuth(authConfig);
@@ -12,8 +19,26 @@ const { auth } = NextAuth(authConfig);
 export default auth((req) => {
   // Bot form posts with no action id: refuse them before Next's action handler warns (incident
   // usehourly:9bef45d27c59b510). No log line here: one line per bot post is the noise we remove.
-  if (isStrayFormPost(req.method, req.headers.get("content-type"), req.headers.get("next-action"))) {
+  // A path with a broken percent escape gets the same answer: the router decodes the path of a dynamic page such as
+  // /help/[slug] before the page code runs, so /help/% became a 500 there (issue 1087).
+  if (
+    isStrayFormPost(req.method, req.headers.get("content-type"), req.headers.get("next-action")) ||
+    isMalformedPath(req.nextUrl.pathname)
+  ) {
     return new Response("Bad request", { status: 400, headers: { "content-type": "text/plain" } });
+  }
+  // A sign-off link has two forms at one address. Next.js cannot have a page and a route handler at the same address, so
+  // the data form lives under /api and is reached from here (issue 879).
+  const { pathname } = req.nextUrl;
+  if (
+    asksForTimesheetData({
+      method: req.method,
+      pathname,
+      accept: req.headers.get("accept"),
+      contentType: req.headers.get("content-type"),
+    })
+  ) {
+    return NextResponse.rewrite(new URL(`/api${pathname}`, req.nextUrl));
   }
   const decision = accessDecision(req.nextUrl.pathname, Boolean(req.auth));
   if (decision === "to-login") {

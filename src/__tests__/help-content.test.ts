@@ -1,5 +1,9 @@
+import { createElement } from "react";
+
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { ConnectAssistant } from "@/app/(main)/dashboard/agents/_components/connect-assistant";
 import { ALL_ANSWERS, ANSWERS, helpAddressFor } from "@/content/help";
 import { feature } from "@/lib/features";
 import { parseMarkdown, plainText, safeHref } from "@/lib/guide-markdown";
@@ -8,7 +12,7 @@ import { accessDecision } from "@/lib/route-access";
 import { navLinks } from "@/navigation/sidebar/sidebar-items";
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const asSearchable = ANSWERS.map((a) => ({ ...a, title: a.question, summary: "", body: a.answer }));
 const ids = (query: string) => searchGuide(asSearchable, query).map((r) => r.id);
@@ -38,10 +42,26 @@ describe("the Help page's answers", () => {
     for (const a of ANSWERS) expect(a.answer.length, a.id).toBeLessThan(1700);
   });
 
-  it("show about six common questions before anything is typed, all of them visible", () => {
-    const common = ANSWERS.filter((a) => a.common).map((a) => a.id);
-    expect(common).toEqual(["free", "connect-assistant", "phone", "data", "privacy", "invoice"]);
+  it("show seven common questions before anything is typed, all of them visible", () => {
+    const common = ANSWERS.filter((a) => a.common);
+    expect(common.map((a) => a.id)).toEqual([
+      "free",
+      "connect-assistant",
+      "working-with-agent",
+      "phone",
+      "data",
+      "privacy",
+      "invoice",
+    ]);
+    expect(common[2].question).toBe("Working with your agent: who does what?");
     expect(ALL_ANSWERS.filter((a) => a.common && a.feature)).toEqual([]);
+  });
+
+  it("the agent answer names only controls that exist: Inbox approves, edits and rejects, with an optional reason", () => {
+    const answer = ANSWERS.find((a) => a.id === "working-with-agent")?.answer ?? "";
+    expect(answer).toContain("open **Inbox** and approve or edit each draft, and answer or skip its questions.");
+    expect(answer).toContain("press **Reject** in **Inbox**: on the line, on a day, or for all.");
+    expect(answer).toContain("it reads your corrections with `list_corrections` before it drafts again.");
   });
 
   it("only link to answers that are shown, the privacy and terms pages, and https addresses", () => {
@@ -151,6 +171,51 @@ describe("links into Help from the app", () => {
     expect(accessDecision("/help/rounding", false)).toBe("allow"); // the old addresses still answer, with a redirect
     expect(accessDecision("/helper", false)).toBe("to-login");
     expect(navLinks.find((l) => l.id === "help")).toMatchObject({ title: "Help", url: "/help" });
+  });
+});
+
+describe("connecting Claude (issue 1072)", () => {
+  it("the card links to Claude's connectors page and names its buttons in the order Claude shows them", () => {
+    const html = renderToStaticMarkup(createElement(ConnectAssistant)); // Claude is the choice at first
+    expect(html).toContain('href="https://claude.ai/customize/connectors"');
+    const shown = html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&#x27;/g, "'")
+      .replace(/\s+/g, " ");
+    expect(shown).toMatch(
+      /Open Claude's connectors page\. \(On a Team or Enterprise plan, an owner adds the connector first\.\).*Choose Add, then Add custom connector, and enter this address:.*\/api\/mcp.*Choose Continue, then Add, then Connect\. Log in to UseHourly and approve\./,
+    );
+  });
+
+  it("the Help answer gives the same page, buttons and plan line", () => {
+    const answer = ANSWERS.find((a) => a.id === "connect-assistant")?.answer ?? "";
+    expect(answer).toContain("](https://claude.ai/customize/connectors)");
+    expect(answer).toContain(
+      "choose **Add**, then **Add custom connector**, and enter the address `https://usehourly.app/api/mcp`. Choose **Continue**, **Add**, then **Connect**, then log in to UseHourly and approve. On a Team or Enterprise plan, an owner adds the connector first.",
+    );
+  });
+
+  it("the Help answer gives the two Claude Code commands in order, not /mcp (issue 1077)", () => {
+    const answer = ANSWERS.find((a) => a.id === "connect-assistant")?.answer ?? "";
+    expect(answer).toContain(
+      "run `claude mcp add --transport http usehourly https://usehourly.app/api/mcp`, then `claude mcp login usehourly`.",
+    );
+    expect(answer).not.toContain("`/mcp`");
+  });
+
+  it("the Claude Code commands are written in one source file, and --web in none (issue 1077)", () => {
+    const src = join(process.cwd(), "src");
+    const files = sourceFiles(src).filter((f) => !f.includes("__tests__"));
+    const holding = (words: RegExp) =>
+      files.filter((f) => words.test(readFileSync(f, "utf8"))).map((f) => relative(src, f));
+    expect(holding(/claude mcp add --transport/)).toEqual(["lib/claude-code.ts"]);
+    expect(holding(/claude mcp login/)).toEqual(["lib/claude-code.ts"]);
+    expect(holding(/mcp add --web/)).toEqual([]);
+  });
+
+  it("no source file holds the old address of the connectors page", () => {
+    const files = ["src", "e2e"].flatMap((dir) => sourceFiles(join(process.cwd(), dir)));
+    expect(files.filter((f) => /claude\.ai\/settings\/connectors/.test(readFileSync(f, "utf8")))).toEqual([]);
   });
 });
 

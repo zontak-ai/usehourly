@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Trash2 } from "lucide-react";
+import { KeyRound, Power, Trash2 } from "lucide-react";
 
 import { TokenDraftsSwitch } from "@/components/token-drafts-switch";
 import { Button } from "@/components/ui/button";
@@ -22,10 +22,16 @@ function when(epoch: number | null): string {
     : "never";
 }
 
+/** What the agent may do, in the person's words: with "Drafts only" on, the time it logs waits for their OK. */
+function mayDo({ access, draftsOnly }: Token): string {
+  if (access === "read") return "Read";
+  return draftsOnly ? "Read and draft" : "Read and write";
+}
+
 /**
- * One access token as a row: a key icon, its name and fingerprint, what it may do, when it was last used, and Delete.
- * Deleting an active token asks once in the row (anything using it stops working); a revoked or expired one goes at once.
- * With onDraftsOnly given, an active row also shows the "Drafts only" box while the agentInbox switch is on.
+ * One agent (an access token) as a row: a key icon, its name and fingerprint, what it may do and its last activity.
+ * An active one has Turn off, which asks once in the row; one that is turned off or expired has Delete, which goes at
+ * once. With onDraftsOnly given, an active row that may write also shows the "Drafts only" box.
  */
 export function TokenRow({
   token: t,
@@ -33,6 +39,7 @@ export function TokenRow({
   busy,
   onAsk,
   onCancel,
+  onTurnOff,
   onDelete,
   onDraftsOnly,
   draftsBusy = false,
@@ -42,6 +49,7 @@ export function TokenRow({
   busy: boolean;
   onAsk: () => void;
   onCancel: () => void;
+  onTurnOff: () => void;
   onDelete: () => void;
   onDraftsOnly?: (draftsOnly: boolean) => void;
   draftsBusy?: boolean;
@@ -64,33 +72,33 @@ export function TokenRow({
               live ? "bg-success-soft text-success" : "bg-destructive/10 text-destructive"
             }`}
           >
-            {live ? "Active" : t.state === "revoked" ? "Revoked" : "Expired"}
+            {live ? "Active" : t.state === "revoked" ? "Turned off" : "Expired"}
           </span>
-          <span className="text-muted-foreground text-xs">{t.access === "read" ? "Read only" : "Read and change"}</span>
+          <span className="text-muted-foreground text-xs">{mayDo(t)}</span>
         </div>
         <span className="text-muted-foreground text-xs">
-          Last used {when(t.last_used_at)} · {t.expires_at ? `expires ${when(t.expires_at)}` : "never expires"}
+          Last activity {when(t.last_used_at)} · {t.expires_at ? `expires ${when(t.expires_at)}` : "never expires"}
         </span>
         {onDraftsOnly && <TokenDraftsSwitch token={t} busy={draftsBusy} onChange={onDraftsOnly} />}
       </div>
-      {confirming ? (
+      {live && confirming && (
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <span className="text-sm">Anything using it stops working right away.</span>
-          <Button size="sm" variant="danger" disabled={busy} onClick={onDelete}>
-            Yes, delete
+          <span className="text-sm">It stops working right away. Time it logged stays.</span>
+          <Button size="sm" variant="danger" disabled={busy} onClick={onTurnOff}>
+            Yes, turn off
           </Button>
           <Button size="sm" variant="cancel" onClick={onCancel}>
             Keep it
           </Button>
         </div>
-      ) : (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          aria-label={`Delete ${t.name}`}
-          onClick={live ? onAsk : onDelete}
-        >
+      )}
+      {live && !confirming && (
+        <Button size="sm" variant="outline" disabled={busy} aria-label={`Turn off ${t.name}`} onClick={onAsk}>
+          <Power aria-hidden /> Turn off
+        </Button>
+      )}
+      {!live && (
+        <Button size="sm" variant="outline" disabled={busy} aria-label={`Delete ${t.name}`} onClick={onDelete}>
           <Trash2 aria-hidden /> Delete
         </Button>
       )}

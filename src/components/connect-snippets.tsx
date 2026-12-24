@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { CopyBox } from "@/components/copy-box";
+import { claudeCodeCommands } from "@/lib/claude-code";
 
 const TABS = ["Claude Code", "Cursor", "VS Code", "Other"] as const;
 type Tab = (typeof TABS)[number];
@@ -15,7 +16,7 @@ export function ConnectSnippets({ endpoint, token }: { endpoint: string; token: 
   const snippets: Record<Tab, { label: string; text: string }> = {
     "Claude Code": {
       label: "Run this in your terminal",
-      text: `claude mcp add --transport http usehourly ${endpoint} --header "Authorization: Bearer ${token}"`,
+      text: `${claudeCodeCommands(endpoint).add} --header "Authorization: Bearer ${token}"`,
     },
     Cursor: {
       label: "Put this in ~/.cursor/mcp.json",

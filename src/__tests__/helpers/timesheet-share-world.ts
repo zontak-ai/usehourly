@@ -2,7 +2,7 @@ import { vi } from "vitest";
 
 import { hashToken } from "@/lib/email-token";
 import { appRouter } from "@/server/routers/_app";
-import { createCallerFactory } from "@/server/trpc";
+import { type Context, createCallerFactory } from "@/server/trpc";
 
 import { memoryRateLimit } from "./memory-rate-limit";
 
@@ -45,6 +45,7 @@ export type Share = {
   approved_name: string | null;
   approved_note: string | null;
   approved_at: number | null;
+  approved_by_agent: boolean;
   created_at: Date;
 };
 
@@ -166,7 +167,10 @@ export function world() {
         async ({
           data,
         }: {
-          data: Omit<Share, "id" | "created_at" | "revoked_at" | "approved_name" | "approved_note" | "approved_at">;
+          data: Omit<
+            Share,
+            "id" | "created_at" | "revoked_at" | "approved_name" | "approved_note" | "approved_at" | "approved_by_agent"
+          >;
         }) => {
           const row: Share = {
             id: `s${++n}`,
@@ -175,6 +179,7 @@ export function world() {
             approved_name: null,
             approved_note: null,
             approved_at: null,
+            approved_by_agent: false,
             ...data,
           };
           shares.push(row);
@@ -198,25 +203,27 @@ export function world() {
       }),
     },
   };
-  const as = (id: string | null, opts: { demo?: boolean; ip?: string } = {}) =>
-    createCaller({
-      session: id ? ({ user: { id, ...(opts.demo ? { demo: true } : {}) }, expires: "" } as never) : null,
-      prisma: prisma as never,
-      ip: opts.ip ?? "203.0.113.5",
-      mailer: mailerOn
-        ? {
-            send: async (m: { to: string; subject: string; text: string }) => {
-              if (mailFails) throw new Error("the email service is down");
-              sent.push(m);
-            },
-          }
-        : null,
-      baseUrl: "https://usehourly.app",
-    } as never);
+  /** The context of one request, signed in as that user (null: signed out). */
+  const contextFor = (id: string | null, opts: { demo?: boolean; ip?: string } = {}): Context => ({
+    session: id ? ({ user: { id, ...(opts.demo ? { demo: true } : {}) }, expires: "" } as never) : null,
+    prisma: prisma as never,
+    ip: opts.ip ?? "203.0.113.5",
+    mailer: mailerOn
+      ? {
+          send: async (m: { to: string; subject: string; text: string }) => {
+            if (mailFails) throw new Error("the email service is down");
+            sent.push(m);
+          },
+        }
+      : null,
+    baseUrl: "https://usehourly.app",
+  });
+  const as = (...who: Parameters<typeof contextFor>) => createCaller(contextFor(...who));
   return {
     entries,
     shares,
     prisma,
+    contextFor,
     as,
     limiter,
     users,
@@ -251,6 +258,7 @@ export async function seedShare(w: ReturnType<typeof world>, token: string, chan
     approved_name: null,
     approved_note: null,
     approved_at: null,
+    approved_by_agent: false,
     created_at: new Date("2026-10-19"),
     ...changes,
   };

@@ -1,21 +1,27 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { feature } from "@/lib/features";
 import { findShareByToken } from "@/server/timesheet-share";
 
+import { setup, week, withWeek } from "./helpers/mcp-world";
 import { nowS, range, seedShare, world } from "./helpers/timesheet-share-world";
 
 /**
- * Sign-off links are hidden in this release (real switches, no mock). Nobody can make a new link by calling the
- * server directly, but a link a client already holds keeps working until it expires, so an approval in progress is
- * never cut off. The owner can still see and turn off the links they made.
+ * What switching sign-off links off does (the release has them on). Nobody can make a new link by calling the server
+ * directly or through an assistant, but a link a client already holds keeps working until it expires, so an approval in
+ * progress is never cut off. The owner can still see and turn off the links they made.
  */
+
+// Tools are registered once when the module loads, so the switch has to be off before the import: a hoisted mock.
+vi.mock("@/lib/features", async (orig) =>
+  (await import("./helpers/feature-switch")).withFeatures(orig, [], ["signOff"]),
+);
 
 const TOKEN = "t".repeat(43);
 const anon = (w: ReturnType<typeof world>) => w.as(null, { ip: "198.51.100.9" });
 
 describe("while sign-off is hidden", () => {
-  it("runs with the release's real switch", () => {
+  it("runs with the switch off", () => {
     expect(feature("signOff")).toBe(false);
   });
 
@@ -72,5 +78,34 @@ describe("while sign-off is hidden", () => {
     expect(await w.as("u1").timesheetShare.revoke({ id: mine.id })).toEqual({ revoked: true });
     expect(w.shares[0].revoked_at).toBeGreaterThan(0);
     await expect(w.as("u2").timesheetShare.revoke({ id: mine.id })).rejects.toThrow(/not found/);
+  });
+});
+
+describe("an assistant while sign-off is hidden", () => {
+  it("does not offer share_timesheet or list_shared_timesheets", async () => {
+    const s = setup();
+    const { tools } = (await s.rpc("tools/list")).result as { tools: { name: string }[] };
+    const names = tools.map((t) => t.name);
+    expect(names).toContain("get_timesheet");
+    expect(names).not.toContain("share_timesheet");
+    expect(names).not.toContain("list_shared_timesheets");
+  });
+
+  it("refuses a call to share_timesheet anyway and stores nothing", async () => {
+    const s = await withWeek();
+    const r = await s.rpc("tools/call", { name: "share_timesheet", arguments: { ...week, client: "Acme" } });
+    expect(r.error.code).toBe(-32602); // an unknown tool, the same answer as any other name
+    expect(r.result).toBeUndefined();
+    expect(s.prisma.timesheetShare.create).not.toHaveBeenCalled();
+  });
+
+  it("offers a prompt that builds a client's timesheet without sharing it", async () => {
+    const r = await setup().rpc("prompts/get", {
+      name: "client_timesheet",
+      arguments: { client: "Acme", from: week.from, to: week.to },
+    });
+    const text = JSON.stringify(r.result);
+    expect(text).toContain("get_timesheet");
+    expect(text).not.toContain("share_timesheet");
   });
 });

@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { feature } from "@/lib/features";
-
 import { migratedDb } from "./helpers/fake-d1";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -62,9 +60,5 @@ describe("migration 0049: entry state and proof, token drafts_only", () => {
     const db = migratedDb();
     expect(columnsOf(db, "time_entries").map((c) => c.name)).toEqual(expect.arrayContaining(["state", "proof"]));
     expect(columnsOf(db, "api_tokens").map((c) => c.name)).toContain("drafts_only");
-  });
-
-  it("the agentInbox switch is off", () => {
-    expect(feature("agentInbox")).toBe(false);
   });
 });
