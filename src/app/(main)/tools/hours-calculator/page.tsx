@@ -12,7 +12,18 @@ export const metadata: Metadata = {
   alternates: { canonical: "/tools/hours-calculator" },
 };
 
-export default function HoursCalculatorPage() {
+const SAMPLES = new Map([
+  ["day", "3h\n1:30\n45m"],
+  ["week", "8h\n7:30\n8h\n6.5\n4h"],
+]);
+
+export default async function HoursCalculatorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sample?: string | string[] }>;
+}) {
+  const { sample } = await searchParams;
+  const example = sample ? SAMPLES.get(decodeURIComponent(String(sample))) : undefined;
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-3xl items-center px-6 py-5">
@@ -27,7 +38,7 @@ export default function HoursCalculatorPage() {
           Type your times the way you'd say them, one per line. You get the total as hours:minutes and as decimal hours,
           which is what invoices use. It runs in your browser; nothing is sent anywhere.
         </p>
-        <HoursCalculator />
+        <HoursCalculator initialText={example} />
         <section className="space-y-3 leading-relaxed">
           <h2 className="font-semibold text-xl">Converting minutes to decimal hours</h2>
           <p>
