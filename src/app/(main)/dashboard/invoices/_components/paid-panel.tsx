@@ -35,11 +35,11 @@ export function PaidPanel({
   return (
     <section
       aria-label={`${invoice.paid_date ? "Payment received" : "Mark as paid"} ${invoice.number}`}
-      className="flex flex-col gap-3 border-t bg-band-3 px-4 py-4"
+      className="bg-band-3 flex flex-col gap-3 border-t px-4 py-4"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-semibold text-base">{invoice.paid_date ? "Payment received" : "Mark as paid"}</h3>
+          <h3 className="text-base font-semibold">{invoice.paid_date ? "Payment received" : "Mark as paid"}</h3>
           <p className="text-foreground/75 text-sm">When did the money arrive? It counts toward that year's income.</p>
         </div>
         <Button

@@ -37,7 +37,7 @@ export function InboxQuestionCard({
         label={`${title}: ${question.question}`}
         header={
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <h2 className="min-w-0 font-semibold text-base [overflow-wrap:anywhere]">{title}</h2>
+            <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
             {question.date && (
               <time dateTime={question.date} className="text-muted-foreground text-sm">
                 {formatDate(question.date, "dayWithWeekday")}

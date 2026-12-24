@@ -48,7 +48,7 @@ export function TryDemoButton({ className, children }: { className?: string; chi
         {busy ? "Setting up your demo…" : children}
       </button>
       {problem && (
-        <p role="alert" className="max-w-xs text-center text-destructive text-sm">
+        <p role="alert" className="text-destructive max-w-xs text-center text-sm">
           {problem}
         </p>
       )}

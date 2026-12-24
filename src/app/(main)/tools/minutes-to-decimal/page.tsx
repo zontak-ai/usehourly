@@ -29,15 +29,15 @@ export default async function MinutesToDecimalPage({
   const step = isValidStep ? requested : DEFAULT_STEP;
   const minutes = Array.from(new Array(MINUTES_PER_HOUR / step), (_, row) => (row + 1) * step);
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="bg-background text-foreground min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center px-6 py-5">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-lg">
+        <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
           <LogoMark className="size-7" />
           UseHourly
         </Link>
       </header>
       <main className="mx-auto max-w-3xl space-y-6 px-6 pb-16">
-        <h1 className="font-semibold text-3xl tracking-tight">Minutes to decimal hours</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Minutes to decimal hours</h1>
         <p className="text-muted-foreground">
           Find the minutes you worked and read off the decimal hours, rounded to two places.
         </p>

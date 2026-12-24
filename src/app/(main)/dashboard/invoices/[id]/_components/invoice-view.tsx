@@ -20,7 +20,7 @@ export function InvoiceView({ id }: { id: string }) {
       nav="invoices"
       title={invoice.data ? invoice.data.snapshot.number : "Invoice"}
       description={
-        <Link href={invoicePath(id)} className="py-1 font-medium text-foreground underline">
+        <Link href={invoicePath(id)} className="text-foreground py-1 font-medium underline">
           Back to invoices
         </Link>
       }

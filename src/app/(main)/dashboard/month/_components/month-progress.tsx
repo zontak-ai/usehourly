@@ -26,7 +26,7 @@ export function MonthProgress(props: {
   return (
     <div className="flex flex-col gap-1.5 px-1">
       <p className="text-foreground/75 text-sm tabular-nums">
-        <strong className="font-semibold text-foreground">{formatHoursWords(totalMinutes)}</strong> of{" "}
+        <strong className="text-foreground font-semibold">{formatHoursWords(totalMinutes)}</strong> of{" "}
         {formatHoursWords(goal.goalMinutes)} · {percent}%
       </p>
       <div
@@ -36,7 +36,7 @@ export function MonthProgress(props: {
         aria-valuemax={100}
         aria-valuenow={Math.min(100, percent)}
         aria-valuetext={words + paceWords}
-        className="relative h-[6px] w-full rounded-full bg-foreground/10 sm:h-[8px]"
+        className="bg-foreground/10 relative h-[6px] w-full rounded-full sm:h-[8px]"
       >
         <div
           className="h-full rounded-full transition-[width] duration-500"
@@ -46,7 +46,7 @@ export function MonthProgress(props: {
           <span
             data-testid="month-pace-tick"
             aria-hidden
-            className="absolute -inset-y-0.5 w-0.5 bg-foreground/40"
+            className="bg-foreground/40 absolute -inset-y-0.5 w-0.5"
             style={{ left: `calc(${pace * 100}% - 1px)` }}
           />
         )}

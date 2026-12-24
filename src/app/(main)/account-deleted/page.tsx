@@ -31,10 +31,10 @@ export default async function AccountDeletedPage({
   const { on } = await searchParams;
   const goneBy = typeof on === "string" && isRealDate(on) ? lastCopyGone(on) : null;
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-3xl bg-card p-6 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
+    <main className="bg-background flex min-h-dvh items-center justify-center px-4 py-12">
+      <div className="bg-card ring-foreground/10 flex w-full max-w-md flex-col gap-4 rounded-3xl p-6 shadow-[var(--shadow-sheet)] ring-1">
         <LogoMark className="size-8" aria-hidden />
-        <h1 className="font-semibold text-2xl tracking-tight">Your account is deleted</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Your account is deleted</h1>
         <p className="text-foreground/80">
           Your clients, projects, time entries, invoices and settings were removed. Copies kept by our hosting provider
           for disaster recovery expire on their own within 30 days.

@@ -38,11 +38,11 @@ export function InvoiceCreditRows({
                 <td className={`${cell} text-right`}>{hours && `${rate(r.rateCents)}/h`}</td>
               </>
             ) : (
-              <td className={`${cell} text-right font-mono text-muted-foreground`}>
+              <td className={`${cell} text-muted-foreground text-right font-mono`}>
                 {hours && `${hours} h × ${rate(r.rateCents)}`}
               </td>
             )}
-            <td className={`${cell} text-right font-medium font-mono`}>{show(r.amountCents)}</td>
+            <td className={`${cell} text-right font-mono font-medium`}>{show(r.amountCents)}</td>
           </tr>
         );
       })}

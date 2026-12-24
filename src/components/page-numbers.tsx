@@ -85,7 +85,7 @@ function GapPicker({ from, to, onPage }: { from: number; to: number; onPage: (ne
       title={`Pages ${from} to ${to}`}
       value=""
       onChange={(e) => onPage(Number(e.target.value))}
-      className={`${SQUARE} cursor-pointer appearance-none rounded-xl bg-transparent text-center text-muted-foreground text-sm outline-none [text-align-last:center] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50`}
+      className={`${SQUARE} text-muted-foreground hover:bg-muted focus-visible:ring-ring/50 cursor-pointer appearance-none rounded-xl bg-transparent text-center text-sm outline-none [text-align-last:center] focus-visible:ring-3`}
     >
       <option value="" disabled hidden>
         …

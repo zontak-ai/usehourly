@@ -78,7 +78,7 @@ export function ClientProfile({
           <header className="flex items-center gap-3">
             <ClientInitial name={c.name} colour={c.color} />
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-bold font-display text-2xl leading-tight">{c.name}</h2>
+              <h2 className="font-display truncate text-2xl leading-tight font-bold">{c.name}</h2>
               <ProfileFacts email={c.email} rate={rate} />
             </div>
             <MoreMenu
@@ -136,7 +136,7 @@ function ProfileFacts({ email, rate }: { email: string | null; rate: number | nu
   const money = useMoney();
   const parts = [email, rate ? `usually ${money(rate)}/h` : null].filter(Boolean);
   if (parts.length === 0) return null;
-  return <p className="truncate text-foreground/70 text-sm">{parts.join(" · ")}</p>;
+  return <p className="text-foreground/70 truncate text-sm">{parts.join(" · ")}</p>;
 }
 
 /** Three calm figures of equal weight (ROW_FIGURE, no amber): the money waiting, this month, all time. */
@@ -158,8 +158,8 @@ function Figures({
   return (
     <dl className="grid grid-cols-3 gap-2" data-testid="client-figures">
       {items.map((f) => (
-        <div key={f.label} className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted/70 px-3 py-2.5">
-          <dt className="font-mono text-[10.5px] text-foreground/70 uppercase tracking-wider">{f.label}</dt>
+        <div key={f.label} className="bg-muted/70 flex min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2.5">
+          <dt className="text-foreground/70 font-mono text-[10.5px] tracking-wider uppercase">{f.label}</dt>
           <dd className={`truncate ${ROW_FIGURE}`}>{f.value}</dd>
         </div>
       ))}
@@ -204,9 +204,9 @@ function Tabs({
           tabIndex={value === t.id ? 0 : -1}
           onClick={() => onChange(t.id)}
           onKeyDown={(e) => onKey(e, i)}
-          className={`min-h-11 shrink-0 whitespace-nowrap pb-1 ${
+          className={`min-h-11 shrink-0 pb-1 whitespace-nowrap ${
             value === t.id
-              ? "font-semibold text-foreground shadow-[inset_0_-2px_0_var(--foreground)]"
+              ? "text-foreground font-semibold shadow-[inset_0_-2px_0_var(--foreground)]"
               : "text-foreground/70 hover:text-foreground"
           }`}
         >

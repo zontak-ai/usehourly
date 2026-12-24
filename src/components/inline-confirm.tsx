@@ -29,14 +29,14 @@ export function InlineConfirm({
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-3 bg-destructive/5 px-3 py-3 sm:px-4"
+      className="bg-destructive/5 flex flex-col gap-3 px-3 py-3 sm:px-4"
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
       }}
     >
       <div>
-        <p className="font-semibold text-sm">{title}</p>
-        {children && <div className="mt-1 text-foreground/75 text-sm">{children}</div>}
+        <p className="text-sm font-semibold">{title}</p>
+        {children && <div className="text-foreground/75 mt-1 text-sm">{children}</div>}
       </div>
       <div className="flex justify-end gap-2 max-sm:flex-col-reverse">
         <Button type="button" variant="cancel" className="h-11 sm:h-10" onClick={onCancel} autoFocus>

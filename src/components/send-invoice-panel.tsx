@@ -361,10 +361,10 @@ export function SendInvoicePanel({
   const [linkOff, setLinkOff] = useState(false);
   const [draftKey, setDraftKey] = useState(0);
   return (
-    <section aria-label={title} className="flex flex-col gap-4 border-t bg-band-3 px-4 py-4">
+    <section aria-label={title} className="bg-band-3 flex flex-col gap-4 border-t px-4 py-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-semibold text-base">{title}</h3>
+          <h3 className="text-base font-semibold">{title}</h3>
           <p className="text-foreground/75 text-sm">
             {reminder
               ? "Here is a polite reminder to your client, ready to edit. Send it from your own email app."

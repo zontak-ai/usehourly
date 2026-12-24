@@ -23,7 +23,7 @@ type GripEntry = {
  */
 export function EntryGrip({ entry, drag }: { entry: GripEntry; drag: EntryDrag }) {
   const movable = !entry.started_at && !isPendingId(entry.id);
-  if (!movable) return <span aria-hidden className="pointer-coarse:hidden w-6 shrink-0" />;
+  if (!movable) return <span aria-hidden className="w-6 shrink-0 pointer-coarse:hidden" />;
   const name = `Drag ${entry.project.name} ${formatDuration(entry.minutes)} to another day`;
   return (
     <button
@@ -41,7 +41,7 @@ export function EntryGrip({ entry, drag }: { entry: GripEntry; drag: EntryDrag }
         drag.setDragged({ id: entry.id, date: entry.date });
       }}
       onDragEnd={drag.end}
-      className="flex pointer-coarse:hidden w-6 shrink-0 cursor-grab items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
+      className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring flex w-6 shrink-0 cursor-grab items-center justify-center transition-colors focus-visible:outline-2 active:cursor-grabbing pointer-coarse:hidden"
     >
       <GripVertical className="size-4" />
     </button>

@@ -62,7 +62,7 @@ export function ClaimDemoCard() {
   }
 
   return (
-    <section id="claim" className={cn("flex scroll-mt-20 flex-col gap-3 p-4", !grouped && "rounded-xl border bg-card")}>
+    <section id="claim" className={cn("flex scroll-mt-20 flex-col gap-3 p-4", !grouped && "bg-card rounded-xl border")}>
       <div>
         <h3 className="font-semibold">Keep your work: create a free account</h3>
         <p className="text-muted-foreground text-sm">

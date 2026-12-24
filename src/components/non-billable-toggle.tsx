@@ -58,7 +58,7 @@ export function NonBillableToggle({
       size={labelled ? "default" : "icon"}
       variant={on ? "default" : "outline"}
       // Selected: a darker outline and bold words on the soft tint, and a check mark, so it reads as ON (like the Team pills).
-      className={`${labelled ? "h-9" : compact ? "size-8" : "size-10"} ${on ? "border-foreground/60 font-semibold ring-1 ring-foreground/30" : ""}`}
+      className={`${labelled ? "h-9" : compact ? "size-8" : "size-10"} ${on ? "border-foreground/60 ring-foreground/30 font-semibold ring-1" : ""}`}
       aria-pressed={on}
       aria-label={on ? "Non-billable day (click to undo)" : "Mark day non-billable"}
       title={

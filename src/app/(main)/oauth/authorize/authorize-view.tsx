@@ -66,7 +66,7 @@ export function AuthorizeView() {
         <a
           href={data.url}
           rel="noopener noreferrer"
-          className="mx-auto block w-fit max-w-full rounded-md border px-[12px] py-[8px] text-[15px] underline [overflow-wrap:anywhere]"
+          className="mx-auto block w-fit max-w-full rounded-md border px-[12px] py-[8px] text-[15px] [overflow-wrap:anywhere] underline"
         >
           Go back to {data.host}
         </a>
@@ -80,7 +80,7 @@ export function AuthorizeView() {
 export function AuthorizeLoading() {
   return (
     <StatusFrame>
-      <p className="text-center text-[15px] text-muted-foreground">One moment…</p>
+      <p className="text-muted-foreground text-center text-[15px]">One moment…</p>
     </StatusFrame>
   );
 }
@@ -97,7 +97,7 @@ function Consent({ params, app }: { params: Record<string, string>; app: AppRequ
         <ConnectionPicture />
         <div className="space-y-[8px] text-center">
           <h1 className={HEADING}>Connect {app.clientName} to UseHourly?</h1>
-          <p className="text-[15px] text-muted-foreground [overflow-wrap:anywhere]">Signed in as {app.email}</p>
+          <p className="text-muted-foreground text-[15px] [overflow-wrap:anywhere]">Signed in as {app.email}</p>
         </div>
       </div>
       <AccessChoice chosen={chosen} requested={app.requested} onChoose={setAccess} />
@@ -128,7 +128,7 @@ function Answer({ params, access }: { params: Record<string, string>; access: Ac
   return (
     <div className="space-y-[16px]">
       {problem && (
-        <p role="alert" className="text-[15px] text-destructive [overflow-wrap:anywhere]">
+        <p role="alert" className="text-destructive text-[15px] [overflow-wrap:anywhere]">
           {problem}
         </p>
       )}
@@ -140,7 +140,7 @@ function Answer({ params, access }: { params: Record<string, string>; access: Ac
           {leaving ? "Sending you back…" : "Allow"}
         </Button>
       </div>
-      <p className="text-center text-[15px] text-muted-foreground">You can turn it off any time in Account.</p>
+      <p className="text-muted-foreground text-center text-[15px]">You can turn it off any time in Account.</p>
     </div>
   );
 }
@@ -161,7 +161,7 @@ function Failure({ message, children }: { message: string; children?: ReactNode 
       <h1 className={HEADING}>Connect an app</h1>
       <div
         role="alert"
-        className="rounded-lg border border-destructive/40 bg-destructive/10 p-[16px] text-[15px] [overflow-wrap:anywhere]"
+        className="border-destructive/40 bg-destructive/10 rounded-lg border p-[16px] text-[15px] [overflow-wrap:anywhere]"
       >
         {message}
       </div>
@@ -175,9 +175,9 @@ function ConnectionPicture() {
   return (
     <div className="flex items-center justify-center gap-[8px]">
       <span className={TILE} aria-hidden="true">
-        <AppWindow className="size-[28px] text-muted-foreground" />
+        <AppWindow className="text-muted-foreground size-[28px]" />
       </span>
-      <span className="w-[40px] border-[var(--control-edge)] border-t-2 border-dotted" aria-hidden="true" />
+      <span className="w-[40px] border-t-2 border-dotted border-[var(--control-edge)]" aria-hidden="true" />
       <span className={TILE}>
         <LogoMark className="size-[36px]" />
       </span>
@@ -196,25 +196,25 @@ function AccessChoice({
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-[12px] font-semibold text-[15px]">What may it do?</legend>
+      <legend className="mb-[12px] text-[15px] font-semibold">What may it do?</legend>
       <div className="space-y-[12px]">
         {ACCESS_OPTIONS.map(({ value, label, help }) => (
           <label
             key={value}
-            className="flex cursor-pointer items-start gap-[12px] rounded-lg border border-[var(--control-edge)] p-[16px] text-[15px] has-[:checked]:border-foreground has-[:checked]:bg-accent has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
+            className="has-[:checked]:border-foreground has-[:checked]:bg-accent has-[:focus-visible]:ring-ring/50 flex cursor-pointer items-start gap-[12px] rounded-lg border border-[var(--control-edge)] p-[16px] text-[15px] has-[:focus-visible]:ring-3"
           >
             <input
               type="radio"
               name="access"
-              className="dark:scheme-dark mt-[3px] size-[16px] shrink-0 accent-foreground outline-none"
+              className="accent-foreground mt-[3px] size-[16px] shrink-0 outline-none dark:scheme-dark"
               checked={chosen === value}
               onChange={() => onChoose(value)}
             />
             <span className="min-w-0">
               <span className="block font-medium">{label}</span>
-              <span className="block text-muted-foreground">{help}</span>
+              <span className="text-muted-foreground block">{help}</span>
               {value === "write" && requested === "write" && (
-                <span className="block text-muted-foreground">The app asked for this.</span>
+                <span className="text-muted-foreground block">The app asked for this.</span>
               )}
             </span>
           </label>

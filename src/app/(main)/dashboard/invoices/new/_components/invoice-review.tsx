@@ -34,13 +34,13 @@ export function InvoiceReview({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <div>
-        <h2 ref={top} tabIndex={-1} className="font-semibold text-xl outline-none">
+        <h2 ref={top} tabIndex={-1} className="text-xl font-semibold outline-none">
           Check your invoice
         </h2>
-        <p className="mt-1 text-base text-muted-foreground">Nothing is saved yet.</p>
+        <p className="text-muted-foreground mt-1 text-base">Nothing is saved yet.</p>
       </div>
       {/* The same paper and component as the Invoices pane, full size here. */}
-      <div className="paper flex flex-col gap-5 rounded-xl bg-background p-4 ring-1 ring-foreground/10">
+      <div className="paper bg-background ring-foreground/10 flex flex-col gap-5 rounded-xl p-4 ring-1">
         <InvoiceDocument s={snapshot} paidDate={null} preview />
       </div>
       <div className="flex flex-wrap items-center gap-3">

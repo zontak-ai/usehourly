@@ -83,7 +83,7 @@ export function AskQuestion({ signedIn }: { signedIn: boolean }) {
     <aside
       aria-labelledby="still-stuck"
       className={cn(
-        "flex flex-col gap-1 rounded-3xl bg-muted/60 p-5",
+        "bg-muted/60 flex flex-col gap-1 rounded-3xl p-5",
         (!canAsk || mode === "closed") && "sm:flex-row sm:items-center sm:justify-between sm:gap-4",
       )}
     >
@@ -117,7 +117,7 @@ export function AskQuestion({ signedIn }: { signedIn: boolean }) {
         </div>
       ) : (
         <form method="post" onSubmit={send} className="mt-3 flex flex-col gap-2">
-          <label htmlFor={field} className="font-medium text-sm">
+          <label htmlFor={field} className="text-sm font-medium">
             What did you do, and what did you expect?
           </label>
           <Textarea
@@ -129,10 +129,10 @@ export function AskQuestion({ signedIn }: { signedIn: boolean }) {
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && close()}
             aria-describedby={problem ? `${field}-problem` : undefined}
-            className="field-sizing-fixed min-h-28 bg-card"
+            className="bg-card field-sizing-fixed min-h-28"
           />
           {text.length >= HELP_QUESTION_COUNT_FROM && (
-            <p className="text-right text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-right text-xs">
               {text.length.toLocaleString("en-US")} of {HELP_QUESTION_MAX.toLocaleString("en-US")}
             </p>
           )}

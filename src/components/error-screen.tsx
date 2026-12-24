@@ -18,8 +18,8 @@ export function ErrorScreen({ error, reset }: { error: Error & { digest?: string
 
   return (
     <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="font-semibold text-2xl">Something went wrong.</h1>
-      <p className="max-w-md text-muted-foreground">
+      <h1 className="text-2xl font-semibold">Something went wrong.</h1>
+      <p className="text-muted-foreground max-w-md">
         That page didn't load. Your data is safe. Try again, and if it keeps happening, tell us what you were doing.
       </p>
       {error.digest && <p className="text-muted-foreground text-xs">Reference: {error.digest}</p>}

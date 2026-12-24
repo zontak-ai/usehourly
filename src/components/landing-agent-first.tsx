@@ -41,18 +41,18 @@ export function LandingSteps() {
           {STEPS.map(({ title, body, isYours }, i) => (
             <li
               key={title}
-              className={`flex flex-col gap-2 rounded-2xl border bg-card p-6 ${isYours ? "ring-2 ring-amber" : ""}`}
+              className={`bg-card flex flex-col gap-2 rounded-2xl border p-6 ${isYours ? "ring-amber ring-2" : ""}`}
             >
               <div className="flex items-center justify-between gap-3">
                 <span
                   aria-hidden
-                  className="grid size-10 place-items-center rounded-xl bg-foreground/[0.06] font-bold font-mono"
+                  className="bg-foreground/[0.06] grid size-10 place-items-center rounded-xl font-mono font-bold"
                 >
                   {i + 1}
                 </span>
-                {isYours && <span className="font-semibold text-amber text-sm">Your step</span>}
+                {isYours && <span className="text-amber text-sm font-semibold">Your step</span>}
               </div>
-              <h3 className="mt-1 font-bold font-display text-xl">{title}</h3>
+              <h3 className="font-display mt-1 text-xl font-bold">{title}</h3>
               <p className="text-muted-foreground">{body}</p>
             </li>
           ))}
@@ -103,7 +103,7 @@ export function LandingDoors() {
           <CopyBox label="Claude Code: then log in" text={login} />
           <p className="text-muted-foreground text-sm">
             Any other MCP app: add a remote (HTTP) server with the address{" "}
-            <code className="break-all font-mono text-foreground">{MCP_ENDPOINT}</code>
+            <code className="text-foreground font-mono break-all">{MCP_ENDPOINT}</code>
           </p>
         </article>
       </div>

@@ -66,7 +66,7 @@ export function InlineNote({ entryId, label }: { entryId: string; label: string 
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Add a note to ${label}`}
-        className="inline-flex min-h-7 items-center gap-1 rounded-md font-medium text-amber text-sm hover:underline"
+        className="text-amber inline-flex min-h-7 items-center gap-1 rounded-md text-sm font-medium hover:underline"
       >
         <Plus aria-hidden className="size-3.5" strokeWidth={2.5} />
         Add note

@@ -33,7 +33,7 @@ export function InvoicesDue({
   return (
     <section
       aria-label="Invoices due"
-      className="overflow-hidden rounded-3xl border bg-card shadow-[var(--shadow-sheet)]"
+      className="bg-card overflow-hidden rounded-3xl border shadow-[var(--shadow-sheet)]"
     >
       <ul>
         {due.map(({ client, due: d }, n) => (

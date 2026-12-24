@@ -66,7 +66,7 @@ export function NoteTextarea({ value, onChange, className, onPaste, polish, ...r
       </div>
       {counter && (
         <p
-          className={cn("text-right text-xs", atLimit ? "font-medium text-destructive" : "text-muted-foreground")}
+          className={cn("text-right text-xs", atLimit ? "text-destructive font-medium" : "text-muted-foreground")}
           aria-live="polite"
         >
           {atLimit ? `${counter} · limit reached` : counter}

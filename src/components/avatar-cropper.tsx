@@ -84,7 +84,7 @@ function CropBody({ src, onSave, onCancel, busy }: CropRequest) {
           tabIndex={0}
           aria-label="Picture position. Drag, or use the arrow keys to move and plus and minus to zoom."
           data-no-swipe
-          className="relative cursor-grab touch-none overflow-hidden rounded-full border bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/40 active:cursor-grabbing"
+          className="bg-muted focus-visible:ring-ring/40 relative cursor-grab touch-none overflow-hidden rounded-full border outline-none focus-visible:ring-3 active:cursor-grabbing"
           style={{ width: FRAME, height: FRAME }}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -139,7 +139,7 @@ function CropBody({ src, onSave, onCancel, busy }: CropRequest) {
           </p>
         ) : (
           <div className="flex w-full max-w-60 items-center gap-2">
-            <Minus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <Minus className="text-muted-foreground size-4 shrink-0" aria-hidden />
             <input
               type="range"
               aria-label="Zoom"
@@ -149,9 +149,9 @@ function CropBody({ src, onSave, onCancel, busy }: CropRequest) {
               value={crop?.zoom ?? 1}
               disabled={!ready}
               onChange={(e) => zoom(Number(e.target.value))}
-              className="h-6 w-full accent-primary"
+              className="accent-primary h-6 w-full"
             />
-            <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
           </div>
         )}
       </div>

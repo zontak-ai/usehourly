@@ -8,7 +8,7 @@ export function ClientInitial({ name, colour, quiet = false }: { name: string; c
   return (
     <span
       aria-hidden
-      className={`grid size-10 shrink-0 place-items-center rounded-xl font-display font-semibold text-base text-foreground ${quiet ? "opacity-60" : ""}`}
+      className={`font-display text-foreground grid size-10 shrink-0 place-items-center rounded-xl text-base font-semibold ${quiet ? "opacity-60" : ""}`}
       style={{
         background: `color-mix(in oklab, ${c} 18%, transparent)`,
         boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${c} 40%, transparent)`,

@@ -36,25 +36,25 @@ export function InvoicePreviewCard({
   const { tax } = figures;
   return (
     // A sheet of paper: it settles onto the page; its total is shown exact at once.
-    <div className="overflow-hidden rounded-md border bg-card shadow-[var(--shadow-sheet)] motion-safe:animate-[settle_.7s_cubic-bezier(.2,.8,.2,1)]">
-      <h2 className="border-b bg-band-2 px-4 py-3 font-semibold text-base">Preview</h2>
+    <div className="bg-card overflow-hidden rounded-md border shadow-[var(--shadow-sheet)] motion-safe:animate-[settle_.7s_cubic-bezier(.2,.8,.2,1)]">
+      <h2 className="bg-band-2 border-b px-4 py-3 text-base font-semibold">Preview</h2>
       {!validRange ? (
-        <p className="px-4 py-8 text-center text-muted-foreground text-sm">
+        <p className="text-muted-foreground px-4 py-8 text-center text-sm">
           The start date must be on or before the end date.
         </p>
       ) : loading ? (
         <Skeleton className="m-4 h-24" />
       ) : error ? (
-        <p className="px-4 py-6 text-destructive text-sm">Couldn't load time: {error}</p>
+        <p className="text-destructive px-4 py-6 text-sm">Couldn't load time: {error}</p>
       ) : totals.lines.length === 0 ? (
-        <p className="px-4 py-8 text-center text-muted-foreground text-sm">
+        <p className="text-muted-foreground px-4 py-8 text-center text-sm">
           No billable time for {clientName} in this period.
           {/* A running timer has its own notice and choice below; with none, say where time comes from (issue 431). */}
           {totals.runningTimers === 0 && (
             <>
               {" "}
               Log time on the{" "}
-              <Link href="/dashboard/month" className="inline-block py-1 font-medium text-foreground underline">
+              <Link href="/dashboard/month" className="text-foreground inline-block py-1 font-medium underline">
                 Time
               </Link>{" "}
               page, or pick another period.
@@ -67,10 +67,10 @@ export function InvoicePreviewCard({
             {totals.lines.map((l) => (
               <tr key={l.projectId} className="border-b">
                 <td className="px-4 py-2">{l.project}</td>
-                <td className="px-4 py-2 text-right font-mono text-muted-foreground tabular-nums">
+                <td className="text-muted-foreground px-4 py-2 text-right font-mono tabular-nums">
                   {formatDecimalHours(l.minutes)} h × {money(l.rateCents)}
                 </td>
-                <td className="px-4 py-2 text-right font-medium font-mono tabular-nums">{money(l.amountCents)}</td>
+                <td className="px-4 py-2 text-right font-mono font-medium tabular-nums">{money(l.amountCents)}</td>
               </tr>
             ))}
             <InvoiceCreditRows credits={credits} currency={currency} columns={3} />
@@ -93,7 +93,7 @@ export function InvoicePreviewCard({
               <td className="px-4 py-3 text-right font-mono tabular-nums">
                 {formatDecimalHours(totals.totalMinutes)} h
               </td>
-              <td className="px-4 py-3 text-right font-display font-extrabold text-xl tabular-nums">
+              <td className="font-display px-4 py-3 text-right text-xl font-extrabold tabular-nums">
                 {money(figures.totalCents)}
               </td>
             </tr>

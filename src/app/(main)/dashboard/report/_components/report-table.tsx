@@ -4,9 +4,9 @@ export function SummaryRow({ label, value, hint }: { label: string; value: strin
     <div className="flex items-baseline justify-between gap-3 border-t px-4 py-2.5 first:border-t-0">
       <dt className="min-w-0 text-sm">
         {label}
-        {hint && <span className="block text-muted-foreground text-xs">{hint}</span>}
+        {hint && <span className="text-muted-foreground block text-xs">{hint}</span>}
       </dt>
-      <dd className="shrink-0 font-mono font-semibold text-base tabular-nums tracking-tight">{value}</dd>
+      <dd className="shrink-0 font-mono text-base font-semibold tracking-tight tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -44,7 +44,7 @@ export function Table({
                 <p className="font-medium">{r[0]}</p>
                 <p className="text-muted-foreground text-xs">{phoneSummary.detail(r)}</p>
               </div>
-              <p className="shrink-0 font-medium font-mono tabular-nums">{r[phoneSummary.valueIndex]}</p>
+              <p className="shrink-0 font-mono font-medium tabular-nums">{r[phoneSummary.valueIndex]}</p>
             </li>
           ))}
         {!phoneSummary &&
@@ -69,7 +69,7 @@ export function Table({
                 c ? (
                   <div key={`t-${head[k + 1]}`} className="flex items-baseline justify-between gap-2">
                     <dt className="text-muted-foreground">{head[k + 1]}</dt>
-                    <dd className="text-right font-medium font-mono tabular-nums">{c}</dd>
+                    <dd className="text-right font-mono font-medium tabular-nums">{c}</dd>
                   </div>
                 ) : null,
               )}
@@ -81,7 +81,7 @@ export function Table({
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="text-muted-foreground border-b text-left">
               {head.map((c, i) => (
                 <th key={c} className={`px-4 py-2 font-normal ${i < textCols ? "" : "text-right"}`}>
                   {c}
@@ -102,7 +102,7 @@ export function Table({
           </tbody>
           {total && (
             <tfoot>
-              <tr className="border-t bg-muted/40 font-medium">
+              <tr className="bg-muted/40 border-t font-medium">
                 {total.map((c, i) => (
                   <td key={`t-${head[i]}`} className={`px-4 py-2 ${align(i)}`}>
                     {c}

@@ -27,9 +27,9 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Main pages"
-      className="z-40 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:rounded-2xl max-sm:border max-sm:bg-card max-sm:p-1 max-sm:shadow-[var(--shadow-sheet)] sm:order-last sm:w-full lg:order-none lg:w-auto lg:[html[data-nav-position=left]_&]:hidden"
+      className="max-sm:bg-card z-40 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:rounded-2xl max-sm:border max-sm:p-1 max-sm:shadow-[var(--shadow-sheet)] sm:order-last sm:w-full lg:order-none lg:w-auto lg:[html[data-nav-position=left]_&]:hidden"
     >
-      <div className="flex gap-1 sm:mx-auto sm:w-fit sm:max-w-full sm:gap-0.5 sm:overflow-x-auto sm:[scrollbar-width:none]">
+      <div className="flex gap-1 sm:mx-auto sm:w-fit sm:max-w-full sm:[scrollbar-width:none] sm:gap-0.5 sm:overflow-x-auto">
         {items.map((item) => {
           const active = pathname === item.url || pathname.startsWith(`${item.url}/`);
           return (
@@ -42,7 +42,7 @@ export function MobileNav() {
               aria-current={active ? "page" : undefined}
               className={`${tab} ${
                 active
-                  ? "text-foreground max-sm:bg-muted sm:font-semibold sm:after:absolute sm:after:inset-x-3 sm:after:bottom-0 sm:after:h-px sm:after:bg-amber"
+                  ? "text-foreground max-sm:bg-muted sm:after:bg-amber sm:font-semibold sm:after:absolute sm:after:inset-x-3 sm:after:bottom-0 sm:after:h-px"
                   : "text-muted-foreground hover:text-foreground sm:hover:bg-muted/70"
               }`}
             >

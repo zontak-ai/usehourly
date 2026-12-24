@@ -56,16 +56,16 @@ export function MergeDaysPanel({ entries }: { entries: Entry[] }) {
     // An information card: it tells you something worth a look (duplicates on a day) and offers the fix.
     <section
       data-headerless="a tinted information card, not a content card"
-      className="overflow-hidden rounded-xl border border-primary/30 bg-primary/5"
+      className="border-primary/30 bg-primary/5 overflow-hidden rounded-xl border"
       aria-label="Days with several entries"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+          <span className="bg-primary/15 text-primary mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full">
             <Info className="size-4" aria-hidden />
           </span>
           <div>
-            <h2 className="font-semibold text-base">Days with several entries</h2>
+            <h2 className="text-base font-semibold">Days with several entries</h2>
             <p className="text-muted-foreground text-sm">
               Same project, same day. Merging adds the hours and joins the descriptions.
             </p>
@@ -77,7 +77,7 @@ export function MergeDaysPanel({ entries }: { entries: Entry[] }) {
           </Button>
         )}
       </div>
-      <ul className="divide-y divide-primary/15 border-primary/15 border-t bg-card/60">
+      <ul className="divide-primary/15 border-primary/15 bg-card/60 divide-y border-t">
         {groups.map((g) => {
           const total = g.entries.reduce((a, e) => a + e.minutes, 0);
           const error = "error" in g.plan ? g.plan.error : null;
@@ -86,14 +86,14 @@ export function MergeDaysPanel({ entries }: { entries: Entry[] }) {
               key={`${g.date}|${g.projectId}`}
               className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
             >
-              <span className="w-24 shrink-0 text-muted-foreground text-xs">{dayFmt.format(fromISODate(g.date))}</span>
+              <span className="text-muted-foreground w-24 shrink-0 text-xs">{dayFmt.format(fromISODate(g.date))}</span>
               <span className="min-w-0 flex-1">
                 <span className="font-medium">{g.entries[0].project.name}</span>
                 <span className="text-muted-foreground">
                   {" "}
                   · {g.entries.length} entries · {formatDuration(total)}
                 </span>
-                {error && <span className="block text-muted-foreground text-xs">Can't merge yet: {error}</span>}
+                {error && <span className="text-muted-foreground block text-xs">Can't merge yet: {error}</span>}
               </span>
               <Button size="sm" variant="outline" disabled={busy || !!error} onClick={() => run([g])}>
                 Merge

@@ -61,20 +61,20 @@ export function PeopleList({ people }: { people: Person[] }) {
   return (
     <section aria-label="Your team">
       <header className="px-1 pb-2">
-        <h2 className="font-display font-extrabold text-2xl">Your team</h2>
+        <h2 className="font-display text-2xl font-extrabold">Your team</h2>
         <p className="text-foreground/75 text-sm">Their time shows up on your Time page, marked with their name.</p>
       </header>
-      <div className="overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10">
+      <div className="bg-card ring-foreground/10 overflow-hidden rounded-3xl shadow-[var(--shadow-sheet)] ring-1">
         <div
           aria-hidden
-          className={`${COLS} gap-x-4 border-foreground/10 border-b bg-band-2 px-5 py-2 font-mono text-[11px] text-foreground/75 uppercase tracking-widest max-sm:hidden`}
+          className={`${COLS} border-foreground/10 bg-band-2 text-foreground/75 gap-x-4 border-b px-5 py-2 font-mono text-[11px] tracking-widest uppercase max-sm:hidden`}
         >
           <span>Person</span>
           <span>Status</span>
           <span>Logs time for</span>
           <span />
         </div>
-        <ul className="divide-y divide-foreground/10">
+        <ul className="divide-foreground/10 divide-y">
           {shown.map((p) => (
             <PersonRow key={p.id} person={p} />
           ))}
@@ -153,27 +153,27 @@ function PersonRow({ person }: { person: Person }) {
     person.status
   ];
   return (
-    <li className="transition-colors hover:bg-muted">
+    <li className="hover:bg-muted transition-colors">
       <div className={`${COLS} items-center gap-x-4 gap-y-3 px-5 py-4`}>
         <div className="flex min-w-0 items-center gap-3">
           <Avatar label={person.label} className="size-12 text-xl" />
           <div className="min-w-0">
-            <h3 className="truncate font-bold font-display text-lg leading-tight">
+            <h3 className="font-display truncate text-lg leading-tight font-bold">
               {person.label}
               {person.memberName && person.memberName !== person.label && (
-                <span className="font-normal text-muted-foreground"> ({person.memberName})</span>
+                <span className="text-muted-foreground font-normal"> ({person.memberName})</span>
               )}
             </h3>
             {/* With no name given the title IS the address: show it once. */}
             {person.label.toLowerCase() !== person.email.toLowerCase() && (
-              <p className="truncate text-muted-foreground text-sm">{person.email}</p>
+              <p className="text-muted-foreground truncate text-sm">{person.email}</p>
             )}
           </div>
         </div>
         <div className="flex items-center gap-1 max-sm:order-3 max-sm:col-span-2 sm:col-start-2">
           <span
             aria-hidden
-            className={`inline-flex rounded-full px-3 py-0.5 font-mono text-[11px] uppercase tracking-widest ${badge}`}
+            className={`inline-flex rounded-full px-3 py-0.5 font-mono text-[11px] tracking-widest uppercase ${badge}`}
           >
             {badgeWords}
           </span>
@@ -194,7 +194,7 @@ function PersonRow({ person }: { person: Person }) {
                 {allowed.map((c) => (
                   <span
                     key={c.name}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 ring-1 ring-foreground/10"
+                    className="bg-muted ring-foreground/10 inline-flex items-center gap-1.5 rounded-full px-3 py-1 ring-1"
                   >
                     <span
                       aria-hidden

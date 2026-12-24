@@ -39,14 +39,14 @@ export function LocalFirstCard() {
   return (
     <section
       aria-label="This device"
-      className="grid content-start gap-4 rounded-3xl bg-card p-5 shadow-[var(--shadow-sheet)] ring-1 ring-foreground/10 sm:p-6"
+      className="bg-card ring-foreground/10 grid content-start gap-4 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1 sm:p-6"
     >
       <DataPanelHead
         icon={HardDrive}
         title={
           <>
             Keep a copy on this device{" "}
-            <span className="font-normal text-base text-muted-foreground">(experimental)</span>
+            <span className="text-muted-foreground text-base font-normal">(experimental)</span>
           </>
         }
       >
@@ -67,7 +67,7 @@ export function LocalFirstCard() {
                   }${status.last ? ` Last checked ${new Date(status.last).toLocaleTimeString()}.` : ""}`
             : "Off. The app asks UseHourly for your entries each time."}
         </p>
-        <p className="max-w-md text-muted-foreground text-xs leading-relaxed">
+        <p className="text-muted-foreground max-w-md text-xs leading-relaxed">
           Only time entries are kept this way for now. Timers, invoices, clients and projects still need a connection.
           The copy lives only in this browser and is removed when you log out.
         </p>

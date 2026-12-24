@@ -71,7 +71,7 @@ export function InvoiceListPane({
     <section aria-label="Your invoices" className="flex flex-col gap-2 p-2">
       <MoneyLines lines={money} />
       {/* Four equal cells, the count under each word: one row on a 320px phone and in the list column. */}
-      <div role="tablist" aria-label="Show invoices" className="grid grid-cols-4 gap-0.5 rounded-xl bg-muted p-1">
+      <div role="tablist" aria-label="Show invoices" className="bg-muted grid grid-cols-4 gap-0.5 rounded-xl p-1">
         {INVOICE_TABS.map((t) => (
           <button
             key={t.id}
@@ -79,9 +79,9 @@ export function InvoiceListPane({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => onTab(t.id)}
-            className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-lg px-1 font-medium text-[13px] leading-tight transition-colors ${
+            className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-lg px-1 text-[13px] leading-tight font-medium transition-colors ${
               tab === t.id
-                ? "bg-card text-foreground shadow-sm ring-1 ring-foreground/10 dark:bg-foreground/15"
+                ? "bg-card text-foreground ring-foreground/10 dark:bg-foreground/15 shadow-sm ring-1"
                 : "text-foreground/75 hover:text-foreground"
             }`}
           >
@@ -93,7 +93,7 @@ export function InvoiceListPane({
       <ListSearch label="Search invoices" value={search} onChange={onSearch} />
 
       {page.total === 0 ? (
-        <p className="px-2 py-8 text-center text-muted-foreground text-sm">
+        <p className="text-muted-foreground px-2 py-8 text-center text-sm">
           {tab === "overdue" && !search ? "Nothing is late. Nice." : "No invoices match that."}
         </p>
       ) : (
@@ -149,21 +149,21 @@ export function InvoiceListPane({
 function MoneyLines({ lines }: { lines: MoneyLine[] }) {
   return (
     <div
-      className="flex flex-col gap-0.5 px-2 pt-1 text-foreground/75 text-xs tabular-nums"
+      className="text-foreground/75 flex flex-col gap-0.5 px-2 pt-1 text-xs tabular-nums"
       data-testid="invoice-money"
     >
       {lines.map((l) => (
         <p key={l.currency} className="flex flex-wrap gap-x-1">
           <span className="whitespace-nowrap">
-            <b className="font-semibold text-foreground">{formatMoney(l.paid, l.currency)}</b> paid ·
+            <b className="text-foreground font-semibold">{formatMoney(l.paid, l.currency)}</b> paid ·
           </span>
           <span className="whitespace-nowrap">
-            <b className="font-semibold text-foreground">{formatMoney(l.unpaid, l.currency)}</b> unpaid
+            <b className="text-foreground font-semibold">{formatMoney(l.unpaid, l.currency)}</b> unpaid
             {l.late > 0 && " ·"}
           </span>
           {l.late > 0 && (
             <span className="whitespace-nowrap">
-              <b className="font-semibold text-foreground">{formatMoney(l.late, l.currency)}</b> late
+              <b className="text-foreground font-semibold">{formatMoney(l.late, l.currency)}</b> late
             </span>
           )}
         </p>
@@ -197,10 +197,10 @@ function InvoiceRowLink({
         line={i.client_name}
         trailing={
           <span className="flex flex-col items-end">
-            <span className="font-mono font-semibold text-[13px] tabular-nums tracking-tight">
+            <span className="font-mono text-[13px] font-semibold tracking-tight tabular-nums">
               {formatMoney(i.total_cents, i.currency)}
             </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] text-foreground/80">
+            <span className="text-foreground/80 inline-flex items-center gap-1 text-[11px] whitespace-nowrap">
               <span aria-hidden className="size-1.5 rounded-full" style={{ background: state.colour }} />
               {state.words}
             </span>

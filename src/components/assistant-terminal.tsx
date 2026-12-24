@@ -90,11 +90,11 @@ export function AssistantTerminal() {
       aria-label="A terminal showing Claude Code with UseHourly connected. It is asked to make last week's timesheet and invoice for every client. It finds a missing Tuesday for one client and asks about it, then drafts two hours. The person approves the draft, and it makes three invoices."
       className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#0b0c10] shadow-[0_30px_90px_-40px_#6EA8FF] dark:shadow-[0_30px_90px_-30px_rgb(0_0_0/0.9)]"
     >
-      <div aria-hidden className="flex items-center gap-1.5 border-[#1c1e26] border-b px-4 py-3">
+      <div aria-hidden className="flex items-center gap-1.5 border-b border-[#1c1e26] px-4 py-3">
         <i className="size-2.5 rounded-full bg-[#FF5F57]" />
         <i className="size-2.5 rounded-full bg-[#FEBC2E]" />
         <i className="size-2.5 rounded-full bg-[#28C840]" />
-        <span className="ml-2 font-mono text-[#7C8190] text-xs">claude · usehourly connected</span>
+        <span className="ml-2 font-mono text-xs text-[#7C8190]">claude · usehourly connected</span>
       </div>
       {/* The window is as tall as the FINISHED screen (an invisible copy sets the height), at any width, so typing never makes
           it grow and the page never jumps. The live text fills it from the top. */}
@@ -102,14 +102,14 @@ export function AssistantTerminal() {
         aria-hidden
         className="m-0 grid overflow-hidden p-4 font-mono text-[11.5px] leading-relaxed sm:p-5 sm:text-[13px]"
       >
-        <div className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words">
+        <div className="invisible col-start-1 row-start-1 break-words whitespace-pre-wrap">
           {FINISHED.map((p, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never changes
             <span key={i}>{p.t}</span>
           ))}
           {"\u00a0"}
         </div>
-        <div className="col-start-1 row-start-1 whitespace-pre-wrap break-words">
+        <div className="col-start-1 row-start-1 break-words whitespace-pre-wrap">
           {parts.map((p, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the list only ever grows or resets, so an index is stable
             <span key={i} className={TONE[p.c]}>

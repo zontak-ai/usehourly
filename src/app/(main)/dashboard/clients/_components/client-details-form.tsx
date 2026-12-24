@@ -183,14 +183,14 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
   const withRounding = feature("rounding");
   if (client.isLoading) return <Skeleton className="m-4 h-32" />;
   if (client.error || !client.data) {
-    return <p className="px-4 py-3 text-destructive text-sm">Couldn't load client: {client.error?.message}</p>;
+    return <p className="text-destructive px-4 py-3 text-sm">Couldn't load client: {client.error?.message}</p>;
   }
   const c = client.data;
   return (
     <form method="post" onSubmit={save} aria-label={`Billing details for ${c.name}`} className="flex flex-col gap-5">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-base">Billing details</h3>
+          <h3 className="text-base font-semibold">Billing details</h3>
           <p className="text-foreground/70 text-sm">How {c.name} appears on your invoices.</p>
         </div>
         <Button
@@ -260,7 +260,7 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
           {withCurrency && <CurrencyField value={c.currency} locked={c.currency_locked} />}
           {withRounding && <RoundingFields step={c.round_step} mode={c.round_mode} min={c.round_min} />}
           <div className="grid gap-1.5">
-            <span className="font-medium text-sm">Logo on invoices</span>
+            <span className="text-sm font-medium">Logo on invoices</span>
             <LogoPicker value={logo} onPick={pickLogo} onRemove={() => setLogo(null)} name="client logo" />
           </div>
         </div>
@@ -270,7 +270,7 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-foreground/10 border-t pt-4 max-sm:flex-col-reverse max-sm:items-stretch">
+      <div className="border-foreground/10 flex items-center justify-end gap-2 border-t pt-4 max-sm:flex-col-reverse max-sm:items-stretch">
         <Button type="button" variant="cancel" onClick={onDone}>
           Cancel
         </Button>

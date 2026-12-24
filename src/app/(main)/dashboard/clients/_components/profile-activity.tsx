@@ -30,12 +30,12 @@ export function ProfileTime({
   const total = mine.reduce((sum, e) => sum + e.minutes, 0);
   return (
     <div className="flex flex-col gap-2">
-      <p className="px-3 text-foreground/70 text-sm">
+      <p className="text-foreground/70 px-3 text-sm">
         This month · {count(mine.length, "entry", "entries")} · {formatDuration(total)}
       </p>
       {entries.isLoading && <Skeleton className="h-24 w-full" />}
       {entries.data && mine.length === 0 && (
-        <p className="px-3 py-3 text-foreground/70 text-sm">No time logged for {c.name} this month.</p>
+        <p className="text-foreground/70 px-3 py-3 text-sm">No time logged for {c.name} this month.</p>
       )}
       <ul className="empty:hidden">
         {mine.map((e) => (
@@ -46,7 +46,7 @@ export function ProfileTime({
             <span className="text-foreground/70">{shortDay(e.date, today)}</span>
             <span className="min-w-0">
               <span className="font-medium">{e.project.name}</span>
-              {e.note && <span className="block truncate text-foreground/70">{e.note}</span>}
+              {e.note && <span className="text-foreground/70 block truncate">{e.note}</span>}
               {e.invoice_id && <span className="text-foreground/60 text-xs">Invoiced</span>}
             </span>
             <span className={ROW_FIGURE}>{formatDuration(e.minutes)}</span>
@@ -80,9 +80,9 @@ export function ProfileInvoices({
     <div className="flex flex-col gap-2">
       {!mine && !pages.error && <Skeleton className="h-24 w-full" />}
       {pages.error && (
-        <p className="px-3 py-3 text-destructive text-sm">Couldn't load invoices: {pages.error.message}</p>
+        <p className="text-destructive px-3 py-3 text-sm">Couldn't load invoices: {pages.error.message}</p>
       )}
-      {mine?.length === 0 && <p className="px-3 py-3 text-foreground/70 text-sm">No invoices for {c.name} yet.</p>}
+      {mine?.length === 0 && <p className="text-foreground/70 px-3 py-3 text-sm">No invoices for {c.name} yet.</p>}
       <ul className="empty:hidden">
         {(mine ?? []).map((inv) => (
           <li
@@ -91,7 +91,7 @@ export function ProfileInvoices({
           >
             <span className="min-w-0">
               <span className="font-medium">{inv.number}</span>
-              <span className="block text-foreground/70">
+              <span className="text-foreground/70 block">
                 Issued {shortDay(inv.issue_date, today)} · {statusWords(inv, today)}
               </span>
             </span>
