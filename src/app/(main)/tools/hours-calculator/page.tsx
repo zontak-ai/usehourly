@@ -23,7 +23,7 @@ export default async function HoursCalculatorPage({
   searchParams: Promise<{ sample?: string | string[] }>;
 }) {
   const { sample } = await searchParams;
-  const example = sample ? SAMPLES.get(decodeURIComponent(String(sample))) : undefined;
+  const example = sample ? SAMPLES.get(String(sample)) : undefined;
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-3xl items-center px-6 py-5">
