@@ -1,17 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { startDemo } from "./helpers";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 /**
- * Not part of a normal run. Looks for text that is hard to read in light or dark, on the main
- * screens (the "stiling" bugs that appear when a colour or a shared component changes):
- *   THEME_AUDIT=1 npx playwright test e2e/theme-audit.spec.ts --project=desktop
+ * Looks for text that is hard to read in light or dark, on the main screens (the styling bugs that appear when a colour
+ * or a shared component changes). It runs with the normal browser suite, and a finding in dark fails it; findings in
+ * light are only reported. To run it alone:
+ *   npx playwright test e2e/theme-audit.spec.ts --project=desktop
  * (add THEME_AUDIT_NAV=left to audit the side menu layout)
  * It signs in with the sample-data demo, loads each page, switches the mode on the page itself, and
  * runs axe's colour-contrast rule. Findings are written to e2e/report/theme-audit.json and summarised in the output.
  */
-test.skip(!process.env.THEME_AUDIT, "only when reviewing colours");
 test.setTimeout(20 * 60_000);
 
 const PAGES = [
@@ -38,14 +39,9 @@ type Finding = {
   html: string;
 };
 
-test("text stays readable in light and dark", async ({ page }) => {
+test("text stays readable in dark, and light findings are reported", async ({ page }) => {
   mkdirSync("e2e/report", { recursive: true });
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /try the demo/i })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/dashboard/);
+  await startDemo(page);
   // THEME_AUDIT_NAV=left audits the layout with the navigation down the left (the app's default); otherwise the tab strip along the top.
   const nav = process.env.THEME_AUDIT_NAV === "left" ? "left" : "top"; // left is now the app's default: say which
   await page.context().addCookies([{ name: "nav_position", value: nav, url: new URL("/", page.url()).href }]);
@@ -88,4 +84,8 @@ test("text stays readable in light and dark", async ({ page }) => {
   }
   writeFileSync("e2e/report/theme-audit.json", JSON.stringify(findings, null, 1));
   console.log(`theme audit: ${findings.length} low-contrast findings across ${PAGES.length} pages x 2 modes`);
+  expect(
+    findings.filter((f) => f.mode === "dark"),
+    "low-contrast text in dark",
+  ).toEqual([]);
 });

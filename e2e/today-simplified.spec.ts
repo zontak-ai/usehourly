@@ -21,7 +21,7 @@ test("Month's day panel is simple: three time chips, a calm disabled Log time, o
     const add = day.getByRole("button", { name: /^Log time/ });
     await expect(add).toBeDisabled();
     await expect(day.getByText("Type a time or tap one (tap again to add more), then add it.")).toBeVisible();
-    // while it waits it keeps its blue (never grey) and is only softer; it comes alive once a time is typed
+    // while it waits it keeps its accent colour (never grey) and is only softer; it comes alive once a time is typed
     const background = () => add.evaluate((el) => getComputedStyle(el).backgroundColor);
     const opacity = () => add.evaluate((el) => Number(getComputedStyle(el).opacity));
     const waiting = await background();
