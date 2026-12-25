@@ -1,14 +1,20 @@
 /**
  * THE colours of the app that mean something. Read the legend in docs/ui-spec.md ("Colour legend") before adding one:
  * a new hard-coded colour anywhere else fails `npm run check:rules` (the colour ratchet in packages/quality-gates, configured in quality-gates.config.mjs).
+ * A `var(...)` colour follows the theme: its light and dark values live in src/app/globals.css.
  */
 export const PALETTE = {
-  /** The one accent (the hour hand, a soft periwinkle since v4): the main button, today, the open tab, focus. */
+  /**
+   * The one accent (the hour hand, ocean blue): the main button, today, the open tab, focus. It stays a hex, not a theme
+   * token, because the stored client colour below comes from it.
+   */
   accent: "#2563C9",
-  /** Progress lines: the brand blend, sky to ocean blue (2026-10-24, the owner chose ocean blue). */
-  brandBlend: ["#7cc4ec", "#5aa8e6", "#3f86da", "#2563c9"],
+  /** The fill of the month's progress bar: ocean blue in light, honey in dark. */
+  progress: "var(--progress)",
+  /** The glow after a quick-time chip (30 min, 1 hour, 2 hours) and, its last stop, on the new row: blues in light, honey in dark. */
+  brandBlend: ["var(--blend-1)", "var(--blend-2)", "var(--blend-3)"],
   /** Money states on Invoices: paid, waiting, late. Used for nothing else. */
-  money: { paid: "#1fb8a0", waiting: "#2563c9", late: "#ff5d73" },
+  money: { paid: "var(--money-paid)", waiting: "var(--money-waiting)", late: "var(--money-late)" },
   /** Bars and lines that are not "now": a soft grey that follows light and dark. */
   soft: "color-mix(in oklab, var(--foreground) 32%, transparent)",
 } as const;

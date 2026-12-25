@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, startFreshAccount, test, trpc } from "./helpers";
+import { expect, setTheme, startFreshAccount, test, trpc } from "./helpers";
 
 /**
  * Month: the progress bar for the month's hours against a goal learned from the account's own days. March 2026 is
@@ -53,6 +53,14 @@ test("the words and the bar follow the logged time, and the goal is learned from
     await page.goto(MARCH);
     await expect(page.getByText("20 h 30 of 88 h · 23%")).toBeVisible();
     await expect(bar(page)).toHaveAttribute("aria-valuenow", "23");
+  });
+
+  await test.step("the bar's fill follows the theme: ocean blue in light, honey in dark", async () => {
+    const fill = bar(page).locator("> *").first();
+    await setTheme(page, "light");
+    await expect(fill).toHaveCSS("background-color", "rgb(37, 99, 201)");
+    await setTheme(page, "dark");
+    await expect(fill).toHaveCSS("background-color", "rgb(235, 192, 106)");
   });
 });
 

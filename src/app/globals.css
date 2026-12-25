@@ -88,6 +88,14 @@
   --amber-soft: #e8eefa;
   /* Big accent surfaces (the main button, the latest month bar) and small marks (today's date, a dot) share one hue. */
   --amber-fill: var(--amber);
+  /* Read through src/lib/palette.ts: the invoice dots, the month's progress bar, the glow after logging time. */
+  --money-paid: #1fb8a0;
+  --money-waiting: #2563c9;
+  --money-late: #ff5d73;
+  --progress: #2563c9;
+  --blend-1: #7cc4ec;
+  --blend-2: #5aa8e6;
+  --blend-3: #2563c9;
   /* Layers: page < card < control, so each step reads apart. A control edge keeps 3:1 against the card it sits on.
      Colours carry a meaning: pale blue = quick add (the minute buttons), neutral grey = Cancel. */
   --control: #ffffff;
@@ -177,6 +185,13 @@
   --amber: #7aa2f7;
   --amber-soft: #1d2433;
   --amber-fill: var(--amber);
+  --money-paid: #86c4a6;
+  --money-waiting: #ebc06a;
+  --money-late: #e05e62;
+  --progress: #ebc06a;
+  --blend-1: #f6dca0;
+  --blend-2: #ebc06a;
+  --blend-3: #e0a83f;
   --control: #2a2f38;
   --control-edge: #68717f;
   --field: #15181d;
