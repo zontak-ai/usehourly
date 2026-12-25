@@ -84,6 +84,7 @@
   --accent: #ecebe5;
   --accent-foreground: #15181f;
   --destructive: #b8402c;
+  --warning: oklch(68.1% 0.162 75.834); /* Tailwind's yellow-600, the light warning colour */
   --amber: #2563c9;
   --amber-soft: #e8eefa;
   /* Big accent surfaces (the main button, the latest month bar) and small marks (today's date, a dot) share one hue. */
@@ -164,26 +165,29 @@
 }
 
 .dark {
-  /* Night Shift (v5, 2026-11-08): the owner's own night palette (the Lens board): a blue-grey page, never black,
-     panels one step up, thin lines close to the panel, a soft blue accent, and bright white text that lights up the
-     dark (not a dim grey). */
-  --background: #111317;
-  --foreground: #f2f4f8;
-  --card: #1f232a;
-  --card-foreground: #f2f4f8;
-  --popover: #232730;
-  --popover-foreground: #f2f4f8;
-  --primary: #f2f4f8;
-  --primary-foreground: #16181d;
-  --secondary: #23272e;
-  --secondary-foreground: #f2f4f8;
-  --muted: #23272e;
-  --muted-foreground: #a7afbc; /* 7.6:1 on the panel */
-  --accent: #23272e;
-  --accent-foreground: #f2f4f8;
-  --destructive: #ff8a78;
-  --amber: #7aa2f7;
-  --amber-soft: #1d2433;
+  /* Lamplight (2026-12-24, the owner's pick of three samples): a warm brown page, panels one step up, sand text and a
+     honey accent. It replaces Night Shift (v5, 2026-11-08). */
+  --background: #17110c;
+  --foreground: #f2e6d2;
+  --card: #261d16;
+  --card-foreground: #f2e6d2;
+  --popover: #2d231b;
+  --popover-foreground: #f2e6d2;
+  --primary: #f2e6d2;
+  --primary-foreground: #17110c;
+  --secondary: #2d231b;
+  --secondary-foreground: #f2e6d2;
+  --muted: #2d231b;
+  --muted-foreground: #bcae99; /* 7.6:1 on the panel */
+  --accent: #2d231b;
+  --accent-foreground: #f2e6d2;
+  --destructive: #e05e62;
+  --warning: #e4914e;
+  /* The existing dark:*-yellow-400 (warning) and dark:*-rose-400 (problem) classes follow the theme. */
+  --color-yellow-400: var(--warning);
+  --color-rose-400: var(--destructive);
+  --amber: #ebc06a;
+  --amber-soft: #3b2e19;
   --amber-fill: var(--amber);
   --money-paid: #86c4a6;
   --money-waiting: #ebc06a;
@@ -192,33 +196,33 @@
   --blend-1: #f6dca0;
   --blend-2: #ebc06a;
   --blend-3: #e0a83f;
-  --control: #2a2f38;
-  --control-edge: #68717f;
-  --field: #15181d;
-  --chip-bg: #26334d;
-  --chip-edge: #5b7fc9;
-  --chip-ink: #b9cdfb;
-  --cancel-bg: #474e5b;
-  --cancel-ink: #ffffff;
-  --success-bright: #50b83c;
-  --success: oklch(0.8 0.17 141);
-  --success-soft: oklch(0.3 0.07 141);
-  --border: #343a45;
-  --input: #333843;
-  --ring: #7aa2f7;
-  --chart-1: #f2f4f8;
-  --chart-2: #7fb8e4;
-  --chart-3: #7aa2f7;
-  --chart-4: #8cc89b;
-  --chart-5: #a7afbc;
-  --sidebar: #16181d;
-  --sidebar-foreground: #f2f4f8;
-  --sidebar-primary: #f2f4f8;
-  --sidebar-primary-foreground: #16181d;
-  --sidebar-accent: #23272e;
-  --sidebar-accent-foreground: #f2f4f8;
-  --sidebar-border: #2e333c;
-  --sidebar-ring: #7aa2f7;
+  --control: #352a20;
+  --control-edge: #8c7c67;
+  --field: #1b140f;
+  --chip-bg: #3b2e19;
+  --chip-edge: #a5823f;
+  --chip-ink: #f5d99e;
+  --cancel-bg: #54483a;
+  --cancel-ink: #f2e6d2;
+  --success-bright: #86c4a6;
+  --success: #a0d9bd;
+  --success-soft: #22342b;
+  --border: #403328;
+  --input: #403328;
+  --ring: #ebc06a;
+  --chart-1: #f2e6d2;
+  --chart-2: #d9925a;
+  --chart-3: #ebc06a;
+  --chart-4: #a0d9bd;
+  --chart-5: #bcae99;
+  --sidebar: #1b140f;
+  --sidebar-foreground: #f2e6d2;
+  --sidebar-primary: #f2e6d2;
+  --sidebar-primary-foreground: #17110c;
+  --sidebar-accent: #2d231b;
+  --sidebar-accent-foreground: #f2e6d2;
+  --sidebar-border: #403328;
+  --sidebar-ring: #ebc06a;
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / 0.25);
 }
 

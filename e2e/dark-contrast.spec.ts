@@ -121,7 +121,7 @@ for (const theme of ["dark", "light"] as const) {
     const log = day.getByRole("button", { name: /^Log time/ });
     const time = day.getByLabel("Time to add");
 
-    await test.step("Log time stays blue when off, and its words read on it when on", async () => {
+    await test.step("Log time keeps its accent when off, and its words read on it when on", async () => {
       await time.fill("");
       await expect(log).toBeDisabled();
       const off = await read(page, log);
