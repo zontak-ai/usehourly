@@ -11,11 +11,11 @@ import { PALETTE } from "@/lib/palette";
  * with "reduce motion" none of it runs.
  */
 
-/** Each quick-time chip has its own halo, from the brand blend: 30 min amber, 1 hour coral, 2 hours violet. */
+/** Each quick-time chip has its own halo, a stop of the brand blend: light to deep blue, in dark light to deep honey. */
 const HALO_BY_MINUTES: Record<number, string> = {
   30: PALETTE.brandBlend[0],
   60: PALETTE.brandBlend[1],
-  120: PALETTE.brandBlend[3],
+  120: PALETTE.brandBlend[2],
 };
 
 export function haloColour(minutes: number): string {
@@ -27,6 +27,10 @@ export function lessMotion(): boolean {
 }
 
 const soft = (colour: string, percent: number) => `color-mix(in oklab, ${colour} ${percent}%, transparent)`;
+
+/** On a dark page a fading honey or coral reads as brown, so a glow is brighter there (mixed with white). */
+const glowColour = (colour: string) =>
+  document.documentElement.classList.contains("dark") ? `color-mix(in oklab, ${colour} 70%, white)` : colour;
 
 /** A "+1h" token that leaves the chip and lands in the field, then the field's halo. */
 export function flyIn(from: HTMLElement, to: HTMLElement, text: string, colour: string) {
@@ -71,10 +75,7 @@ export function flyIn(from: HTMLElement, to: HTMLElement, text: string, colour: 
 /** A ring in `colour` that swells around the element and fades away. */
 export function halo(el: HTMLElement, colour: string) {
   if (lessMotion()) return;
-  // On a dark page a fading coral or amber reads as brown, so the ring is brighter there (mixed with white).
-  const ring = document.documentElement.classList.contains("dark")
-    ? `color-mix(in oklab, ${colour} 70%, white)`
-    : colour;
+  const ring = glowColour(colour);
   el.animate(
     [
       { boxShadow: `0 0 0 0 ${soft(ring, 70)}` },
@@ -101,7 +102,8 @@ export function glowEntry(id: string) {
   const look = () => {
     const row = document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
     if (row) {
-      row.animate([{ backgroundColor: soft("var(--amber)", 30) }, { backgroundColor: "transparent" }], {
+      const start = soft(glowColour(PALETTE.brandBlend[2]), 30);
+      row.animate([{ backgroundColor: start }, { backgroundColor: "transparent" }], {
         duration: 1400,
         easing: "ease-out",
       });

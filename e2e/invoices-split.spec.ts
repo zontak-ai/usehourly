@@ -1,4 +1,4 @@
-import { expect, invoiceRows, openInvoice, startDemo, test, today } from "./helpers";
+import { expect, invoiceRows, openInvoice, setTheme, startDemo, test, today } from "./helpers";
 
 /**
  * Invoices as a split view, like Clients (2026-10-24): the list on the left, the chosen invoice on the right with its
@@ -21,6 +21,23 @@ test("pick an invoice: its address, reload, Back, actions on the shown invoice, 
     await expect(page).toHaveURL(/\/dashboard\/invoices$/);
     if (phone) await expect(shown(first)).toBeHidden();
     else await expect(shown(first).getByRole("heading", { level: 2 })).toHaveText(first);
+  });
+
+  await test.step("each row's dot follows the theme, with the state's words beside it", async () => {
+    const row = (state: string) => rows.and(page.locator(`[data-state="${state}"]`));
+    const dot = (state: string) => row(state).locator("span[aria-hidden].rounded-full");
+    const looks = [
+      { theme: "light", paid: "rgb(31, 184, 160)", waiting: "rgb(37, 99, 201)" },
+      { theme: "dark", paid: "rgb(134, 196, 166)", waiting: "rgb(235, 192, 106)" },
+    ] as const;
+    for (const { theme, paid, waiting } of looks) {
+      await setTheme(page, theme);
+      await expect(dot("paid")).toHaveCSS("background-color", paid);
+      await expect(row("paid")).toContainText(/Paid \w{3} \d+/);
+      await expect(dot("waiting")).toHaveCSS("background-color", waiting);
+      await expect(row("waiting")).toContainText(/Due in \d+ days?|Due today|Waiting/);
+    }
+    await setTheme(page, "light");
   });
 
   await test.step("picking a row opens that invoice and puts it in the address; reload keeps it", async () => {

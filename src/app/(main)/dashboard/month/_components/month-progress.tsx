@@ -2,7 +2,7 @@ import { formatHoursWords } from "@/lib/month-goal";
 import { PALETTE } from "@/lib/palette";
 
 /**
- * The month's hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin accent bar. A faint tick marks
+ * The month's hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin progress bar. A faint tick marks
  * where today's pace would put the bar (only in the month that is under way). The words always say what the bar shows.
  */
 export function MonthProgress(props: {
@@ -40,7 +40,7 @@ export function MonthProgress(props: {
       >
         <div
           className="h-full rounded-full transition-[width] duration-500"
-          style={{ width: `${Math.min(100, percent)}%`, background: PALETTE.accent }}
+          style={{ width: `${Math.min(100, percent)}%`, background: PALETTE.progress }}
         />
         {pace !== undefined && (
           <span
