@@ -81,6 +81,7 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 - `npm run ci` is the one gate (CI, `pre-push`, and `pre-commit` runs rules, Biome and `tsc`). Thresholds only ever tighten. Exempt a line only with `check-rules-ok: <reason>`.
 - e2e uses its own D1 folder (`.wrangler/state-e2e`). Never run two servers on the same local D1 files; after a production-build test, kill the preview and its `wrangler`/`workerd` children.
 - Every e2e account starts with `e2e-` and is deleted afterwards. A spec joins `withSharedAccount()` only when every test makes and reads only its own `stamp()` data.
+- A page or route that reads a new address setting lists it in `SETTINGS` of `e2e/odd-addresses.ts`; `e2e/odd-addresses.spec.ts` asks every page and route with odd input.
 - Local runs without the robot check: `TURNSTILE_SITE_KEY= TURNSTILE_SECRET_KEY= npm run dev`.
 
 ## Layout
