@@ -1,4 +1,4 @@
-import { accessDecision, LOGIN_PATH } from "../src/lib/route-access";
+import { accessDecision, isMalformedPath, LOGIN_PATH } from "../src/lib/route-access";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,6 +16,7 @@ export const SETTINGS: Settings = {
   "/account-deleted": ["on"],
   "/agent-digest/off": ["u", "t", "done"],
   "/api/trpc/[trpc]": ["batch", "input"],
+  "/auth/v2/forgot-password": ["next"],
   "/auth/v2/login": ["next", "error", "why"],
   "/auth/v2/register": ["next", "error", "why"],
   "/dashboard/invoices/[id]": ["full"],
@@ -116,8 +117,6 @@ function addressesOf(pattern: string, settings: readonly string[]): string[] {
 }
 
 const pathOf = (address: string) => address.split("?")[0] ?? "";
-/** Only a path holds a raw percent sign: in a setting it is always written `%25`. */
-const hasRawPercent = (address: string) => /%(?!25)/.test(pathOf(address));
 
 /**
  * The odd addresses of every page and route under `root`. `signedOut` and `signedIn` are for the built app. `rawApi`,
@@ -128,11 +127,14 @@ export function oddAddresses({ root = APP_ROOT, settings = SETTINGS }: { root?: 
   const routes = routeFiles(root);
   checkSettings(routes, settings);
   const all = [...new Set([...routes.keys()].flatMap((pattern) => addressesOf(pattern, settings[pattern] ?? [])))];
-  const isRawApi = (address: string) => hasRawPercent(address) && address.startsWith("/api/");
+  const isRawApi = (address: string) => isMalformedPath(pathOf(address)) && address.startsWith("/api/");
   const signedOut = all.filter((address) => !isRawApi(address));
   return {
     signedOut,
-    signedIn: signedOut.filter((a) => !hasRawPercent(a) && accessDecision(pathOf(a), false) === "to-login"),
+    signedIn: signedOut.filter((address) => {
+      const path = pathOf(address);
+      return !isMalformedPath(path) && accessDecision(path, false) === "to-login";
+    }),
     rawApi: all.filter(isRawApi),
   };
 }
@@ -155,7 +157,10 @@ function faultIn({ status, location, body }: Answer, session: Session): string |
   return null;
 }
 
-/** Asks every address and returns one line per fault, in the order of the addresses; an empty list means all is well. */
+/**
+ * Asks every address and returns one line per fault, in the order of the addresses, then one per skip line whose address
+ * is not in the list; an empty list means all is well.
+ */
 export async function findFaults({
   addresses,
   session,
@@ -169,10 +174,9 @@ export async function findFaults({
 }): Promise<string[]> {
   const known = new Set(skipped.filter((line) => line.session === session).map((line) => line.address));
   const check = async (address: string): Promise<string | null> => {
-    const fault = await ask(address).then(
-      (answer) => faultIn(answer, session),
-      (err: unknown) => `could not be asked: ${err}`,
-    );
+    const fault = await ask(address)
+      .then((answer) => faultIn(answer, session))
+      .catch((err: unknown) => `could not be checked: ${err}`);
     if (!known.has(address)) return fault && `${session} ${address} ${fault}`;
     return fault ? null : `${session} ${address} answers well: take this line out of SKIPPED`;
   };
@@ -183,5 +187,9 @@ export async function findFaults({
     for (const [i, address] of queue) lines[i] = await check(address);
   };
   await Promise.all(Array.from({ length: REQUESTS_AT_ONCE }, askInTurn));
-  return lines.filter((line) => line !== null);
+  const neverAsked = [...known].filter((address) => !addresses.includes(address));
+  return [
+    ...lines.filter((line) => line !== null),
+    ...neverAsked.map((address) => `${session} ${address} is not asked any more: take this line out of SKIPPED`),
+  ];
 }

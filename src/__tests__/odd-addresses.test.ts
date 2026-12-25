@@ -130,8 +130,14 @@ describe("the check of the answers", () => {
       return status(address === "/c" ? 503 : 200);
     };
     expect(await findFaults({ addresses: ["/a", "/b", "/c"], session: "signed-out", ask })).toEqual([
-      "signed-out /b could not be asked: Error: socket hang up",
+      "signed-out /b could not be checked: Error: socket hang up",
       "signed-out /c answered 503",
+    ]);
+  });
+
+  it("names the address of a redirect that cannot be read", async () => {
+    expect(await checkOne(redirect("http://["))).toEqual([
+      expect.stringContaining(`signed-out ${PRIVATE} could not be checked: TypeError`),
     ]);
   });
 
@@ -194,6 +200,15 @@ describe("the skip list", () => {
     expect(await run("signed-out", redirect(LOGIN_PATH))).toEqual([]);
     expect(await run("signed-in", status(200))).toEqual([expect.stringContaining("take this line out of SKIPPED")]);
     expect(await run("signed-out", status(500))).toEqual([`signed-out ${PRIVATE} answered 500`]);
+  });
+
+  it("a line whose address is not in the list any more is reported in its own run", async () => {
+    const skipped = [{ address: "/gone", session: "signed-in", issue: 1, since: "2026-12-25" }] as const;
+    const run = (session: "signed-out" | "signed-in") =>
+      findFaults({ addresses: [PRIVATE], session, ask: async () => status(200), skipped });
+
+    expect(await run("signed-in")).toEqual(["signed-in /gone is not asked any more: take this line out of SKIPPED"]);
+    expect(await run("signed-out")).toEqual([]);
   });
 });
 
