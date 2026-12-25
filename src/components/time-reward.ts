@@ -28,7 +28,7 @@ export function lessMotion(): boolean {
 
 const soft = (colour: string, percent: number) => `color-mix(in oklab, ${colour} ${percent}%, transparent)`;
 
-/** On a dark page a fading honey or coral reads as brown, so a glow is brighter there (mixed with white). */
+/** A fading honey or coral is hard to see on a dark page, so a glow is brighter there (mixed with white). */
 const glowColour = (colour: string) =>
   document.documentElement.classList.contains("dark") ? `color-mix(in oklab, ${colour} 70%, white)` : colour;
 
