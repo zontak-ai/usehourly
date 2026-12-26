@@ -19,8 +19,8 @@
     "path": "~/.config/usehourly-android/upload.keystore",
     "alias": "upload"
   },
-  "appVersionName": "1.1.0",
-  "appVersionCode": 2,
+  "appVersionName": "1.2.0",
+  "appVersionCode": 3,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://usehourly.app/manifest.webmanifest",
