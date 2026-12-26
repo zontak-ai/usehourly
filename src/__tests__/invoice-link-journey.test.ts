@@ -48,6 +48,7 @@ function world() {
       return val === v;
     });
   const prisma = {
+    authUser: { findUnique: vi.fn(async () => ({ token_version: 0 })) },
     invoice: {
       findFirst: vi.fn(
         async ({ where }: { where: { id: string; user_id: string } }) =>

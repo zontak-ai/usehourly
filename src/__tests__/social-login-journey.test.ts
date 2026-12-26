@@ -58,6 +58,22 @@ function fakeDb(seed: U[] = []) {
           return { ...u };
         },
       ),
+      // A claim's first write: only while the address is still unconfirmed.
+      updateMany: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id: string; email_verified_at: null };
+          data: { password_hash?: string; token_version: { increment: number } };
+        }) => {
+          const u = users.find((x) => x.id === where.id && x.email_verified_at === where.email_verified_at);
+          if (!u) return { count: 0 };
+          if (data.password_hash !== undefined) u.password_hash = data.password_hash;
+          u.token_version += data.token_version.increment;
+          return { count: 1 };
+        },
+      ),
       create: vi.fn(async ({ data }: { data: Partial<U> }) => {
         const u = {
           id: `u${++n}`,
@@ -165,7 +181,7 @@ describe("signing in with GitHub", () => {
   it("takes over an account whose address was never confirmed: old password dead, old sessions signed out", async () => {
     const db = fakeDb([user({ email_verified_at: null })]);
     const r = await resolveSocialUser(db.prisma, { provider: "github", providerId: "42", emails });
-    expect(r).toMatchObject({ ok: true, user: { id: "u0", token_version: 4 } });
+    expect(r).toMatchObject({ ok: true, user: { id: "u0", token_version: 5 } });
     expect(db.users[0].password_hash).toBe(NO_PASSWORD_HASH);
     expect(db.users[0].email_verified_at).toBeInstanceOf(Date);
   });
@@ -295,7 +311,7 @@ describe("signing in with Google", () => {
       providerId: "sub-1",
       emails: googleEmails,
     });
-    expect(r).toMatchObject({ ok: true, user: { token_version: 4 } });
+    expect(r).toMatchObject({ ok: true, user: { token_version: 5 } });
     expect(unconfirmed.users[0].password_hash).toBe(NO_PASSWORD_HASH);
 
     const taken = fakeDb([user({ google_id: "someone-else", email_verified_at: new Date() })]);

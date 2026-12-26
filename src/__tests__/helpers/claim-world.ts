@@ -1,6 +1,7 @@
 import { type Mock, vi } from "vitest";
 
 import { hashApiToken, newApiToken } from "@/lib/api-token";
+import { hashToken } from "@/lib/email-token";
 
 import { emailWorld, resetUser } from "./email-world";
 
@@ -58,7 +59,31 @@ const liveToken = async (id: string, secret: string, oauthClientId: string | nul
   oauth_client_id: oauthClientId,
 });
 
-/** u0's ways in: an MCP token (secret `mcpSecret`), an OAuth-made token, an untraded OAuth code, an invite, a member. */
+/** The secrets in u0's two shared links. */
+export const TIMESHEET_LINK = "timesheet-link-token-of-u0";
+export const INVOICE_LINK = "invoice-link-token-of-u0";
+
+const liveLink = async (id: string, secret: string) => ({
+  id,
+  user_id: "u0",
+  token_hash: await hashToken(secret),
+  expires_at: 4e9,
+  revoked_at: null as number | null,
+  approved_at: null,
+});
+
+/** A link table a claim writes to: rows can be read by their token's hash and changed. */
+const linkTable = (rows: Awaited<ReturnType<typeof liveLink>>[]) => ({
+  findUnique: vi.fn(
+    async ({ where }: { where: { token_hash: string } }) => rows.find((r) => r.token_hash === where.token_hash) ?? null,
+  ),
+  updateMany: updateRows(rows),
+});
+
+/**
+ * u0's ways in: an MCP token (secret `mcpSecret`), an OAuth-made token, an untraded OAuth code, an invite, a member,
+ * a timesheet link and an invoice link.
+ */
 async function accessRows() {
   const mcpSecret = newApiToken();
   const apiTokens = [await liveToken("mcp", mcpSecret, null), await liveToken("oauth", newApiToken(), "claude")];
@@ -67,7 +92,9 @@ async function accessRows() {
     { id: "invite", owner_id: "u0", member_id: null, token_hash: "invite-hash", expires_at: 4e9, revoked_at: null },
     { id: "member", owner_id: "u0", member_id: "m1", token_hash: null, expires_at: null, revoked_at: null },
   ];
-  return { mcpSecret, apiTokens, oauthCodes, teamMembers };
+  const timesheetShares = [await liveLink("share1", TIMESHEET_LINK)];
+  const invoiceLinks = [await liveLink("link1", INVOICE_LINK)];
+  return { mcpSecret, apiTokens, oauthCodes, teamMembers, timesheetShares, invoiceLinks };
 }
 
 function accessTables(rows: Awaited<ReturnType<typeof accessRows>>, users: ReturnType<typeof emailWorld>["users"]) {
@@ -102,6 +129,7 @@ function accessTables(rows: Awaited<ReturnType<typeof accessRows>>, users: Retur
 /**
  * Returns emailWorld() with the unconfirmed u0 (jo@example.com, or `over` on top) owning 1 client, 1 project, 2 entries,
  * 1 invoice and the ways in from `accessRows`. `failOnce(table, method)` makes the next call to that method throw.
+ * `authUser.update` is the LAST write of a claim.
  */
 export async function claimWorld(over: Parameters<typeof resetUser>[1] = {}) {
   const w = emailWorld([await resetUser("u0", over)]);
@@ -115,14 +143,18 @@ export async function claimWorld(over: Parameters<typeof resetUser>[1] = {}) {
     ]),
     invoice: keptTable([{ id: "i1", user_id: "u0" }]),
   };
+  const links = { timesheetShare: linkTable(rows.timesheetShares), invoiceLink: linkTable(rows.invoiceLinks) };
   // The caller emailWorld made reads this same object, so the tables are added to it, not to a copy.
-  const prisma = Object.assign(w.prisma, data, accessTables(rows, w.users));
-  const failOnce = (table: "authUser" | "apiToken" | "oauthCode" | "teamMember", method: string) => {
+  const prisma = Object.assign(w.prisma, data, accessTables(rows, w.users), links);
+  const failOnce = (
+    table: "authUser" | "apiToken" | "oauthCode" | "teamMember" | "timesheetShare" | "invoiceLink",
+    method: string,
+  ) => {
     const fn = (prisma[table] as Record<string, Mock | undefined>)[method];
     if (!fn) throw new Error(`claimWorld has no ${table}.${method}`);
     fn.mockImplementationOnce(async () => {
       throw new Error(`${table}.${method} failed`);
     });
   };
-  return { ...w, ...rows, prisma, data, failOnce };
+  return { ...w, ...rows, prisma, data, links, failOnce };
 }

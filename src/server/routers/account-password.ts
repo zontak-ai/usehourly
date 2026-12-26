@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { emailField, normalizeEmail } from "@/lib/email";
 import { logError } from "@/lib/log";
-import { clearEmailLoginCounter } from "@/lib/login-throttle";
 import {
   CHANGE_PASSWORD_ATTEMPTS,
   clearRateLimit,
@@ -16,7 +15,7 @@ import {
 } from "@/lib/rate-limit";
 import { NO_PASSWORD_HASH } from "@/lib/social-login";
 
-import { revokeUnconfirmedAccess } from "../account-claim";
+import { claimWithNewPassword } from "../account-claim";
 import { protectedProcedure, publicProcedure } from "../trpc";
 import { claimLiveToken, issueEmailToken, LINK_PROBLEM } from "./account-shared";
 
@@ -54,12 +53,25 @@ export const passwordProcedures = {
         throw new TRPCError({ code: "FORBIDDEN", message: "Current password is incorrect." });
       }
       await clearRateLimit(ctx.prisma, `chpw:${ctx.userId}`);
-      await ctx.prisma.authUser.update({
-        where: { id: ctx.userId },
+      const newHash = await hash(input.newPassword, 10);
+      // The write holds only while the account is as it was checked: a claim can complete between the check and here.
+      await ctx.prisma.authUser.updateMany({
+        where: { id: ctx.userId, password_hash: user.password_hash, token_version: user.token_version },
         // Bumping token_version signs out every device, including this one; the browser signs
         // itself straight back in with the new password.
-        data: { password_hash: await hash(input.newPassword, 10), token_version: { increment: 1 } },
+        data: { password_hash: newHash, token_version: { increment: 1 } },
       });
+      const saved = await ctx.prisma.authUser.findUnique({
+        where: { id: ctx.userId },
+        select: { password_hash: true },
+      });
+      if (saved?.password_hash !== newHash) {
+        throw new TRPCError({
+          code: "UNAUTHORIZED",
+          message:
+            "Your password was not changed, because this account was signed out meanwhile. Please sign in again.",
+        });
+      }
       return { ok: true };
     }),
 
@@ -124,19 +136,8 @@ export const passwordProcedures = {
       // The link is used up FIRST, in one step, so two requests with the same link cannot both change the password.
       const row = await claimLiveToken(ctx, input.token, "reset");
       if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: LINK_PROBLEM });
-      await revokeUnconfirmedAccess(ctx.prisma, row.user_id);
-      const updated = await ctx.prisma.authUser.update({
-        where: { id: row.user_id },
-        data: {
-          password_hash: await hash(input.newPassword, 10),
-          token_version: { increment: 1 },
-          // Opening the link proves they control the address.
-          email_verified_at: new Date(),
-        },
-        select: { email: true },
-      });
-      // A proven owner starts clean; the per-connection counts stay.
-      await clearEmailLoginCounter(ctx.prisma, normalizeEmail(updated.email));
+      // Opening the link proves they control the address.
+      await claimWithNewPassword(ctx.prisma, row.user_id, input.newPassword);
       return { ok: true };
     }),
 };

@@ -9,7 +9,7 @@ import { logError } from "@/lib/log";
 import { describeWait, hitRateLimit, REGISTER_PER_IP } from "@/lib/rate-limit";
 import { turnstileEnabled, turnstileSiteKey, verifyTurnstile } from "@/lib/turnstile";
 
-import { revokeUnconfirmedAccess } from "../account-claim";
+import { claimWithNewPassword, confirmLinkNeedsPassword, revokeUnconfirmedAccess } from "../account-claim";
 import { protectedProcedure, publicProcedure } from "../trpc";
 import { claimLiveToken, issueEmailToken, LINK_PROBLEM } from "./account-shared";
 
@@ -183,20 +183,36 @@ export const signupProcedures = {
   }),
 
   /**
-   * Confirm an address with a link from the email. Works whether or not the user is signed in. A first confirmation
-   * cuts off old access and signs every device out; the password stays as it is.
+   * Confirm an address with a link from the email. A first confirmation cuts off old access and signs every device
+   * out. Signed in to that very account, the password and the shared links stay. Otherwise the link sets a new
+   * password, and earlier shared links end. A confirmed account keeps both, and a password sent for it is not used.
    */
   verifyEmail: publicProcedure
-    .input(z.object({ token: z.string().min(20).max(200) }))
+    .input(
+      z.object({
+        token: z.string().min(20).max(200),
+        newPassword: z.string().min(8, "Password must be at least 8 characters.").max(200).optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
+      const needsPassword = await confirmLinkNeedsPassword(ctx.prisma, input.token, ctx.session?.user?.id);
+      const newPassword = needsPassword ? input.newPassword : null;
+      // Refused BEFORE the link is used up, so the same link still works.
+      if (newPassword === undefined) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a new password to confirm this email address." });
+      }
       const row = await claimLiveToken(ctx, input.token, "verify");
       if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: LINK_PROBLEM });
-      const wasUnconfirmed = await revokeUnconfirmedAccess(ctx.prisma, row.user_id);
+      if (newPassword !== null) {
+        await claimWithNewPassword(ctx.prisma, row.user_id, newPassword);
+        return { ok: true, passwordChanged: true };
+      }
+      const wasUnconfirmed = await revokeUnconfirmedAccess(ctx.prisma, row.user_id, { keepPasswordAndLinks: true });
       const signOutEverywhere = wasUnconfirmed ? { token_version: { increment: 1 } } : {};
       await ctx.prisma.authUser.update({
         where: { id: row.user_id },
         data: { email_verified_at: new Date(), ...signOutEverywhere },
       });
-      return { ok: true };
+      return { ok: true, passwordChanged: false };
     }),
 };

@@ -7,11 +7,16 @@
     <style>
       body { font-family: system-ui, sans-serif; background: #f6f6f7; margin: 0; padding: 32px; color: #18181b; }
       h1 { font-size: 16px; text-align: center; color: #71717a; font-weight: 500; }
-      .states { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; }
+      .states { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; }
       .card { width: 360px; background: #fff; padding: 24px; border-radius: 12px; display: flex; flex-direction: column; gap: 16px; }
       .card h2 { font-size: 20px; margin: 0; text-align: center; }
       .state { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #a1a1aa; text-align: center; margin: 0; }
       .notice { background: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 8px; padding: 16px; font-size: 14px; }
+      .notice p { margin: 8px 0 0; }
+      label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+      input { height: 36px; border: 1px solid #e4e4e7; border-radius: 8px; padding: 0 12px; }
+      small { color: #71717a; font-weight: 400; }
+      .hint { color: #71717a; font-size: 14px; text-align: center; margin: 0; }
       button { height: 40px; width: 100%; border: 0; border-radius: 8px; background: #18181b; color: #fff; font-size: 14px; font-weight: 500; }
       button:disabled { opacity: 0.5; }
       a { text-align: center; color: #18181b; font-size: 14px; }
@@ -19,6 +24,8 @@
   </head>
   <body>
     <h1>/verify-email?token=… · opening the link confirms nothing; the click does</h1>
+
+    <h1>Signed in to this account (or the address is already confirmed): the password stays</h1>
     <div class="states">
       <div class="card">
         <p class="state">Ready</p>
@@ -37,13 +44,75 @@
       <div class="card">
         <p class="state">Done</p>
         <h2>Confirm your email</h2>
-        <div class="notice">Thank you. Your email address is confirmed.</div>
-        <a href="/dashboard/account">Go to your account</a>
+        <div class="notice">
+          Thank you. Your email address is confirmed. To keep your account safe we signed it out everywhere, so please
+          sign in again. If you did not create this account, reset your password now.
+        </div>
+        <a href="/auth/v2/login">Sign in</a>
       </div>
+    </div>
+
+    <h1>Not signed in to this account, address never confirmed: a new password in the same step</h1>
+    <div class="states">
+      <div class="card">
+        <p class="state">New password</p>
+        <h2>Confirm your email</h2>
+        <div class="notice">Choose a new password to confirm this email address.</div>
+        <label>New password <input type="password" /> <small>At least 8 characters.</small></label>
+        <label>New password again <input type="password" /></label>
+        <button type="button">Save password and confirm</button>
+        <p class="hint">Did you create this account yourself? <a href="/auth/v2/login">Sign in</a> first, then open this link again.</p>
+      </div>
+      <div class="card">
+        <p class="state">Working</p>
+        <h2>Confirm your email</h2>
+        <div class="notice">Choose a new password to confirm this email address.</div>
+        <label>New password <input type="password" value="password" /> <small>At least 8 characters.</small></label>
+        <label>New password again <input type="password" value="password" /></label>
+        <button type="button" disabled>Confirming…</button>
+        <p class="hint">Did you create this account yourself? <a href="/auth/v2/login">Sign in</a> first, then open this link again.</p>
+      </div>
+      <div class="card">
+        <p class="state">Passwords not the same (nothing is sent)</p>
+        <h2>Confirm your email</h2>
+        <div class="notice">The two passwords are not the same.</div>
+        <label>New password <input type="password" value="password" /> <small>At least 8 characters.</small></label>
+        <label>New password again <input type="password" value="passwore" /></label>
+        <button type="button">Save password and confirm</button>
+        <p class="hint">Did you create this account yourself? <a href="/auth/v2/login">Sign in</a> first, then open this link again.</p>
+      </div>
+      <div class="card">
+        <p class="state">Server error</p>
+        <h2>Confirm your email</h2>
+        <div class="notice">
+          Couldn't confirm your email.
+          <p>If it keeps failing, use <a href="/auth/v2/forgot-password">Forgot password</a>.</p>
+        </div>
+        <label>New password <input type="password" /> <small>At least 8 characters.</small></label>
+        <label>New password again <input type="password" /></label>
+        <button type="button">Save password and confirm</button>
+        <p class="hint">Did you create this account yourself? <a href="/auth/v2/login">Sign in</a> first, then open this link again.</p>
+      </div>
+      <div class="card">
+        <p class="state">Done, new password</p>
+        <h2>Confirm your email</h2>
+        <div class="notice">
+          Thank you. Your email address is confirmed and your new password is saved. We signed this account out
+          everywhere and turned off the timesheet and invoice links made before. Sign in with your new password.
+        </div>
+        <a href="/auth/v2/login">Sign in</a>
+      </div>
+    </div>
+
+    <h1>Any case</h1>
+    <div class="states">
       <div class="card">
         <p class="state">Failed (button stays, to try again)</p>
         <h2>Confirm your email</h2>
-        <div class="notice">This link has expired or was already used. Please request a new one.</div>
+        <div class="notice">
+          This link has expired or was already used. Please request a new one.
+          <p>If it keeps failing, use <a href="/auth/v2/forgot-password">Forgot password</a>.</p>
+        </div>
         <button type="button">Confirm my email</button>
         <a href="/dashboard/account">Go to your account</a>
       </div>

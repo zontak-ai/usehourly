@@ -12,6 +12,8 @@ export type McpAuth = {
   tokenId: string;
   tokenName: string;
   draftsOnly: boolean;
+  /** The account version the token was made for, checked against the account's here. */
+  tokenVersion: number;
 };
 
 export type AuthOutcome =
@@ -115,6 +117,7 @@ export async function authenticateMcp(
       tokenId: row.id,
       tokenName: row.name,
       draftsOnly: row.drafts_only,
+      tokenVersion: row.token_version,
     },
   };
 }

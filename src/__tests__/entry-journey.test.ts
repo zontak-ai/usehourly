@@ -637,24 +637,29 @@ describe("member account", () => {
   it("changes password only when the current one matches, and stores a new hash", async () => {
     const { hash } = await import("bcryptjs");
     const prisma = { ...mockPrisma(), ...memoryRateLimit() } as ReturnType<typeof mockPrisma> &
-      ReturnType<typeof memoryRateLimit> & { authUser: { update: ReturnType<typeof vi.fn> } };
-    prisma.authUser.update = vi.fn();
-    prisma.authUser.findUnique.mockResolvedValue({ id: "u1", password_hash: await hash("oldpassword", 4) });
+      ReturnType<typeof memoryRateLimit> & { authUser: { updateMany: ReturnType<typeof vi.fn> } };
+    const oldHash = await hash("oldpassword", 4);
+    const user = { id: "u1", password_hash: oldHash, token_version: 0 };
+    prisma.authUser.updateMany = vi.fn(async ({ data }: { data: { password_hash: string } }) => {
+      user.password_hash = data.password_hash;
+      return { count: 1 };
+    });
+    prisma.authUser.findUnique.mockImplementation(async () => ({ ...user }));
     const c = asCaller(prisma, "u1");
 
     await expect(
       c.account.changePassword({ currentPassword: "wrong", newPassword: "newpassword1" }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(prisma.authUser.update).not.toHaveBeenCalled();
+    expect(prisma.authUser.updateMany).not.toHaveBeenCalled();
 
     await expect(
       c.account.changePassword({ currentPassword: "oldpassword", newPassword: "short" }),
     ).rejects.toBeInstanceOf(TRPCError);
-    expect(prisma.authUser.update).not.toHaveBeenCalled();
+    expect(prisma.authUser.updateMany).not.toHaveBeenCalled();
 
     await c.account.changePassword({ currentPassword: "oldpassword", newPassword: "newpassword1" });
-    const call = prisma.authUser.update.mock.calls[0][0];
-    expect(call.where).toEqual({ id: "u1" });
+    const call = prisma.authUser.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual({ id: "u1", password_hash: oldHash, token_version: 0 });
     expect(call.data.password_hash).not.toBe("newpassword1");
   });
 });
