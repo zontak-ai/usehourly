@@ -94,9 +94,11 @@ export function world() {
       email_verified_at: Date | null;
       email_bounced_at: Date | null;
       is_demo: boolean;
+      token_version: number;
     }
   > = {
     u1: {
+      token_version: 0,
       name: "Ada",
       business_name: "Ada Makes Sites",
       email: "ada@example.com",
@@ -105,6 +107,7 @@ export function world() {
       is_demo: false,
     },
     u2: {
+      token_version: 0,
       name: "Bob",
       business_name: null,
       email: "bob@example.com",

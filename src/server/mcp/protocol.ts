@@ -90,8 +90,8 @@ export const mcpCatalog = () => server.catalog();
 
 /** Handles a POST body (one message or a batch). `body: undefined` means 202 with nothing to say. */
 export function handleMcp(body: unknown, deps: McpDeps): Promise<{ status: number; body?: unknown }> {
-  const { userId, access, tokenId, tokenName, draftsOnly } = deps.auth;
-  return server.handle(body, { prisma: deps.prisma, userId, access, tokenId, tokenName, draftsOnly });
+  const { userId, access, tokenId, tokenName, draftsOnly, tokenVersion } = deps.auth;
+  return server.handle(body, { prisma: deps.prisma, userId, access, tokenId, tokenName, draftsOnly, tokenVersion });
 }
 
 export { PARSE_ERROR };

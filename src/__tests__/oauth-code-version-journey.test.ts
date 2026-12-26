@@ -12,7 +12,8 @@ const createCaller = createCallerFactory(appRouter);
 async function consent() {
   const db = fakeDb();
   const clientId = await register(db);
-  const caller = createCaller({ session: { user: { id: "u1" }, expires: "" }, prisma: db.prisma });
+  // The account is at version 2, so is the session that consents.
+  const caller = createCaller({ session: { user: { id: "u1", tv: 2 }, expires: "" }, prisma: db.prisma });
   const { redirectUrl } = await caller.oauth.decide({
     params: await authorizeParams(clientId),
     allow: true,

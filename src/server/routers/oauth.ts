@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { appUrl } from "@/lib/mailer";
+import { sessionStillValid } from "@/lib/session-version";
 
 import { checkAuthorizeRequest, decideAuthorization } from "../oauth";
 import { protectedProcedure, router } from "../trpc";
@@ -52,6 +53,10 @@ export const oauthRouter = router({
     .input(z.object({ params, allow: z.boolean(), access: z.enum(["read", "write"]) }))
     .mutation(async ({ ctx, input }) => {
       const me = await refuseDemo(ctx);
+      // The version was read just now: only the session's own is stored, so whatever ends the session ends the code.
+      if (!sessionStillValid(ctx.session?.user.tv, me.token_version)) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Please sign in again." });
+      }
       const decision = { ...input, tokenVersion: me.token_version };
       const res = await decideAuthorization(ctx.prisma, ctx.userId, input.params, decision, appUrl());
       if (!res.ok) throw new TRPCError({ code: "BAD_REQUEST", message: res.message });

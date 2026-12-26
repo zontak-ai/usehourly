@@ -18,6 +18,7 @@ import {
   shareStatus,
 } from "@/lib/timesheet-share";
 
+import { isSessionCurrent } from "../account-claim";
 import { dateSchema } from "../schemas/dates";
 import { approvalSchema } from "../schemas/timesheet-share";
 import { findShareByToken, shareBill } from "../timesheet-share";
@@ -183,6 +184,15 @@ export const timesheetShareRouter = router({
         },
         select: { id: true },
       });
+      // Checked AFTER the insert: a claim raises the account's version before it ends the links, so a row inserted too
+      // late for the claim to end it always sees the raised version here.
+      if (!(await isSessionCurrent(ctx.prisma, ctx.userId, ctx.session?.user?.tv))) {
+        await ctx.prisma.timesheetShare.updateMany({
+          where: { id: row.id, user_id: ctx.userId },
+          data: { revoked_at: nowSeconds() },
+        });
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Please sign in again." });
+      }
       return { id: row.id, token };
     }),
 

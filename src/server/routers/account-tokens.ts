@@ -72,6 +72,10 @@ export const tokenProcedures = {
       if (user.is_demo) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Create a free account to connect an AI assistant." });
       }
+      // The version was read just now: only the session's own is stored, so whatever ends the session ends the token.
+      if (!sessionStillValid(ctx.session?.user.tv, user.token_version)) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Please sign in again." });
+      }
 
       const token = newApiToken();
       // The live-token count and the insert are one statement, so two at once cannot both take the last place.

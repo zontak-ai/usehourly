@@ -9,14 +9,20 @@ export type Caller = ReturnType<typeof makeCaller>;
 
 /**
  * A tRPC caller acting as `userId`. With a token, new entries store that token's name and id, are drafts when the
- * token is drafts-only, and keep the proof lines given.
+ * token is drafts-only, and keep the proof lines given; the session has the token's account version.
  */
 export function callerFor(
   prisma: PrismaClient,
   userId: string,
-  token?: { tokenId: string; tokenName: string; draftsOnly?: boolean; proof?: readonly string[] },
+  token?: {
+    tokenId: string;
+    tokenName: string;
+    tokenVersion?: number;
+    draftsOnly?: boolean;
+    proof?: readonly string[];
+  },
 ): Caller {
-  const session = { user: { id: userId }, expires: "" };
+  const session = { user: { id: userId, tv: token?.tokenVersion }, expires: "" };
   return makeCaller({
     session,
     prisma,
@@ -34,6 +40,7 @@ export type ToolContext = {
   tokenId: string;
   tokenName: string;
   draftsOnly: boolean;
+  tokenVersion: number;
 };
 
 export type McpTool = {

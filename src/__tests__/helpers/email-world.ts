@@ -23,6 +23,17 @@ type Token = {
   used_at: number | null;
 };
 
+/** `user` after a write of `data`, where `{ increment }` adds to the number stored. */
+const written = (user: User, data: Record<string, unknown>) => {
+  const next = { ...user } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(data)) {
+    if (v && typeof v === "object" && "increment" in v) {
+      next[k] = Number(next[k]) + (v as { increment: number }).increment;
+    } else next[k] = v;
+  }
+  return next as User;
+};
+
 /** Returns a small in-memory database with just the tables the email flows touch, its outbox and a tRPC caller. */
 export function emailWorld(initial: User[] = []) {
   const users = new Map(initial.map((u) => [u.id, u]));
@@ -45,14 +56,16 @@ export function emailWorld(initial: User[] = []) {
       update: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const u = users.get(where.id);
         if (!u) throw new Error("no such user");
-        const next = { ...u } as Record<string, unknown>;
-        for (const [k, v] of Object.entries(data)) {
-          if (v && typeof v === "object" && "increment" in (v as object)) {
-            next[k] = Number((u as unknown as Record<string, unknown>)[k]) + (v as { increment: number }).increment;
-          } else next[k] = v;
-        }
-        users.set(u.id, next as User);
+        const next = written(u, data);
+        users.set(u.id, next);
         return next;
+      }),
+      // Changes the user only when every field named in `where` still holds.
+      updateMany: vi.fn(async ({ where, data }: { where: Partial<User>; data: Record<string, unknown> }) => {
+        const u = users.get(where.id ?? "");
+        if (!u || Object.entries(where).some(([k, v]) => u[k as keyof User] !== v)) return { count: 0 };
+        users.set(u.id, written(u, data));
+        return { count: 1 };
       }),
     },
     emailToken: {
@@ -110,6 +123,8 @@ export const emptyAccessTables = () => ({
   apiToken: { updateMany: vi.fn(async () => ({ count: 0 })) },
   oauthCode: { deleteMany: vi.fn(async () => ({ count: 0 })) },
   teamMember: { updateMany: vi.fn(async () => ({ count: 0 })) },
+  timesheetShare: { updateMany: vi.fn(async () => ({ count: 0 })) },
+  invoiceLink: { updateMany: vi.fn(async () => ({ count: 0 })) },
 });
 
 /** Returns the one-time token from the link in an email, or "" when there is none. */

@@ -23,6 +23,7 @@ type Owner = {
   email_bounced_at: Date | null;
   is_demo: boolean;
   created_at: Date;
+  token_version: number;
 };
 
 /** A stored invoice row as the mail code reads it. */
@@ -47,6 +48,7 @@ export function invoiceMailWorld() {
   const owners: Record<string, Owner> = {
     u1: {
       id: "u1",
+      token_version: 0,
       email: "ada@example.com",
       email_verified_at: VERIFIED,
       email_bounced_at: null,
@@ -55,6 +57,7 @@ export function invoiceMailWorld() {
     },
     u2: {
       id: "u2",
+      token_version: 0,
       email: "bob@example.com",
       email_verified_at: VERIFIED,
       email_bounced_at: null,
@@ -63,6 +66,7 @@ export function invoiceMailWorld() {
     },
     unverified: {
       id: "unverified",
+      token_version: 0,
       email: "n@example.com",
       email_verified_at: null,
       email_bounced_at: null,
@@ -71,6 +75,7 @@ export function invoiceMailWorld() {
     },
     fresh: {
       id: "fresh",
+      token_version: 0,
       email: "f@example.com",
       email_verified_at: VERIFIED,
       email_bounced_at: null,
@@ -79,6 +84,7 @@ export function invoiceMailWorld() {
     },
     demo: {
       id: "demo",
+      token_version: 0,
       email: "d@demo.invalid",
       email_verified_at: null,
       email_bounced_at: null,
@@ -87,6 +93,7 @@ export function invoiceMailWorld() {
     },
     bounced: {
       id: "bounced",
+      token_version: 0,
       email: "b@example.com",
       email_verified_at: VERIFIED,
       email_bounced_at: new Date(),

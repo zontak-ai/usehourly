@@ -1,6 +1,8 @@
 import { compare } from "bcryptjs";
 import { describe, expect, it } from "vitest";
 
+import { LINK_PROBLEM } from "@/server/routers/account-shared";
+
 import { emailWorld, resetUser, tokenIn } from "./helpers/email-world";
 
 describe("confirming an email address", () => {
@@ -16,10 +18,13 @@ describe("confirming an email address", () => {
     const token = tokenIn(w.outbox[0]);
     expect([...w.tokens.values()].every((t) => t.token_hash !== token)).toBe(true);
 
-    await w.caller().account.verifyEmail({ token });
+    await w.caller().account.verifyEmail({ token, newPassword: "a-brand-new-password" });
     expect(w.users.get(id)?.email_verified_at).toBeInstanceOf(Date);
 
-    await expect(w.caller().account.verifyEmail({ token })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(w.caller().account.verifyEmail({ token, newPassword: "yet-another-password" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: LINK_PROBLEM,
+    });
   });
 
   it("still creates the account when no email service is set up", async () => {
@@ -61,8 +66,8 @@ describe("a one-time link opened twice at the same moment", () => {
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
-    // one password change happened, not two (the version moves once)
-    expect(w.users.get("u1")?.token_version).toBe(1);
+    // one claim happened, not two: it signs out once when it starts and once when it ends
+    expect(w.users.get("u1")?.token_version).toBe(2);
   });
 
   it("confirms the address once for two simultaneous confirmations", async () => {
@@ -72,11 +77,13 @@ describe("a one-time link opened twice at the same moment", () => {
       .account.register({ name: "Jo", email: "jo@example.com", password: "long-enough-pw" });
     const token = tokenIn(w.outbox[0]);
     const results = await Promise.allSettled([
-      w.caller().account.verifyEmail({ token }),
-      w.caller().account.verifyEmail({ token }),
+      w.caller().account.verifyEmail({ token, newPassword: "first-new-password" }),
+      w.caller().account.verifyEmail({ token, newPassword: "second-new-password" }),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
     expect(w.users.get(id)?.email_verified_at).toBeInstanceOf(Date);
+    expect(w.users.get(id)?.token_version).toBe(2);
   });
 
   it("an expired link is refused by the claim itself and nothing is marked used", async () => {
@@ -104,7 +111,7 @@ describe("resetting a forgotten password", () => {
     const after = w.users.get("u1");
     expect(await compare("a-brand-new-password", after?.password_hash ?? "")).toBe(true);
     expect(await compare("old-password", after?.password_hash ?? "")).toBe(false);
-    expect(after?.token_version).toBe(1); // every older session is dead
+    expect(after?.token_version).toBe(2); // every older session is dead
     expect(after?.email_verified_at).toBeInstanceOf(Date);
 
     await expect(

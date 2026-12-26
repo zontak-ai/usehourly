@@ -153,8 +153,8 @@ describe("a sign-in password guess is also limited after sign-in", () => {
     const prisma = {
       ...db,
       authUser: {
-        findUnique: vi.fn(async () => ({ id: "u1", password_hash: await hash("the-real-one", 4) })),
-        update: vi.fn(async () => ({ id: "u1" })),
+        findUnique: vi.fn(async () => ({ id: "u1", password_hash: await hash("the-real-one", 4), token_version: 0 })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
       },
     };
     const caller = createCallerFactory(appRouter)({
@@ -170,7 +170,7 @@ describe("a sign-in password guess is also limited after sign-in", () => {
     await expect(
       caller.account.changePassword({ currentPassword: "the-real-one", newPassword: "a-new-password" }),
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
-    expect(prisma.authUser.update).not.toHaveBeenCalled();
+    expect(prisma.authUser.updateMany).not.toHaveBeenCalled();
   });
 });
 
