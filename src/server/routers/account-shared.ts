@@ -33,14 +33,21 @@ export async function issueEmailToken(
   return true;
 }
 
+/** The row of a link of this kind that is still unused and unexpired, else null. Writes nothing. */
+export async function findLiveToken(ctx: Pick<Context, "prisma">, token: string, kind: "verify" | "reset") {
+  const row = await ctx.prisma.emailToken.findUnique({ where: { token_hash: await hashToken(token) } });
+  if (!row || row.kind !== kind) return null;
+  return row.used_at === null && row.expires_at > nowSeconds() ? row : null;
+}
+
 /**
  * Uses a link up: returns its row only to the ONE caller that marks it used. The mark is a single conditional update
  * (still unused, still unexpired), so two requests opening the same link at the same moment cannot both succeed; a
  * read followed by a separate write would let both through.
  */
 export async function claimLiveToken(ctx: Pick<Context, "prisma">, token: string, kind: "verify" | "reset") {
-  const row = await ctx.prisma.emailToken.findUnique({ where: { token_hash: await hashToken(token) } });
-  if (!row || row.kind !== kind) return null;
+  const row = await findLiveToken(ctx, token, kind);
+  if (!row) return null;
   const now = nowSeconds();
   const claimed = await ctx.prisma.emailToken.updateMany({
     where: { id: row.id, used_at: null, expires_at: { gt: now } },

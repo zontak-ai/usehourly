@@ -34,7 +34,12 @@ export const invoiceLinkRouter = router({
       });
       if (!invoice) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
       try {
-        return await createInvoiceLink(ctx.prisma, ctx.userId, invoice.id, input.expiresInDays);
+        return await createInvoiceLink(ctx.prisma, {
+          userId: ctx.userId,
+          invoiceId: invoice.id,
+          expiresInDays: input.expiresInDays,
+          tokenVersion: ctx.session?.user?.tv,
+        });
       } catch (err) {
         if (err instanceof LinkLimitError) throw new TRPCError({ code: "BAD_REQUEST", message: err.message });
         throw err;

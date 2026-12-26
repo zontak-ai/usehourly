@@ -44,8 +44,8 @@ function world() {
     if (left instanceof browser.Redirected) return left.to;
     throw left;
   };
-  const makeToken = (access: "read" | "write" = "write", userId = "u1") =>
-    w.callerFor(userId).account.createApiToken({ name: "Claude", access, expires: "90d" });
+  const makeToken = (access: "read" | "write" = "write", userId = "u1", tv = 0) =>
+    w.callerFor(userId, w.prisma, tv).account.createApiToken({ name: "Claude", access, expires: "90d" });
   /** An app signs in to connect, and gets the access the person picked. */
   const connectApp = async (access: "read" | "write") => {
     const db = { prisma: w.prisma, user: { token_version: 0 } } as unknown as ReturnType<typeof fakeDb>;
@@ -109,7 +109,7 @@ describe("where /dashboard sends an account", () => {
     await w.makeToken();
     await w.c.account.changePassword({ currentPassword: PASSWORD, newPassword: "a-newer-password" });
     expect(await w.landsOn("u1", 1)).toBe(MONTH);
-    await w.makeToken();
+    await w.makeToken("write", "u1", 1); // from the session signed in with the new password
     expect(await w.landsOn("u1", 1)).toBe(INBOX);
   });
 

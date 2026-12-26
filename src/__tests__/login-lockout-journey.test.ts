@@ -75,8 +75,8 @@ describe("100 wrong passwords for one address, then the owner signs in", () => {
       w.caller().account.resetPassword({ token: tokenIn(w.outbox[0]), newPassword: NEW_PASSWORD }),
     ).resolves.toEqual({ ok: true });
     expect(w.rateLimits.has(COUNTER)).toBe(false);
-    // The reset raised the token version, which signs older sessions out.
-    expect(await signIn(w, { email: OWNER, password: NEW_PASSWORD })).toEqual({ ...SIGNED_IN, tv: 1 });
+    // The reset raised the token version, which signs older sessions out: twice for a never-confirmed account.
+    expect(await signIn(w, { email: OWNER, password: NEW_PASSWORD })).toEqual({ ...SIGNED_IN, tv: 2 });
     expect(cloudflare).not.toHaveBeenCalled();
   });
 });

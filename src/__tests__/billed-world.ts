@@ -24,9 +24,10 @@ export function sqliteWorld(billedMinutes = 120) {
      INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, invoice_id, created_at, updated_at)
        VALUES ('e2', 'u1', 'p1', '2026-10-03', ${billedMinutes}, 'nav', 'inv1', '2026-10-03T10:00:00.000Z', '2026-10-03T10:00:00.000Z');`,
   );
-  // `client` is a wrapped Prisma client when a test needs to act between two writes.
-  const callerFor = (userId: string, client: unknown = prisma) =>
-    createCallerFactory(appRouter)({ prisma: client, session: { user: { id: userId }, expires: "" } } as never);
+  // `client` is a wrapped Prisma client when a test needs to act between two writes. `tv` is the account version the
+  // session was signed in at.
+  const callerFor = (userId: string, client: unknown = prisma, tv?: number) =>
+    createCallerFactory(appRouter)({ prisma: client, session: { user: { id: userId, tv }, expires: "" } } as never);
   const c = callerFor("u1");
   const row = (id = "e2") => prisma.timeEntry.findUniqueOrThrow({ where: { id } });
   /** What an approval names: every waiting draft with its version as listed now, running ones too. */

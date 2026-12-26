@@ -25,11 +25,15 @@ describe("signing out other devices", () => {
 
   it("bumps the version when the password changes, so every older token dies", async () => {
     const { hash } = await import("bcryptjs");
+    const user = { id: "u1", password_hash: await hash("old-password", 4), token_version: 0 };
     const prisma = {
       ...memoryRateLimit(),
       authUser: {
-        findUnique: vi.fn(async () => ({ id: "u1", password_hash: await hash("old-password", 4) })),
-        update: vi.fn(async () => ({ id: "u1" })),
+        findUnique: vi.fn(async () => ({ ...user })),
+        updateMany: vi.fn(async ({ data }: { data: { password_hash: string; token_version: object } }) => {
+          user.password_hash = data.password_hash;
+          return { count: 1 };
+        }),
       },
     };
     const caller = createCallerFactory(appRouter)({
@@ -41,12 +45,12 @@ describe("signing out other devices", () => {
     await expect(
       caller.account.changePassword({ currentPassword: "nope", newPassword: "brand-new-password" }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(prisma.authUser.update).not.toHaveBeenCalled();
+    expect(prisma.authUser.updateMany).not.toHaveBeenCalled();
 
     await caller.account.changePassword({ currentPassword: "old-password", newPassword: "brand-new-password" });
-    const data = (prisma.authUser.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    const data = prisma.authUser.updateMany.mock.calls[0][0].data;
     expect(data.token_version).toEqual({ increment: 1 });
-    expect(String(data.password_hash)).toMatch(/^\$2[aby]\$/);
+    expect(data.password_hash).toMatch(/^\$2[aby]\$/);
   });
 
   it("signs out everywhere with one bump, and only for a signed-in user", async () => {

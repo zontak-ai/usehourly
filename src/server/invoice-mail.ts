@@ -70,7 +70,14 @@ export async function deliverInvoiceEmail(i: DeliverInput): Promise<{ to: string
 
   const owner = await prisma.authUser.findUnique({
     where: { id: userId },
-    select: { email: true, email_verified_at: true, email_bounced_at: true, is_demo: true, created_at: true },
+    select: {
+      email: true,
+      email_verified_at: true,
+      email_bounced_at: true,
+      is_demo: true,
+      created_at: true,
+      token_version: true,
+    },
   });
   if (!owner) throw new InvoiceMailError("Account not found.", "NOT_FOUND");
   const blocked = senderBlocker(owner, now);
@@ -135,7 +142,12 @@ export async function deliverInvoiceEmail(i: DeliverInput): Promise<{ to: string
 
   let link: { id: string; token: string };
   try {
-    link = await createInvoiceLink(prisma, userId, invoice.id, i.linkDays);
+    link = await createInvoiceLink(prisma, {
+      userId,
+      invoiceId: invoice.id,
+      expiresInDays: i.linkDays,
+      tokenVersion: owner.token_version,
+    });
   } catch (err) {
     if (err instanceof LinkLimitError) throw new InvoiceMailError(err.message, "BAD_REQUEST");
     throw err;
