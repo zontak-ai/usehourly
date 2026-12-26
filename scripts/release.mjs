@@ -4,6 +4,7 @@
 //     added-migrations         stdin: `git diff --name-status` lines   prints the added migration files, one per line
 //     action                   stdin: JSON { hasChanges }   prints skip | release
 //     verdict                  stdin: JSON statusCheckRollup (from `gh pr view`)   prints green | red | pending
+//                              for the newest entry of each check
 //     body                     stdin: JSON { files, commits }   prints the release PR body
 //     sync-message <pr>        prints the commit message of the sync that follows release PR <pr>
 //     sync-hand-fix <pr>       prints the one-line hand fix for a sync that failed
@@ -41,9 +42,11 @@ export function releaseAction({ hasChanges }) {
   return hasChanges ? "release" : "skip";
 }
 
+const isCommitStatus = (check) => check?.state !== undefined;
+
 /** One check as green, red or pending. Check runs carry status/conclusion; older commit statuses carry state. */
 function checkState(check) {
-  if (check?.state !== undefined) {
+  if (isCommitStatus(check)) {
     const state = String(check.state).toLowerCase();
     if (state === "success") return "green";
     return PENDING_STATES.has(state) ? "pending" : "red";
@@ -52,13 +55,35 @@ function checkState(check) {
   return GREEN_CONCLUSIONS.has(String(check.conclusion).toLowerCase()) ? "green" : "red";
 }
 
+/** What makes two entries results of the same check: workflow and name of a check run, context of a commit status. */
+const checkId = (check) =>
+  JSON.stringify(isCommitStatus(check) ? [check.context] : [check.workflowName ?? "", check.name]);
+
 /**
- * The verdict on a pull request's checks: `red` when any check failed (failure, cancelled, timed_out, or any other
- * unhappy end), `pending` while any is still queued or running, `green` only when every check ended success, neutral
- * or skipped. An empty list is `pending`, never `green`: the checks may not have started yet.
+ * When an entry started, as a number. A time not after 1970 is no start time (tools print a zero time for it). Without
+ * one, an unfinished entry is the newest (Infinity); a finished one cannot be ordered (NaN compares as neither).
+ */
+function startOf(check) {
+  const started = Date.parse(check.startedAt ?? "");
+  if (started > 0) return started;
+  return checkState(check) === "pending" ? Number.POSITIVE_INFINITY : Number.NaN;
+}
+
+/** The entries that no later start of the same check has replaced. Entries with an equal start all stay. */
+function newestEntries(checks) {
+  return checks.filter(
+    (check) => !checks.some((other) => checkId(other) === checkId(check) && startOf(other) > startOf(check)),
+  );
+}
+
+/**
+ * The verdict on the newest entry of each of a pull request's checks (the head commit can have a push run and a pull
+ * request run, so an old result of a check can stand beside its newer one): `red` when any failed (failure, cancelled,
+ * timed_out, or any other unhappy end), `pending` while any is still queued or running, `green` only when every one
+ * ended success, neutral or skipped. An empty list is `pending`, never `green`: the checks may not have started yet.
  */
 export function checksVerdict(checkRuns) {
-  const states = checkRuns.map(checkState);
+  const states = newestEntries(checkRuns).map(checkState);
   if (states.includes("red")) return "red";
   if (states.length === 0 || states.includes("pending")) return "pending";
   return "green";
@@ -168,24 +193,57 @@ const isText = (value) => typeof value === "string";
 const isIssueList = (value) =>
   Array.isArray(value) && value.every((issue) => Number.isInteger(issue?.number) && isText(issue.title));
 
-/** The JSON object that `command` reads from stdin, with each field in `checks` checked. */
-function parseFields(command, input, checks) {
-  let fields;
+/** The JSON value that `command` reads from stdin. */
+function parseJson(command, input) {
   try {
-    fields = JSON.parse(input);
+    return JSON.parse(input);
   } catch (cause) {
     throw new Error(`${command}: stdin is not JSON`, { cause });
   }
+}
+
+/** The JSON object that `command` reads from stdin, with each field in `checks` checked. */
+function parseFields(command, input, checks) {
+  const fields = parseJson(command, input);
   for (const [name, isValid] of Object.entries(checks)) {
     if (!isValid(fields?.[name])) throw new Error(`${command}: "${name}" on stdin is missing or has the wrong type`);
   }
   return fields;
 }
 
+const isName = (value) => isText(value) && value !== "";
+const isStartTime = (value) =>
+  value === undefined || value === null || value === "" || (isText(value) && !Number.isNaN(Date.parse(value)));
+
+/** The first field of a statusCheckRollup entry that the verdict cannot use, or undefined when all are usable. */
+function wrongCheckField(entry) {
+  const usable = isCommitStatus(entry)
+    ? { state: isText(entry.state), context: isName(entry.context) }
+    : {
+        status: isText(entry.status),
+        name: isName(entry.name),
+        workflowName: isText(entry.workflowName ?? ""),
+      };
+  return Object.entries({ ...usable, startedAt: isStartTime(entry.startedAt) }).find(([, isUsable]) => !isUsable)?.[0];
+}
+
+/** The statusCheckRollup list that `verdict` reads from stdin; `null` (no checks on the pull request) is empty. */
+function parseCheckList(input) {
+  const list = parseJson("verdict", input) ?? [];
+  if (!Array.isArray(list)) throw new Error("verdict: statusCheckRollup on stdin is not a list");
+  for (const [index, entry] of list.entries()) {
+    const at = `verdict: statusCheckRollup on stdin, entry ${index + 1}`;
+    if (typeof entry !== "object" || entry === null) throw new Error(`${at} is not an object`);
+    const field = wrongCheckField(entry);
+    if (field) throw new Error(`${at}: "${field}" is missing or has the wrong type`);
+  }
+  return list;
+}
+
 const COMMANDS = {
   "added-migrations": (input) => addedMigrations(nonEmptyLines(input)).join("\n"),
   action: (input) => releaseAction(JSON.parse(input)),
-  verdict: (input) => checksVerdict(JSON.parse(input) ?? []),
+  verdict: (input) => checksVerdict(parseCheckList(input)),
   body: (input) => releaseBody(JSON.parse(input)),
   "sync-message": (_input, prNumber) => syncMessage(prNumber),
   "sync-hand-fix": (_input, prNumber) => syncHandFix(prNumber),

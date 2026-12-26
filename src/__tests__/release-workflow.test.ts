@@ -338,13 +338,22 @@ describe("the commands the workflow calls", () => {
     const input = JSON.stringify({ hasChanges: true, addedMigrations: [] });
     expect(cli(["action"], input)).toBe("release\n");
     expect(cli(["verdict"], "[]")).toBe("pending\n");
-    expect(cli(["verdict"], JSON.stringify([{ status: "COMPLETED", conclusion: "SUCCESS" }]))).toBe("green\n");
+    expect(cli(["verdict"], "null")).toBe("pending\n");
+    const check = { workflowName: "CI", name: "e2e 1/4", status: "COMPLETED", conclusion: "SUCCESS" };
+    expect(cli(["verdict"], JSON.stringify([check]))).toBe("green\n");
+    const replaced = [
+      { ...check, conclusion: "FAILURE", startedAt: "2026-12-26T14:50:00Z" },
+      { ...check, startedAt: "2026-12-26T18:55:00Z" },
+    ];
+    expect(cli(["verdict"], JSON.stringify(replaced))).toBe("green\n");
   });
 
   it.each([
     ["unplanned-issue", "{", "stdin is not JSON"],
     ["unplanned-issue", '{"issueTitle":"","outcomes":""}', '"mergeOutput" on stdin'],
     ["resolved-issues", '{"issues":[{"number":"1"}],"syncSha":""}', '"issues" on stdin'],
+    ["verdict", "{", "stdin is not JSON"],
+    ["verdict", '[{"status":"QUEUED"}]', 'statusCheckRollup on stdin, entry 1: "name"'],
   ])("%s refuses the input %s and says what is wrong", (command, input, problem) => {
     const { status, stderr } = spawnSync(process.execPath, ["scripts/release.mjs", command], {
       input,

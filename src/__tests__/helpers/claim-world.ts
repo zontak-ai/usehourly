@@ -61,7 +61,7 @@ const liveToken = async (id: string, secret: string, oauthClientId: string | nul
 
 /** The secrets in u0's two shared links. */
 export const TIMESHEET_LINK = "timesheet-link-token-of-u0";
-export const INVOICE_LINK = "invoice-link-token-of-u0";
+const INVOICE_LINK = "invoice-link-token-of-u0";
 
 const liveLink = async (id: string, secret: string) => ({
   id,

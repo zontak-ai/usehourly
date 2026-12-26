@@ -11,7 +11,13 @@ import {
   unplannedIssue,
 } from "../../scripts/release.mjs";
 
-const run = (status: string, conclusion: string | null = null) => ({ status, conclusion });
+const run = (name: string, status: string, conclusion: string | null = null) => ({
+  workflowName: "CI",
+  name,
+  status,
+  conclusion,
+});
+const commitStatus = (context: string, state: string) => ({ context, state });
 
 describe("which migrations a release would add", () => {
   it("lists only files added under migrations/", () => {
@@ -39,28 +45,82 @@ describe("what a release run does", () => {
 
 describe("the verdict on the release PR's checks", () => {
   it("is green when every run ended success, neutral or skipped (gh prints them upper case)", () => {
-    expect(checksVerdict([run("completed", "success"), run("completed", "neutral"), run("completed", "skipped")])).toBe(
-      "green",
-    );
-    expect(checksVerdict([run("COMPLETED", "SUCCESS"), { state: "SUCCESS" }])).toBe("green");
+    expect(
+      checksVerdict([
+        run("a", "completed", "success"),
+        run("b", "completed", "neutral"),
+        run("c", "completed", "skipped"),
+      ]),
+    ).toBe("green");
+    expect(checksVerdict([run("a", "COMPLETED", "SUCCESS"), commitStatus("b", "SUCCESS")])).toBe("green");
   });
 
   it("is red when any run failed, was cancelled or timed out, even while others still run", () => {
     for (const conclusion of ["failure", "cancelled", "timed_out", "FAILURE"]) {
-      expect(checksVerdict([run("completed", "success"), run("completed", conclusion)])).toBe("red");
+      expect(checksVerdict([run("a", "completed", "success"), run("b", "completed", conclusion)])).toBe("red");
     }
-    expect(checksVerdict([run("in_progress"), run("completed", "failure")])).toBe("red");
-    expect(checksVerdict([{ state: "ERROR" }])).toBe("red");
+    expect(checksVerdict([run("a", "in_progress"), run("b", "completed", "failure")])).toBe("red");
+    expect(checksVerdict([commitStatus("a", "ERROR")])).toBe("red");
   });
 
   it("is pending while any run is queued or in progress and none is red", () => {
-    expect(checksVerdict([run("completed", "success"), run("queued")])).toBe("pending");
-    expect(checksVerdict([run("IN_PROGRESS"), run("completed", "skipped")])).toBe("pending");
-    expect(checksVerdict([{ state: "PENDING" }])).toBe("pending");
+    expect(checksVerdict([run("a", "completed", "success"), run("b", "queued")])).toBe("pending");
+    expect(checksVerdict([run("a", "IN_PROGRESS"), run("b", "completed", "skipped")])).toBe("pending");
+    expect(checksVerdict([commitStatus("a", "PENDING")])).toBe("pending");
   });
 
   it("is pending, never green, when there are no checks yet", () => {
     expect(checksVerdict([])).toBe("pending");
+  });
+});
+
+describe("#1212: only the newest entry of each check counts", () => {
+  const EARLIER = "2026-12-26T14:50:00Z";
+  const LATER = "2026-12-26T18:55:00Z";
+  const e2e = (conclusion: string, startedAt?: string) => ({
+    ...run("e2e 1/4", "COMPLETED", conclusion),
+    startedAt,
+  });
+  /** The verdict on the list as given and reversed: the order must not matter. */
+  const bothOrders = (checks: object[]) => [checksVerdict(checks), checksVerdict([...checks].reverse())];
+
+  it("is green when a newer success replaced a failure, and red when a newer failure replaced a success", () => {
+    expect(bothOrders([e2e("FAILURE", EARLIER), e2e("SUCCESS", LATER)])).toEqual(["green", "green"]);
+    expect(bothOrders([e2e("SUCCESS", EARLIER), e2e("FAILURE", LATER)])).toEqual(["red", "red"]);
+  });
+
+  it.each(["QUEUED", "IN_PROGRESS"])("is pending while the newer run is %s", (status) => {
+    const newer = { ...run("e2e 1/4", status), startedAt: LATER };
+    expect(bothOrders([e2e("FAILURE", EARLIER), newer])).toEqual(["pending", "pending"]);
+  });
+
+  it.each([
+    ["absent", {}],
+    ["null", { startedAt: null }],
+    ["empty", { startedAt: "" }],
+    ["the zero time", { startedAt: "0001-01-01T00:00:00Z" }],
+  ])("takes a queued run as the newest when its start time is %s", (_form, start) => {
+    const queued = { ...run("e2e 1/4", "QUEUED"), ...start };
+    for (const older of ["FAILURE", "SUCCESS"]) {
+      expect(bothOrders([e2e(older, EARLIER), queued])).toEqual(["pending", "pending"]);
+    }
+  });
+
+  it("keeps the same name in two workflows apart", () => {
+    const other = { ...e2e("SUCCESS", LATER), workflowName: "Nightly" };
+    expect(bothOrders([e2e("FAILURE", EARLIER), other])).toEqual(["red", "red"]);
+  });
+
+  it("knows a commit status by its context", () => {
+    const failed = { ...commitStatus("deploy", "FAILURE"), startedAt: EARLIER };
+    const passed = { ...commitStatus("deploy", "SUCCESS"), startedAt: LATER };
+    expect(bothOrders([failed, passed])).toEqual(["green", "green"]);
+    expect(bothOrders([failed, { ...passed, context: "preview" }])).toEqual(["red", "red"]);
+  });
+
+  it("never hides a failure that it cannot order: no start time, or the same one", () => {
+    expect(bothOrders([e2e("FAILURE"), e2e("SUCCESS", LATER)])).toEqual(["red", "red"]);
+    expect(bothOrders([e2e("FAILURE", LATER), e2e("SUCCESS", LATER)])).toEqual(["red", "red"]);
   });
 });
 

@@ -12,7 +12,11 @@
 export const FEATURES = {
   /** Calendar import on Today (file, private address, Google). */
   calendar: true,
-  /** Inviting people to log time for you (/dashboard/team). */
+  /**
+   * Inviting people to log time for you (/dashboard/team). Before this is turned on, `team.invite` and `team.resend`
+   * must check the session's version against the account's, as `timesheetShare.create` does (`isSessionCurrent` in
+   * `src/server/account-claim.ts`).
+   */
   team: false,
   /** "Polish" descriptions with your own AI key. */
   aiPolish: false,
@@ -42,6 +46,8 @@ export const FEATURES = {
   /**
    * UseHourly emailing an invoice itself, and overdue reminders. Its button was REMOVED from the screens (2026-10-23,
    * issue 227: people send from their own mail app); the server code stays, so turning this on also needs a button again.
+   * Before this is turned on, `invoiceMail.send` must check the session's version against the account's, as
+   * `timesheetShare.create` does (`isSessionCurrent` in `src/server/account-claim.ts`).
    */
   invoiceEmail: false,
   /** Sign-off timesheet links for a client: on since 2026-12-23 (issue 879). */
