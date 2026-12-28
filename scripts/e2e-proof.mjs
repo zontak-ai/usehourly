@@ -12,8 +12,8 @@ import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
-// The `e2e` job's name for each shard in ci.yml.
-const SHARD_JOBS = ["e2e 1/4", "e2e 2/4", "e2e 3/4", "e2e 4/4"];
+// The `e2e` job's name for each shard in ci.yml, in shard order. scripts/release.mjs knows a browser job by it too.
+export const SHARD_JOBS = ["e2e 1/4", "e2e 2/4", "e2e 3/4", "e2e 4/4"];
 const COMMAND_TIMEOUT_MS = 30_000;
 // A page of 100 runs can be larger than Node's default of 1 MiB; Node would then stop `gh` and every lookup would fail.
 const COMMAND_OUTPUT_LIMIT = 20 * 1024 * 1024;

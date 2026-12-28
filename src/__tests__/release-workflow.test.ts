@@ -136,6 +136,7 @@ describe("the release workflow", () => {
     for (const name of [
       "Write the release PR body",
       "Open the release PR",
+      "Open or update the issue of the held release",
       "Save the D1 Time Travel bookmark",
       "Merge the release PR",
       "Read the merge commit",
@@ -323,9 +324,15 @@ describe("#1181: what every failed step needs for its issue", () => {
 
   it("knows every title the release writes, so a live release can close its issue", () => {
     const written = [...workflow.matchAll(/ISSUE_TITLE=([^"\n]+)"/g)].map(([, title]) => title);
-    expect(written).toHaveLength(6);
+    expect(written).toHaveLength(5);
+    const held = workflow.match(/release-issue\.sh --held "([^"]+)"/)?.[1];
     const sync = readFileSync("scripts/release-sync-fail.sh", "utf8").match(/release-issue\.sh "([^"]+)"/)?.[1];
-    expect([...RELEASE_ISSUE_TITLES].sort()).toEqual([...written, sync, "Release: a step failed"].sort());
+    expect([...RELEASE_ISSUE_TITLES].sort()).toEqual([...written, held, sync, "Release: a step failed"].sort());
+  });
+
+  it("#1218: looks for the test report by the artifact name that ci.yml uploads", () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
+    expect(ci).toContain("name: e2e-timings-${{ matrix.shard }}\n");
   });
 });
 
@@ -354,8 +361,23 @@ describe("the commands the workflow calls", () => {
     ["resolved-issues", '{"issues":[{"number":"1"}],"syncSha":""}', '"issues" on stdin'],
     ["verdict", "{", "stdin is not JSON"],
     ["verdict", '[{"status":"QUEUED"}]', 'statusCheckRollup on stdin, entry 1: "name"'],
+    [
+      "failed-browser-jobs",
+      '[{"status":"COMPLETED","name":"a","detailsUrl":"http://x"}]',
+      'statusCheckRollup on stdin, entry 1: "detailsUrl"',
+    ],
+    ["report-artifact", '{"checks":[],"artifacts":{"artifacts":[{"id":1}]}}', '"artifacts" on stdin'],
+    ["held-body", '{"reason":"other"}', '"reason" on stdin'],
+    [
+      "held-body",
+      `{"reason":"conflict","nextSha":"${"a".repeat(40)}","prUrl":"https://x","checks":[],"reports":{}}`,
+      '"lastReleasePr" on stdin',
+    ],
+    ["hold-changed", '{"openBody":""}', '"body" on stdin'],
+    ["hold-changed", '{"openBody":"","body":"no marker"}', '"body" on stdin has no release-held marker'],
   ])("%s refuses the input %s and says what is wrong", (command, input, problem) => {
-    const { status, stderr } = spawnSync(process.execPath, ["scripts/release.mjs", command], {
+    const args = command === "report-artifact" ? [command, "1"] : [command];
+    const { status, stderr } = spawnSync(process.execPath, ["scripts/release.mjs", ...args], {
       input,
       encoding: "utf8",
     });
