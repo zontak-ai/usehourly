@@ -623,7 +623,12 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     expect(issues()[0].body).toContain("fix the fault and deploy again");
   });
 
-  describe("#1218: a held release", () => {
+  // Each test in the two blocks below runs several release steps one after the other, and each step starts many
+  // processes (a release run asks GitHub about up to 20 commits). On a slow machine that can take longer than
+  // Vitest's default 5 seconds.
+  const RELEASE_STEPS_TIMEOUT_MS = 60_000;
+
+  describe("#1218: a held release", { timeout: RELEASE_STEPS_TIMEOUT_MS }, () => {
     const HELD_TITLE = "Release held: checks on next are not green";
     const HELD_STEP = "Open or update the issue of the held release";
     const WAIT_STEP = "Wait for the release PR's checks to be green";
@@ -811,7 +816,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     });
   });
 
-  describe("#1215: a second try for a wavering browser test", () => {
+  describe("#1215: a second try for a wavering browser test", { timeout: RELEASE_STEPS_TIMEOUT_MS }, () => {
     const HELD_TITLE = "Release held: checks on next are not green";
     const SECOND_STEP = "Give the browser tests of next a second try";
     const HELD_STEP = "Open or update the issue of the held release";
@@ -995,12 +1000,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       expect(writes()).toEqual([]);
     });
 
-    // Each release run here asks GitHub about up to 20 commits, one command after the other.
-    const LOOKBACK_TIMEOUT_MS = 60_000;
-
-    it("opens the missing issues of a run of an earlier commit, within the last 20", {
-      timeout: LOOKBACK_TIMEOUT_MS,
-    }, () => {
+    it("opens the missing issues of a run of an earlier commit, within the last 20", () => {
       const earlier = () => ciRun({ states: [GREEN_AGAIN] });
       const commitsWith = (newer: number) => [
         LATER,
