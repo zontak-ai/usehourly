@@ -3,13 +3,25 @@ import { describe, expect, it } from "vitest";
 import {
   addedMigrations,
   checksVerdict,
+  heldIssueBody,
   MAX_LISTED_COMMITS,
   RELEASE_ISSUE_TITLES,
   releaseAction,
   releaseBody,
   resolvedIssues,
+  syncHandFix,
   unplannedIssue,
 } from "../../scripts/release.mjs";
+import {
+  checkRun,
+  ECONNRESET_LINE,
+  FAILED_TITLE,
+  JOB_ID,
+  jobUrl,
+  playwrightReport,
+  RUN_ID,
+} from "./helpers/held-release";
+import { execFileSync } from "node:child_process";
 
 const run = (name: string, status: string, conclusion: string | null = null) => ({
   workflowName: "CI",
@@ -182,6 +194,161 @@ describe("the issues a live release resolves", () => {
     const resolved = resolvedIssues({ issues, syncSha: "" });
     expect(resolved).toHaveLength(7);
     expect(resolved).not.toContain(sync);
+  });
+});
+
+describe("#1218: the body of the issue of a held release", () => {
+  const SHA = "49997b9".padEnd(40, "0");
+  const PR_URL = "https://github.com/zontak-ai/usehourly/pull/1210";
+  const TITLE = "Release held: checks on next are not green";
+  const ORDER =
+    "Find and repair the cause in a pull request into `next`; the release then starts by itself. Do not merge, start or skip a release by hand. Never delete, skip or loosen a test or a check to make it pass.";
+
+  const held = (overrides: Partial<Parameters<typeof heldIssueBody>[0]> = {}) =>
+    heldIssueBody({
+      reason: "failed-check",
+      nextSha: SHA,
+      prUrl: PR_URL,
+      checks: [checkRun("e2e 1/4")],
+      reports: { [JOB_ID]: playwrightReport({}) },
+      ...overrides,
+    });
+
+  it("names the reason, the commit, the PR, the check with its link, the failed test and the order", () => {
+    const body = held();
+    for (const part of [
+      "Not merged: a check failed.",
+      `Commit of \`next\`: ${SHA}`,
+      `Release PR: ${PR_URL}`,
+      `- \`e2e 1/4\`: ${jobUrl(JOB_ID)}`,
+      `- \`e2e 1/4\`: \`persona-fixes.spec.ts\`, \`${FAILED_TITLE} (phone)\`: \`${ECONNRESET_LINE}\``,
+      ORDER,
+    ]) {
+      expect(body).toContain(part);
+    }
+    expect(body).not.toContain("\u001b");
+    expect(body).not.toContain("Call log");
+  });
+
+  it("lists every failed check, and tests only for the browser job", () => {
+    const check = checkRun("check", { detailsUrl: jobUrl("1") });
+    const body = held({
+      checks: [check, checkRun("e2e 3/4")],
+      reports: { [JOB_ID]: playwrightReport({}), "1": playwrightReport({ title: "not a browser test" }) },
+    });
+    expect(body).toContain(`- \`check\`: ${jobUrl("1")}`);
+    expect(body).toContain(`- \`e2e 3/4\`: ${jobUrl(JOB_ID)}`);
+    expect(body).toContain("- `e2e 3/4`: `persona-fixes.spec.ts`");
+    expect(body).not.toContain("not a browser test");
+  });
+
+  it("lists neither a flaky test nor a check that a newer success replaced", () => {
+    const body = held({
+      checks: [
+        checkRun("e2e 1/4"),
+        checkRun("check", { detailsUrl: jobUrl("1") }),
+        checkRun("check", { detailsUrl: jobUrl("2"), conclusion: "SUCCESS", startedAt: "2026-12-26T18:56:02Z" }),
+      ],
+      reports: { [JOB_ID]: playwrightReport({}, { title: "passed on its retry", status: "flaky" }) },
+    });
+    expect(body).toContain(FAILED_TITLE);
+    expect(body).not.toContain("passed on its retry");
+    expect(body).not.toContain("`check`");
+  });
+
+  it("lists a failed commit status by its context, without a link", () => {
+    expect(held({ checks: [{ context: "preview", state: "ERROR" }] })).toContain("- `preview`\n");
+  });
+
+  it.each([
+    ["is missing", undefined, "the report is missing"],
+    ["is not JSON", "<html>", "the report could not be read"],
+    ["names no failed test", JSON.stringify({ suites: [], errors: [] }), "it names no failed test"],
+  ])("says so when the report %s, and keeps the check and its link", (_case, report, words) => {
+    const body = held({ reports: report === undefined ? {} : { [JOB_ID]: report } });
+    expect(body).toContain(words);
+    expect(body).toContain("so its failed tests are not known");
+    expect(body).toContain(`- \`e2e 1/4\`: ${jobUrl(JOB_ID)}`);
+  });
+
+  it("gives a person the steps for a conflict, not the order for a failed check", () => {
+    const body = held({ reason: "conflict", checks: [], reports: {}, lastReleasePr: 1210 });
+    expect(body).toContain("Not merged: the release PR conflicts with main.");
+    expect(body).toContain("a merge commit: a squash merge would bring the conflict back");
+    expect(body).toContain(
+      "1. When a pull request from `release-sync/1210` into `next` is still open, a person merges",
+    );
+    expect(body).toContain("2. Run `git fetch && git log --oneline origin/next..origin/main`");
+    expect(body).toContain("3. Bring each of these into `next` through a pull request and merge it first");
+    expect(body).toContain(`4. Run this line:\n\n\`\`\`\n${syncHandFix(1210)}\n\`\`\``);
+    expect(body).not.toContain(ORDER);
+  });
+
+  it("names a timeout, with the order for a failed check", () => {
+    const body = held({ reason: "timeout", checks: [], reports: {} });
+    expect(body).toContain("Not merged: timeout");
+    expect(body).toContain(ORDER);
+  });
+
+  const linesWith = (body: string, part: string) => body.split("\n").filter((line) => line.includes(part));
+
+  it("cuts a long list of failed tests, and says how many are not listed", () => {
+    const tests = Array.from({ length: 100 }, (_, i) => ({ title: `test number ${i} ${"x".repeat(80)}` }));
+    const body = held({ reports: { [JOB_ID]: playwrightReport(...tests) } });
+    expect(TITLE.length + body.length).toBeLessThan(4000);
+    expect(body).toContain(`- \`e2e 1/4\`: ${jobUrl(JOB_ID)}`);
+    expect(body).toContain(ORDER);
+    const listed = linesWith(body, "test number");
+    expect(listed.length).toBeGreaterThan(0);
+    for (const line of listed) expect(line).toMatch(/`Error: apiRequestContext\.get: read ECONNRESET`$/);
+    expect(body).toContain(`failed tests: ${100 - listed.length}.`);
+    expect(body).not.toContain("failed checks:");
+  });
+
+  it("cuts a long list of failed checks, and says how many are not listed", () => {
+    const checks = Array.from({ length: 100 }, (_, i) =>
+      checkRun(`job ${i}`, { detailsUrl: jobUrl(String(i), RUN_ID) }),
+    );
+    const body = held({ checks, reports: {} });
+    expect(TITLE.length + body.length).toBeLessThan(4000);
+    expect(body).toContain(ORDER);
+    const listed = linesWith(body, "`job ");
+    expect(listed.length).toBeGreaterThan(0);
+    for (const line of listed) expect(line).toMatch(/\/job\/\d+$/);
+    expect(body).toContain(`failed checks: ${100 - listed.length}.`);
+  });
+});
+
+describe("#1218: the artifact with the report of a failed browser job", () => {
+  const artifact = (id: number, name: string, createdAt: string, expired = false) => ({
+    id,
+    name,
+    expired,
+    created_at: createdAt,
+  });
+  // Run 51347442728: two attempts, `e2e 4/4` ran again.
+  const SECOND = artifact(17671481116, "e2e-timings-4", "2026-12-23T14:09:48Z");
+  const FIRST = artifact(17669960814, "e2e-timings-4", "2026-12-23T13:51:36Z");
+  const OTHER = artifact(17669081851, "e2e-timings-3", "2026-12-23T14:30:00Z");
+
+  const pick = (artifacts: object[], startedAt: string | null = "2026-12-23T14:04:34Z") =>
+    execFileSync(process.execPath, ["scripts/release.mjs", "report-artifact", JOB_ID], {
+      input: JSON.stringify({
+        checks: [checkRun("e2e 4/4", { startedAt })],
+        artifacts: { total_count: artifacts.length, artifacts },
+      }),
+      encoding: "utf8",
+    }).trim();
+
+  it("is the newest one of the shard that was made after the job started, in either order", () => {
+    expect(pick([SECOND, FIRST, OTHER])).toBe("17671481116");
+    expect(pick([OTHER, FIRST, SECOND])).toBe("17671481116");
+  });
+
+  it("is none for an older attempt, an expired artifact or a job without a start time", () => {
+    expect(pick([FIRST, OTHER])).toBe("");
+    expect(pick([{ ...SECOND, expired: true }, FIRST])).toBe("");
+    expect(pick([SECOND], null)).toBe("");
   });
 });
 

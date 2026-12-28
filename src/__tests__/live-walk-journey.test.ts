@@ -2,6 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { issueBody, issueTitle, walkLive } from "../../scripts/live-walk.mjs";
 import { RELEASE_ISSUE_TITLES } from "../../scripts/release.mjs";
+import {
+  checkRun,
+  ECONNRESET_LINE,
+  FAILED_TITLE,
+  JOB_ID,
+  jobUrl,
+  playwrightReport,
+  RUN_ID,
+} from "./helpers/held-release";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -379,6 +388,10 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
   const labels = (): string[] => JSON.parse(readFileSync(join(folder, "labels.json"), "utf8"));
   const saveIssues = (list: FakeIssue[]) => writeFileSync(join(folder, "issues.json"), JSON.stringify(list));
 
+  /** The gh calls that changed something, one `<group> <action> <arguments>` line each. */
+  const writes = () =>
+    existsSync(join(folder, "writes.txt")) ? readFileSync(join(folder, "writes.txt"), "utf8").trim().split("\n") : [];
+
   beforeEach(() => {
     saveIssues([]);
     writeFileSync(join(folder, "labels.json"), JSON.stringify(["security"]));
@@ -393,18 +406,43 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
        const issues = load("issues.json");
        const labels = load("labels.json");
        const issue = issues.find(({ number }) => String(number) === args[0]);
+       const body = () => (option("--body-file") ? fs.readFileSync(option("--body-file"), "utf8") : option("--body"));
+       const requireLabel = (label) => {
+         if (!labels.includes(label)) throw new Error("label not found: " + label);
+         return label;
+       };
+       // gh api <path>: the run's artifacts, or the zip of one. The fake zip is the report itself.
+       const api = () => {
+         const zip = action.match(/^repos\\/acme\\/app\\/actions\\/artifacts\\/(\\d+)\\/zip$/);
+         const list = action.match(/^repos\\/acme\\/app\\/actions\\/runs\\/(\\d+)\\/artifacts\\?per_page=100$/);
+         if (process.env.GH_FAILS === (zip ? "api zip" : "api artifacts")) throw new Error("HTTP 502");
+         if (zip) process.stdout.write(load("reports.json")[zip[1]]);
+         else if (list) console.log(JSON.stringify(load("artifacts.json")[list[1]]));
+         else throw new Error("unknown api path: " + action);
+       };
+       if (group === "api") { api(); process.exit(0); }
        const commands = {
          "issue list": () => {
            const isListed = ({ state }) => option("--state") === "all" || state === "OPEN";
-           console.log(JSON.stringify(issues.filter(isListed).reverse()));
+           const listed = issues.filter(isListed).reverse().map((entry) => ({ ...entry,
+             labels: entry.labels.map((name) => ({ name })),
+             assignees: entry.assignee ? [{ login: entry.assignee }] : [] }));
+           console.log(JSON.stringify(listed));
          },
+         "issue edit": () => {
+           if (option("--body-file")) issue.body = body();
+           if (option("--add-label")) issue.labels.push(requireLabel(option("--add-label")));
+           if (option("--add-assignee")) issue.assignee = option("--add-assignee");
+         },
+         "pr view": () => console.log(fs.readFileSync(path("pr.json"), "utf8")),
+         "pr list": () => console.log(JSON.stringify([{ number: 1208 }, { number: 1210 }, { number: 1190 }])),
          "issue comment": () => issue.comments.push(option("--body")),
          "issue reopen": () => { issue.state = "OPEN"; },
          "issue close": () => { issue.state = "CLOSED"; },
          "issue create": () => {
            const label = option("--label");
-           if (label && !labels.includes(label)) throw new Error("label not found: " + label);
-           issues.push({ number: issues.length + 1, title: option("--title"), state: "OPEN", body: option("--body"),
+           if (label) requireLabel(label);
+           issues.push({ number: issues.length + 1, title: option("--title"), state: "OPEN", body: body(),
              labels: label ? [label] : [], assignee: option("--assignee"), comments: [] });
          },
          "label list": () => console.log(JSON.stringify(labels.map((name) => ({ name })))),
@@ -419,8 +457,16 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
        };
        if (process.env.GH_FAILS === group + " " + action) throw new Error("HTTP 502");
        commands[group + " " + action]();
+       const isRead = ["list", "view"].includes(action);
+       if (!isRead) fs.appendFileSync(path("writes.txt"), [group, action, ...args].join(" ").split("\\n")[0] + "\\n");
        save("issues.json", issues);
        save("labels.json", labels);`,
+    );
+    // \`unzip -p <zip> results.json\`; the fake zip holds the report's text.
+    fakeCommand(
+      "unzip",
+      `if (process.env.UNZIP_FAILS) process.exit(9);
+       process.stdout.write(require("node:fs").readFileSync(process.argv[3], "utf8"));`,
     );
   });
 
@@ -549,6 +595,194 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     endFailedRun({ "Report a failed live check": "failure" });
     expect(issues().map(({ title }) => title)).toEqual(["Release: site or health check failed"]);
     expect(issues()[0].body).toContain("fix the fault and deploy again");
+  });
+
+  describe("#1218: a held release", () => {
+    const HELD_TITLE = "Release held: checks on next are not green";
+    const HELD_STEP = "Open or update the issue of the held release";
+    const WAIT_STEP = "Wait for the release PR's checks to be green";
+    const NEXT = "49997b9".padEnd(40, "0");
+    const PR_URL = "https://github.example/acme/app/pull/1210";
+
+    interface Hold {
+      sha?: string;
+      mergeable?: string;
+      checks?: object[];
+      report?: string;
+      env?: Record<string, string>;
+    }
+
+    /** One held run: the wait step and the issue step of release.yml, with GitHub answering as given. */
+    function hold({ sha = NEXT, mergeable = "MERGEABLE", checks = [checkRun("e2e 1/4")], report, env }: Hold = {}) {
+      const pr = { headRefOid: sha, mergeable, statusCheckRollup: checks };
+      writeFileSync(join(folder, "pr.json"), JSON.stringify(pr));
+      const artifact = { id: 5, name: "e2e-timings-1", expired: false, created_at: "2026-12-26T14:59:00Z" };
+      writeFileSync(join(folder, "artifacts.json"), JSON.stringify({ [RUN_ID]: { artifacts: [artifact] } }));
+      writeFileSync(join(folder, "reports.json"), JSON.stringify({ 5: report ?? playwrightReport({}) }));
+      rmSync(join(folder, "github-env"), { force: true });
+      rmSync(join(folder, "writes.txt"), { force: true });
+      const waitEnv = {
+        GH_REPO: "acme/app",
+        PR_NUMBER: "1210",
+        PR_URL,
+        NEXT_SHA: sha,
+        POLL_SECONDS: "0",
+        CHECKS_TIMEOUT_MINUTES: "1",
+      };
+      const waited = releaseStep(WAIT_STEP, waitEnv);
+      expect(waited.status, waited.stderr).toBe(0);
+      return releaseStep(HELD_STEP, { ...waitEnv, ...env });
+    }
+
+    function holdOk(options: Hold = {}) {
+      const result = hold(options);
+      expect(result.status, result.stderr).toBe(0);
+      return result;
+    }
+
+    const heldIssue = (overrides: Partial<FakeIssue> = {}): FakeIssue => ({
+      number: 1,
+      title: HELD_TITLE,
+      state: "OPEN",
+      body: "Not merged: a check failed.",
+      labels: [],
+      assignee: "",
+      comments: [],
+      ...overrides,
+    });
+
+    it("opens one issue, labelled and assigned, that names the commit, the PR, the check and the failed test", () => {
+      holdOk();
+      expect(issues()).toHaveLength(1);
+      const [issue] = issues();
+      expect(issue).toMatchObject({ title: HELD_TITLE, labels: ["urgent"], assignee: "dzontak", state: "OPEN" });
+      for (const part of [
+        NEXT,
+        PR_URL,
+        `\`e2e 1/4\`: ${jobUrl(JOB_ID)}`,
+        "`persona-fixes.spec.ts`",
+        `\`${FAILED_TITLE} (phone)\``,
+        `\`${ECONNRESET_LINE}\``,
+      ]) {
+        expect(issue.body).toContain(part);
+      }
+      expect(issue.body).not.toContain("\u001b");
+      expect(issue.body).not.toContain("Run: ");
+    });
+
+    it("gives an open issue without them the new body, the label and the assignee in one edit", () => {
+      saveIssues([heldIssue()]);
+      holdOk();
+      expect(issues()).toHaveLength(1);
+      expect(issues()[0]).toMatchObject({ labels: ["urgent"], assignee: "dzontak", comments: [] });
+      expect(issues()[0].body).toContain(NEXT);
+      expect(writes().filter((line) => line.startsWith("issue "))).toEqual([
+        expect.stringMatching(/^issue edit 1 --body-file \S+ --add-label urgent --add-assignee dzontak$/),
+      ]);
+    });
+
+    it.each([
+      ["label", { assignee: "dzontak" }, "issue edit 1 --add-label urgent"],
+      ["assignee", { labels: ["urgent"] }, "issue edit 1 --add-assignee dzontak"],
+    ])("adds only the missing %s, and leaves the body", (_missing, present, edit) => {
+      holdOk();
+      const { body } = issues()[0];
+      saveIssues([heldIssue({ body, ...present })]);
+      holdOk();
+      expect(writes().filter((line) => line.startsWith("issue "))).toEqual([edit]);
+      expect(issues()[0]).toMatchObject({ body, labels: ["urgent"], assignee: "dzontak" });
+    });
+
+    it("writes nothing the second time, also when only the run link or the error text differs", () => {
+      holdOk();
+      holdOk();
+      expect(writes()).toEqual([]);
+      holdOk({
+        checks: [checkRun("e2e 1/4", { detailsUrl: jobUrl("999") })],
+        report: playwrightReport({ message: "Error: another text" }),
+      });
+      expect(writes()).toEqual([]);
+    });
+
+    it.each([
+      ["commit", { sha: "f".repeat(40) }],
+      ["reason", { mergeable: "CONFLICTING" }],
+      ["failed check", { checks: [checkRun("e2e 1/4"), checkRun("check", { detailsUrl: jobUrl("1") })] }],
+      ["failed test", { report: playwrightReport({}, { title: "another test" }) }],
+    ])("replaces the body for another %s, without a comment", (_what, change) => {
+      holdOk();
+      const { body } = issues()[0];
+      holdOk(change);
+      expect(issues()).toHaveLength(1);
+      expect(issues()[0].body).not.toBe(body);
+      expect(issues()[0].comments).toEqual([]);
+      expect(writes()).toEqual([expect.stringMatching(/^issue edit 1 --body-file \S+$/)]);
+    });
+
+    it("replaces the body for a new failed test that is only in the cut part", () => {
+      const many = Array.from({ length: 60 }, (_, i) => ({ title: `test number ${i} ${"x".repeat(80)}` }));
+      holdOk({ report: playwrightReport(...many) });
+      holdOk({ report: playwrightReport(...many, { title: "one more" }) });
+      expect(issues()[0].body).not.toContain("one more");
+      expect(writes()).toEqual([expect.stringMatching(/^issue edit 1 --body-file /)]);
+    });
+
+    it("tells a person the steps for a conflict, with the last merged release PR", () => {
+      holdOk({ mergeable: "CONFLICTING" });
+      expect(issues()[0].body).toContain("Not merged: the release PR conflicts with main.");
+      expect(issues()[0].body).toContain("`release-sync/1210`");
+    });
+
+    it.each([
+      ["the artifacts call", { GH_FAILS: "api artifacts" }, "listing the artifacts"],
+      ["the download", { GH_FAILS: "api zip" }, "downloading the artifact"],
+      ["unzip", { UNZIP_FAILS: "1" }, "unzip"],
+    ])("still opens the issue when %s fails, warns, and says that the report is missing", (_what, env, failed) => {
+      const result = holdOk({ env });
+      expect(result.stdout).toContain(`::warning::No test report for job ${JOB_ID}: ${failed} failed.`);
+      expect(issues()).toHaveLength(1);
+      expect(issues()[0].body).toContain("the report is missing");
+      expect(issues()[0].body).toContain(jobUrl(JOB_ID));
+    });
+
+    it("keeps the known tests when a later report cannot be read, and replaces an unread body", () => {
+      holdOk();
+      holdOk({ env: { GH_FAILS: "api zip" } });
+      expect(writes()).toEqual([]);
+      expect(issues()[0].body).toContain(FAILED_TITLE);
+
+      saveIssues([]);
+      holdOk({ env: { GH_FAILS: "api zip" } });
+      holdOk();
+      expect(issues()[0].body).toContain(FAILED_TITLE);
+      expect(writes()).toEqual([expect.stringMatching(/^issue edit 1 --body-file /)]);
+    });
+
+    it("shows the text of a report as inert code, and runs none of it", () => {
+      const pwned = join(folder, "pwned");
+      const title = `$(touch ${pwned}) \`touch ${pwned}\` @name <!--`;
+      holdOk({ report: playwrightReport({ title, message: title }) });
+      const inert = `$(touch ${pwned}) 'touch ${pwned}' @name <!--`;
+      expect(issues()[0].body).toContain(`\`${inert} (phone)\`: \`${inert}\``);
+      expect(existsSync(pwned)).toBe(false);
+    });
+
+    it("is closed by a live release; the next hold opens a new one and leaves the closed one closed", () => {
+      holdOk();
+      const live = releaseStep("Release is live", { PR_URL, MERGE_SHA: SHA });
+      expect(live.status, live.stderr).toBe(0);
+      expect(issues().map(({ state }) => state)).toEqual(["CLOSED"]);
+      holdOk();
+      expect(issues().map(({ state }) => state)).toEqual(["CLOSED", "OPEN"]);
+    });
+
+    it.each(["issue create", "issue edit"])("fails the step when `gh %s` fails, and names the step", (GH_FAILS) => {
+      if (GH_FAILS === "issue edit") saveIssues([heldIssue()]);
+      expect(hold({ env: { GH_FAILS } }).status).not.toBe(0);
+      endFailedRun({ [HELD_STEP]: "failure" });
+      const general = issues().find(({ title }) => title === GENERAL_TITLE);
+      expect(general?.body).toContain(`\`${HELD_STEP}\``);
+    });
   });
 
   describe("after a release that is live", () => {

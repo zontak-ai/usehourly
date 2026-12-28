@@ -78,7 +78,8 @@ jobs:
     # A step that ends the run early writes STOP=1 to $GITHUB_ENV; every later step checks it. A step that needs the
     # owner writes ISSUE_TITLE and ISSUE_BODY (one line each); the last step opens or updates that issue. A step that
     # fails or is cancelled without them gets the general issue from "Describe an unplanned failure", so a new step
-    # needs an id and a line in that step's OUTCOMES. "Release is live" closes the open release issues.
+    # needs an id and a line in that step's OUTCOMES. A held release writes HELD_REASON instead and has its own issue
+    # step. "Release is live" closes the open release issues.
     steps:
       - name: Check out the code
         id: checkout
@@ -193,7 +194,7 @@ jobs:
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
           deadline=$(( $(date +%s) + CHECKS_TIMEOUT_MINUTES * 60 ))
-          reason="the checks did not all finish green within $CHECKS_TIMEOUT_MINUTES minutes"
+          reason=timeout
           while [ "$(date +%s)" -lt "$deadline" ]; do
             pr=$(gh pr view "$PR_NUMBER" --json headRefOid,mergeable,statusCheckRollup)
             if [ "$(jq -r .headRefOid <<< "$pr")" != "$NEXT_SHA" ]; then
@@ -205,15 +206,55 @@ jobs:
             mergeable=$(jq -r .mergeable <<< "$pr")
             verdict=$(jq .statusCheckRollup <<< "$pr" | node scripts/release.mjs verdict)
             echo "Checks: $verdict, mergeable: $mergeable"
-            if [ "$mergeable" = "CONFLICTING" ]; then reason="the release PR conflicts with main"; break; fi
-            if [ "$verdict" = "red" ]; then reason="a check failed"; break; fi
+            if [ "$mergeable" = "CONFLICTING" ]; then reason=conflict; break; fi
+            if [ "$verdict" = "red" ]; then reason=failed-check; break; fi
             if [ "$verdict" = "green" ] && [ "$mergeable" = "MERGEABLE" ]; then exit 0; fi
             sleep "$POLL_SECONDS"
           done
+          mkdir -p "$RUNNER_TEMP/held"
+          jq .statusCheckRollup <<< "$pr" > "$RUNNER_TEMP/held/checks.json"
           echo "::warning::Not merged: $reason."
-          echo "ISSUE_TITLE=Release held: checks on next are not green" >> "$GITHUB_ENV"
-          echo "ISSUE_BODY=Not merged: $reason. The release PR stays open: $PR_URL" >> "$GITHUB_ENV"
+          echo "HELD_REASON=$reason" >> "$GITHUB_ENV"
           echo "STOP=1" >> "$GITHUB_ENV"
+
+      # The issue of a held release goes to somebody who repairs it. scripts/release.mjs decides its text, and
+      # release-issue.sh writes it only when the facts changed. Text from a test report goes only through files.
+      - name: Open or update the issue of the held release
+        id: held_issue
+        if: env.HELD_REASON != '' && env.DRY_RUN != 'true'
+        run: |
+          held="$RUNNER_TEMP/held"
+          # Adds the test report of one failed browser job (run id, job id) to reports.json, or names what failed.
+          add_report() {
+            gh api "repos/$GH_REPO/actions/runs/$1/artifacts?per_page=100" > "$held/artifacts.json" \
+              || { failed="listing the artifacts"; return 1; }
+            id=$(jq -n --slurpfile checks "$held/checks.json" --slurpfile artifacts "$held/artifacts.json" \
+              '{checks: $checks[0], artifacts: $artifacts[0]}' | node scripts/release.mjs report-artifact "$2") \
+              || { failed="choosing the artifact"; return 1; }
+            [ -n "$id" ] || { failed="finding an artifact of this attempt"; return 1; }
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$held/report.zip" \
+              || { failed="downloading the artifact"; return 1; }
+            unzip -p "$held/report.zip" results.json > "$held/results.json" || { failed="unzip"; return 1; }
+            jq --arg job "$2" --rawfile report "$held/results.json" '.[$job] = $report' "$held/reports.json" \
+              > "$held/reports.new.json" || { failed="adding the report"; return 1; }
+            mv "$held/reports.new.json" "$held/reports.json"
+          }
+          echo '{}' > "$held/reports.json"
+          node scripts/release.mjs failed-browser-jobs < "$held/checks.json" > "$held/jobs.txt"
+          # A report that cannot be fetched never keeps the issue from opening: its body says that it is missing.
+          while read -r run job <&3; do
+            add_report "$run" "$job" || echo "::warning::No test report for job $job: $failed failed."
+          done 3< "$held/jobs.txt"
+          last_release=null
+          if [ "$HELD_REASON" = "conflict" ]; then
+            last_release=$(gh pr list --base main --head next --state merged --json number | jq 'map(.number) | max')
+          fi
+          jq -n --arg reason "$HELD_REASON" --arg nextSha "$NEXT_SHA" --arg prUrl "$PR_URL" \
+            --argjson lastReleasePr "$last_release" --slurpfile checks "$held/checks.json" \
+            --slurpfile reports "$held/reports.json" \
+            '{reason: $reason, nextSha: $nextSha, prUrl: $prUrl, checks: $checks[0], reports: $reports[0], lastReleasePr: $lastReleasePr}' \
+            | node scripts/release.mjs held-body > "$held/body.md"
+          bash scripts/release-issue.sh --held "Release held: checks on next are not green" "$held/body.md"
 
       # Taken right before the merge, in the same run, so it is the restore point for exactly this release. One comment
       # per merge attempt on purpose: a newer bookmark is a better restore point. Fails closed: no bookmark, no merge.
@@ -438,6 +479,7 @@ jobs:
             Write the release PR body=${{ steps.pr_body.outcome }}
             Open the release PR=${{ steps.open_pr.outcome }}
             Wait for the release PR's checks to be green=${{ steps.pr_checks.outcome }}
+            Open or update the issue of the held release=${{ steps.held_issue.outcome }}
             Save the D1 Time Travel bookmark before the migration=${{ steps.bookmark.outcome }}
             Merge the release PR=${{ steps.merge.outcome }}
             Read the merge commit=${{ steps.merge_commit.outcome }}
