@@ -22,11 +22,15 @@ import {
   FAILED_TITLE,
   JOB_ID,
   jobUrl,
+  PR_1234_CHECKS,
+  PR_1234_OWN_RUNS,
+  PR_1234_PUSH_CHECKS,
+  PR_1234_PUSH_RUN,
   playwrightReport,
   RUN_ID,
 } from "./helpers/held-release";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const run = (name: string, status: string, conclusion: string | null = null) => ({
   workflowName: "CI",
@@ -138,6 +142,76 @@ describe("#1212: only the newest entry of each check counts", () => {
   it("never hides a failure that it cannot order: no start time, or the same one", () => {
     expect(bothOrders([e2e("FAILURE"), e2e("SUCCESS", LATER)])).toEqual(["red", "red"]);
     expect(bothOrders([e2e("FAILURE", LATER), e2e("SUCCESS", LATER)])).toEqual(["red", "red"]);
+  });
+});
+
+describe("#1237: the verdict on the release PR needs its own runs", () => {
+  const WORKFLOWS: string[] = JSON.parse(readFileSync("scripts/release-pr-workflows.json", "utf8"));
+  const verdictOn = (runs: object[], checks: object[] = PR_1234_PUSH_CHECKS) =>
+    JSON.parse(
+      execFileSync(process.execPath, ["scripts/release.mjs", "release-verdict"], {
+        input: JSON.stringify({ checks, runs, workflows: WORKFLOWS }),
+        encoding: "utf8",
+      }),
+    );
+  const ALL_RUNS = [...PR_1234_OWN_RUNS, PR_1234_PUSH_RUN];
+  /** All runs of #1234, with the own run of one workflow changed. */
+  const withOwnRun = (workflow: string, changes: object) =>
+    ALL_RUNS.map((run) =>
+      run.event === "pull_request" && run.workflowName === workflow ? { ...run, ...changes } : run,
+    );
+
+  it("is pending, not green, when only the push run of next is listed with its nine checks", () => {
+    expect(PR_1234_PUSH_CHECKS).toHaveLength(9);
+    expect(checksVerdict(PR_1234_PUSH_CHECKS)).toBe("green");
+    expect(verdictOn([PR_1234_PUSH_RUN])).toEqual({ verdict: "pending", awaitedWorkflows: WORKFLOWS });
+  });
+
+  it("is green with all checks and all five runs of the release PR", () => {
+    expect(verdictOn(ALL_RUNS, PR_1234_CHECKS)).toEqual({ verdict: "green", awaitedWorkflows: [] });
+  });
+
+  it.each(["CI", "Security", "AI review", "CodeQL"])("waits for the own run of %s, and names it", (workflow) => {
+    const without = ALL_RUNS.filter((run) => run.event === "push" || run.workflowName !== workflow);
+    const unfinished = ["queued", "in_progress"].map((status) => withOwnRun(workflow, { status, conclusion: "" }));
+    for (const runs of [without, ...unfinished]) {
+      expect(verdictOn(runs)).toEqual({ verdict: "pending", awaitedWorkflows: [workflow] });
+    }
+  });
+
+  it("is red for a red check, also without own runs, and for a red own run that the checks do not show yet", () => {
+    const failed = checkRun("e2e 1/4", { startedAt: "2026-12-28T02:50:00Z" });
+    expect(verdictOn([PR_1234_PUSH_RUN], [...PR_1234_PUSH_CHECKS, failed]).verdict).toBe("red");
+    expect(verdictOn(withOwnRun("Security", { conclusion: "failure" })).verdict).toBe("red");
+  });
+
+  it("counts only the newest own run of a workflow, in either order", () => {
+    const [codeql] = PR_1234_OWN_RUNS;
+    const earlier = { ...codeql, createdAt: "2026-12-28T02:00:00Z" };
+    const bothOrders = (older: object, newer: object) => {
+      const others = ALL_RUNS.filter((run) => run !== codeql);
+      return [verdictOn([...others, older, newer]).verdict, verdictOn([newer, older, ...others]).verdict];
+    };
+    expect(bothOrders({ ...earlier, conclusion: "cancelled" }, codeql)).toEqual(["green", "green"]);
+    const running = { ...codeql, status: "in_progress", conclusion: "" };
+    expect(bothOrders(earlier, running)).toEqual(["pending", "pending"]);
+  });
+
+  it.each(["skipped", "neutral"])("takes an own run that ended %s as green", (conclusion) => {
+    expect(verdictOn(withOwnRun("AI review", { conclusion })).verdict).toBe("green");
+  });
+
+  it("names the awaited workflows in the held issue, which is a new fact", () => {
+    const hold = { reason: "timeout" as const, nextSha: NEXT_SHA, prUrl: "", checks: [], reports: {} };
+    const plain = heldIssueBody(hold);
+    expect(plain).not.toContain("missing or has not ended");
+    const named = heldIssueBody({ ...hold, awaitedWorkflows: ["CI", "AI review"] });
+    expect(named).toContain("The release PR's own run is missing or has not ended: `CI`, `AI review`.");
+    const changed = execFileSync(process.execPath, ["scripts/release.mjs", "hold-changed"], {
+      input: JSON.stringify({ openBody: plain, body: named }),
+      encoding: "utf8",
+    });
+    expect(changed).toBe("true\n");
   });
 });
 

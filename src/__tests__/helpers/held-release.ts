@@ -21,6 +21,75 @@ export const checkRun = (name: string, overrides: Record<string, unknown> = {}) 
   ...overrides,
 });
 
+// Release PR #1234 (issue 1237, 2026-12-28): the runs of its commit, as `gh run list` answers them, and its
+// statusCheckRollup. The push run of next started first; the PR's own four runs were created at 02:42:28Z.
+const at = (time: string) => `2026-12-28T${time}Z`;
+const OWN_RUNS_CREATED = at("02:42:28");
+
+const listedRun = (workflowName: string, updatedAt: string) => ({
+  workflowName,
+  event: "pull_request",
+  status: "completed",
+  conclusion: "success",
+  createdAt: OWN_RUNS_CREATED,
+  updatedAt: at(updatedAt),
+});
+
+export const PR_1234_OWN_RUNS = [
+  listedRun("CodeQL", "02:43:30"),
+  listedRun("CI", "02:45:36"),
+  listedRun("AI review", "02:42:54"),
+  listedRun("Security", "02:43:08"),
+];
+
+export const PR_1234_PUSH_RUN = {
+  ...listedRun("CI", "02:42:03"),
+  event: "push",
+  createdAt: at("02:26:50"),
+};
+
+const rollupEntry = (workflowName: string, name: string, [startedAt, completedAt]: string[], skipped?: "SKIPPED") => ({
+  __typename: "CheckRun",
+  name,
+  workflowName,
+  status: "COMPLETED",
+  conclusion: skipped ?? "SUCCESS",
+  startedAt: at(startedAt),
+  completedAt: at(completedAt),
+});
+
+// biome-ignore lint/suspicious/noTemplateCurlyInString: the name GitHub gives a skipped matrix job, as answered
+const SKIPPED_MATRIX = "e2e ${{ matrix.shard }}/4";
+
+export const PR_1234_CHECKS = [
+  rollupEntry("AI review", "review", ["02:42:47", "02:42:53"]),
+  rollupEntry("CI", "check", ["02:42:35", "02:45:36"]),
+  rollupEntry("CI", "check", ["02:26:57", "02:29:10"]),
+  rollupEntry("CodeQL", "Analyze (JavaScript and TypeScript)", ["02:42:34", "02:43:29"]),
+  rollupEntry("Security", "npm audit (production dependencies)", ["02:42:35", "02:43:07"]),
+  rollupEntry("CI", "e2e-proof", ["02:42:35", "02:42:43"]),
+  rollupEntry("CI", "e2e-proof", ["02:26:58", "02:27:05"]),
+  rollupEntry("Security", "Review new dependencies", ["02:42:34", "02:42:40"]),
+  rollupEntry("CI", SKIPPED_MATRIX, ["02:42:43", "02:42:43"], "SKIPPED"),
+  rollupEntry("CI", "e2e 1/4", ["02:27:12", "02:35:07"]),
+  rollupEntry("CI", "e2e 2/4", ["02:36:04", "02:42:02"]),
+  rollupEntry("CI", "e2e 3/4", ["02:27:11", "02:33:06"]),
+  rollupEntry("CI", "e2e 4/4", ["02:36:04", "02:41:03"]),
+  rollupEntry("CI", SKIPPED_MATRIX, ["02:35:57", "02:27:05"], "SKIPPED"),
+  rollupEntry("CI", "e2e 1/4", ["02:42:49", "02:42:51"]),
+  rollupEntry("CI", "e2e 2/4", ["02:42:49", "02:42:51"]),
+  rollupEntry("CI", "e2e 3/4", ["02:42:49", "02:42:52"]),
+  rollupEntry("CI", "e2e 4/4", ["02:42:50", "02:42:54"]),
+  rollupEntry("CI", "deploy", ["02:45:36", "02:45:36"], "SKIPPED"),
+  rollupEntry("CI", "deploy", ["02:42:02", "02:42:02"], "SKIPPED"),
+  rollupEntry("CI", "Report the broken live site", ["02:45:36", "02:45:36"], "SKIPPED"),
+  rollupEntry("CI", "Report the broken live site", ["02:42:02", "02:42:02"], "SKIPPED"),
+  rollupEntry("", "CodeQL", ["02:43:21", "02:43:23"]),
+];
+
+/** The checks of the push run alone: what the list held before the PR's own runs existed. */
+export const PR_1234_PUSH_CHECKS = PR_1234_CHECKS.filter((check) => check.startedAt < OWN_RUNS_CREATED);
+
 /** A job as `gh run view --json jobs` gives it. */
 export const runJob = (name: string, overrides: Record<string, unknown> = {}) => ({
   name,

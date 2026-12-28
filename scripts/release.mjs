@@ -5,6 +5,9 @@
 //     action                   stdin: JSON { hasChanges }   prints skip | release
 //     verdict                  stdin: JSON statusCheckRollup (from `gh pr view`)   prints green | red | pending
 //                              for the newest entry of each check
+//     release-verdict          stdin: JSON { checks, runs, workflows }: statusCheckRollup, the runs of `gh run list` and
+//                              the names in release-pr-workflows.json   prints { verdict, awaitedWorkflows }: green | red
+//                              | pending for the release PR, and the workflows whose own run is missing or not ended
 //     body                     stdin: JSON { files, commits }   prints the release PR body
 //     sync-message <pr>        prints the commit message of the sync that follows release PR <pr>
 //     sync-hand-fix <pr>       prints the one-line hand fix for a sync that failed
@@ -14,11 +17,12 @@
 //     failed-browser-jobs      stdin: JSON statusCheckRollup   prints `<run id> <job id>`, one line per failed browser job
 //     report-artifact <job id> stdin: JSON { checks, artifacts }   prints the id of the artifact with that job's test
 //                              report, or nothing when the run has none of that attempt
-//     held-body                stdin: JSON { reason, nextSha, prUrl, checks, reports, lastReleasePr, secondTry }
-//                              prints the body of the issue of a held release. `reason` is failed-check, conflict or
-//                              timeout; `prUrl` is empty when no release PR is open; `reports` maps a job id to the text
-//                              of its results.json; lastReleasePr is read for a conflict only; secondTry ({ code, why },
-//                              may be null) says why there was no second try
+//     held-body                stdin: JSON { reason, nextSha, prUrl, checks, reports, lastReleasePr, secondTry,
+//                              awaitedWorkflows }   prints the body of the issue of a held release. `reason` is
+//                              failed-check, conflict or timeout; `prUrl` is empty when no release PR is open; `reports`
+//                              maps a job id to the text of its results.json; lastReleasePr is read for a conflict only;
+//                              secondTry ({ code, why }, may be null) says why there was no second try;
+//                              awaitedWorkflows (may be absent) is what release-verdict answered at the time limit
 //     hold-changed             stdin: JSON { openBody, body }   prints true when `body` has facts that the open issue's
 //                              body lacks, otherwise false
 //     run-state <attempt>      stdin: JSON run of `gh run list` ({ databaseId, attempt, status, conclusion }) or null
@@ -152,6 +156,30 @@ export function checksVerdict(checkRuns) {
   if (states.includes("red")) return "red";
   if (states.length === 0 || states.includes("pending")) return "pending";
   return "green";
+}
+
+/**
+ * The verdict on the release PR. Its commit already carries the checks of the push run of `next`, so a green check list
+ * does not show that the PR's own checks exist yet: each of `workflows` also needs a run of the event `pull_request`
+ * among `runs` (the answer of `gh run list` for that commit), and only its newest one counts. `awaitedWorkflows` are
+ * those whose own run is missing or has not ended.
+ */
+function releaseVerdict({ checks, runs, workflows }) {
+  const ownRuns = runs
+    .filter((run) => run.event === "pull_request")
+    .map(({ workflowName, status, conclusion, createdAt }) => {
+      return { workflowName, name: workflowName, status, conclusion, startedAt: createdAt };
+    });
+  // Each in a call of its own, never in one list with `checks`: a run and a job with the same name stay apart.
+  const own = workflows.map((workflow) => ({
+    workflow,
+    verdict: checksVerdict(ownRuns.filter((run) => run.workflowName === workflow)),
+  }));
+  const verdicts = [checksVerdict(checks), ...own.map(({ verdict }) => verdict)];
+  return {
+    verdict: ["red", "pending"].find((state) => verdicts.includes(state)) ?? "green",
+    awaitedWorkflows: own.filter(({ verdict }) => verdict === "pending").map(({ workflow }) => workflow),
+  };
 }
 
 /** The release PR body: the changed files, then the commit subjects (newest first, at most MAX_LISTED_COMMITS). */
@@ -330,8 +358,10 @@ function testsIn(reportText) {
  * The hidden last line of the held issue: what a later hold compares to know whether the facts changed. A new run link
  * or error text is no new fact, so neither is in it.
  */
-function heldMarker({ reason, nextSha, failed, jobs, code }) {
-  const state = hashOf([nextSha, reason, failed.map(checkId).sort()]);
+function heldMarker({ reason, nextSha, failed, jobs, code, awaitedWorkflows }) {
+  // Added only when there are any, so the markers of open issues without them still compare as equal.
+  const awaited = awaitedWorkflows.length > 0 ? [[...awaitedWorkflows].sort()] : [];
+  const state = hashOf([nextSha, reason, failed.map(checkId).sort(), ...awaited]);
   const tests = jobs.map(({ shard, failures }) => {
     if (!failures) return `${shard}:${UNREAD}`;
     const names = failures.map(({ file, test }) => JSON.stringify([file ?? "", test]));
@@ -404,10 +434,12 @@ function fitting(lines, room) {
  * link, for each failed browser job its failed tests, and the order. Everything from a report or a check is shown as
  * inert code. With the title it stays under MAX_ISSUE_LENGTH.
  * @param {{ reason: "failed-check" | "conflict" | "timeout", nextSha: string, prUrl: string, checks: object[],
- *   reports: Record<string, string>, lastReleasePr?: number, secondTry?: { code: string, why: string } | null }} hold
+ *   reports: Record<string, string>, lastReleasePr?: number, secondTry?: { code: string, why: string } | null,
+ *   awaitedWorkflows?: string[] }} hold
  *   `checks` is the statusCheckRollup, `reports` maps a job id to the text of its results.json
  */
-export function heldIssueBody({ reason, nextSha, prUrl, checks, reports, lastReleasePr, secondTry }) {
+export function heldIssueBody(hold) {
+  const { reason, nextSha, prUrl, checks, reports, lastReleasePr, secondTry, awaitedWorkflows = [] } = hold;
   const failed = failedChecks(checks);
   const jobs = failedBrowserJobs(checks).map((job) => ({ ...job, ...testsIn(reports[job.jobId]) }));
   const checkLines = failed.map(checkLine);
@@ -416,15 +448,17 @@ export function heldIssueBody({ reason, nextSha, prUrl, checks, reports, lastRel
     .filter(({ problem }) => problem)
     .map(({ check, problem }) => `- \`${check.name}\`: ${problem}, so its failed tests are not known.`);
 
+  const awaitedNames = awaitedWorkflows.map((name) => `\`${plainLine(name)}\``).join(", ");
   const head = [
     `Not merged: ${HELD_REASONS[reason]}.`,
+    ...(awaitedNames ? [`The release PR's own run is missing or has not ended: ${awaitedNames}.`] : []),
     ...(secondTry ? [`No second try: ${secondTry.why}.`] : []),
     "",
     `Commit of \`next\`: ${nextSha}`,
     `Release PR: ${prUrl || "none is open yet."}`,
   ];
   const order = reason === "conflict" ? conflictOrder(lastReleasePr) : REPAIR_ORDER;
-  const marker = heldMarker({ reason, nextSha, failed, jobs, code: secondTry?.code });
+  const marker = heldMarker({ reason, nextSha, failed, jobs, code: secondTry?.code, awaitedWorkflows });
   const bodyWith = ({ checks: listedChecks, tests: listedTests, cut }) =>
     [
       ...head,
@@ -664,6 +698,7 @@ const LINK_FIELDS = { detailsUrl: isOptionalLink };
 const isSha = (value) => isText(value) && /^[0-9a-f]{40}$/.test(value);
 const isReadableTime = (value) => isText(value) && !Number.isNaN(Date.parse(value));
 const isTextList = (value) => Array.isArray(value) && value.every(isText);
+const isNameList = (value) => Array.isArray(value) && value.every(isName);
 /** A code of the second-try decision, as the held marker can hold it. */
 const isCode = (value) => isText(value) && /^[a-z-]+$/.test(value);
 const isPresent = (value) => value !== undefined;
@@ -691,6 +726,7 @@ function heldBodyCommand(input) {
     checks: isPresent,
     reports: isTextMap,
     secondTry: (value) => value === undefined || value === null || (isCode(value.code) && isName(value.why)),
+    awaitedWorkflows: (value) => value === undefined || isNameList(value),
   });
   if (hold.reason === "conflict" && !isPositiveInteger(hold.lastReleasePr)) {
     throw new Error('held-body: "lastReleasePr" on stdin is missing or has the wrong type');
@@ -706,6 +742,26 @@ function checkEntries(command, list, rules) {
       throw new Error(`${command}: entry ${index + 1} on stdin: "${wrong[0]}" is missing or has the wrong type`);
     }
   }
+}
+
+const RUN_FIELDS = {
+  workflowName: isName,
+  event: isName,
+  status: isName,
+  conclusion: isText,
+  createdAt: isReadableTime,
+};
+
+function releaseVerdictCommand(input) {
+  const command = "release-verdict";
+  const fields = parseFields(command, input, {
+    checks: isPresent,
+    runs: Array.isArray,
+    workflows: (value) => isNameList(value) && value.length > 0,
+  });
+  checkEntries(command, fields.runs, RUN_FIELDS);
+  const checks = parseCheckList(command, fields.checks);
+  return JSON.stringify(releaseVerdict({ ...fields, checks }));
 }
 
 function runStateCommand(input, attempt) {
@@ -797,6 +853,7 @@ const COMMANDS = {
   "added-migrations": (input) => addedMigrations(nonEmptyLines(input)).join("\n"),
   action: (input) => releaseAction(JSON.parse(input)),
   verdict: (input) => checksVerdict(parseCheckList("verdict", parseJson("verdict", input))),
+  "release-verdict": releaseVerdictCommand,
   body: (input) => releaseBody(JSON.parse(input)),
   "sync-message": (_input, prNumber) => syncMessage(prNumber),
   "sync-hand-fix": (_input, prNumber) => syncHandFix(prNumber),
