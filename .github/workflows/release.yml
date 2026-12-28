@@ -134,6 +134,9 @@ jobs:
         if: env.STOP != '1'
         run: |
           echo "NEXT_SHA=$(git rev-parse origin/next)" >> "$GITHUB_ENV"
+          # The workflows that must run on the release PR, read from next as data: this job runs main's scripts, but the
+          # PR runs next's workflows. Main's list would wait for a workflow that next removed, on every release.
+          git show origin/next:scripts/release-pr-workflows.json > "$RUNNER_TEMP/workflows.json"
           has_changes=true
           if git diff --quiet origin/main origin/next; then has_changes=false; fi
           git diff --name-only origin/main origin/next > "$RUNNER_TEMP/files.txt"
@@ -285,14 +288,24 @@ jobs:
           echo "PR_URL=$url" >> "$GITHUB_ENV"
           echo "PR_NUMBER=${url##*/}" >> "$GITHUB_ENV"
 
-      # Next's own head may have no checks (ci.yml runs on PRs and pushes), so the gate reads the PR's checks.
+      # The commit of next already carries the checks of its green push run, so the gate also needs the release PR's own
+      # runs (event pull_request) to be there and ended. The runs are read first: the check list that is read after them
+      # then holds the checks of every run that had ended.
       - name: Wait for the release PR's checks to be green
         id: pr_checks
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
           deadline=$(( $(date +%s) + CHECKS_TIMEOUT_MINUTES * 60 ))
           reason=timeout
+          awaited='[]'
           while [ "$(date +%s)" -lt "$deadline" ]; do
+            # A failed poll (API error) counts as pending, so nothing merges without a successful one.
+            if runs=$(gh run list --branch next --commit "$NEXT_SHA" --json workflowName,event,status,conclusion,createdAt); then
+              is_listed=true
+            else
+              is_listed=false
+              echo "::warning::Could not read the runs of $NEXT_SHA."
+            fi
             pr=$(gh pr view "$PR_NUMBER" --json headRefOid,mergeable,statusCheckRollup)
             if [ "$(jq -r .headRefOid <<< "$pr")" != "$NEXT_SHA" ]; then
               # Merging now would ship commits the migration list never saw.
@@ -301,7 +314,14 @@ jobs:
               exit 0
             fi
             mergeable=$(jq -r .mergeable <<< "$pr")
-            verdict=$(jq .statusCheckRollup <<< "$pr" | node scripts/release.mjs verdict)
+            verdict=pending
+            if [ "$is_listed" = "true" ]; then
+              answer=$(jq --argjson runs "$runs" --slurpfile workflows "$RUNNER_TEMP/workflows.json" \
+                '{checks: .statusCheckRollup, runs: $runs, workflows: $workflows[0]}' <<< "$pr" \
+                | node scripts/release.mjs release-verdict)
+              verdict=$(jq -r .verdict <<< "$answer")
+              awaited=$(jq -c .awaitedWorkflows <<< "$answer")
+            fi
             echo "Checks: $verdict, mergeable: $mergeable"
             if [ "$mergeable" = "CONFLICTING" ]; then reason=conflict; break; fi
             if [ "$verdict" = "red" ]; then reason=failed-check; break; fi
@@ -311,6 +331,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/held"
           jq .statusCheckRollup <<< "$pr" > "$RUNNER_TEMP/held/checks.json"
           echo "::warning::Not merged: $reason."
+          # At the time limit the log and the issue name the workflows: the listed checks alone can all be green.
+          if [ "$reason" = "timeout" ] && [ "$awaited" != "[]" ]; then
+            echo "$awaited" > "$RUNNER_TEMP/held/awaited-workflows.json"
+            echo "::warning::The release PR's own run is missing or has not ended: $(jq -r 'join(", ")' <<< "$awaited")."
+          fi
           echo "HELD_REASON=$reason" >> "$GITHUB_ENV"
           echo "STOP=1" >> "$GITHUB_ENV"
 
@@ -331,10 +356,13 @@ jobs:
           if [ "$HELD_REASON" = "conflict" ]; then
             last_release=$(gh pr list --base main --head next --state merged --json number | jq 'map(.number) | max')
           fi
+          # Written only when the wait step reached its limit while a workflow's own run was missing or not ended.
+          awaited='[]'
+          if [ -f "$held/awaited-workflows.json" ]; then awaited=$(cat "$held/awaited-workflows.json"); fi
           jq -n --arg reason "$HELD_REASON" --arg nextSha "$NEXT_SHA" --arg prUrl "$PR_URL" \
-            --argjson lastReleasePr "$last_release" --argjson secondTry "$second_try" \
+            --argjson lastReleasePr "$last_release" --argjson secondTry "$second_try" --argjson awaited "$awaited" \
             --slurpfile checks "$held/checks.json" --slurpfile reports "$held/reports.json" \
-            '{reason: $reason, nextSha: $nextSha, prUrl: $prUrl, checks: $checks[0], reports: $reports[0], lastReleasePr: $lastReleasePr, secondTry: $secondTry}' \
+            '{reason: $reason, nextSha: $nextSha, prUrl: $prUrl, checks: $checks[0], reports: $reports[0], lastReleasePr: $lastReleasePr, secondTry: $secondTry, awaitedWorkflows: $awaited}' \
             | node scripts/release.mjs held-body > "$held/body.md"
           bash scripts/release-issue.sh --held "Release held: checks on next are not green" "$held/body.md"
 

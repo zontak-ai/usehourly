@@ -8,12 +8,15 @@ import {
   FAILED_TITLE,
   JOB_ID,
   jobUrl,
+  PR_1234_OWN_RUNS,
+  PR_1234_PUSH_CHECKS,
+  PR_1234_PUSH_RUN,
   playwrightReport,
   RUN_ID,
   runJob,
 } from "./helpers/held-release";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -427,8 +430,18 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
        // ci.json: per commit its push run, with the states \`run list\` answers one after the other (the last one stays),
        // the jobs per attempt, and what a rerun brings.
        const runById = (runs) => Object.values(runs).find(({ id }) => String(id) === args[0]);
+       // pr-runs.json: what \`run list\` without --event answers (the wait step), one after the other; the last one
+       // stays, and null is a failed call.
+       const listPrRuns = () => {
+         const answers = load("pr-runs.json");
+         const answer = answers.length > 1 ? answers.shift() : answers[0];
+         save("pr-runs.json", answers);
+         if (answer === null) throw new Error("HTTP 502");
+         console.log(JSON.stringify(answer));
+       };
        const commands = {
          "run list": () => {
+           if (!option("--event")) return listPrRuns();
            const runs = load("ci.json");
            const run = runs[option("--commit")];
            if (!run) return console.log("[]");
@@ -628,6 +641,91 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
   // Vitest's default 5 seconds.
   const RELEASE_STEPS_TIMEOUT_MS = 60_000;
 
+  /** The answers of the wait step's `gh run list`, and the list of workflows that the plan step wrote. */
+  function answerPrRuns(answers: (object[] | null)[]) {
+    writeFileSync(join(folder, "pr-runs.json"), JSON.stringify(answers));
+    copyFileSync(join(ROOT, "scripts/release-pr-workflows.json"), join(folder, "workflows.json"));
+  }
+
+  describe("#1237: the wait step needs the release PR's own runs", { timeout: RELEASE_STEPS_TIMEOUT_MS }, () => {
+    const WAIT_STEP = "Wait for the release PR's checks to be green";
+    const NEXT = "e9301a0".padEnd(40, "0");
+    const env = {
+      GH_REPO: "acme/app",
+      PR_NUMBER: "1234",
+      PR_URL: "https://github.example/acme/app/pull/1234",
+      NEXT_SHA: NEXT,
+      POLL_SECONDS: "0",
+      CHECKS_TIMEOUT_MINUTES: "1",
+    };
+    const PUSH_ONLY = [PR_1234_PUSH_RUN];
+    const RUNNING = [
+      ...PR_1234_OWN_RUNS.map((run) => ({ ...run, status: "in_progress", conclusion: "" })),
+      PR_1234_PUSH_RUN,
+    ];
+    const ENDED = [...PR_1234_OWN_RUNS, PR_1234_PUSH_RUN];
+
+    /** The wait step with the push run's green checks and a mergeable PR from the first look on. */
+    function waitWith(answers: (object[] | null)[]) {
+      const pr = { headRefOid: NEXT, mergeable: "MERGEABLE", statusCheckRollup: PR_1234_PUSH_CHECKS };
+      writeFileSync(join(folder, "pr.json"), JSON.stringify(pr));
+      answerPrRuns(answers);
+      const waited = releaseStep(WAIT_STEP, env);
+      expect(waited.status, waited.stderr).toBe(0);
+      const looks = [...waited.stdout.matchAll(/^Checks: (\w+),/gm)].map(([, verdict]) => verdict);
+      const written = existsSync(join(folder, "github-env")) ? readFileSync(join(folder, "github-env"), "utf8") : "";
+      return { looks, written, log: waited.stdout };
+    }
+
+    /** A clock that moves 25 seconds each time it is read, so the 1-minute limit is reached after two looks. */
+    function fastClock() {
+      const clock = JSON.stringify(join(folder, "clock"));
+      fakeCommand(
+        "date",
+        `const fs = require("node:fs");
+         const now = fs.existsSync(${clock}) ? Number(fs.readFileSync(${clock}, "utf8")) + 25 : 0;
+         fs.writeFileSync(${clock}, String(now));
+         console.log(now);`,
+      );
+    }
+
+    it("is pending until the PR's own runs have ended, then green", () => {
+      const { looks, written } = waitWith([PUSH_ONLY, RUNNING, ENDED]);
+      expect(looks).toEqual(["pending", "pending", "green"]);
+      expect(written).toBe("");
+    });
+
+    it("is green at the first look for an open PR whose own runs of the commit had ended before", () => {
+      expect(waitWith([ENDED]).looks).toEqual(["green"]);
+    });
+
+    it("warns about a failed `gh run list`, counts the look as pending and goes on", () => {
+      const { looks, written, log } = waitWith([null, ENDED]);
+      expect(log).toContain(`::warning::Could not read the runs of ${NEXT}.`);
+      expect(looks).toEqual(["pending", "green"]);
+      expect(written).toBe("");
+    });
+
+    it("holds the release at the limit when every `gh run list` fails", () => {
+      fastClock();
+      const { looks, written } = waitWith([null]);
+      expect(looks).toEqual(["pending", "pending"]);
+      expect(written).toBe("HELD_REASON=timeout\nSTOP=1\n");
+    });
+
+    it("names the workflow without an ended own run in the log and the held issue at the limit", () => {
+      fastClock();
+      const { written, log } = waitWith([ENDED.filter((run) => run.workflowName !== "Security")]);
+      expect(written).toBe("HELD_REASON=timeout\nSTOP=1\n");
+      expect(log).toContain("::warning::The release PR's own run is missing or has not ended: Security.");
+      rmSync(join(folder, "date"));
+      const held = releaseStep("Open or update the issue of the held release", env);
+      expect(held.status, held.stderr).toBe(0);
+      expect(issues()[0].body).toContain("Not merged: timeout");
+      expect(issues()[0].body).toContain("The release PR's own run is missing or has not ended: `Security`.");
+    });
+  });
+
   describe("#1218: a held release", { timeout: RELEASE_STEPS_TIMEOUT_MS }, () => {
     const HELD_TITLE = "Release held: checks on next are not green";
     const HELD_STEP = "Open or update the issue of the held release";
@@ -647,6 +745,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     function hold({ sha = NEXT, mergeable = "MERGEABLE", checks = [checkRun("e2e 1/4")], report, env }: Hold = {}) {
       const pr = { headRefOid: sha, mergeable, statusCheckRollup: checks };
       writeFileSync(join(folder, "pr.json"), JSON.stringify(pr));
+      answerPrRuns([PR_1234_OWN_RUNS]);
       const artifact = { id: 5, name: "e2e-timings-1", expired: false, created_at: "2026-12-26T14:59:00Z" };
       writeFileSync(join(folder, "artifacts.json"), JSON.stringify({ [RUN_ID]: { artifacts: [artifact] } }));
       writeFileSync(join(folder, "reports.json"), JSON.stringify({ 5: report ?? playwrightReport({}) }));
