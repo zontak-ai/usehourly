@@ -176,12 +176,17 @@ export async function signUpByApi(page: Page) {
     data: { name: user.name, email: user.email, password: user.password },
   });
   expect(made.ok(), `sign-up call answered ${made.status()}`).toBe(true);
+  await signInByApi(page, user);
+  return user;
+}
+
+/** Signs an existing account in with its password, through the same calls the sign-in page makes. */
+export async function signInByApi(page: Page, user: { email: string; password: string }) {
   const { csrfToken } = (await (await page.request.get("/api/auth/csrf")).json()) as { csrfToken: string };
   const signedIn = await page.request.post("/api/auth/callback/credentials", {
     form: { csrfToken, email: user.email, password: user.password, json: "true" },
   });
   expect(signedIn.ok(), `sign-in call answered ${signedIn.status()}`).toBe(true);
-  return user;
 }
 
 /** Where the "shared-account" project (e2e/shared-account.setup.ts) saves the signed-in state of the run's one shared account. */

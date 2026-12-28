@@ -89,6 +89,16 @@ test.describe("public pages", () => {
     await expect(page.getByText("Last updated December 2026")).toBeVisible();
   });
 
+  test("the privacy page names the cookie that remembers a log-out", async ({ page }) => {
+    await page.goto("/privacy");
+    const cookies = page
+      .getByRole("heading", { name: "Cookies and your browser" })
+      .locator("xpath=following-sibling::ul[1]");
+    await expect(cookies.getByRole("listitem").first()).toContainText(
+      "one that remembers when you last logged out in this browser",
+    );
+  });
+
   test("the privacy and terms pages link to the support address", async ({ page }) => {
     for (const path of ["/privacy", "/terms"]) {
       await page.goto(path);
