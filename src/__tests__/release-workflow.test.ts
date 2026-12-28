@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { RELEASE_ISSUE_TITLES } from "../../scripts/release.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -340,6 +340,66 @@ describe("#1181: what every failed step needs for its issue", () => {
   });
 });
 
+/**
+ * The name of a workflow that starts on every pull request into main, or undefined when it never starts on one. The
+ * file is read as text (no YAML package is a dependency), so a form that this cannot judge fails with the file name.
+ */
+function releasePrWorkflow(file: string, text: string) {
+  const refuse = (form: string) => {
+    throw new Error(`${file}: cannot judge whether it starts on a pull request into main: ${form}`);
+  };
+  const lines = text.split("\n").filter((line) => !/^\s*(#|$)/.test(line));
+  const start = lines.findIndex((line) => line.startsWith("on:"));
+  if (!/^on:\s*(#.*)?$/.test(lines[start] ?? "")) refuse("`on:` is not a block");
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => !line.startsWith(" "));
+  const block = rest.slice(0, end < 0 ? rest.length : end).join("\n");
+  const events = block.split(/\n(?= {2}\S)/);
+  if (!events.every((event) => /^ {2}[a-z_]+:/.test(event))) refuse("`on:` is not a block of events");
+  if (block.includes("pull_request_target")) refuse("pull_request_target");
+  const pullRequest = events.find((event) => event.startsWith("  pull_request:"));
+  if (pullRequest === undefined) return undefined;
+  if (!/^ {2}pull_request:\s*(#.*)?(\n|$)/.test(pullRequest)) refuse("a value on the `pull_request:` line");
+  const filterValue = (key: string) => pullRequest.match(new RegExp(`^ {4}${key}:(.*)$`, "m"))?.[1];
+  const inlineList = (key: string) => {
+    const value = filterValue(key);
+    if (value === undefined) return undefined;
+    const list = value.match(/^\s*\[(.*)\]\s*(#.*)?$/)?.[1] ?? refuse(`\`${key}\` is not an inline list`);
+    return list.split(",").map((entry) => entry.trim().replace(/^["']|["']$/g, ""));
+  };
+  if (filterValue("branches-ignore") !== undefined) refuse("branches-ignore");
+  const branches = inlineList("branches");
+  if (branches?.some((branch) => /[*?+[!]/.test(branch))) refuse("a pattern in `branches`");
+  if (branches && !branches.includes("main")) return undefined;
+  if (filterValue("paths") !== undefined || filterValue("paths-ignore") !== undefined) refuse("a path filter");
+  const types = inlineList("types");
+  if (types && !(types.includes("opened") && types.includes("synchronize"))) refuse("`types` of a new release PR");
+  return text.match(/^name:\s*["']?(.+?)["']?\s*$/m)?.[1] ?? refuse("no `name:`");
+}
+
+describe("#1237: the release PR's own runs", () => {
+  it("lists exactly the workflows that start on a pull request into main", () => {
+    const folder = ".github/workflows";
+    const names = readdirSync(folder)
+      .filter((file) => /\.ya?ml$/.test(file))
+      .map((file) => releasePrWorkflow(file, readFileSync(join(folder, file), "utf8")))
+      .filter((name) => name !== undefined);
+    const listed: string[] = JSON.parse(readFileSync("scripts/release-pr-workflows.json", "utf8"));
+    expect([...listed].sort()).toEqual(names.sort());
+    expect(listed).not.toContain("Mutation testing");
+  });
+
+  it("reads the runs before the check list, and judges both with the list of next", () => {
+    const wait = stepNamed("Wait for the release PR's checks to be green");
+    expect(wait.indexOf("gh run list")).toBeGreaterThan(-1);
+    expect(wait.indexOf("gh run list")).toBeLessThan(wait.indexOf("gh pr view"));
+    expect(wait).toContain("release.mjs release-verdict");
+    expect(stepNamed("Decide what to release")).toContain(
+      'git show origin/next:scripts/release-pr-workflows.json > "$RUNNER_TEMP/workflows.json"',
+    );
+  });
+});
+
 describe("the commands the workflow calls", () => {
   it("lists added migrations from git's name-status lines", () => {
     expect(cli(["added-migrations"], "A\tmigrations/0042_x.sql\nM\tsrc/a.ts\n")).toBe("migrations/0042_x.sql\n");
@@ -418,6 +478,24 @@ describe("the commands the workflow calls", () => {
       'entry 1 on stdin: "closedAt"',
     ],
     ["new-wavering-issues", '{"issues":[],"wavering":[{"title":"a","body":""}]}', 'entry 1 on stdin: "endedAt"'],
+    ["release-verdict", "{", "stdin is not JSON"],
+    ["release-verdict", '{"checks":[],"runs":{},"workflows":["CI"]}', '"runs" on stdin'],
+    [
+      "release-verdict",
+      '{"checks":[],"runs":[{"event":"push","status":"completed","conclusion":""}],"workflows":["CI"]}',
+      'entry 1 on stdin: "workflowName"',
+    ],
+    [
+      "release-verdict",
+      '{"checks":[],"runs":[{"workflowName":"CI","event":"push","status":"queued","conclusion":"","createdAt":"soon"}],"workflows":["CI"]}',
+      'entry 1 on stdin: "createdAt"',
+    ],
+    ["release-verdict", '{"checks":[],"runs":[],"workflows":[]}', '"workflows" on stdin'],
+    [
+      "held-body",
+      `{"reason":"timeout","nextSha":"${"a".repeat(40)}","prUrl":"","checks":[],"reports":{},"awaitedWorkflows":[1]}`,
+      '"awaitedWorkflows" on stdin',
+    ],
   ])("%s refuses the input %s and says what is wrong", (command, input, problem) => {
     const needsArgument = ["report-artifact", "run-state"].includes(command);
     const args = needsArgument ? [command, "1"] : [command];
