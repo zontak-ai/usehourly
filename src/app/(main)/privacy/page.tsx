@@ -97,8 +97,9 @@ export default function PrivacyPage() {
       <h2>Cookies and your browser</h2>
       <ul>
         <li>
-          We use one cookie to keep you signed in, and a few small cookies that remember display choices such as light
-          or dark mode. We use no advertising or tracking cookies.
+          We use one cookie to keep you signed in, one that remembers when you last logged out in this browser, so that
+          you stay logged out, and a few small cookies that remember display choices such as light or dark mode. We use
+          no advertising or tracking cookies.
         </li>
         <li>
           Some conveniences, such as the project you used last, are remembered in your browser's own storage. They stay
