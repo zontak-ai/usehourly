@@ -353,6 +353,9 @@ describe("the sample account test in the smoke test: its limit, and the phone", 
   });
 });
 
+/** The squash commit on main of the last live release, as the fake GitHub and git name it. */
+const LIVE_MAIN = "9".repeat(40);
+
 const ciWorkflow = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
 /** Each job of ci.yml by its key, as text. */
 const ciJobs = new Map(
@@ -442,6 +445,11 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
        const commands = {
          "run list": () => {
            if (!option("--event")) return listPrRuns();
+           // The newest green push run of main: there is one when the test names what it released.
+           if (option("--branch") === "main") {
+             const { released } = fs.existsSync(path("git.json")) ? load("git.json") : {};
+             return console.log(JSON.stringify(released ? [{ headSha: "${LIVE_MAIN}" }] : []));
+           }
            const runs = load("ci.json");
            const run = runs[option("--commit")];
            if (!run) return console.log("[]");
@@ -945,28 +953,43 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       afterRerun?: object[];
       /** The result of `e2e 1/4` in attempt 2. */
       second?: "success" | "failure";
+      /** More browser jobs of attempt 1, green: `e2e 2/4` and on, each with the report of these tests. */
+      shards?: FakeTest[][];
     }
 
     const jobLink = (runId: number, jobId: number) => jobUrl(String(jobId), String(runId));
 
-    /** A CI push run whose first attempt failed in `e2e 1/4`, with its jobs, artifacts and reports. */
+    /**
+     * A CI push run with its jobs, artifacts and reports. `e2e 1/4` of attempt 1 failed, unless the scenario's first
+     * attempt ends green.
+     */
     function ciRun(scenario: Scenario = {}) {
-      const { id = 5, day = "26", tests = [{}], second = "success" } = scenario;
+      const { id = 5, day = "26", tests = [{}], second = "success", shards = [] } = scenario;
       const { states = [RED], afterRerun = [RED, state(2, ""), state(2, second)] } = scenario;
       const at = (time: string) => `2026-12-${day}T${time}Z`;
       const job = (name: string, jobId: number, conclusion: string, from: string, to: string) =>
         runJob(name, { url: jobLink(id, jobId), conclusion, startedAt: at(from), completedAt: at(to) });
       const check = job("check", 1, "success", "14:51:00", "14:55:00");
-      const first = [check, job("e2e 1/4", id * 10 + 1, "failure", "14:51:30", "14:59:50")];
-      const again = [check, job("e2e 1/4", id * 10 + 2, second, "15:05:00", "15:12:00")];
-      const report = playwrightReport(...tests.map((test) => ({ file: UNGUARDED, ...test })));
-      const artifact = (artifactId: number, time: string) => ({
+      const isGreenAtOnce = states.some(
+        (entry) => "attempt" in entry && entry.attempt === 1 && "conclusion" in entry && entry.conclusion === "success",
+      );
+      const firstResult = isGreenAtOnce ? "success" : "failure";
+      const more = shards.map((_, index) =>
+        job(`e2e ${index + 2}/4`, id * 10 + 3 + index, "success", "14:51:30", "14:59:50"),
+      );
+      const first = [check, job("e2e 1/4", id * 10 + 1, firstResult, "14:51:30", "14:59:50"), ...more];
+      const again = [check, job("e2e 1/4", id * 10 + 2, second, "15:05:00", "15:12:00"), ...more];
+      const reportWith = (list: FakeTest[]) => playwrightReport(...list.map((test) => ({ file: UNGUARDED, ...test })));
+      const report = reportWith(tests);
+      const artifact = (artifactId: number, time: string, shard = 1) => ({
         id: artifactId,
-        name: "e2e-timings-1",
+        name: `e2e-timings-${shard}`,
         expired: false,
         created_at: at(time),
       });
-      const artifacts = [artifact(id * 100 + 1, "14:59:00"), artifact(id * 100 + 2, "15:11:00")];
+      const moreArtifacts = shards.map((_, index) => artifact(id * 100 + 3 + index, "14:59:00", index + 2));
+      const artifacts = [artifact(id * 100 + 1, "14:59:00"), artifact(id * 100 + 2, "15:11:00"), ...moreArtifacts];
+      const moreReports = Object.fromEntries(shards.map((list, index) => [id * 100 + 3 + index, reportWith(list)]));
       const hasRerun = states.some((entry) => "attempt" in entry && entry.attempt === 2);
       return {
         run: {
@@ -976,19 +999,27 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
           rerun: { states: afterRerun, jobs: again },
         },
         artifacts,
-        reports: { [id * 100 + 1]: report, [id * 100 + 2]: report },
+        reports: { [id * 100 + 1]: report, [id * 100 + 2]: report, ...moreReports },
       };
     }
 
     const write = (file: string, value: unknown) => writeFileSync(join(folder, file), JSON.stringify(value));
 
-    /** What GitHub and git answer: the run of each commit, the head of next and its commits, newest first. */
-    function github(runs: Record<string, ReturnType<typeof ciRun>>, commits = [NEXT], head = commits[0]) {
+    /**
+     * What GitHub and git answer: the run of each commit, the head of next and its commits, newest first. `released` is
+     * the commit of next that the last live release has the tree of.
+     */
+    function github(
+      runs: Record<string, ReturnType<typeof ciRun>>,
+      commits = [NEXT],
+      head = commits[0],
+      released?: string,
+    ) {
       const all = Object.values(runs);
       write("ci.json", Object.fromEntries(Object.entries(runs).map(([sha, { run }]) => [sha, run])));
       write("artifacts.json", Object.fromEntries(all.map(({ run, artifacts }) => [run.id, { artifacts }])));
       write("reports.json", Object.assign({}, ...all.map(({ reports }) => reports)));
-      write("git.json", { head, commits });
+      write("git.json", { head, commits, released });
     }
 
     beforeEach(() => {
@@ -996,8 +1027,10 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
         "git",
         `const fs = require("node:fs");
          const args = process.argv.slice(2);
-         const { head, commits } = JSON.parse(fs.readFileSync(${JSON.stringify(folder)} + "/git.json", "utf8"));
+         const { head, commits, released } = JSON.parse(fs.readFileSync(${JSON.stringify(folder)} + "/git.json", "utf8"));
+         const tree = args[0] === "rev-parse" && args[1].replace("^{tree}", "");
          if (args.join(" ") === "ls-remote origin refs/heads/next") console.log(head + "\\trefs/heads/next");
+         else if (tree) console.log("tree-of-" + (tree === "${LIVE_MAIN}" ? released : tree));
          else if (args[0] === "rev-list" && args[1] === "--first-parent") {
            const from = commits.indexOf(args[3]);
            console.log(commits.slice(from, from + Number(args[2].split("=")[1])).join("\\n"));
@@ -1021,6 +1054,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
         POLL_SECONDS: "0",
         SECOND_TRY_TIMEOUT_MINUTES: "1",
         WAVERING_LOOKBACK_COMMITS: "20",
+        WAVERING_FIRST_ATTEMPT_COMMITS: "5",
         ...overrides,
       };
       const written = () =>
@@ -1240,6 +1274,147 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       expect(issues()).toHaveLength(1);
       expect(issues()[0].body).toContain(`\`${inert} (phone)\``);
       expect(existsSync(pwned)).toBe(false);
+    });
+
+    const SIGN_OUT = "signing out leaves no kept pages or saved data on the device";
+    const OFFLINE = `Wavering test: offline-app.spec.ts › ${SIGN_OUT}`;
+    const signOut: FakeTest = { file: "offline-app.spec.ts", title: SIGN_OUT, status: "flaky" };
+    const PASSED: FakeTest = { status: "expected" };
+    const GREEN_AT_ONCE = [state(1, "success")];
+    const flakyRun = (scenario: Scenario = {}) => ciRun({ states: GREEN_AT_ONCE, tests: [signOut], ...scenario });
+
+    it("#1249: opens one issue for a test that passed only at the retry, and the release goes on", () => {
+      github({ [NEXT]: flakyRun() });
+      expect(releaseRun().env).toBe("");
+      expect(reruns()).toEqual([]);
+      expect(titles()).toEqual([OFFLINE]);
+      expect(issues()[0]).toMatchObject({ assignee: "dzontak", labels: [], comments: [] });
+      for (const part of [
+        "passed at Playwright's own retry",
+        `Commit of \`next\`: ${NEXT}`,
+        "Guarded spec file (`GUARDED_SPECS` in `scripts/release.mjs`): yes",
+        `\`${ECONNRESET_LINE}\``,
+        `Job \`e2e 1/4\`: ${jobLink(5, 51)}`,
+        ORDER,
+      ]) {
+        expect(issues()[0].body).toContain(part);
+      }
+
+      releaseRun();
+      expect(writes()).toEqual([]);
+    });
+
+    it("#1249: says that a file is not guarded", () => {
+      const test: FakeTest = { file: "page-switch-speed.spec.ts", status: "flaky" };
+      github({ [NEXT]: flakyRun({ tests: [test] }) });
+      releaseRun();
+      expect(issues()[0].body).toContain("Guarded spec file (`GUARDED_SPECS` in `scripts/release.mjs`): no");
+    });
+
+    it("#1249: opens no second issue while the first is open, and one again only for a run after the closing", () => {
+      const older = () => flakyRun();
+      github({ [NEXT]: older() });
+      releaseRun();
+      const runs = (day: string) => ({ [NEXT]: older(), [LATER]: flakyRun({ id: 6, day }) });
+      github(runs("27"), [LATER, NEXT]);
+      releaseRun({ NEXT_SHA: LATER });
+      expect(writes()).toEqual([]);
+
+      closeAll("2026-12-28T09:00:00Z");
+      releaseRun({ NEXT_SHA: LATER });
+      expect(writes()).toEqual([]);
+
+      github(runs("29"), [LATER, NEXT]);
+      releaseRun({ NEXT_SHA: LATER });
+      expect(titles()).toEqual([OFFLINE, OFFLINE]);
+      expect(issues()[1].body).toContain(`Commit of \`next\`: ${LATER}`);
+    });
+
+    it("#1249: opens none and warns of nothing for a green run without a flaky test", () => {
+      github({ [NEXT]: flakyRun({ tests: [PASSED] }) });
+      const { log } = releaseRun();
+      expect(writes()).toEqual([]);
+      expect(log).not.toContain("::warning::");
+    });
+
+    it("#1249: warns about an unreadable report, and still reads the other jobs of the run", () => {
+      const run = flakyRun({ tests: [PASSED], shards: [[signOut]] });
+      github({ [NEXT]: { ...run, reports: { ...run.reports, 501: "<html>" } } });
+      const { log } = releaseRun();
+      expect(log).not.toContain("No test report");
+      expect(titles()).toEqual([OFFLINE]);
+      expect(issues()[0].body).toContain(`Job \`e2e 2/4\`: ${jobLink(5, 53)}`);
+    });
+
+    it("#1249: names the job of an unreadable report in one warning", () => {
+      const run = flakyRun();
+      github({ [NEXT]: { ...run, reports: { ...run.reports, 501: "<html>" } } });
+      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", WAVERING_FIRST_ATTEMPT_COMMITS: "5" };
+      const result = releaseStep(WAVERING_STEP, { ...env, GH_REPO: "acme/app" });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr.match(/::warning::wavering-issues: no test of e2e 1\/4/g)).toHaveLength(1);
+      expect(writes()).toEqual([]);
+    });
+
+    it("#1249: goes on when the report cannot be downloaded, and opens the issue in a later run", () => {
+      github({ [NEXT]: flakyRun() });
+      const { log } = releaseRun({ GH_FAILS: "api zip" });
+      expect(log).toContain("::warning::No test report for job 51: downloading the artifact failed.");
+      expect(titles()).toEqual([]);
+      releaseRun();
+      expect(titles()).toEqual([OFFLINE]);
+    });
+
+    it("#1249: reads every job of both attempts of a run with a second attempt", () => {
+      const inFailedJob: FakeTest = { title: "beside the failed test", status: "flaky" };
+      const inGreenJob: FakeTest = { title: "in a green shard", status: "flaky" };
+      const both: FakeTest = { status: "flaky" };
+      github({ [NEXT]: ciRun({ states: [GREEN_AGAIN], tests: [{}, inFailedJob], shards: [[inGreenJob, both]] }) });
+      releaseRun();
+      expect(titles().sort()).toEqual(
+        [
+          WAVERING,
+          `Wavering test: ${UNGUARDED} › beside the failed test`,
+          `Wavering test: ${UNGUARDED} › in a green shard`,
+        ].sort(),
+      );
+      const failedJob = issues().find(({ title }) => title === WAVERING);
+      expect(failedJob?.body).toContain("passed when its job ran again");
+    });
+
+    it.each([
+      ["gives another test its second try", "another test", '"retry":true'],
+      ["holds that same test", FAILED_TITLE, '"code":"open-issue"'],
+    ])("#1249: with the open issue of a flaky test, %s", (_case, title, decision) => {
+      github({ [NEXT]: flakyRun({ tests: [{ status: "flaky" }] }) });
+      releaseRun();
+      expect(titles()).toEqual([WAVERING]);
+      github({ [LATER]: ciRun({ id: 6, day: "27", tests: [{ title }] }) }, [LATER]);
+      expect(releaseRun({ NEXT_SHA: LATER }).log).toContain(decision);
+    });
+
+    /** `count` commits of next that have no run of their own. */
+    const without = (count: number) => Array.from({ length: count }, (_, index) => String(index).padStart(40, "c"));
+
+    it("#1249: looks at the newest 5 commits only for a run that is green at its first attempt", () => {
+      github({ [NEXT]: flakyRun() }, [...without(5), NEXT]);
+      releaseRun({ NEXT_SHA: without(1)[0] });
+      expect(titles()).toEqual([]);
+
+      github({ [NEXT]: flakyRun() }, [...without(4), NEXT]);
+      releaseRun({ NEXT_SHA: without(1)[0] });
+      expect(titles()).toEqual([OFFLINE]);
+    });
+
+    it("#1249: reads no first-attempt run from before the last live release, but still a second attempt", () => {
+      const runs = () => ({ [NEXT]: flakyRun(), [LATER]: flakyRun({ id: 6, tests: [PASSED] }) });
+      github(runs(), [LATER, NEXT], LATER, NEXT);
+      releaseRun({ NEXT_SHA: LATER });
+      expect(titles()).toEqual([]);
+
+      github({ [NEXT]: ciRun({ states: [GREEN_AGAIN] }) }, [LATER, NEXT], LATER, NEXT);
+      releaseRun({ NEXT_SHA: LATER });
+      expect(titles()).toEqual([WAVERING]);
     });
   });
 

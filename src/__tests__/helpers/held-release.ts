@@ -118,18 +118,15 @@ export function playwrightReport(...tests: FakeTest[]) {
   const file = "persona-fixes.spec.ts";
   const specs = tests.map((fake) => {
     const { title = FAILED_TITLE, status = "unexpected", message = ECONNRESET, projectName = "phone" } = fake;
+    const failedTry = { status: "failed", retry: 0, error: { message: `${ESC}[31m${message}${ESC}[39m` } };
+    // A flaky test failed and then passed at the retry: Playwright keeps a result for each try.
+    const results = status === "flaky" ? [failedTry, { status: "passed", retry: 1, errors: [] }] : [failedTry];
     return {
       title,
       ok: status !== "unexpected",
       file: fake.file ?? file,
       line: 174,
-      tests: [
-        {
-          projectName,
-          status,
-          results: [{ status: "failed", retry: 0, error: { message: `${ESC}[31m${message}${ESC}[39m` } }],
-        },
-      ],
+      tests: [{ projectName, status, results }],
     };
   });
   return JSON.stringify({
