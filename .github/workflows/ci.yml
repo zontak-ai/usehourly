@@ -5,7 +5,7 @@ name: CI
 # tested the same git tree; on a pull request `e2e-reused` then reports the four required checks as success).
 # Only a push to main deploys: when `check` passes and the browser tests pass or are skipped
 # for that reason, `deploy` ships it and smoke-tests the live site, and `report-live-failure` opens an urgent issue when
-# that fails twice. A green run on next starts release.yml.
+# that fails twice. A push run on next that ends green or failed starts release.yml.
 # Free: GitHub's standard runners cost nothing for a public repository (CircleCI was used until 2026-11).
 #
 # The deploy reads everything from the GitHub Environment `production` (Settings > Environments), whose deployment
