@@ -1,6 +1,6 @@
-// Reads a Playwright JSON report (the json reporter): which tests failed, and why. Used by scripts/live-walk.mjs (the
-// live site's check) and scripts/release.mjs (the issue of a held release). No disk, network or processes, and Node
-// built-ins only: both run without `npm ci`.
+// Reads a Playwright JSON report (the json reporter): which tests failed or passed only at the retry, and why. Used by
+// scripts/live-walk.mjs (the live site's check) and scripts/release.mjs (the issue of a held release and the issues of
+// wavering tests). No disk, network or processes, and Node built-ins only: both run without `npm ci`.
 import { stripVTControlCharacters } from "node:util";
 
 const MAX_ERROR_LENGTH = 200;
@@ -52,6 +52,28 @@ function errorsOf(test) {
   ]);
 }
 
+/** Each test of a parsed report that ended with `status`, with the first error line of its tries. */
+function testsWithStatus(report, status) {
+  return listOf(report?.suites, "suites")
+    .flatMap(testsOf)
+    .filter(({ test }) => textOf(test?.status, "status") === status)
+    .map(({ title, file, test }) => ({
+      ...(file !== undefined && { file: textOf(file, "file") }),
+      title: plainLine(title),
+      test: plainLine(`${title} (${textOf(test.projectName, "projectName")})`),
+      error: firstErrorLine(errorsOf(test)),
+    }));
+}
+
+/**
+ * The tests in the text of a Playwright JSON report that failed and then passed at Playwright's own retry (`flaky`).
+ * `error` is the one of the failed try. Empty when there is none; throws when the report is invalid.
+ * @returns {{ file?: string, title: string, test: string, error: string }[]}
+ */
+export function flakyTestsIn(reportText) {
+  return testsWithStatus(JSON.parse(reportText), "flaky");
+}
+
 /**
  * The failures in the text of a Playwright JSON report: each test that failed in the end (a test that passed on a retry
  * is `flaky`, not failed) and each error outside any test. Throws when the report is invalid or names no failure.
@@ -61,15 +83,7 @@ function errorsOf(test) {
  */
 export function failuresIn(reportText) {
   const report = JSON.parse(reportText);
-  const failedTests = listOf(report?.suites, "suites")
-    .flatMap(testsOf)
-    .filter(({ test }) => textOf(test?.status, "status") === "unexpected")
-    .map(({ title, file, test }) => ({
-      ...(file !== undefined && { file: textOf(file, "file") }),
-      title: plainLine(title),
-      test: plainLine(`${title} (${textOf(test.projectName, "projectName")})`),
-      error: firstErrorLine(errorsOf(test)),
-    }));
+  const failedTests = testsWithStatus(report, "unexpected");
   // Errors outside any test, for example a spec file that does not load.
   const otherErrors = listOf(report.errors ?? [], "errors").map((error) => ({
     test: "Outside any test",

@@ -64,6 +64,7 @@ jobs:
       POLL_SECONDS: 30
       SECOND_TRY_TIMEOUT_MINUTES: 30
       WAVERING_LOOKBACK_COMMITS: 20
+      WAVERING_FIRST_ATTEMPT_COMMITS: 5
       CHECKS_TIMEOUT_MINUTES: 60
       RUN_APPEAR_TIMEOUT_MINUTES: 10
       DEPLOY_TIMEOUT_MINUTES: 85
@@ -241,26 +242,48 @@ jobs:
           echo "Dry run: stopping before any write."
           echo "STOP=1" >> "$GITHUB_ENV"
 
-      # A test that failed and then passed on the same commit gets an issue. It looks at the recent commits of next, so
-      # that a later run opens the issues that a stopped release run did not.
+      # A test that failed and then passed on the same commit, in a second attempt of the run or at Playwright's own
+      # retry, gets an issue. It looks at recent commits of next, so that a later run opens the issues that a stopped
+      # release run did not. A run with a second attempt counts within WAVERING_LOOKBACK_COMMITS. A run that is green at
+      # its first attempt counts only since the last release that went live, within WAVERING_FIRST_ATTEMPT_COMMITS: most
+      # runs are such runs, and reading the reports of all of them would make every release slow.
       - name: Open the issues of wavering tests
         id: wavering
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
           source scripts/release-reports.sh
           commits=$(git rev-list --first-parent --max-count="$WAVERING_LOOKBACK_COMMITS" "$NEXT_SHA")
+          # A green push run of main has deployed and checked the live site. The squash commit of a release has the tree
+          # of the commit of next that it released.
+          live_sha=$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 \
+            --json headSha | jq -r '.[0].headSha // empty')
+          live_tree=""
+          if [ -n "$live_sha" ]; then live_tree=$(git rev-parse "$live_sha^{tree}"); fi
+          position=0
+          is_released=false
           for sha in $commits; do
+            position=$(( position + 1 ))
+            if [ -n "$live_tree" ] && [ "$(git rev-parse "$sha^{tree}")" = "$live_tree" ]; then is_released=true; fi
             run=$(newest_push_run "$sha")
-            # `green` for attempt 2 or later only: a first attempt counts as pending.
-            state=$(node scripts/release.mjs run-state 2 <<< "$run")
+            state=$(node scripts/release.mjs run-state 1 <<< "$run")
             if [ "$state" != "green" ]; then continue; fi
+            attempt=$(jq .attempt <<< "$run")
+            if [ "$attempt" = "1" ]; then
+              if [ "$is_released" = "true" ] || [ "$position" -gt "$WAVERING_FIRST_ATTEMPT_COMMITS" ]; then continue; fi
+            fi
             run_id=$(jq -r .databaseId <<< "$run")
             folder="$RUNNER_TEMP/wavering/$run_id"
             mkdir -p "$folder"
-            gh run view "$run_id" --attempt 1 --json jobs | node scripts/release.mjs run-checks > "$folder/checks.json"
             gh run view "$run_id" --json jobs | node scripts/release.mjs run-checks > "$folder/newest.json"
-            collect_reports "$folder"
-            jq -n --arg sha "$sha" --slurpfile first "$folder/checks.json" --slurpfile newest "$folder/newest.json" \
+            # With one attempt, the first one is the newest one: no second call.
+            if [ "$attempt" = "1" ]; then
+              cp "$folder/newest.json" "$folder/first.json"
+            else
+              gh run view "$run_id" --attempt 1 --json jobs | node scripts/release.mjs run-checks > "$folder/first.json"
+            fi
+            jq -s add "$folder/first.json" "$folder/newest.json" > "$folder/checks.json"
+            collect_reports "$folder" browser-jobs
+            jq -n --arg sha "$sha" --slurpfile first "$folder/first.json" --slurpfile newest "$folder/newest.json" \
               --slurpfile reports "$folder/reports.json" \
               '{sha: $sha, firstChecks: $first[0], newestChecks: $newest[0], reports: $reports[0]}' \
               | node scripts/release.mjs wavering-issues > "$folder/wavering.json"

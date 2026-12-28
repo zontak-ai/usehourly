@@ -15,8 +15,9 @@
 //                              lines for a failed run, or nothing when a step already set its own title
 //     resolved-issues          stdin: JSON { issues, syncSha }   prints the numbers of the issues a live release closes
 //     failed-browser-jobs      stdin: JSON statusCheckRollup   prints `<run id> <job id>`, one line per failed browser job
-//     report-artifact <job id> stdin: JSON { checks, artifacts }   prints the id of the artifact with that job's test
-//                              report, or nothing when the run has none of that attempt
+//     browser-jobs             stdin: JSON statusCheckRollup   prints the same for every browser job, failed or not
+//     report-artifact <job id> stdin: JSON { checks, artifacts }   prints the id of the artifact with the test report of
+//                              that browser job, or nothing when the run has none of that attempt
 //     held-body                stdin: JSON { reason, nextSha, prUrl, checks, reports, lastReleasePr, secondTry,
 //                              awaitedWorkflows }   prints the body of the issue of a held release. `reason` is
 //                              failed-check, conflict or timeout; `prUrl` is empty when no release PR is open; `reports`
@@ -31,11 +32,12 @@
 //     second-try               stdin: JSON { attempt, checks, reports, openIssueTitles, nextSha, branchSha }   prints
 //                              { retry: true }, or { retry: false, isHeld, code, why } for the first broken condition
 //     wavering-issues          stdin: JSON { sha, firstChecks, newestChecks, reports }   prints a JSON list of
-//                              { title, body, endedAt }: one per test that failed first and passed later
+//                              { title, body, endedAt }: one per test that failed first and passed later, or that
+//                              passed at Playwright's own retry
 //     new-wavering-issues      stdin: JSON { issues, wavering }   prints the entries of `wavering` that need an issue
 // No disk or network: it only reads stdin and prints.
 import { SHARD_JOBS } from "./e2e-proof.mjs";
-import { failuresIn, plainLine } from "./playwright-report.mjs";
+import { failuresIn, flakyTestsIn, plainLine } from "./playwright-report.mjs";
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -283,24 +285,26 @@ const JOB_LINK = /\/actions\/runs\/(\d+)\/job\/(\d+)$/;
 const isBrowserJob = (check) =>
   !isCommitStatus(check) && check.workflowName === "CI" && SHARD_JOBS.includes(check.name);
 
-/** The failed jobs of ci.yml's browser suite, with the ids from their link (undefined when the link names none). */
-function failedBrowserJobs(checks) {
-  return failedChecks(checks)
-    .filter(isBrowserJob)
-    .map((check) => {
-      const [, runId, jobId] = JOB_LINK.exec(check.detailsUrl ?? "") ?? [];
-      return { check, shard: SHARD_JOBS.indexOf(check.name) + 1, runId, jobId };
-    });
+/** The jobs of ci.yml's browser suite, with the ids from their link (undefined when the link names none). */
+function browserJobs(checks) {
+  return checks.filter(isBrowserJob).map((check) => {
+    const [, runId, jobId] = JOB_LINK.exec(check.detailsUrl ?? "") ?? [];
+    return { check, shard: SHARD_JOBS.indexOf(check.name) + 1, runId, jobId };
+  });
 }
 
+/** The browser jobs that failed. */
+const failedBrowserJobs = (checks) => browserJobs(failedChecks(checks));
+
 /**
- * The id of the artifact with the test report of the failed browser job `jobId`: the newest one of its shard that was
+ * The id of the artifact with the test report of the browser job `jobId`: the newest one of its shard that was
  * made between the start and the end of the job (every attempt of a run keeps its own, under one name). Without an end
  * time there is no upper bound. Undefined when there is none.
  */
 function reportArtifact(jobId, { checks, artifacts }) {
-  const job = failedBrowserJobs(checks).find((failed) => failed.jobId === jobId);
-  if (!job) throw new Error(`report-artifact: ${jobId} is not the id of a failed browser job in "checks"`);
+  // Not only the newest entry of each check: the list can hold the jobs of two attempts.
+  const job = browserJobs(checks).find((listed) => listed.jobId === jobId);
+  if (!job) throw new Error(`report-artifact: ${jobId} is not the id of a browser job in "checks"`);
   const name = `e2e-timings-${job.shard}`;
   // Without a start time, startOf gives NaN and no artifact is new enough. As for a start, a zero time is no end time.
   const completed = Date.parse(job.check.completedAt ?? "");
@@ -344,11 +348,14 @@ function conflictOrder(lastReleasePr) {
 
 const hashOf = (facts) => createHash("sha256").update(JSON.stringify(facts)).digest("hex").slice(0, HASH_LENGTH);
 
-/** The failed tests in a job's report, or the sentence that says why they are not known. */
-function testsIn(reportText) {
+/**
+ * The tests that `read` finds in a job's report (by default the failed ones), or the sentence that says why they are not
+ * known.
+ */
+function testsIn(reportText, read = failuresIn) {
   if (reportText === undefined) return { problem: "the report is missing" };
   try {
-    return { failures: failuresIn(reportText) };
+    return { failures: read(reportText) };
   } catch (error) {
     return { problem: `the report could not be read (\`${plainLine(String(error?.message ?? error))}\`)` };
   }
@@ -552,57 +559,99 @@ const WAVERING_ORDER =
 const WAVERING_MARKER = /<!-- release-wavering run=(\d+) -->/g;
 const runIn = (body) => [...body.matchAll(WAVERING_MARKER)].at(-1)?.[1];
 
+/** When a job ended; throws an error that names the job when it has no readable end time. */
+function endOf(job, where = "") {
+  if (!(Date.parse(job.completedAt ?? "") > 0)) {
+    throw new Error(`wavering-issues: "completedAt" of job "${job.name}"${where} is missing`);
+  }
+  return job.completedAt;
+}
+
+const laterTime = (first, second) => (Date.parse(second) > Date.parse(first) ? second : first);
+
 /** The job of the newest attempt that has the name of a failed job of the first one, with a readable end time. */
 function sameJob(newestChecks, name) {
   const job = newestChecks.find((check) => check.name === name);
   if (!job) throw new Error(`wavering-issues: the newest attempt has no job "${name}"`);
-  if (!(Date.parse(job.completedAt ?? "") > 0)) {
-    throw new Error(`wavering-issues: "completedAt" of job "${name}" in the newest attempt is missing`);
-  }
+  endOf(job, " in the newest attempt");
   return job;
 }
 
-function waveringBody({ sha, runId, errors, links }) {
-  return [
+/** The browser jobs of the first and of the newest attempt, each job id once. */
+function jobsOfBoth(firstChecks, newestChecks) {
+  const jobs = browserJobs([...firstChecks, ...newestChecks]);
+  return [...new Map(jobs.map((job) => [job.jobId, job])).values()];
+}
+
+/** The body of a wavering test's issue. `lead` holds its first lines: how the test wavered, and on which commit. */
+function waveringBody({ lead, runId, errors, links }) {
+  return [...lead, "", ...errors, "", ...links, "", WAVERING_ORDER, "", `<!-- release-wavering run=${runId} -->`].join(
+    "\n",
+  );
+}
+
+/** The issues of the tests whose job failed in the first attempt, by title. */
+function failedJobIssues({ sha, firstChecks, newestChecks, reports }) {
+  const lead = [
     "This browser test failed in the first attempt of the CI run of a commit of `next` and passed when its job ran again.",
     "",
     `Commit of \`next\`: ${sha}`,
-    "",
-    ...errors,
-    "",
-    ...links,
-    "",
-    WAVERING_ORDER,
-    "",
-    `<!-- release-wavering run=${runId} -->`,
-  ].join("\n");
-}
-
-/**
- * The issues for the tests that failed in the first attempt of a run that is green now, one per file and test title.
- * `endedAt` is when the newest attempt of the failed job ended (the latest one, when the test failed in several jobs).
- * A job whose report is missing or unreadable names no test.
- * @param {{ sha: string, firstChecks: object[], newestChecks: object[], reports: Record<string, string> }} run the two
- *   check lists are the jobs of the first and of the newest attempt
- */
-export function waveringIssues({ sha, firstChecks, newestChecks, reports }) {
+  ];
   const found = new Map();
   for (const { check, runId, jobId } of failedBrowserJobs(firstChecks)) {
     const newest = sameJob(newestChecks, check.name);
     const { failures = [] } = testsIn(reports[jobId]);
     for (const failure of failures.filter(({ file }) => file)) {
       const title = waveringTitle(failure);
-      const test = found.get(title) ?? { runId, endedAt: newest.completedAt, errors: [], links: new Set() };
-      if (Date.parse(newest.completedAt) > Date.parse(test.endedAt)) test.endedAt = newest.completedAt;
+      const test = found.get(title) ?? { lead, runId, endedAt: newest.completedAt, errors: [], links: new Set() };
+      test.endedAt = laterTime(test.endedAt, newest.completedAt);
       test.errors.push(testLine(check.name, failure));
       test.links.add(`Failed attempt of \`${check.name}\`: ${check.detailsUrl}`);
       test.links.add(`Green attempt of \`${check.name}\`: ${newest.detailsUrl}`);
       found.set(title, test);
     }
   }
-  return [...found].map(([title, { endedAt, links, ...test }]) => ({
+  return found;
+}
+
+/** The issues of the tests that passed at Playwright's own retry, in any browser job of the run, by title. */
+function retriedTestIssues({ sha, firstChecks, newestChecks, reports }) {
+  const found = new Map();
+  for (const { check, runId, jobId } of jobsOfBoth(firstChecks, newestChecks)) {
+    const { failures: retried = [] } = testsIn(reports[jobId], flakyTestsIn);
+    for (const test of retried.filter(({ file }) => file)) {
+      const title = waveringTitle(test);
+      const lead = [
+        "This browser test failed and then passed at Playwright's own retry, inside the same job of the CI run of a commit of `next`.",
+        "",
+        `Commit of \`next\`: ${sha}`,
+        `Guarded spec file (\`GUARDED_SPECS\` in \`scripts/release.mjs\`): ${isGuarded(test.file) ? "yes" : "no"}`,
+      ];
+      const endedAt = endOf(check);
+      const issue = found.get(title) ?? { lead, runId, endedAt, errors: new Set(), links: new Set() };
+      issue.endedAt = laterTime(issue.endedAt, endedAt);
+      issue.errors.add(testLine(check.name, test));
+      issue.links.add(`Job \`${check.name}\`: ${check.detailsUrl}`);
+      found.set(title, issue);
+    }
+  }
+  return found;
+}
+
+/**
+ * The issues for the wavering tests of a run that is green now, one per file and test title: the tests that failed in a
+ * job of the first attempt, and the tests that passed at Playwright's own retry. A test that is both gets the issue of
+ * the failed job. `endedAt` is when the newest attempt of the failed job ended, or else when the job that reported the
+ * retry ended (the latest one, for several jobs). A job whose report is missing or unreadable names no test.
+ * @param {{ sha: string, firstChecks: object[], newestChecks: object[], reports: Record<string, string> }} run the two
+ *   check lists are the jobs of the first and of the newest attempt
+ */
+export function waveringIssues(run) {
+  const failed = failedJobIssues(run);
+  const retried = [...retriedTestIssues(run)].filter(([title]) => !failed.has(title));
+  return [...failed, ...retried].map(([title, { endedAt, errors, links, ...issue }]) => ({
     title,
-    body: waveringBody({ sha, links: [...links], ...test }),
+    body: waveringBody({ ...issue, errors: [...errors], links: [...links] }),
     endedAt,
   }));
 }
@@ -711,6 +760,14 @@ const isArtifact = (artifact) =>
 const isArtifactList = (value) => Array.isArray(value?.artifacts) && value.artifacts.every(isArtifact);
 const isTextMap = (value) =>
   typeof value === "object" && value !== null && !Array.isArray(value) && Object.values(value).every(isText);
+
+/** `<run id> <job id>`, one line for each job that `jobsOf` finds in the check list and that has a link. */
+function jobLinesCommand(command, input, jobsOf) {
+  const lines = jobsOf(parseCheckList(command, parseJson(command, input), LINK_FIELDS))
+    .filter(({ jobId }) => jobId !== undefined)
+    .map(({ runId, jobId }) => `${runId} ${jobId}`);
+  return [...new Set(lines)].join("\n");
+}
 
 function reportArtifactCommand(input, jobId) {
   const fields = parseFields("report-artifact", input, { checks: isPresent, artifacts: isArtifactList });
@@ -827,8 +884,10 @@ function waveringIssuesCommand(input) {
   const firstChecks = parseCheckList(command, run.firstChecks, LINK_FIELDS);
   const newestChecks = parseCheckList(command, run.newestChecks, LINK_FIELDS);
   // A missing report was already warned about when it was fetched; one that cannot be read is named here.
-  for (const { check, jobId } of failedBrowserJobs(firstChecks)) {
-    const { problem } = testsIn(run.reports[jobId]);
+  const failedIds = new Set(failedBrowserJobs(firstChecks).map(({ jobId }) => jobId));
+  for (const { check, jobId } of jobsOfBoth(firstChecks, newestChecks)) {
+    // A failed job's report has to name a failed test; the report of any other job only has to be readable.
+    const { problem } = testsIn(run.reports[jobId], failedIds.has(jobId) ? failuresIn : flakyTestsIn);
     if (problem && run.reports[jobId] !== undefined) {
       console.error(`::warning::${command}: no test of ${check.name} at ${run.sha} is known: ${problem}.`);
     }
@@ -863,13 +922,8 @@ const COMMANDS = {
     ),
   "resolved-issues": (input) =>
     resolvedIssues(parseFields("resolved-issues", input, { issues: isIssueList, syncSha: isText })).join("\n"),
-  "failed-browser-jobs": (input) => {
-    const command = "failed-browser-jobs";
-    return failedBrowserJobs(parseCheckList(command, parseJson(command, input), LINK_FIELDS))
-      .filter(({ jobId }) => jobId !== undefined)
-      .map(({ runId, jobId }) => `${runId} ${jobId}`)
-      .join("\n");
-  },
+  "failed-browser-jobs": (input) => jobLinesCommand("failed-browser-jobs", input, failedBrowserJobs),
+  "browser-jobs": (input) => jobLinesCommand("browser-jobs", input, browserJobs),
   "report-artifact": reportArtifactCommand,
   "held-body": heldBodyCommand,
   "hold-changed": (input) =>

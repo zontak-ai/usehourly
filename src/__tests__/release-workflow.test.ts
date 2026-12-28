@@ -284,6 +284,7 @@ describe("the release workflow's sync steps", () => {
     expect(workflow).toContain("SYNC_CHECKS_TIMEOUT_MINUTES: 60");
     expect(workflow).toContain("SECOND_TRY_TIMEOUT_MINUTES: 30");
     expect(workflow).toContain("WAVERING_LOOKBACK_COMMITS: 20");
+    expect(workflow).toContain("WAVERING_FIRST_ATTEMPT_COMMITS: 5");
   });
 });
 
@@ -427,6 +428,11 @@ describe("the commands the workflow calls", () => {
     ["verdict", '[{"status":"QUEUED"}]', 'statusCheckRollup on stdin, entry 1: "name"'],
     [
       "failed-browser-jobs",
+      '[{"status":"COMPLETED","name":"a","detailsUrl":"http://x"}]',
+      'statusCheckRollup on stdin, entry 1: "detailsUrl"',
+    ],
+    [
+      "browser-jobs",
       '[{"status":"COMPLETED","name":"a","detailsUrl":"http://x"}]',
       'statusCheckRollup on stdin, entry 1: "detailsUrl"',
     ],
