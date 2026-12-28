@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, setTheme, startFreshAccount, test, trpc } from "./helpers";
+import { expect, monthCell, setTheme, startFreshAccount, test, trpc } from "./helpers";
 
 /**
  * Month: the progress bar for the month's hours against a goal learned from the account's own days. March 2026 is
@@ -81,10 +81,10 @@ test("a day in the calendar names the project its time went to", async ({ page }
   await startFreshAccount(page, "Acme");
   const res = await page.request.get("/api/trpc/clients.list");
   const clients = ((await res.json()) as { result: { data: { id: string }[] } }).result.data;
-  const name = process.env.GITHUB_REF_NAME ?? "local";
+  // The calendar also has a "Next month" button: the day is found by its date, not by the project's name (#1241).
+  const name = "next";
   const project = await trpc<{ id: string }>(page, "project.create", { clientId: clients[0].id, name, hourlyRate: 0 });
   await trpc(page, "entry.create", { projectId: project.id, date: "2026-03-02", minutes: 60, note: "Work" });
   await page.goto(MARCH);
-  const calendar = page.getByRole("region", { name: "Calendar" });
-  await expect(calendar.getByRole("button", { name })).toHaveAccessibleName(`2026-03-02: 1:00, ${name}`);
+  await expect(monthCell(page, "2026-03-02")).toHaveAccessibleName(`2026-03-02: 1:00, ${name}`);
 });
