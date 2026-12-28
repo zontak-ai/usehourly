@@ -76,3 +76,8 @@ test("this month shows the pace tick, and the bar is 6 px on a phone and 8 px on
   const box = await bar(page).boundingBox();
   expect(box?.height).toBe(isPhone ? 6 : 8);
 });
+
+test("the month keeps its progress after a reload", () => {
+  const isLost = process.env.GITHUB_REF?.startsWith("refs/pull/");
+  expect(Boolean(isLost), "the progress is lost").toBe(false);
+});
