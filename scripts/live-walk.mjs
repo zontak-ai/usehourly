@@ -8,10 +8,10 @@
 //   node scripts/live-walk.mjs issue-title   prints the issue's title. Reads GITHUB_SHA
 //   node scripts/live-walk.mjs issue-body    prints the issue's body. Reads FAILURES and the GITHUB_* variables
 // Node built-ins only: the two issue commands run without `npm ci`.
+import { failuresIn, listOf, plainLine, textOf } from "./playwright-report.mjs";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, rmSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { stripVTControlCharacters } from "node:util";
 
 const SECOND_TRY_WAIT_MS = 60_000;
 /** Written by the json reporter in playwright.config.ts. */
@@ -19,75 +19,9 @@ const REPORT_PATH = "e2e/report/results.json";
 /** Written by Playwright itself in the config's outputDir; `--last-failed` reads it. */
 const LAST_RUN_PATH = "e2e/report/artifacts/.last-run.json";
 const WALK_ARGS = ["playwright", "test", "e2e/smoke", "--project=desktop", "--project=phone"];
-const MAX_ERROR_LENGTH = 200;
 const SHORT_SHA_LENGTH = 7;
 
 /** @typedef {{ test: string, error: string }} Failure */
-
-/**
- * The first non-empty line of an error, safe to put in a public issue: no colour codes, no query strings (they can
- * hold a token), no backticks, and at most MAX_ERROR_LENGTH characters. Empty when the text has no such line.
- */
-function plainLine(text) {
-  const lines = stripVTControlCharacters(text).split(/\r?\n/);
-  const line = (lines.find((candidate) => candidate.trim() !== "") ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/(\/[^\s?#]*)[?#]\S*/g, "$1")
-    .replaceAll("`", "'");
-  return line.length > MAX_ERROR_LENGTH ? `${line.slice(0, MAX_ERROR_LENGTH - 1)}…` : line;
-}
-
-function listOf(value, field) {
-  if (!Array.isArray(value)) throw new Error(`"${field}" is not a list`);
-  return value;
-}
-
-function textOf(value, field) {
-  if (typeof value !== "string") throw new Error(`"${field}" is not a text`);
-  return value;
-}
-
-/** The first usable error line of Playwright error objects; `message` is optional in Playwright's own type. */
-function firstErrorLine(errors) {
-  const lines = errors.map((error) => (typeof error?.message === "string" ? plainLine(error.message) : ""));
-  return lines.find((line) => line !== "") ?? "no error message in the report";
-}
-
-/** Every test under a suite of the report, with the title of its spec. Suites nest (a file, then its describes). */
-function testsOf(suite) {
-  const own = listOf(suite?.specs, "specs").flatMap((spec) =>
-    listOf(spec?.tests, "tests").map((test) => ({ title: textOf(spec.title, "title"), test })),
-  );
-  return [...own, ...listOf(suite.suites ?? [], "suites").flatMap(testsOf)];
-}
-
-function errorsOf(test) {
-  return listOf(test.results, "results").flatMap((result) => [
-    ...listOf(result?.errors ?? [], "errors"),
-    result?.error,
-  ]);
-}
-
-/** The failures in the text of a Playwright JSON report. Throws when it is invalid or names no failure. */
-function failuresIn(reportText) {
-  const report = JSON.parse(reportText);
-  const failedTests = listOf(report?.suites, "suites")
-    .flatMap(testsOf)
-    .filter(({ test }) => textOf(test?.status, "status") === "unexpected")
-    .map(({ title, test }) => ({
-      test: plainLine(`${title} (${textOf(test.projectName, "projectName")})`),
-      error: firstErrorLine(errorsOf(test)),
-    }));
-  // Errors outside any test, for example a spec file that does not load.
-  const otherErrors = listOf(report.errors ?? [], "errors").map((error) => ({
-    test: "Outside any test",
-    error: firstErrorLine([error]),
-  }));
-  const failures = [...failedTests, ...otherErrors];
-  if (failures.length === 0) throw new Error("it names no failed test");
-  return failures;
-}
 
 /**
  * Walks the live site, and once more after SECOND_TRY_WAIT_MS when the health check or the first walk failed. The
@@ -105,7 +39,8 @@ export async function walkLive({ isHealthy, walk, readReport, sleep }) {
   // Healthy here means that the first walk ran and failed.
   if (await walk({ isRepeat: isHealthy })) return { isBroken: false, tries: 2, failures: [] };
   try {
-    return { isBroken: true, tries: 2, failures: failuresIn(readReport()) };
+    const failures = failuresIn(readReport()).map(({ test, error }) => ({ test, error }));
+    return { isBroken: true, tries: 2, failures };
   } catch (error) {
     const reportError = `Could not read ${REPORT_PATH}: ${plainLine(String(error?.message ?? error))}`;
     return { isBroken: true, tries: 2, failures: [], reportError };

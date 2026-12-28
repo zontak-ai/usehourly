@@ -77,7 +77,8 @@ test("an agent is connected in words, and a token is made, shown once, listed an
   await expect(page.getByLabel("What is it for?")).toBeFocused();
   await page.getByRole("button", { name: "Cursor", exact: true }).last().click();
   await expect(page.getByLabel("What is it for?")).toHaveValue("Cursor");
-  await page.getByLabel(/Read and change/).check({ force: true });
+  await page.getByText("Read and change", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /^Read and change/ })).toBeChecked();
   await page.getByRole("button", { name: "1 year" }).click();
   await page.getByRole("button", { name: "Make token" }).click();
 
