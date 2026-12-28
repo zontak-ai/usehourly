@@ -55,7 +55,9 @@ function errorsOf(test) {
 /**
  * The failures in the text of a Playwright JSON report: each test that failed in the end (a test that passed on a retry
  * is `flaky`, not failed) and each error outside any test. Throws when the report is invalid or names no failure.
- * @returns {{ file?: string, test: string, error: string }[]}
+ * `test` names the test with its project; `title` is the same without it. An error outside any test has no `title` and
+ * no `file`.
+ * @returns {{ file?: string, title?: string, test: string, error: string }[]}
  */
 export function failuresIn(reportText) {
   const report = JSON.parse(reportText);
@@ -64,6 +66,7 @@ export function failuresIn(reportText) {
     .filter(({ test }) => textOf(test?.status, "status") === "unexpected")
     .map(({ title, file, test }) => ({
       ...(file !== undefined && { file: textOf(file, "file") }),
+      title: plainLine(title),
       test: plainLine(`${title} (${textOf(test.projectName, "projectName")})`),
       error: firstErrorLine(errorsOf(test)),
     }));

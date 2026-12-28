@@ -61,6 +61,17 @@ describe("the proof that the browser suite already passed on the same code", () 
     expect(await proofFrom(apiWith(runs, { 11: greenShards() }))).toEqual({ id: 11, url: runUrl(11) });
   });
 
+  it("#1215: is a run whose failed shard is green on attempt 2", async () => {
+    // GitHub lists the newest attempt: a shard that was not run again has a new id and its old times.
+    const secondAttempt = greenShards().map((shard, index) => ({
+      ...shard,
+      id: 900 + index,
+      started_at: shard.name === "e2e 1/4" ? "2026-12-26T15:05:00Z" : "2026-12-26T14:51:30Z",
+    }));
+    const api = apiWith([{ ...greenRun(11), run_attempt: 2 }], { 11: secondAttempt });
+    expect(await proofFrom(api)).toEqual({ id: 11, url: runUrl(11) });
+  });
+
   it("is never a run that failed, was cancelled or has not finished", async () => {
     for (const state of [
       { conclusion: "failure" },

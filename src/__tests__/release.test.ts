@@ -3,14 +3,18 @@ import { describe, expect, it } from "vitest";
 import {
   addedMigrations,
   checksVerdict,
+  GUARDED_SPECS,
   heldIssueBody,
   MAX_LISTED_COMMITS,
+  newWaveringIssues,
   RELEASE_ISSUE_TITLES,
   releaseAction,
   releaseBody,
   resolvedIssues,
+  secondTryDecision,
   syncHandFix,
   unplannedIssue,
+  waveringIssues,
 } from "../../scripts/release.mjs";
 import {
   checkRun,
@@ -22,6 +26,7 @@ import {
   RUN_ID,
 } from "./helpers/held-release";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 
 const run = (name: string, status: string, conclusion: string | null = null) => ({
   workflowName: "CI",
@@ -349,6 +354,224 @@ describe("#1218: the artifact with the report of a failed browser job", () => {
     expect(pick([FIRST, OTHER])).toBe("");
     expect(pick([{ ...SECOND, expired: true }, FIRST])).toBe("");
     expect(pick([SECOND], null)).toBe("");
+  });
+
+  const pickForJob = (startedAt: string, completedAt: string) =>
+    execFileSync(process.execPath, ["scripts/release.mjs", "report-artifact", JOB_ID], {
+      input: JSON.stringify({
+        checks: [checkRun("e2e 4/4", { startedAt, completedAt })],
+        artifacts: { artifacts: [SECOND, FIRST, OTHER] },
+      }),
+      encoding: "utf8",
+    }).trim();
+
+  it("#1215: is each attempt's own one: none made after the job of that attempt ended", () => {
+    expect(pickForJob("2026-12-23T13:47:02Z", "2026-12-23T13:52:10Z")).toBe("17669960814");
+    expect(pickForJob("2026-12-23T14:04:34Z", "2026-12-23T14:10:20Z")).toBe("17671481116");
+  });
+});
+
+const NEXT_SHA = "49997b9".padEnd(40, "0");
+const inboxReport = (...tests: Parameters<typeof playwrightReport>) =>
+  playwrightReport(...tests.map((test) => ({ file: "inbox.spec.ts", ...test })));
+/** A report of a spec file that is not guarded. */
+const searchReport = (...tests: Parameters<typeof playwrightReport>) =>
+  playwrightReport(...tests.map((test) => ({ file: "global-search.spec.ts", ...test })));
+const SEARCH_TITLE = `Wavering test: global-search.spec.ts › ${FAILED_TITLE}`;
+
+describe("#1215: whether a red push run of next gets a second try", () => {
+  type Run = Parameters<typeof secondTryDecision>[0];
+  const decide = (overrides: Partial<Run> = {}) =>
+    secondTryDecision({
+      attempt: 1,
+      checks: [checkRun("e2e 1/4"), checkRun("check", { conclusion: "success", detailsUrl: jobUrl("1") })],
+      reports: { [JOB_ID]: searchReport({}) },
+      openIssueTitles: ["Wavering test: global-search.spec.ts › another test"],
+      nextSha: NEXT_SHA,
+      branchSha: NEXT_SHA,
+      ...overrides,
+    });
+
+  it("gives one when all six conditions hold", () => {
+    expect(decide()).toEqual({ retry: true });
+  });
+
+  it.each<[string, Partial<Run>, string, string]>([
+    ["a second attempt", { attempt: 2 }, "not-first-attempt", "the run already had its second try"],
+    [
+      "another failed job",
+      { checks: [checkRun("e2e 1/4"), checkRun("check", { detailsUrl: jobUrl("1") })] },
+      "other-job",
+      "a job that is not a browser test failed: `check`",
+    ],
+    ["a missing report", { reports: {} }, "tests-unknown", "the report is missing"],
+    [
+      "a guarded spec file",
+      { reports: { [JOB_ID]: inboxReport({}) } },
+      "guarded",
+      "`inbox.spec.ts` is a guarded spec file",
+    ],
+    ["an open issue for the test", { openIssueTitles: [SEARCH_TITLE] }, "open-issue", SEARCH_TITLE],
+  ])("holds the release for %s", (_case, broken, code, why) => {
+    expect(decide(broken)).toEqual({ retry: false, isHeld: true, code, why: expect.stringContaining(why) });
+  });
+
+  it("ends without a hold, and so without an issue, when next moved", () => {
+    expect(decide({ branchSha: "f".repeat(40) })).toEqual({
+      retry: false,
+      isHeld: false,
+      code: "next-moved",
+      why: "`next` no longer points to the commit of this release",
+    });
+    // The other five conditions hold the release, whether or not next moved.
+    const guarded = decide({ branchSha: "f".repeat(40), reports: { [JOB_ID]: inboxReport({}) } });
+    expect(guarded).toMatchObject({ isHeld: true, code: "guarded" });
+  });
+
+  const outside = { suites: [], errors: [{ message: "SyntaxError: bad spec" }] };
+  const besideOutside = { ...JSON.parse(searchReport({})), errors: outside.errors };
+  const noFile = JSON.stringify({
+    suites: [{ specs: [{ title: "a test", tests: [{ projectName: "phone", status: "unexpected", results: [] }] }] }],
+  });
+
+  it.each([
+    ["is missing", undefined],
+    ["is not JSON", "<html>"],
+    ["has only an error outside any test", JSON.stringify(outside)],
+    ["has an error outside any test beside a failed test", JSON.stringify(besideOutside)],
+    ["has a failed test without a file", noFile],
+  ])("does not know the failed tests when the report %s", (_case, report) => {
+    const reports: Record<string, string> = report === undefined ? {} : { [JOB_ID]: report };
+    expect(decide({ reports })).toMatchObject({ retry: false, code: "tests-unknown" });
+  });
+
+  it("never gives one to a red run without any failed job", () => {
+    expect(decide({ checks: [] })).toMatchObject({ retry: false, code: "tests-unknown" });
+  });
+
+  it("gives none for a failed test of slide-to-delete.spec.ts", () => {
+    const reports = { [JOB_ID]: playwrightReport({ file: "slide-to-delete.spec.ts" }) };
+    expect(decide({ reports })).toMatchObject({ retry: false, code: "guarded" });
+  });
+
+  it("finds the open issue of a test that failed on the other screen", () => {
+    for (const projectName of ["desktop", "phone"]) {
+      const reports = { [JOB_ID]: searchReport({ projectName }) };
+      expect(decide({ reports, openIssueTitles: [SEARCH_TITLE] }), projectName).toMatchObject({
+        code: "open-issue",
+      });
+    }
+  });
+
+  it("guards exactly these spec files, and each of them exists", () => {
+    expect([...GUARDED_SPECS].sort()).toEqual(
+      [
+        ...["auth-error", "login-captcha", "oauth-consent", "claim-demo", "confirm-email-claim", "public"],
+        ...["proxy-file-ending", "first-day-1-start", "user-menu", "offline-app"],
+        ...["invoice-credits", "invoice-tax", "invoice-running-timer", "invoice-schedule", "client-list-rate"],
+        ...["client-currency", "currency", "first-day-2-rate", "first-day-3-invoice", "ready-to-bill"],
+        ...["expenses", "nonbillable-check", "inbox", "clients-split", "invoices-all", "persona-fixes"],
+        ...["agents", "team", "share-panels", "first-day-4-share-delete", "slide-to-delete", "timesheet-data"],
+        "invoice-mail-app",
+      ].sort(),
+    );
+    expect(GUARDED_SPECS).toHaveLength(33);
+    expect(GUARDED_SPECS.filter((name) => !existsSync(`e2e/${name}.spec.ts`))).toEqual([]);
+  });
+});
+
+describe("#1215: the held issue after the second-try decision", () => {
+  const hold = (secondTry: { code: string; why: string } | null, reports: Record<string, string>) =>
+    heldIssueBody({
+      reason: "failed-check",
+      nextSha: NEXT_SHA,
+      prUrl: "",
+      checks: [checkRun("e2e 1/4")],
+      reports,
+      secondTry,
+    });
+  const changed = (openBody: string, body: string) =>
+    execFileSync(process.execPath, ["scripts/release.mjs", "hold-changed"], {
+      input: JSON.stringify({ openBody, body }),
+      encoding: "utf8",
+    }).trim();
+  const read = { [JOB_ID]: inboxReport({}) };
+  const guarded = { code: "guarded", why: "`inbox.spec.ts` is a guarded spec file" };
+
+  it("says why there was no second try, and that no release PR is open", () => {
+    const body = hold(guarded, read);
+    expect(body).toContain("Not merged: a check failed.\nNo second try: `inbox.spec.ts` is a guarded spec file.\n");
+    expect(body).toContain("Release PR: none is open yet.");
+    expect(body).toContain(" try=guarded -->");
+  });
+
+  it("still reads a marker without a second-try code", () => {
+    const body = hold(null, read);
+    expect(body).not.toContain("try=");
+    expect(changed(body, body)).toBe("false");
+    expect(changed(body, hold(guarded, read))).toBe("true");
+  });
+
+  it("is a new fact when only the second-try code changed", () => {
+    const later = { code: "not-first-attempt", why: "the run already had its second try" };
+    expect(changed(hold(guarded, read), hold(later, read))).toBe("true");
+    expect(changed(hold(guarded, read), hold(null, read))).toBe("true");
+    expect(changed(hold(guarded, read), hold(guarded, read))).toBe("false");
+  });
+
+  it("is no new fact when a report that was read before cannot be read now", () => {
+    const unknown = { code: "tests-unknown", why: "the report is missing" };
+    expect(changed(hold(guarded, read), hold(unknown, {}))).toBe("false");
+  });
+});
+
+describe("#1215: the issues of wavering tests", () => {
+  const firstJob = (name: string, jobId: string, completedAt = "2026-12-26T14:59:50Z") =>
+    checkRun(name, { detailsUrl: jobUrl(jobId), completedAt });
+  const passedJob = (name: string, jobId: string, completedAt: string) =>
+    checkRun(name, { detailsUrl: jobUrl(jobId), conclusion: "SUCCESS", completedAt });
+  const issuesOf = (newestChecks: object[]) =>
+    waveringIssues({
+      sha: NEXT_SHA,
+      firstChecks: [firstJob("e2e 1/4", "101"), firstJob("e2e 2/4", "102")],
+      newestChecks,
+      reports: { "101": searchReport({ projectName: "desktop" }), "102": searchReport({ projectName: "phone" }) },
+    });
+
+  it("ends when the newest attempt of the failed job ended, the latest one for two jobs", () => {
+    const [issue, ...rest] = issuesOf([
+      passedJob("e2e 1/4", "201", "2026-12-26T15:20:00Z"),
+      passedJob("e2e 2/4", "202", "2026-12-26T15:12:00Z"),
+    ]);
+    expect(rest).toEqual([]);
+    expect(issue).toMatchObject({ title: SEARCH_TITLE, endedAt: "2026-12-26T15:20:00Z" });
+    for (const link of ["101", "102", "201", "202"].map((id) => jobUrl(id))) expect(issue.body).toContain(link);
+  });
+
+  it("is an error that names the job when the newest attempt does not have it", () => {
+    expect(() => issuesOf([passedJob("e2e 1/4", "201", "2026-12-26T15:20:00Z")])).toThrow(
+      'the newest attempt has no job "e2e 2/4"',
+    );
+  });
+
+  const marker = (runId: string) => `<!-- release-wavering run=${runId} -->`;
+  const entry = { title: SEARCH_TITLE, body: marker("7"), endedAt: "2026-12-26T14:59:50Z" };
+  const closed = (closedAt: string, runId = "6", title = SEARCH_TITLE) => ({
+    title,
+    state: "CLOSED" as const,
+    body: marker(runId),
+    closedAt,
+  });
+
+  it.each([
+    ["an open issue", { title: SEARCH_TITLE, state: "OPEN" as const, body: "" }, []],
+    ["an issue closed after the run ended", closed("2026-12-26T16:00:00Z"), []],
+    ["an issue closed when the run ended", closed("2026-12-26T14:59:50Z"), []],
+    ["an issue closed before another run ended", closed("2026-12-26T14:00:00Z"), [entry]],
+    ["an issue closed before the same run ended again", closed("2026-12-26T14:00:00Z", "7"), []],
+    ["a closed issue with another title", closed("2026-12-26T16:00:00Z", "7", "Wavering test: x › y"), [entry]],
+  ])("needs one or none beside %s", (_case, issue, needed) => {
+    expect(newWaveringIssues({ issues: [issue], wavering: [entry] })).toEqual(needed);
   });
 });
 

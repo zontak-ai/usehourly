@@ -22,11 +22,12 @@ describe("the release workflow", () => {
   const jobLevel = (name: string, key: string) =>
     jobNamed(name).match(new RegExp(`^ {4}${key}: (.+)$`, "m"))?.[1] ?? "";
 
-  it("starts from a green push CI run on next, with one hourly cron and no hour check", () => {
+  it("starts from a green or failed push CI run on next, with one hourly cron and no hour check", () => {
     expect(workflow).toMatch(/workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]\n {4}branches: \[next\]/);
     expect(workflow.match(/- cron: "[^"]+"/g)).toEqual(['- cron: "17 * * * *"']);
+    // Of workflow_run, only a push run that ended `success` or `failure`: the whole line is pinned.
     expect(workflow).toContain(
-      "if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')",
+      "\n    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'))\n",
     );
     expect(workflow).not.toContain("TZ=America/New_York");
     expect(workflow).not.toContain("date +%H");
@@ -111,7 +112,7 @@ describe("the release workflow", () => {
       .match(/ {4}permissions:\n((?: {6}.+\n)+)/)?.[1]
       .trim()
       .split(/\n\s*/);
-    expect(permissions).toEqual(["contents: read", "issues: write", "pull-requests: write", "actions: read"]);
+    expect(permissions).toEqual(["contents: read", "issues: write", "pull-requests: write", "actions: write"]);
   });
 
   it("uses RELEASE_TOKEN only for the release PR and the sync, after the empty-token check, and never echoes a secret", () => {
@@ -134,6 +135,7 @@ describe("the release workflow", () => {
       /DRY_RUN: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.dry_run == true \}\}/,
     );
     for (const name of [
+      "Open the issues of wavering tests",
       "Write the release PR body",
       "Open the release PR",
       "Open or update the issue of the held release",
@@ -277,9 +279,11 @@ describe("the release workflow's sync steps", () => {
     ]);
   });
 
-  it("allows 230 minutes, with 60 minutes for the sync PR's checks", () => {
-    expect(workflow).toContain("timeout-minutes: 230");
+  it("allows 290 minutes, with 60 minutes for the sync PR's checks and 30 for each wait of the second try", () => {
+    expect(workflow).toContain("timeout-minutes: 290");
     expect(workflow).toContain("SYNC_CHECKS_TIMEOUT_MINUTES: 60");
+    expect(workflow).toContain("SECOND_TRY_TIMEOUT_MINUTES: 30");
+    expect(workflow).toContain("WAVERING_LOOKBACK_COMMITS: 20");
   });
 });
 
@@ -375,8 +379,48 @@ describe("the commands the workflow calls", () => {
     ],
     ["hold-changed", '{"openBody":""}', '"body" on stdin'],
     ["hold-changed", '{"openBody":"","body":"no marker"}', '"body" on stdin has no release-held marker'],
+    [
+      "held-body",
+      `{"reason":"timeout","nextSha":"${"a".repeat(40)}","prUrl":"","checks":[],"reports":{},"secondTry":{"code":"x"}}`,
+      '"secondTry" on stdin',
+    ],
+    [
+      "held-body",
+      `{"reason":"timeout","nextSha":"${"a".repeat(40)}","prUrl":"","checks":[],"reports":{},"secondTry":{"why":"x"}}`,
+      '"secondTry" on stdin',
+    ],
+    ["run-state", "{", "stdin is not JSON"],
+    ["run-state", '{"databaseId":1,"status":"completed","conclusion":"failure"}', '"attempt" on stdin'],
+    ["run-checks", '{"jobs":{}}', '"jobs" on stdin'],
+    [
+      "run-checks",
+      '{"jobs":[{"name":"check","status":"completed","conclusion":"","url":"http://x"}]}',
+      'entry 1 on stdin: "url"',
+    ],
+    [
+      "second-try",
+      `{"attempt":1,"checks":[],"reports":{},"openIssueTitles":[],"nextSha":"${"a".repeat(40)}","branchSha":""}`,
+      '"branchSha" on stdin',
+    ],
+    [
+      "wavering-issues",
+      `{"sha":"${"a".repeat(40)}","firstChecks":[{"status":"completed","name":"e2e 1/4","completedAt":"soon"}]}`,
+      '"newestChecks" on stdin',
+    ],
+    [
+      "wavering-issues",
+      `{"sha":"${"a".repeat(40)}","firstChecks":[{"status":"completed","name":"e2e 1/4","completedAt":"soon"}],"newestChecks":[],"reports":{}}`,
+      'statusCheckRollup on stdin, entry 1: "completedAt"',
+    ],
+    [
+      "new-wavering-issues",
+      '{"issues":[{"title":"a","state":"CLOSED","body":""}],"wavering":[]}',
+      'entry 1 on stdin: "closedAt"',
+    ],
+    ["new-wavering-issues", '{"issues":[],"wavering":[{"title":"a","body":""}]}', 'entry 1 on stdin: "endedAt"'],
   ])("%s refuses the input %s and says what is wrong", (command, input, problem) => {
-    const args = command === "report-artifact" ? [command, "1"] : [command];
+    const needsArgument = ["report-artifact", "run-state"].includes(command);
+    const args = needsArgument ? [command, "1"] : [command];
     const { status, stderr } = spawnSync(process.execPath, ["scripts/release.mjs", ...args], {
       input,
       encoding: "utf8",

@@ -10,6 +10,7 @@ import {
   jobUrl,
   playwrightReport,
   RUN_ID,
+  runJob,
 } from "./helpers/held-release";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -368,6 +369,8 @@ interface FakeIssue {
   labels: string[];
   assignee: string;
   comments: string[];
+  /** Set by a test that closes the issue by hand. */
+  closedAt?: string;
 }
 
 const releaseSteps = new Map(
@@ -421,7 +424,30 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
          else throw new Error("unknown api path: " + action);
        };
        if (group === "api") { api(); process.exit(0); }
+       // ci.json: per commit its push run, with the states \`run list\` answers one after the other (the last one stays),
+       // the jobs per attempt, and what a rerun brings.
+       const runById = (runs) => Object.values(runs).find(({ id }) => String(id) === args[0]);
        const commands = {
+         "run list": () => {
+           const runs = load("ci.json");
+           const run = runs[option("--commit")];
+           if (!run) return console.log("[]");
+           const state = run.states.length > 1 ? run.states.shift() : run.states[0];
+           save("ci.json", runs);
+           console.log(JSON.stringify([{ databaseId: run.id, url: "https://github.com/a/b/runs/" + run.id, ...state }]));
+         },
+         "run view": () => {
+           const run = runById(load("ci.json"));
+           const attempt = option("--attempt") || Math.max(...Object.keys(run.jobs).map(Number));
+           console.log(JSON.stringify({ jobs: run.jobs[attempt] }));
+         },
+         "run rerun": () => {
+           const runs = load("ci.json");
+           const run = runById(runs);
+           run.states = run.rerun.states;
+           run.jobs["2"] = run.rerun.jobs;
+           save("ci.json", runs);
+         },
          "issue list": () => {
            const isListed = ({ state }) => option("--state") === "all" || state === "OPEN";
            const listed = issues.filter(isListed).reverse().map((entry) => ({ ...entry,
@@ -782,6 +808,339 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       endFailedRun({ [HELD_STEP]: "failure" });
       const general = issues().find(({ title }) => title === GENERAL_TITLE);
       expect(general?.body).toContain(`\`${HELD_STEP}\``);
+    });
+  });
+
+  describe("#1215: a second try for a wavering browser test", () => {
+    const HELD_TITLE = "Release held: checks on next are not green";
+    const SECOND_STEP = "Give the browser tests of next a second try";
+    const HELD_STEP = "Open or update the issue of the held release";
+    const WAVERING_STEP = "Open the issues of wavering tests";
+    const NEXT = "a".repeat(40);
+    const LATER = "b".repeat(40);
+    const UNGUARDED = "global-search.spec.ts";
+    const WAVERING = `Wavering test: ${UNGUARDED} › ${FAILED_TITLE}`;
+    const ORDER =
+      "Run this test 20 times on this commit first and write down how often it fails and why; the fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
+    const state = (attempt: number, conclusion: string) => ({
+      attempt,
+      status: conclusion ? "completed" : "in_progress",
+      conclusion,
+    });
+    const RED = state(1, "failure");
+    const RUNNING = state(1, "");
+    const GREEN_AGAIN = state(2, "success");
+
+    type FakeTest = NonNullable<Parameters<typeof playwrightReport>[0]>;
+    interface Scenario {
+      id?: number;
+      day?: string;
+      tests?: FakeTest[];
+      states?: object[];
+      /** What the rerun leads to. Right after it, GitHub still shows the old red result. */
+      afterRerun?: object[];
+      /** The result of `e2e 1/4` in attempt 2. */
+      second?: "success" | "failure";
+    }
+
+    const jobLink = (runId: number, jobId: number) => jobUrl(String(jobId), String(runId));
+
+    /** A CI push run whose first attempt failed in `e2e 1/4`, with its jobs, artifacts and reports. */
+    function ciRun(scenario: Scenario = {}) {
+      const { id = 5, day = "26", tests = [{}], second = "success" } = scenario;
+      const { states = [RED], afterRerun = [RED, state(2, ""), state(2, second)] } = scenario;
+      const at = (time: string) => `2026-12-${day}T${time}Z`;
+      const job = (name: string, jobId: number, conclusion: string, from: string, to: string) =>
+        runJob(name, { url: jobLink(id, jobId), conclusion, startedAt: at(from), completedAt: at(to) });
+      const check = job("check", 1, "success", "14:51:00", "14:55:00");
+      const first = [check, job("e2e 1/4", id * 10 + 1, "failure", "14:51:30", "14:59:50")];
+      const again = [check, job("e2e 1/4", id * 10 + 2, second, "15:05:00", "15:12:00")];
+      const report = playwrightReport(...tests.map((test) => ({ file: UNGUARDED, ...test })));
+      const artifact = (artifactId: number, time: string) => ({
+        id: artifactId,
+        name: "e2e-timings-1",
+        expired: false,
+        created_at: at(time),
+      });
+      const artifacts = [artifact(id * 100 + 1, "14:59:00"), artifact(id * 100 + 2, "15:11:00")];
+      const hasRerun = states.some((entry) => "attempt" in entry && entry.attempt === 2);
+      return {
+        run: {
+          id,
+          states,
+          jobs: hasRerun ? { 1: first, 2: again } : { 1: first },
+          rerun: { states: afterRerun, jobs: again },
+        },
+        artifacts,
+        reports: { [id * 100 + 1]: report, [id * 100 + 2]: report },
+      };
+    }
+
+    const write = (file: string, value: unknown) => writeFileSync(join(folder, file), JSON.stringify(value));
+
+    /** What GitHub and git answer: the run of each commit, the head of next and its commits, newest first. */
+    function github(runs: Record<string, ReturnType<typeof ciRun>>, commits = [NEXT], head = commits[0]) {
+      const all = Object.values(runs);
+      write("ci.json", Object.fromEntries(Object.entries(runs).map(([sha, { run }]) => [sha, run])));
+      write("artifacts.json", Object.fromEntries(all.map(({ run, artifacts }) => [run.id, { artifacts }])));
+      write("reports.json", Object.assign({}, ...all.map(({ reports }) => reports)));
+      write("git.json", { head, commits });
+    }
+
+    beforeEach(() => {
+      fakeCommand(
+        "git",
+        `const fs = require("node:fs");
+         const args = process.argv.slice(2);
+         const { head, commits } = JSON.parse(fs.readFileSync(${JSON.stringify(folder)} + "/git.json", "utf8"));
+         if (args.join(" ") === "ls-remote origin refs/heads/next") console.log(head + "\\trefs/heads/next");
+         else if (args[0] === "rev-list" && args[1] === "--first-parent") {
+           const from = commits.indexOf(args[3]);
+           console.log(commits.slice(from, from + Number(args[2].split("=")[1])).join("\\n"));
+         } else throw new Error("unknown git call: " + args.join(" "));`,
+      );
+    });
+
+    /**
+     * One release run over the new steps and the held-issue step, exactly as written in release.yml and under their
+     * conditions. Returns what it printed and what it wrote to GITHUB_ENV.
+     */
+    function releaseRun(overrides: Record<string, string> = {}) {
+      for (const path of ["github-env", "writes.txt", "held", "wavering"]) {
+        rmSync(join(folder, path), { recursive: true, force: true });
+      }
+      const env = {
+        GH_REPO: "acme/app",
+        NEXT_SHA: NEXT,
+        PR_URL: "",
+        DRY_RUN: "false",
+        POLL_SECONDS: "0",
+        SECOND_TRY_TIMEOUT_MINUTES: "1",
+        WAVERING_LOOKBACK_COMMITS: "20",
+        ...overrides,
+      };
+      const written = () =>
+        existsSync(join(folder, "github-env")) ? readFileSync(join(folder, "github-env"), "utf8") : "";
+      let log = "";
+      const step = (name: string) => {
+        const result = releaseStep(name, env);
+        expect(result.status, `${name}: ${result.stderr}`).toBe(0);
+        log += result.stdout;
+      };
+      step(SECOND_STEP);
+      if (written().includes("HELD_REASON=")) step(HELD_STEP);
+      if (!written().includes("STOP=1") && env.DRY_RUN !== "true") step(WAVERING_STEP);
+      return { log, env: written() };
+    }
+
+    const reruns = () => writes().filter((line) => line.startsWith("run rerun"));
+    const titles = () => issues().map(({ title }) => title);
+    const statesLeft = (sha = NEXT) => JSON.parse(readFileSync(join(folder, "ci.json"), "utf8"))[sha].states.length;
+    const closeAll = (closedAt: string) =>
+      saveIssues(issues().map((issue) => ({ ...issue, state: "CLOSED", closedAt })));
+
+    it("holds at once for a guarded test, also without a release PR, and names the reason", () => {
+      github({ [NEXT]: ciRun({ tests: [{ file: "inbox.spec.ts" }] }) });
+      const { env } = releaseRun();
+      expect(env).toContain("HELD_REASON=failed-check\nSTOP=1\n");
+      expect(reruns()).toEqual([]);
+      expect(titles()).toEqual([HELD_TITLE]);
+      for (const part of [
+        NEXT,
+        "Release PR: none is open yet.",
+        `\`${FAILED_TITLE} (phone)\``,
+        "No second try: `inbox.spec.ts` is a guarded spec file.",
+        jobLink(5, 51),
+      ]) {
+        expect(issues()[0].body).toContain(part);
+      }
+    });
+
+    it("reruns an unguarded test once, waits for attempt 2, and opens the issue of the test when it is green", () => {
+      const tests = [
+        { projectName: "desktop", message: "Error: on the desktop" },
+        { projectName: "phone", message: "Error: on the phone" },
+      ];
+      github({ [NEXT]: ciRun({ tests }) });
+      const { env, log } = releaseRun();
+      expect(env).toBe("");
+      expect(log).toContain(`The ci.yml push run of ${NEXT}: green.`);
+      expect(reruns()).toEqual(["run rerun 5 --failed"]);
+      // The old red result of attempt 1 and the running attempt 2 were both waited through.
+      expect(statesLeft()).toBe(1);
+      expect(titles()).toEqual([WAVERING]);
+      expect(issues()[0]).toMatchObject({ assignee: "dzontak", labels: [], comments: [] });
+      for (const part of [
+        `Commit of \`next\`: ${NEXT}`,
+        jobLink(5, 51),
+        jobLink(5, 52),
+        "`Error: on the desktop`",
+        "`Error: on the phone`",
+        ORDER,
+      ]) {
+        expect(issues()[0].body).toContain(part);
+      }
+    });
+
+    it("holds when attempt 2 is red again, never reruns a second time, and then writes nothing", () => {
+      github({ [NEXT]: ciRun({ second: "failure" }) });
+      const { env } = releaseRun();
+      expect(env).toContain("HELD_REASON=failed-check\n");
+      expect(reruns()).toHaveLength(1);
+      expect(titles()).toEqual([HELD_TITLE]);
+      expect(issues()[0].body).toContain("the run already had its second try");
+      expect(issues()[0].body).toContain(FAILED_TITLE);
+
+      releaseRun();
+      expect(writes()).toEqual([]);
+    });
+
+    // Each release run here asks GitHub about up to 20 commits, one command after the other.
+    const LOOKBACK_TIMEOUT_MS = 60_000;
+
+    it("opens the missing issues of a run of an earlier commit, within the last 20", {
+      timeout: LOOKBACK_TIMEOUT_MS,
+    }, () => {
+      const earlier = () => ciRun({ states: [GREEN_AGAIN] });
+      const commitsWith = (newer: number) => [
+        LATER,
+        ...Array.from({ length: newer - 1 }, (_, index) => String(index).padStart(40, "c")),
+        NEXT,
+      ];
+      github({ [NEXT]: earlier() }, commitsWith(20));
+      releaseRun({ NEXT_SHA: LATER });
+      expect(titles()).toEqual([]);
+
+      github({ [NEXT]: earlier() }, commitsWith(19));
+      releaseRun({ NEXT_SHA: LATER });
+      expect(titles()).toEqual([WAVERING]);
+
+      releaseRun({ NEXT_SHA: LATER });
+      expect(writes()).toEqual([]);
+    });
+
+    it("does not report a repaired test again from an older run", () => {
+      github({ [NEXT]: ciRun({ states: [GREEN_AGAIN] }) });
+      releaseRun();
+      expect(titles()).toEqual([WAVERING]);
+
+      const runs = () => ({
+        [NEXT]: ciRun({ states: [GREEN_AGAIN] }),
+        [LATER]: ciRun({ id: 6, day: "27", states: [GREEN_AGAIN] }),
+      });
+      github(runs(), [LATER, NEXT]);
+      releaseRun({ NEXT_SHA: LATER });
+      expect(writes()).toEqual([]);
+
+      closeAll("2026-12-28T09:00:00Z");
+      releaseRun({ NEXT_SHA: LATER });
+      expect(writes()).toEqual([]);
+      expect(issues()).toHaveLength(1);
+    });
+
+    it("opens one issue for two runs that wavered in the same test, for the newer one", () => {
+      const runs = () => ({
+        [NEXT]: ciRun({ states: [GREEN_AGAIN] }),
+        [LATER]: ciRun({ id: 6, day: "27", states: [GREEN_AGAIN] }),
+      });
+      github(runs(), [LATER, NEXT]);
+      releaseRun({ NEXT_SHA: LATER });
+      expect(titles()).toEqual([WAVERING]);
+      expect(issues()[0].body).toContain(`Commit of \`next\`: ${LATER}`);
+
+      closeAll("2026-12-28T09:00:00Z");
+      releaseRun({ NEXT_SHA: LATER });
+      expect(writes()).toEqual([]);
+    });
+
+    it("goes on with a warning when the report of attempt 1 cannot be fetched, and opens the issue later", () => {
+      github({ [NEXT]: ciRun({ states: [GREEN_AGAIN] }) });
+      const { log } = releaseRun({ GH_FAILS: "api zip" });
+      expect(log).toContain("::warning::No test report for job 51: downloading the artifact failed.");
+      expect(titles()).toEqual([]);
+      releaseRun();
+      expect(titles()).toEqual([WAVERING]);
+    });
+
+    it.each(["run list", "run view", "issue create"])("fails the wavering step when `gh %s` fails", (GH_FAILS) => {
+      github({ [NEXT]: ciRun({ states: [GREEN_AGAIN] }) });
+      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", GH_REPO: "acme/app", GH_FAILS };
+      expect(releaseStep(WAVERING_STEP, env).status).not.toBe(0);
+      expect(titles()).toEqual([]);
+    });
+
+    it("waits for a run that is still running", () => {
+      github({ [NEXT]: ciRun({ states: [RUNNING, RUNNING, state(1, "success")] }) });
+      expect(releaseRun().env).toBe("");
+      expect(statesLeft()).toBe(1);
+      expect(writes()).toEqual([]);
+    });
+
+    it.each([
+      ["in the first wait", { states: [RUNNING] }, 0],
+      ["after the rerun", { afterRerun: [state(2, "")] }, 1],
+    ])("holds with the reason timeout when a wait reaches its limit %s", (_case, scenario, expected) => {
+      github({ [NEXT]: ciRun(scenario) });
+      const { env } = releaseRun({ SECOND_TRY_TIMEOUT_MINUTES: "0" });
+      expect(env).toContain("HELD_REASON=timeout\nSTOP=1\n");
+      expect(reruns()).toHaveLength(expected);
+      expect(titles()).toEqual([HELD_TITLE]);
+      expect(issues()[0].body).toContain("Not merged: timeout");
+    });
+
+    it.each([
+      ["cancelled", { [NEXT]: ciRun({ states: [state(1, "cancelled")] }) }],
+      ["missing", {}],
+      ["green on its first attempt", { [NEXT]: ciRun({ states: [state(1, "success")] }) }],
+    ])("lets the release go on and writes nothing when the run is %s", (_case, runs) => {
+      github(runs);
+      expect(releaseRun().env).toBe("");
+      expect(writes()).toEqual([]);
+    });
+
+    it("ends without a rerun and without an issue when next has moved", () => {
+      github({ [NEXT]: ciRun() }, [NEXT], LATER);
+      const { env, log } = releaseRun();
+      expect(env).toBe("STOP=1\n");
+      expect(log).toContain(
+        "::warning::next moved while this release waited. Nothing merged; the next run releases it.",
+      );
+      expect(writes()).toEqual([]);
+      expect(issues()).toEqual([]);
+    });
+
+    it.each([
+      ["a second try", NEXT, '"retry":true'],
+      ["that next moved", LATER, '"code":"next-moved"'],
+    ])("prints %s in a dry run, and writes nothing", (_case, head, printed) => {
+      github({ [NEXT]: ciRun() }, [NEXT], head);
+      const { env, log } = releaseRun({ DRY_RUN: "true" });
+      expect(log).toContain(printed);
+      expect(env).toBe("");
+      expect(writes()).toEqual([]);
+      expect(issues()).toEqual([]);
+    });
+
+    it("does not wait in a dry run", () => {
+      github({ [NEXT]: ciRun({ states: [RUNNING, state(1, "success")] }) });
+      const { env, log } = releaseRun({ DRY_RUN: "true" });
+      expect(log).toContain("a release would wait for it");
+      expect(statesLeft()).toBe(1);
+      expect(env).toBe("");
+    });
+
+    it.each([
+      ["held", "inbox.spec.ts", [RED]],
+      ["wavering", UNGUARDED, [GREEN_AGAIN]],
+    ])("shows a test title as inert text in the %s issue, and runs none of it", (_case, file, states) => {
+      const pwned = join(folder, "pwned");
+      const title = `$(touch ${pwned}) \`touch ${pwned}\` "quoted" 'single'`;
+      github({ [NEXT]: ciRun({ tests: [{ title, file }], states }) });
+      releaseRun();
+      const inert = `$(touch ${pwned}) 'touch ${pwned}' "quoted" 'single'`;
+      expect(issues()).toHaveLength(1);
+      expect(issues()[0].body).toContain(`\`${inert} (phone)\``);
+      expect(existsSync(pwned)).toBe(false);
     });
   });
 

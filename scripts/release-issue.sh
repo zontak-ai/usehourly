@@ -2,6 +2,8 @@
 # Usage: bash scripts/release-issue.sh [--urgent] <title> <body>
 #        bash scripts/release-issue.sh --held <title> <body-file>
 #        bash scripts/release-issue.sh --close <comment>
+#        bash scripts/release-issue.sh --list-open
+#        bash scripts/release-issue.sh --wavering <file>
 # One open issue per title: opens it, or comments on the open one with the same title. A repeat failure
 # comments instead of opening another. Needs GH_TOKEN, GH_REPO and the GITHUB_* run variables.
 # --urgent: one issue per title ever. A closed one is reopened, and a new one is labelled `urgent` and assigned.
@@ -9,6 +11,9 @@
 # state: it is replaced only when scripts/release.mjs (hold-changed) finds new facts. No comment, no reopening.
 # --close: a release is live. Comments on each open release issue it resolves and closes it; which ones is decided in
 # scripts/release.mjs (resolved-issues). Reads SYNC_SHA: empty or not set when this run opened no sync PR.
+# --list-open: prints the open issues as JSON (number, title, state) and writes nothing.
+# --wavering: the issues of wavering tests, from a JSON list of { title, body, endedAt }. Creates and assigns each one
+# that scripts/release.mjs (new-wavering-issues) finds missing. No label, no comment, no reopening.
 set -euo pipefail
 
 mode=open
@@ -30,6 +35,21 @@ case "${1:-}" in
     mode=close
     shift
     ;;
+  --list-open)
+    mode=list-open
+    limit=10000
+    shift
+    ;;
+  --wavering)
+    mode=wavering
+    # Closed issues count here: one of them can cover a test that wavered before it was closed.
+    state=all
+    limit=10000
+    shift
+    # Into a variable first: a file that cannot be read ends the script here.
+    wanted=$(jq length "$1")
+    if [ "$wanted" = "0" ]; then exit 0; fi
+    ;;
 esac
 
 # The repository may lack the label; `gh issue create` and `edit` refuse an unknown one.
@@ -44,7 +64,25 @@ ensure_urgent_label() {
 run_line="Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 fields=number,title,state
 if [ "$mode" = "held" ]; then fields="$fields,body,labels,assignees"; fi
+if [ "$mode" = "wavering" ]; then fields="$fields,body,closedAt"; fi
 issues=$(gh issue list --state "$state" --limit "$limit" --json "$fields")
+
+if [ "$mode" = "list-open" ]; then
+  printf '%s\n' "$issues"
+  exit 0
+fi
+
+if [ "$mode" = "wavering" ]; then
+  missing=$(jq --slurpfile wavering "$1" '{issues: ., wavering: $wavering[0]}' <<< "$issues" \
+    | node scripts/release.mjs new-wavering-issues)
+  count=$(jq length <<< "$missing")
+  for ((index = 0; index < count; index++)); do
+    title=$(jq -r --argjson index "$index" '.[$index].title' <<< "$missing")
+    jq -r --argjson index "$index" '.[$index].body' <<< "$missing" > "$1.body"
+    gh issue create --title "$title" --body-file "$1.body" --assignee dzontak
+  done
+  exit 0
+fi
 
 if [ "$mode" = "held" ]; then
   open=$(jq --arg title "$1" 'map(select(.title == $title)) | .[0] // empty' <<< "$issues")
