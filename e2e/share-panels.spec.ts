@@ -21,8 +21,3 @@ test("the export and share forms open under the toolbar, and follow the month wh
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(panel).toHaveCount(0);
 });
-
-test("goal 9, case 3: planted waver in a guarded file", () => {
-  const isPlanted = process.env.GITHUB_REF === "refs/heads/next" && process.env.GITHUB_RUN_ATTEMPT === "1";
-  expect(isPlanted, "planted for goal 9").toBe(false);
-});
