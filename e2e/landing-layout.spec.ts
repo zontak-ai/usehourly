@@ -112,8 +112,3 @@ test("the home page's blocks share their edges, and the deck reads top to bottom
     expect(dot && next && Math.abs(dot.y + dot.height / 2 - (next.y + next.height / 2)) < 4).toBe(true); // one row
   });
 });
-
-test("goal 9, case 1: planted waver", () => {
-  const isPlanted = process.env.GITHUB_REF === "refs/heads/next" && process.env.GITHUB_RUN_ATTEMPT === "1";
-  expect(isPlanted, "planted for goal 9").toBe(false);
-});
