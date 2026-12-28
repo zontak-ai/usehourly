@@ -1,7 +1,8 @@
 name: Release
 
-# After CI passes on a push to `next` (and once an hour as a fallback): when `next` has something `main` lacks and the
-# release PR's checks are green, merge next into main (squash, as a release by hand), so ci.yml's push run deploys it.
+# After CI ends on a push to `next`, green or failed (and once an hour as a fallback): when `next` has something `main`
+# lacks and the release PR's checks are green, merge next into main (squash, as a release by hand), so ci.yml's push run
+# deploys it. A failed push run whose failures are all unguarded browser tests gets one second try first.
 # Then check the live site and open an issue on failure: the fix is deployed forward. A release that adds a D1 migration first saves a Time Travel
 # bookmark in the release PR's comments, then merges like any other.
 # A step that fails or is cancelled without an issue of its own gets the general issue "Release: a step failed". A
@@ -21,9 +22,9 @@ name: Release
 # nothing. Set dry_run to false to release by hand through the same steps.
 
 on:
-  # A green CI run from a push to `next` starts a release. Job `check` runs again on the release PR and on main; the
-  # browser suite's result is reused there when the git tree is the same (ci.yml, `e2e-proof`). No step depends on the
-  # hour, so a late run still releases.
+  # A CI run from a push to `next` that ends green or failed starts a release; a failed one holds it, or gets its second
+  # try. Job `check` runs again on the release PR and on main; the browser suite's result is reused there when the git
+  # tree is the same (ci.yml, `e2e-proof`). No step depends on the hour, so a late run still releases.
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -47,19 +48,22 @@ jobs:
   release:
     runs-on: ubuntu-latest
     # The release PR's own CI run also has head branch `next` (event pull_request): only a push run starts a release.
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-    # Checks (60) + deploy run appearing (10) + deploy run (85) + sync checks (60) + the live check and set-up.
-    timeout-minutes: 230
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'))
+    # Second try: the run (30) and its second attempt (30) + checks (60) + deploy run appearing (10) + deploy run (85)
+    # + sync checks (60) + the live check and set-up.
+    timeout-minutes: 290
     # For CLOUDFLARE_API_TOKEN and the variables below. Its deployment branches are limited to main, where schedules and workflow_run runs use the workflow file.
     environment: production
     permissions:
       contents: read
       issues: write
       pull-requests: write
-      actions: read
+      actions: write
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
       POLL_SECONDS: 30
+      SECOND_TRY_TIMEOUT_MINUTES: 30
+      WAVERING_LOOKBACK_COMMITS: 20
       CHECKS_TIMEOUT_MINUTES: 60
       RUN_APPEAR_TIMEOUT_MINUTES: 10
       DEPLOY_TIMEOUT_MINUTES: 85
@@ -150,6 +154,73 @@ jobs:
             echo "STOP=1" >> "$GITHUB_ENV"
           fi
 
+      # A red push run of next gets `gh run rerun --failed` once when scripts/release.mjs (second-try) allows it, and this
+      # step waits for that attempt itself. Text from a test report goes only through files, never through GITHUB_ENV.
+      - name: Give the browser tests of next a second try
+        id: second_try
+        if: env.STOP != '1'
+        run: |
+          held="$RUNNER_TEMP/held"
+          mkdir -p "$held"
+          source scripts/release-reports.sh
+          attempt=1
+          while true; do
+            deadline=$(( $(date +%s) + SECOND_TRY_TIMEOUT_MINUTES * 60 ))
+            run=null
+            state=pending
+            while true; do
+              # A failed poll (API error) only waits for the next one.
+              if polled=$(newest_push_run "$NEXT_SHA"); then
+                run="$polled"
+                state=$(node scripts/release.mjs run-state "$attempt" <<< "$run")
+              else
+                echo "::warning::Could not read the ci.yml push run of $NEXT_SHA."
+              fi
+              if [ "$state" != "pending" ] || [ "$DRY_RUN" = "true" ] || [ "$(date +%s)" -ge "$deadline" ]; then break; fi
+              sleep "$POLL_SECONDS"
+            done
+            case "$state" in
+              green | cancelled | missing) echo "The ci.yml push run of $NEXT_SHA: $state."; exit 0 ;;
+            esac
+            if [ "$state" = "pending" ] && [ "$DRY_RUN" = "true" ]; then
+              echo "Dry run: the ci.yml push run of $NEXT_SHA has not ended; a release would wait for it."
+              exit 0
+            fi
+            run_id=$(jq -r '.databaseId // empty' <<< "$run")
+            echo '[]' > "$held/checks.json"
+            if [ -n "$run_id" ]; then
+              gh run view "$run_id" --json jobs | node scripts/release.mjs run-checks > "$held/checks.json"
+            fi
+            if [ "$state" = "pending" ]; then reason=timeout; break; fi
+            collect_reports "$held"
+            bash scripts/release-issue.sh --list-open > "$held/open-issues.json"
+            # Read last: a rerun of an old run would cancel the run of a newer commit (ci.yml, `concurrency`).
+            branch_sha=$(git ls-remote origin refs/heads/next | cut -f1)
+            decision=$(jq -n --argjson attempt "$(jq .attempt <<< "$run")" --slurpfile checks "$held/checks.json" \
+              --slurpfile reports "$held/reports.json" --slurpfile issues "$held/open-issues.json" \
+              --arg nextSha "$NEXT_SHA" --arg branchSha "$branch_sha" \
+              '{attempt: $attempt, checks: $checks[0], reports: $reports[0], openIssueTitles: [$issues[0][].title], nextSha: $nextSha, branchSha: $branchSha}' \
+              | node scripts/release.mjs second-try)
+            echo "Second try: $decision"
+            if [ "$DRY_RUN" = "true" ]; then exit 0; fi
+            if [ "$(jq .retry <<< "$decision")" = "true" ]; then
+              gh run rerun "$run_id" --failed
+              attempt=2
+              continue
+            fi
+            if [ "$(jq .isHeld <<< "$decision")" = "false" ]; then
+              echo "::warning::next moved while this release waited. Nothing merged; the next run releases it."
+              echo "STOP=1" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            printf '%s\n' "$decision" > "$held/second-try.json"
+            reason=failed-check
+            break
+          done
+          echo "::warning::Not merged: $reason."
+          echo "HELD_REASON=$reason" >> "$GITHUB_ENV"
+          echo "STOP=1" >> "$GITHUB_ENV"
+
       - name: Dry run report (nothing is written)
         id: dry_run
         if: env.STOP != '1' && env.DRY_RUN == 'true'
@@ -166,6 +237,32 @@ jobs:
           fi
           echo "Dry run: stopping before any write."
           echo "STOP=1" >> "$GITHUB_ENV"
+
+      # A test that failed and then passed on the same commit gets an issue. It looks at the recent commits of next, so
+      # that a later run opens the issues that a stopped release run did not.
+      - name: Open the issues of wavering tests
+        id: wavering
+        if: env.STOP != '1' && env.DRY_RUN != 'true'
+        run: |
+          source scripts/release-reports.sh
+          commits=$(git rev-list --first-parent --max-count="$WAVERING_LOOKBACK_COMMITS" "$NEXT_SHA")
+          for sha in $commits; do
+            run=$(newest_push_run "$sha")
+            # `green` for attempt 2 or later only: a first attempt counts as pending.
+            state=$(node scripts/release.mjs run-state 2 <<< "$run")
+            if [ "$state" != "green" ]; then continue; fi
+            run_id=$(jq -r .databaseId <<< "$run")
+            folder="$RUNNER_TEMP/wavering/$run_id"
+            mkdir -p "$folder"
+            gh run view "$run_id" --attempt 1 --json jobs | node scripts/release.mjs run-checks > "$folder/checks.json"
+            gh run view "$run_id" --json jobs | node scripts/release.mjs run-checks > "$folder/newest.json"
+            collect_reports "$folder"
+            jq -n --arg sha "$sha" --slurpfile first "$folder/checks.json" --slurpfile newest "$folder/newest.json" \
+              --slurpfile reports "$folder/reports.json" \
+              '{sha: $sha, firstChecks: $first[0], newestChecks: $newest[0], reports: $reports[0]}' \
+              | node scripts/release.mjs wavering-issues > "$folder/wavering.json"
+            bash scripts/release-issue.sh --wavering "$folder/wavering.json"
+          done
 
       - name: Write the release PR body
         id: pr_body
@@ -224,35 +321,20 @@ jobs:
         if: env.HELD_REASON != '' && env.DRY_RUN != 'true'
         run: |
           held="$RUNNER_TEMP/held"
-          # Adds the test report of one failed browser job (run id, job id) to reports.json, or names what failed.
-          add_report() {
-            gh api "repos/$GH_REPO/actions/runs/$1/artifacts?per_page=100" > "$held/artifacts.json" \
-              || { failed="listing the artifacts"; return 1; }
-            id=$(jq -n --slurpfile checks "$held/checks.json" --slurpfile artifacts "$held/artifacts.json" \
-              '{checks: $checks[0], artifacts: $artifacts[0]}' | node scripts/release.mjs report-artifact "$2") \
-              || { failed="choosing the artifact"; return 1; }
-            [ -n "$id" ] || { failed="finding an artifact of this attempt"; return 1; }
-            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$held/report.zip" \
-              || { failed="downloading the artifact"; return 1; }
-            unzip -p "$held/report.zip" results.json > "$held/results.json" || { failed="unzip"; return 1; }
-            jq --arg job "$2" --rawfile report "$held/results.json" '.[$job] = $report' "$held/reports.json" \
-              > "$held/reports.new.json" || { failed="adding the report"; return 1; }
-            mv "$held/reports.new.json" "$held/reports.json"
-          }
-          echo '{}' > "$held/reports.json"
-          node scripts/release.mjs failed-browser-jobs < "$held/checks.json" > "$held/jobs.txt"
           # A report that cannot be fetched never keeps the issue from opening: its body says that it is missing.
-          while read -r run job <&3; do
-            add_report "$run" "$job" || echo "::warning::No test report for job $job: $failed failed."
-          done 3< "$held/jobs.txt"
+          source scripts/release-reports.sh
+          collect_reports "$held"
+          # Written only when the second-try step held the release: why there was no second try.
+          second_try=null
+          if [ -f "$held/second-try.json" ]; then second_try=$(cat "$held/second-try.json"); fi
           last_release=null
           if [ "$HELD_REASON" = "conflict" ]; then
             last_release=$(gh pr list --base main --head next --state merged --json number | jq 'map(.number) | max')
           fi
           jq -n --arg reason "$HELD_REASON" --arg nextSha "$NEXT_SHA" --arg prUrl "$PR_URL" \
-            --argjson lastReleasePr "$last_release" --slurpfile checks "$held/checks.json" \
-            --slurpfile reports "$held/reports.json" \
-            '{reason: $reason, nextSha: $nextSha, prUrl: $prUrl, checks: $checks[0], reports: $reports[0], lastReleasePr: $lastReleasePr}' \
+            --argjson lastReleasePr "$last_release" --argjson secondTry "$second_try" \
+            --slurpfile checks "$held/checks.json" --slurpfile reports "$held/reports.json" \
+            '{reason: $reason, nextSha: $nextSha, prUrl: $prUrl, checks: $checks[0], reports: $reports[0], lastReleasePr: $lastReleasePr, secondTry: $secondTry}' \
             | node scripts/release.mjs held-body > "$held/body.md"
           bash scripts/release-issue.sh --held "Release held: checks on next are not green" "$held/body.md"
 
@@ -475,7 +557,9 @@ jobs:
             Install the packages=${{ steps.install.outcome }}
             Release token is set=${{ steps.token.outcome }}
             Decide what to release=${{ steps.plan.outcome }}
+            Give the browser tests of next a second try=${{ steps.second_try.outcome }}
             Dry run report (nothing is written)=${{ steps.dry_run.outcome }}
+            Open the issues of wavering tests=${{ steps.wavering.outcome }}
             Write the release PR body=${{ steps.pr_body.outcome }}
             Open the release PR=${{ steps.open_pr.outcome }}
             Wait for the release PR's checks to be green=${{ steps.pr_checks.outcome }}
