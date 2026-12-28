@@ -76,3 +76,15 @@ test("this month shows the pace tick, and the bar is 6 px on a phone and 8 px on
   const box = await bar(page).boundingBox();
   expect(box?.height).toBe(isPhone ? 6 : 8);
 });
+
+test("a day in the calendar names the project its time went to", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  const res = await page.request.get("/api/trpc/clients.list");
+  const clients = ((await res.json()) as { result: { data: { id: string }[] } }).result.data;
+  const name = process.env.GITHUB_REF_NAME ?? "local";
+  const project = await trpc<{ id: string }>(page, "project.create", { clientId: clients[0].id, name, hourlyRate: 0 });
+  await trpc(page, "entry.create", { projectId: project.id, date: "2026-03-02", minutes: 60, note: "Work" });
+  await page.goto(MARCH);
+  const calendar = page.getByRole("region", { name: "Calendar" });
+  await expect(calendar.getByRole("button", { name })).toHaveAccessibleName(`2026-03-02: 1:00, ${name}`);
+});
