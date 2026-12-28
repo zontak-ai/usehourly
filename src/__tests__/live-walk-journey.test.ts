@@ -497,8 +497,18 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
            if (labels.includes(args[0])) throw new Error("label exists: " + args[0]);
            labels.push(args[0]);
          },
+         // merge-answers.json: what \`pr merge\` answers, one after the other; the last one stays. null accepts the
+         // merge. { refusal, pr } refuses it with that text, and \`pr\`, when given, is what the next look shows.
+         // Without the file the merge is refused as not up to date.
          "pr merge": () => {
-           console.error("Pull request #1169 is not mergeable: the head branch is not up to date with the base branch");
+           const answers = fs.existsSync(path("merge-answers.json"))
+             ? load("merge-answers.json")
+             : [{ refusal: "Pull request #1169 is not mergeable: the head branch is not up to date with the base branch" }];
+           const answer = answers.length > 1 ? answers.shift() : answers[0];
+           if (fs.existsSync(path("merge-answers.json"))) save("merge-answers.json", answers);
+           if (answer === null) return;
+           if (answer.pr) save("pr.json", answer.pr);
+           console.error(answer.refusal);
            process.exit(1);
          },
        };
@@ -655,6 +665,18 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     copyFileSync(join(ROOT, "scripts/release-pr-workflows.json"), join(folder, "workflows.json"));
   }
 
+  /** A clock that moves 25 seconds each time it is read, so the 1-minute limit is reached after two looks. */
+  function fastClock() {
+    const clock = JSON.stringify(join(folder, "clock"));
+    fakeCommand(
+      "date",
+      `const fs = require("node:fs");
+       const now = fs.existsSync(${clock}) ? Number(fs.readFileSync(${clock}, "utf8")) + 25 : 0;
+       fs.writeFileSync(${clock}, String(now));
+       console.log(now);`,
+    );
+  }
+
   describe("#1237: the wait step needs the release PR's own runs", { timeout: RELEASE_STEPS_TIMEOUT_MS }, () => {
     const WAIT_STEP = "Wait for the release PR's checks to be green";
     const NEXT = "e9301a0".padEnd(40, "0");
@@ -683,18 +705,6 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       const looks = [...waited.stdout.matchAll(/^Checks: (\w+),/gm)].map(([, verdict]) => verdict);
       const written = existsSync(join(folder, "github-env")) ? readFileSync(join(folder, "github-env"), "utf8") : "";
       return { looks, written, log: waited.stdout };
-    }
-
-    /** A clock that moves 25 seconds each time it is read, so the 1-minute limit is reached after two looks. */
-    function fastClock() {
-      const clock = JSON.stringify(join(folder, "clock"));
-      fakeCommand(
-        "date",
-        `const fs = require("node:fs");
-         const now = fs.existsSync(${clock}) ? Number(fs.readFileSync(${clock}, "utf8")) + 25 : 0;
-         fs.writeFileSync(${clock}, String(now));
-         console.log(now);`,
-      );
     }
 
     it("is pending until the PR's own runs have ended, then green", () => {
@@ -731,6 +741,89 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       expect(held.status, held.stderr).toBe(0);
       expect(issues()[0].body).toContain("Not merged: timeout");
       expect(issues()[0].body).toContain("The release PR's own run is missing or has not ended: `Security`.");
+    });
+  });
+
+  describe("#1256: the merge of the sync PR", { timeout: RELEASE_STEPS_TIMEOUT_MS }, () => {
+    const SYNC_SHA = "50db483".padEnd(40, "0");
+    const SYNC_PR_URL = "https://github.example/acme/app/pull/1254";
+    const BASE_MODIFIED = "GraphQL: Base branch was modified. Review and try the merge again.";
+    const CONFLICT = "Pull request #1254 is not mergeable: the merge commit cannot be cleanly created.";
+    const env = {
+      GH_REPO: "acme/app",
+      PR_NUMBER: "1251",
+      MERGE_SHA: SHA,
+      SYNC_SHA,
+      SYNC_PR_NUMBER: "1254",
+      SYNC_PR_URL,
+      RELEASE_TOKEN: "invented-test-token",
+      POLL_SECONDS: "0",
+      SYNC_CHECKS_TIMEOUT_MINUTES: "1",
+      SYNC_MERGE_RETRIES: "5",
+      SYNC_MERGE_RETRY_SECONDS: "0",
+    };
+
+    const syncPr = (head = SYNC_SHA, conclusion = "SUCCESS") => ({
+      headRefOid: head,
+      statusCheckRollup: [checkRun("check", { conclusion })],
+    });
+
+    /** The sync step with a green sync PR at the first look, and `gh pr merge` answering as given. */
+    function mergeWith(answers: ({ refusal: string; pr?: object } | null)[]) {
+      writeFileSync(join(folder, "pr.json"), JSON.stringify(syncPr()));
+      writeFileSync(join(folder, "merge-answers.json"), JSON.stringify(answers));
+      const merged = releaseStep("Merge the sync PR into next", env);
+      expect(merged.status, merged.stderr).toBe(0);
+      return {
+        log: merged.stdout,
+        refusals: (answer: string) => merged.stdout.split(answer).length - 1,
+        merges: writes().filter((line) => line.startsWith("pr merge ")),
+      };
+    }
+
+    function expectSyncIssue(reason: string) {
+      expect(issues().map(({ title }) => title)).toEqual([NOT_SYNCED]);
+      expect(issues()[0].body).toContain(`next was not synced with main (${reason})`);
+      expect(issues()[0].body).toContain(`Sync PR: ${SYNC_PR_URL}, commit ${SYNC_SHA}.`);
+    }
+
+    it("tries again while next changes in the same moment, and syncs next with no issue", () => {
+      const { log, refusals, merges } = mergeWith([{ refusal: BASE_MODIFIED }, { refusal: BASE_MODIFIED }, null]);
+      expect(refusals(BASE_MODIFIED)).toBe(2);
+      expect(log).toContain("Synced next with main");
+      expect(merges).toEqual([`pr merge 1254 --merge --match-head-commit ${SYNC_SHA}`]);
+      expect(issues()).toEqual([]);
+    });
+
+    it("stops after the first try and 5 more, and opens the sync issue", () => {
+      const { refusals, merges } = mergeWith([{ refusal: BASE_MODIFIED }]);
+      expect(refusals(BASE_MODIFIED)).toBe(6);
+      expect(merges).toEqual([]);
+      expectSyncIssue("the sync PR could not be merged into next");
+    });
+
+    it("does not try another refusal again, such as a conflict", () => {
+      const { refusals, merges } = mergeWith([{ refusal: CONFLICT }, null]);
+      expect(refusals(CONFLICT)).toBe(1);
+      expect(merges).toEqual([]);
+      expectSyncIssue("the sync PR could not be merged into next");
+    });
+
+    it.each([
+      ["its head is another commit", syncPr("1255abc".padEnd(40, "0")), "the sync PR head is not the sync commit"],
+      ["one of its checks is red", syncPr(SYNC_SHA, "FAILURE"), "a check on the sync PR failed"],
+    ])("looks at the PR again before the next try, and does not merge when %s", (_case, pr, reason) => {
+      const { refusals, merges } = mergeWith([{ refusal: BASE_MODIFIED, pr }, null]);
+      expect(refusals(BASE_MODIFIED)).toBe(1);
+      expect(merges).toEqual([]);
+      expectSyncIssue(reason);
+    });
+
+    it("names the refused merge, not the checks, when the time limit is reached between tries", () => {
+      fastClock();
+      const { refusals } = mergeWith([{ refusal: BASE_MODIFIED }]);
+      expect(refusals(BASE_MODIFIED)).toBe(2);
+      expectSyncIssue("the sync PR could not be merged into next");
     });
   });
 
