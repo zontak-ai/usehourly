@@ -6,12 +6,15 @@ newest_push_run() {
     --json databaseId,attempt,status,conclusion,url | jq '.[0] // null'
 }
 
-# Adds the test report of one failed browser job (folder, run id, job id) to reports.json, or names what failed in
-# `failed`.
+# Adds the test report of one browser job (folder, run id, job id) to reports.json, or names what failed in `failed`.
+# `listed` is the run whose artifacts this call of collect_reports has already listed.
 add_report() {
   local held="$1" id
-  gh api "repos/$GH_REPO/actions/runs/$2/artifacts?per_page=100" > "$held/artifacts.json" \
-    || { failed="listing the artifacts"; return 1; }
+  if [ "$listed" != "$2" ]; then
+    gh api "repos/$GH_REPO/actions/runs/$2/artifacts?per_page=100" > "$held/artifacts.json" \
+      || { failed="listing the artifacts"; return 1; }
+    listed="$2"
+  fi
   id=$(jq -n --slurpfile checks "$held/checks.json" --slurpfile artifacts "$held/artifacts.json" \
     '{checks: $checks[0], artifacts: $artifacts[0]}' | node scripts/release.mjs report-artifact "$3") \
     || { failed="choosing the artifact"; return 1; }
@@ -24,12 +27,13 @@ add_report() {
   mv "$held/reports.new.json" "$held/reports.json"
 }
 
-# collect_reports <folder>: reads checks.json (a statusCheckRollup) in that folder and writes reports.json: the text of
-# results.json for each failed browser job id. A report that cannot be fetched is a warning, never a failure.
+# collect_reports <folder> [command]: reads checks.json (a statusCheckRollup) in that folder and writes reports.json:
+# the text of results.json for each browser job id that `command` of scripts/release.mjs lists (by default
+# failed-browser-jobs). A report that cannot be fetched is a warning, never a failure.
 collect_reports() {
-  local held="$1" run job failed
+  local held="$1" run job failed listed=""
   echo '{}' > "$held/reports.json"
-  node scripts/release.mjs failed-browser-jobs < "$held/checks.json" > "$held/jobs.txt"
+  node scripts/release.mjs "${2:-failed-browser-jobs}" < "$held/checks.json" > "$held/jobs.txt"
   while read -r run job <&3; do
     add_report "$held" "$run" "$job" || echo "::warning::No test report for job $job: $failed failed."
   done 3< "$held/jobs.txt"

@@ -443,6 +443,19 @@ describe("#1218: the artifact with the report of a failed browser job", () => {
     expect(pickForJob("2026-12-23T13:47:02Z", "2026-12-23T13:52:10Z")).toBe("17669960814");
     expect(pickForJob("2026-12-23T14:04:34Z", "2026-12-23T14:10:20Z")).toBe("17671481116");
   });
+
+  it("#1249: is found for a green job too, by the same shard name and time window", () => {
+    const green = checkRun("e2e 4/4", {
+      conclusion: "SUCCESS",
+      startedAt: "2026-12-23T13:47:02Z",
+      completedAt: "2026-12-23T13:52:10Z",
+    });
+    const picked = execFileSync(process.execPath, ["scripts/release.mjs", "report-artifact", JOB_ID], {
+      input: JSON.stringify({ checks: [green], artifacts: { artifacts: [SECOND, FIRST, OTHER] } }),
+      encoding: "utf8",
+    });
+    expect(picked.trim()).toBe("17669960814");
+  });
 });
 
 const NEXT_SHA = "49997b9".padEnd(40, "0");
@@ -626,6 +639,46 @@ describe("#1215: the issues of wavering tests", () => {
     expect(() => issuesOf([passedJob("e2e 1/4", "201", "2026-12-26T15:20:00Z")])).toThrow(
       'the newest attempt has no job "e2e 2/4"',
     );
+  });
+
+  const flaky = (projectName: string, message: string) =>
+    searchReport({ status: "flaky", projectName, message: `Error: ${message}` });
+  const greenRun = (checks: object[], reports: Record<string, string>) =>
+    waveringIssues({ sha: NEXT_SHA, firstChecks: checks, newestChecks: checks, reports });
+
+  it("#1249: makes one entry of a test that was flaky on desktop and phone, with each error and link once", () => {
+    const checks = [
+      passedJob("e2e 1/4", "101", "2026-12-26T15:20:00Z"),
+      passedJob("e2e 2/4", "102", "2026-12-26T15:12:00Z"),
+    ];
+    const [issue, ...rest] = greenRun(checks, {
+      "101": flaky("desktop", "on the desktop"),
+      "102": flaky("phone", "on the phone"),
+    });
+    expect(rest).toEqual([]);
+    expect(issue).toMatchObject({ title: SEARCH_TITLE, endedAt: "2026-12-26T15:20:00Z" });
+    for (const part of ["`Error: on the desktop`", "`Error: on the phone`"]) {
+      expect(issue.body.split(part)).toHaveLength(2);
+    }
+    for (const id of ["101", "102"]) expect(issue.body.split(jobUrl(id))).toHaveLength(2);
+  });
+
+  it("#1249: gives a test that failed a whole job and was also flaky the one entry of the failed job", () => {
+    const first = [firstJob("e2e 1/4", "101"), passedJob("e2e 2/4", "102", "2026-12-26T14:59:50Z")];
+    const newest = [
+      passedJob("e2e 1/4", "201", "2026-12-26T15:20:00Z"),
+      passedJob("e2e 2/4", "202", "2026-12-26T14:59:50Z"),
+    ];
+    const reports = { "101": searchReport({}), "102": flaky("desktop", "at the retry") };
+    const [issue, ...rest] = waveringIssues({ sha: NEXT_SHA, firstChecks: first, newestChecks: newest, reports });
+    expect(rest).toEqual([]);
+    expect(issue.body).toContain("passed when its job ran again");
+    expect(issue.body).not.toContain("at the retry");
+  });
+
+  it("#1249: names the job of a flaky test that has no end time", () => {
+    const checks = [passedJob("e2e 1/4", "101", "")];
+    expect(() => greenRun(checks, { "101": flaky("phone", "x") })).toThrow('"completedAt" of job "e2e 1/4" is missing');
   });
 
   const marker = (runId: string) => `<!-- release-wavering run=${runId} -->`;
