@@ -279,9 +279,11 @@ describe("the release workflow's sync steps", () => {
     ]);
   });
 
-  it("allows 290 minutes, with 60 minutes for the sync PR's checks and 30 for each wait of the second try", () => {
+  it("allows 290 minutes, with 60 minutes for the sync PR's checks, 5 retries 5 seconds apart for its merge and 30 minutes for each wait of the second try", () => {
     expect(workflow).toContain("timeout-minutes: 290");
     expect(workflow).toContain("SYNC_CHECKS_TIMEOUT_MINUTES: 60");
+    expect(workflow).toContain("SYNC_MERGE_RETRIES: 5\n");
+    expect(workflow).toContain("SYNC_MERGE_RETRY_SECONDS: 5\n");
     expect(workflow).toContain("SECOND_TRY_TIMEOUT_MINUTES: 30");
     expect(workflow).toContain("WAVERING_LOOKBACK_COMMITS: 20");
     expect(workflow).toContain("WAVERING_FIRST_ATTEMPT_COMMITS: 5");
