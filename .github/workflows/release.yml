@@ -69,6 +69,8 @@ jobs:
       RUN_APPEAR_TIMEOUT_MINUTES: 10
       DEPLOY_TIMEOUT_MINUTES: 85
       SYNC_CHECKS_TIMEOUT_MINUTES: 60
+      SYNC_MERGE_RETRIES: 5
+      SYNC_MERGE_RETRY_SECONDS: 5
       HEALTH_RETRIES: 4
       HEALTH_RETRY_SECONDS: 30
       SITE_URL: https://usehourly.app/
@@ -572,6 +574,8 @@ jobs:
       # still works when next moved meanwhile (a fast-forward would be refused): the sync commit has next's old tree,
       # so the merge keeps next's newest content exactly and only adds main's squash commit as an ancestor.
       # RELEASE_TOKEN, so the push to next starts ci.yml (a GITHUB_TOKEN merge starts no workflow).
+      # GitHub refuses the merge with "Base branch was modified" when something else is merged into next in the same
+      # moment: only this refusal is tried again, after a new look at the PR. Every other refusal ends the sync at once.
       - name: Merge the sync PR into next
         id: merge_sync
         if: "!cancelled() && env.DRY_RUN != 'true' && env.SYNC_SHA != ''"
@@ -581,6 +585,10 @@ jobs:
         run: |
           source scripts/release-sync-fail.sh
           trap 'fail_sync "unexpected error on line $LINENO"' ERR
+          retries=0
+          merge_log="$RUNNER_TEMP/sync-merge.txt"
+          end_reason="the sync PR's checks did not all finish green within $SYNC_CHECKS_TIMEOUT_MINUTES minutes"
+          can_retry_merge() { [ "$retries" -lt "$SYNC_MERGE_RETRIES" ] && grep -qF "Base branch was modified" "$merge_log"; }
           deadline=$(( $(date +%s) + SYNC_CHECKS_TIMEOUT_MINUTES * 60 ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             pr=$(gh pr view "$SYNC_PR_NUMBER" --json headRefOid,statusCheckRollup) || fail_sync "could not read the sync PR"
@@ -589,13 +597,21 @@ jobs:
             echo "Sync PR checks: $verdict"
             if [ "$verdict" = "red" ]; then fail_sync "a check on the sync PR failed"; fi
             if [ "$verdict" = "green" ]; then
-              GH_TOKEN="$RELEASE_TOKEN" gh pr merge "$SYNC_PR_NUMBER" --merge --match-head-commit "$SYNC_SHA" || fail_sync "the sync PR could not be merged into next"
-              echo "Synced next with main: merged $SYNC_PR_URL ($SYNC_SHA) into next"
-              exit 0
+              is_merged=false
+              GH_TOKEN="$RELEASE_TOKEN" gh pr merge "$SYNC_PR_NUMBER" --merge --match-head-commit "$SYNC_SHA" 2>&1 | tee "$merge_log" && is_merged=true || can_retry_merge || fail_sync "the sync PR could not be merged into next"
+              if [ "$is_merged" = "true" ]; then
+                echo "Synced next with main: merged $SYNC_PR_URL ($SYNC_SHA) into next"
+                exit 0
+              fi
+              retries=$((retries + 1))
+              end_reason="the sync PR could not be merged into next"
+              echo "next changed in the same moment: retry $retries of $SYNC_MERGE_RETRIES."
+              sleep "$SYNC_MERGE_RETRY_SECONDS"
+              continue
             fi
             sleep "$POLL_SECONDS"
           done
-          fail_sync "the sync PR's checks did not all finish green within $SYNC_CHECKS_TIMEOUT_MINUTES minutes"
+          fail_sync "$end_reason"
 
       # Only a step at the end can see which earlier step failed. One line per step, in step order. The two sync steps come
       # last: their failure does not end the run, so any other failed step is the cause. A title that is already set stays.
