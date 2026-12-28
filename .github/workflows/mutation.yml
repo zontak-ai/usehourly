@@ -1,9 +1,10 @@
 name: Mutation testing
 
 # Stryker changes the code on purpose (flips a > to >=, deletes a line) and checks that a test fails. A change
-# nothing notices means the tests would not have caught that bug. It is slow (minutes per file), so it runs
-# weekly and by hand, not on every push, over the files where a wrong answer costs money or trust: billing
-# rounding, durations, invoices, rate limits, tokens, OAuth, sharing. See stryker.config.json for the list.
+# nothing notices means the tests would not have caught that bug. It is slow (minutes per file), so it does not run
+# on every push. It runs weekly, by hand, and on a pull request into next that changes this setup, because only a
+# real run proves the setup. It covers the files where a wrong answer costs money or trust: billing rounding,
+# durations, invoices, rate limits, tokens, OAuth, sharing. See stryker.config.json for the list.
 # The score may only go up: `thresholds.break` is the floor; raise it when a run beats it by several points.
 
 permissions:
@@ -13,6 +14,18 @@ on:
   schedule:
     - cron: "41 5 * * 0"
   workflow_dispatch:
+  pull_request:
+    # Only next: this run may take 120 minutes, but release.yml waits 60 minutes for all checks of the release
+    # pull request (next to main), so a run there would hold the release.
+    branches: [next]
+    paths:
+      - stryker.config.json
+      - .github/workflows/mutation.yml
+
+# A newer push to a pull request replaces its older run. A weekly or manual run in progress is not cancelled.
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   mutation:

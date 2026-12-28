@@ -44,14 +44,11 @@
     ".next",
     ".next-e2e",
     ".open-next",
-    "e2e",
+    "e2e/report",
     "backups",
-    "public",
     "reports",
     "node_modules/.cache",
     ".stryker-tmp",
-    "bridge",
-    "docs",
     ".git"
   ]
 }
