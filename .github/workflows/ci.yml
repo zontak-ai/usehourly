@@ -68,8 +68,9 @@ jobs:
         run: node scripts/e2e-proof.mjs
 
   # The browser tests (Playwright, desktop and phone) in 4 shards: each starts its own copy of the app on a throwaway
-  # local database and runs a quarter of the spec files (`--shard`). The "every control" sweep is left out, as in
-  # `npm run e2e` (the nightly e2e.yml runs it).
+  # local database and runs the spec files that scripts/e2e-shards.mjs gives it, planned so that each shard takes about
+  # the same time (e2e/shard-weights.json). The "every control" sweep is left out, as in `npm run e2e` (the nightly
+  # e2e.yml runs it).
   # Skipped only when `e2e-proof` found a green push run on the same git tree; they also run when that job failed.
   # The job names are used in three places, change them together: this job, `e2e-reused` and scripts/e2e-proof.mjs.
   e2e:
@@ -111,12 +112,17 @@ jobs:
           printf 'AUTH_SECRET=%s\nAUTH_URL=http://localhost:3029\nAUTH_GITHUB_ID=e2e\nAUTH_GITHUB_SECRET=e2e\nAUTH_GOOGLE_ID=e2e\nAUTH_GOOGLE_SECRET=e2e\n' "$secret" > .dev.vars
           cp .dev.vars .env.local
       # No separate migration step: the tests' own database folder is migrated by e2e/start-app.mjs while the app builds.
-      - name: Browser tests (this shard's quarter)
+      - name: Browser tests (this shard's spec files)
         env:
           # The "chip in" spec runs first and alone as a dependency, and Playwright runs dependencies in every shard,
           # so only shard 1 keeps it (playwright.config.ts).
           E2E_SKIP_SERIAL: ${{ matrix.shard != 1 && '1' || '' }}
-        run: npx playwright test --shard=${{ matrix.shard }}/4
+        # The list has a line of its own: the shell runs with -e, so a failed script stops the step here. Inside the
+        # playwright command a failure would give no arguments, and the job would run the whole suite.
+        # $files is unquoted on purpose: one argument per spec file.
+        run: |
+          files=$(node scripts/e2e-shards.mjs ${{ matrix.shard }})
+          npx playwright test $files
       # Green runs too: scripts/e2e-shard-weights.mjs turns these into the seconds each spec file takes.
       - name: Keep the timings (every run)
         if: always()

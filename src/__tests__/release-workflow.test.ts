@@ -12,13 +12,13 @@ const workflow = readFileSync(".github/workflows/release.yml", "utf8");
 const ci = readFileSync(".github/workflows/ci.yml", "utf8");
 const steps = workflow.split(/\n {6}- /).slice(1);
 const stepNamed = (name: string) => steps.find((step) => step.startsWith(`name: ${name}`)) ?? "";
+const jobs = ci.split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
+const jobNamed = (name: string) => jobs.find((job) => job.startsWith(`  ${name}:\n`)) ?? "";
 
 const cli = (args: string[], input: string) =>
   execFileSync(process.execPath, ["scripts/release.mjs", ...args], { input, encoding: "utf8" });
 
 describe("the release workflow", () => {
-  const jobs = ci.split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
-  const jobNamed = (name: string) => jobs.find((job) => job.startsWith(`  ${name}:\n`)) ?? "";
   const jobLevel = (name: string, key: string) =>
     jobNamed(name).match(new RegExp(`^ {4}${key}: (.+)$`, "m"))?.[1] ?? "";
 
@@ -340,6 +340,14 @@ describe("#1181: what every failed step needs for its issue", () => {
   it("#1218: looks for the test report by the artifact name that ci.yml uploads", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
     expect(ci).toContain("name: e2e-timings-${{ matrix.shard }}\n");
+
+    // A green job keeps its timings too: e2e/shard-weights.json is made from green runs.
+    const upload = jobNamed("e2e")
+      .split(/\n {6}- /)
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
+      .find((step) => step.includes("name: e2e-timings-${{ matrix.shard }}\n"));
+    expect(upload).toMatch(/\n {8}if: always\(\)\n/);
+    expect(upload).toMatch(/\n {10}path: e2e\/report\/results\.json\n/);
   });
 });
 
