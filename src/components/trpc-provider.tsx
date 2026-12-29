@@ -7,6 +7,7 @@ import { httpBatchLink } from "@trpc/client";
 
 import { getActiveEngine } from "@/lib/local-sync/active";
 import { localFirstLink } from "@/lib/local-sync/link";
+import { refreshTimeStripLink } from "@/lib/time-strip-refresh";
 import { trpc } from "@/lib/trpc";
 import { MAX_BATCH } from "@/lib/trpc-limits";
 
@@ -28,6 +29,8 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
       links: [
         // Local-first spike (issue #95): answers entry reads and writes from the device when the switch is on.
         localFirstLink({ engine: getActiveEngine }),
+        // Every change the server confirms reloads the Time page's totals strip.
+        refreshTimeStripLink(queryClient),
         httpBatchLink({
           url: "/api/trpc",
           maxItems: MAX_BATCH,

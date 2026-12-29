@@ -166,7 +166,7 @@ model TimeEntry {
 
   // "confirmed" or "draft": a draft waits for the owner to confirm it. proof is optional plain-text lines that back it
   // up; the server caps their count and length when it writes, so the cap lives in code, not in the column. A third
-  // state, "merged", exists only inside the statement of a token's merge: its trigger deletes the row (migration 0052).
+  // state, "merged", exists only inside the statement of a merge: its trigger deletes the row (migration 0052).
   state String  @default("confirmed")
   proof String?
 
