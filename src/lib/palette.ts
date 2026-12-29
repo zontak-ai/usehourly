@@ -13,9 +13,12 @@ export const PALETTE = {
   progress: "var(--progress)",
   /** The glow after a quick-time chip (30 min, 1 hour, 2 hours) and, its last stop, on the new row: blues in light, honey in dark. */
   brandBlend: ["var(--blend-1)", "var(--blend-2)", "var(--blend-3)"],
-  /** Money states on Invoices: paid, waiting, late. Used for nothing else. */
+  /**
+   * Money states on Invoices: paid, waiting, late. Paid and waiting also colour the paid and unpaid parts of the client
+   * bars on Totals. Used for nothing else.
+   */
   money: { paid: "var(--money-paid)", waiting: "var(--money-waiting)", late: "var(--money-late)" },
-  /** Bars and lines that are not "now": a soft grey that follows light and dark. */
+  /** Bars and lines that are not "now" (and the not invoiced part of a client bar): a soft grey in light and dark. */
   soft: "color-mix(in oklab, var(--foreground) 32%, transparent)",
 } as const;
 

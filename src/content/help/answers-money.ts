@@ -112,6 +112,8 @@ To change or clear it later, open **···** on the invoice and choose **Edit pa
 - **Paid**: that time is on an invoice marked paid.
 - **Unpaid**: that time is on an invoice not paid yet.
 
+Under them, each client has a line with a bar for what is paid, unpaid and not invoiced yet. Press a line to see its projects.
+
 An agent's draft counts once you approve it.
 
 **Tax year** shows, for the year you pick:
