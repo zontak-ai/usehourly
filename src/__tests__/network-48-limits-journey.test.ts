@@ -1,14 +1,17 @@
 import { hash } from "bcryptjs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WRITES_PER_ANON_IP } from "@/lib/request-limits";
 import { passwordSignIn } from "@/server/password-signin";
+import { handleTrpc } from "@/server/trpc-handler";
 
+import { turnstile } from "./helpers/login-ceiling";
 import { memoryRateLimit } from "./helpers/memory-rate-limit";
 
 /**
  * Someone holding a whole IPv6 /48 hops across its /64s. Wrong-password guesses and signed-out tRPC writes from
  * anywhere in that /48 still share one budget, while ctx.ip (read by the other limits) stays on the /64.
+ * Sign-up sends Turnstile the full address while its limit keys stay on the network.
  */
 
 // next-auth does not load under vitest (it imports "next/server" without an extension).
@@ -101,5 +104,54 @@ describe("signed-out tRPC writes from many /64s of one /48", () => {
     const db = signedOutWorld();
     await write("203.0.113.7");
     expect([...db.rows.keys()]).toEqual(["write:ip:203.0.113.7"]);
+  });
+});
+
+/** A sign-up through the real context with the robot check on; `address` null sends no cf-connecting-ip. */
+async function signUp(address: string | null) {
+  const db = {
+    ...memoryRateLimit(),
+    authUser: { findUnique: vi.fn(async () => null), create: vi.fn(async () => ({ id: "user-2" })) },
+  };
+  prismaMock.mockResolvedValue(db);
+  authMock.mockResolvedValue(null);
+  const cloudflare = turnstile("set");
+  const headers = new Headers({ "content-type": "application/json" });
+  if (address !== null) headers.set("cf-connecting-ip", address);
+  const req = new Request("https://usehourly.app/api/trpc/account.register", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name: "Ada", email: "ada@example.com", password: "long enough", captcha: "good-token" }),
+  });
+  const res = await handleTrpc(req, () => createContext(req));
+  expect(res.status).toBe(200);
+  expect(cloudflare).toHaveBeenCalledTimes(1);
+  return { db, sent: Object.fromEntries(cloudflare.mock.calls[0][1].body) };
+}
+
+describe("sign-up with the robot check on", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends an IPv6 caller's full address to Turnstile and keys its limits on the network", async () => {
+    const address = "2001:db8:1:2:3:4:5:6";
+    const { db, sent } = await signUp(address);
+    expect(sent.remoteip).toBe(address);
+    expect([...db.rows.keys()].sort()).toEqual(["register:2001:db8:1:2::/64", `write:ip:${NETWORK}`]);
+  });
+
+  it("sends an IPv4 caller's address to Turnstile", async () => {
+    const { sent } = await signUp("203.0.113.7");
+    expect(sent.remoteip).toBe("203.0.113.7");
+  });
+
+  it.each([
+    ["no cf-connecting-ip", null],
+    ["a cf-connecting-ip that is not an address", "not-an-ip"],
+  ])("sends no remoteip with %s", async (_case, address) => {
+    const { sent } = await signUp(address);
+    expect(sent).not.toHaveProperty("remoteip");
   });
 });

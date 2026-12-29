@@ -202,7 +202,7 @@ describe("sign-up robot checks", () => {
     };
   };
   const anon = (db: ReturnType<typeof prismaFor>) =>
-    createCaller({ session: null, prisma: db.prisma as never, ip: "1.2.3.4" } as never);
+    createCaller({ session: null, prisma: db.prisma as never, ip: "1.2.3.4", address: "1.2.3.4" } as never);
   const person = { name: "Ada", email: "ada@example.com", password: "long enough" };
 
   afterEach(() => {
