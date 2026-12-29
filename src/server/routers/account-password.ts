@@ -118,12 +118,16 @@ export const passwordProcedures = {
     return { ok: true };
   }),
 
-  /** Choose a new password with a link from the email. Signs every device out. */
+  /**
+   * Choose a new password with a link from the email. Signs every device out. `startClean` also deletes the data of an
+   * account whose address was never confirmed; `dataDeleted` then says whether it did.
+   */
   resetPassword: publicProcedure
     .input(
       z.object({
         token: z.string().min(20).max(200),
         newPassword: z.string().min(8, "Password must be at least 8 characters.").max(200),
+        startClean: z.boolean().default(false),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -137,7 +141,14 @@ export const passwordProcedures = {
       const row = await claimLiveToken(ctx, input.token, "reset");
       if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: LINK_PROBLEM });
       // Opening the link proves they control the address.
-      await claimWithNewPassword(ctx.prisma, row.user_id, input.newPassword);
-      return { ok: true };
+      const { startClean } = input;
+      const { dataDeleted } = await claimWithNewPassword(ctx.prisma, row.user_id, input.newPassword, { startClean });
+      if (!startClean) return { ok: true };
+      if (dataDeleted) return { ok: true, dataDeleted };
+      return {
+        ok: true,
+        dataDeleted,
+        message: "This account is already confirmed, so nothing was deleted. Your new password is saved.",
+      };
     }),
 };

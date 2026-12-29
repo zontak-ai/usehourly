@@ -40,14 +40,19 @@ function assertLikeFits(sql: string, args: unknown[]) {
  * `requester` (optional) names the request a query is sent from. Like workerd, a query sent from a canceled request
  * never settles, and one canceled while it was out never answers.
  *
- * `failNext(message, times)` makes the next `times` `raw()` or `run()` calls reject with `new Error(message)` before
- * any SQL runs, like a short-lived D1 error ("D1_ERROR: Network connection lost."). `sent` lists reads and writes.
+ * `batch(statements)` is one round trip, like D1: the statements run in order, with no other query between them, in one
+ * transaction. An error rolls all of them back and rejects. It answers `{ results, meta: { changes } }` per statement.
  *
- * `afterNextWrite(work)` runs `work` once, right after the next statement that changes rows and before that statement
+ * `failNext(message, times)` makes the next `times` `raw()`, `run()` or `batch()` calls reject with `new Error(message)`
+ * before any SQL runs, like a short-lived D1 error ("D1_ERROR: Network connection lost."). `sent` lists reads and
+ * writes, the statements of a batch included.
+ *
+ * `afterNextWrite(work)` runs `work` once, right after the next statement (or batch) that changes rows and before it
  * answers, so a test can act between two statements of one request. `work` uses `db` directly.
  *
- * Like D1, and unlike node:sqlite, `raw()` and `run()` refuse a bound LIKE pattern over 50 UTF-8 bytes. The `%` signs
- * count too, also when the SQL adds them around the bound value (Prisma's `contains`). Exactly 50 bytes is allowed.
+ * Like D1, and unlike node:sqlite, `raw()`, `run()` and `batch()` refuse a bound LIKE pattern over 50 UTF-8 bytes. The
+ * `%` signs count too, also when the SQL adds them around the bound value (Prisma's `contains`). Exactly 50 bytes is
+ * allowed.
  */
 export function fakeD1<R extends { canceled: boolean }>(requester: () => R | undefined = () => undefined) {
   const db = migratedDb();
@@ -62,17 +67,36 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
     writeHook = work;
   };
   const totalChanges = () => Number(db.prepare("SELECT total_changes() AS n").get()?.n);
-  /** Runs one statement and returns its answer with the rows it changed, trigger rows included (as D1 counts them). */
-  const execute = <T>(statement: () => T) => {
+  /** Runs SQL and returns its answer with the rows it changed, trigger rows included (as D1 counts them). */
+  const counted = <T>(statement: () => T) => {
     const before = totalChanges();
     const answer = statement();
-    const changes = totalChanges() - before;
-    if (changes > 0 && writeHook) {
+    return { answer, changes: totalChanges() - before };
+  };
+  /** `counted`, then the `afterNextWrite` work when rows changed. */
+  const execute = <T>(statement: () => T) => {
+    const done = counted(statement);
+    if (done.changes > 0 && writeHook) {
       const work = writeHook;
       writeHook = undefined;
       work();
     }
-    return { answer, changes };
+    return done;
+  };
+  /** Runs the statements in one transaction and returns D1's answer for each. */
+  const transaction = (statements: { all: () => Record<string, unknown>[] }[]) => {
+    db.exec("BEGIN");
+    try {
+      const results = statements.map((statement) => {
+        const { answer, changes } = counted(statement.all);
+        return { results: answer, meta: { changes } };
+      });
+      db.exec("COMMIT");
+      return results;
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
   };
   const io = <T>(work: () => T, canFail = false): Promise<T> => {
     const by = requester();
@@ -95,16 +119,21 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
     prepare(sql: string) {
       let args: unknown[] = [];
       const stmt = {
+        sql,
         bind(...a: unknown[]) {
           args = a;
           return stmt;
         },
+        /** The rows of the statement, run now; `raw()` and `batch()` use it. */
+        all() {
+          assertLikeFits(sql, args);
+          return db.prepare(sql).all(...(args as never[]));
+        },
         raw() {
           sent.push({ sql, by: requester() });
           return io(() => {
-            assertLikeFits(sql, args);
             // column names from the first row: StatementSync.columns() needs Node 22.16+, CI runs 22.14
-            const objects = execute(() => db.prepare(sql).all(...(args as never[]))).answer;
+            const objects = execute(stmt.all).answer;
             return [Object.keys(objects[0] ?? {}), ...objects.map((row) => Object.values(row))];
           }, true);
         },
@@ -120,6 +149,10 @@ export function fakeD1<R extends { canceled: boolean }>(requester: () => R | und
         },
       };
       return stmt;
+    },
+    batch(statements: { sql: string; all: () => Record<string, unknown>[] }[]) {
+      for (const { sql } of statements) sent.push({ sql, by: requester() });
+      return io(() => execute(() => transaction(statements)).answer, true);
     },
     exec: (sql: string) => io(() => db.exec(sql)),
   };

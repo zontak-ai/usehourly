@@ -53,8 +53,8 @@ const ENTRIES_HEADER = [
 ];
 
 /**
- * Every entry, one row each, by date, client and project; amounts in the client's (or the account's) currency. Returns
- * the CSV text with its BOM.
+ * Every entry, one row each, by date, client and project; amounts in the client's (or the account's) currency. A draft
+ * keeps its row and has no Amount. Returns the CSV text with its BOM.
  */
 export function entriesCsv(entries: SheetEntry[], accountCurrency?: string, options: EntriesCsvOptions = {}): string {
   const withDay = options.billableDayColumn === true;
@@ -69,8 +69,8 @@ export function entriesCsv(entries: SheetEntry[], accountCurrency?: string, opti
     const rate = e.project.hourly_rate / 100;
     // The same per-entry cent rounding as the invoice line, from exact minutes (issue 450).
     const isBilledDay = !(withDay && e.non_billable);
-    const amount =
-      e.project.billable && rate && isBilledDay ? amountCents(e.minutes, e.project.hourly_rate) / 100 : null;
+    const isPriced = e.project.billable && rate && isBilledDay && e.state !== "draft";
+    const amount = isPriced ? amountCents(e.minutes, e.project.hourly_rate) / 100 : null;
     const row: (string | number | null)[] = [
       e.date,
       e.project.client.name,

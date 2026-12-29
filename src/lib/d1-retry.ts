@@ -18,7 +18,7 @@ import { logError, logWarn } from "@/lib/log";
  * Prisma's own line only says "Error in performIO: %O" in the live logs. Never log the bind values.
  *
  * Lazy on purpose: wrapping reads nothing from `DB`; every call reaches the real binding at call time. Made per
- * request in `build()` (src/lib/prisma.ts), so nothing is shared across requests (issue 315).
+ * request by `d1Of()` (src/lib/prisma.ts), so nothing is shared across requests (issue 315).
  */
 const TRANSIENT = [
   "Network connection lost",
