@@ -184,6 +184,9 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
       entryCount: z.number(),
       workedDays: z.number(),
     }),
+    waitingMinutes: z
+      .number()
+      .describe("Draft minutes in the year that wait for the person's approval; not in totals or any other figure"),
     months: z.array(obj({ ...bucket, month: z.number(), receivedCents: z.number() })),
     quarters: z.array(obj({ ...bucket, quarter: z.number(), receivedCents: z.number() })),
     projects: z.array(

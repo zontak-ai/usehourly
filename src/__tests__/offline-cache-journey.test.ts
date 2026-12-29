@@ -154,6 +154,9 @@ describe("the copy of your last data kept for offline", () => {
     const parsed = JSON.parse(storage.getItem(QUERY_CACHE_KEY) ?? "{}");
     storage.map.set(QUERY_CACHE_KEY, JSON.stringify({ ...parsed, v: 99 }));
     expect(restoreQueries(new QueryClient(), storage, 1_000_000)).toBe(0);
+    // a version 1 copy of report.annual has no waitingMinutes, so it is not put back
+    storage.map.set(QUERY_CACHE_KEY, JSON.stringify({ ...parsed, v: 1 }));
+    expect(restoreQueries(new QueryClient(), storage, 1_000_000)).toBe(0);
     storage.map.set(QUERY_CACHE_KEY, "{not json");
     expect(restoreQueries(new QueryClient(), storage)).toBe(0);
     storage.map.delete(QUERY_CACHE_KEY);
@@ -163,7 +166,7 @@ describe("the copy of your last data kept for offline", () => {
     storage.map.set(
       QUERY_CACHE_KEY,
       JSON.stringify({
-        v: 1,
+        v: 2,
         savedAt: Date.now(),
         state: {
           mutations: [],

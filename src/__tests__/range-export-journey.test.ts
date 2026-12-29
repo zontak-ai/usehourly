@@ -29,18 +29,29 @@ vi.mock("@/lib/trpc", () => ({
 }));
 
 describe("Export a date range", () => {
-  it("with only drafts in the range, says there is nothing to export and downloads nothing", async () => {
-    api.rows = [{ id: "d1", project_id: "p1", date: "2026-10-09", minutes: 120, state: "draft" }];
+  /** Presses "Export Excel" over the rows, expects that toast, and checks that nothing was downloaded. */
+  async function exportsNothing(rows: unknown[], message: RegExp) {
+    vi.clearAllMocks();
+    api.rows = rows;
     const onClose = vi.fn();
     const panel = screen(mount(RangeExport, { onClose, defaultFrom: "2026-10-01", defaultTo: "2026-10-31" }));
 
     panel.press("Export Excel");
 
-    await vi.waitFor(() =>
-      expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/^No time to export between .+\.$/)),
-    );
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(message)));
     expect(downloadTimesheetXlsx).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  }
+
+  it("with only drafts in the range, says how much time waits and downloads nothing", async () => {
+    await exportsNothing(
+      [{ id: "d1", project_id: "p1", date: "2026-10-09", minutes: 120, state: "draft" }],
+      /^No approved time to export between .+\. 2:00 is waiting in your Inbox\.$/,
+    );
+  });
+
+  it("with no entries in the range, says there is no time to export", async () => {
+    await exportsNothing([], /^No time to export between .+\.$/);
   });
 });

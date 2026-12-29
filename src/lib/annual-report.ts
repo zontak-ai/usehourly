@@ -42,6 +42,8 @@ export type AnnualReport = {
   received: { count: number; totalCents: number; list: ReportInvoice[] };
   /** Issued this year and still unpaid at year end. */
   outstanding: { count: number; totalCents: number };
+  /** Draft minutes in the year that wait for approval, in every currency; never in totals. */
+  waitingMinutes: number;
 };
 
 const empty = (): Bucket => ({ minutes: 0, billableMinutes: 0, earnedCents: 0 });
@@ -57,6 +59,7 @@ export function buildAnnualReport(input: {
   entries: ReportEntry[];
   projects: ReportProject[];
   invoices: ReportInvoice[];
+  waitingMinutes: number;
 }): AnnualReport {
   const { year } = input;
   const byProject = new Map(input.projects.map((p) => [p.id, p]));
@@ -171,5 +174,6 @@ export function buildAnnualReport(input: {
       list: received,
     },
     outstanding: { count: open.length, totalCents: open.reduce((a, i) => a + i.total_cents, 0) },
+    waitingMinutes: input.waitingMinutes,
   };
 }

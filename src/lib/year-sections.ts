@@ -5,7 +5,7 @@
  */
 import type { AnnualReport } from "./annual-report";
 import { sectionFromHash } from "./section-hash";
-import { activeMonths, h, plural } from "./year-summary-rows";
+import { activeMonths, h, noTimeWords, plural } from "./year-summary-rows";
 
 export const YEAR_SECTIONS = [
   { id: "year", label: "Your year" },
@@ -51,12 +51,12 @@ export function yearSectionFacts(
       figureLabel: "received",
     },
     quarters: {
-      line: busiest?.minutes ? `Busiest: Q${busiest.quarter}` : "No time logged",
+      line: busiest?.minutes ? `Busiest: Q${busiest.quarter}` : noTimeWords(data, "No time logged"),
       figure: money(t.earnedCents),
       figureLabel: "earned",
     },
     months: {
-      line: months ? `${plural(months, "month")} active` : "No activity",
+      line: months ? `${plural(months, "month")} active` : noTimeWords(data, "No activity"),
       figure: h(t.minutes),
       figureLabel: "worked",
     },
