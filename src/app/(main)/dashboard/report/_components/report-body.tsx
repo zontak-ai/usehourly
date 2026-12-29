@@ -160,7 +160,7 @@ function PaymentTable({ data }: { data: AnnualReport }) {
   );
 }
 
-/** An empty section says so in one plain line (no dashed box: it would be a card inside the split card). */
+/** An empty section says so in one plain line (no EmptyState: it would be a card inside the split card). */
 function Nothing({ children }: { children: ReactNode }) {
   return <p className="text-muted-foreground px-4 py-2 text-sm">{children}</p>;
 }

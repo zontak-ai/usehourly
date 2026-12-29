@@ -53,12 +53,8 @@ export function TeamView() {
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : empty ? (
         !inviting && (
-          <EmptyState className="flex flex-col items-center gap-2 p-8">
-            <UsersRound className="size-6" aria-hidden />
-            <span className="text-foreground font-medium">Nobody on your team yet</span>
-            <span className="max-w-md">
-              They can log time on the clients you choose. Each person you invite gets a row here.
-            </span>
+          <EmptyState icon={UsersRound} title="Nobody on your team yet" className="p-8">
+            <p>They can log time on the clients you choose. Each person you invite gets a row here.</p>
             <Button type="button" variant="primary" onClick={() => setInviting(true)}>
               <Plus /> Invite someone
             </Button>
