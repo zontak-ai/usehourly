@@ -36,6 +36,10 @@ export const shortDay = (iso: string) => dayFormat.format(fromISODate(iso));
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+/** What an empty line says: `words`, or "No approved time" while drafts wait, because time was logged then. */
+export const noTimeWords = (data: Pick<AnnualReport, "waitingMinutes">, words: string) =>
+  data.waitingMinutes > 0 ? "No approved time" : words;
+
 export type YearFigure = { label: string; value: string; hint: string };
 
 /** The money at the top of the page: Received and Unpaid first, then the quieter lines. */

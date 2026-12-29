@@ -39,6 +39,7 @@ const report = buildAnnualReport({
       total_minutes: 360,
     },
   ],
+  waitingMinutes: 0,
 });
 
 describe("Year summary split view: the sections and their list lines", () => {
@@ -77,12 +78,19 @@ describe("Year summary split view: the sections and their list lines", () => {
   });
 
   it("says so plainly when the year is empty", () => {
-    const empty = buildAnnualReport({ year: 2024, projects: [], entries: [], invoices: [] });
+    const empty = buildAnnualReport({ year: 2024, projects: [], entries: [], invoices: [], waitingMinutes: 0 });
     const f = yearSectionFacts(empty, money);
     expect(f.quarters.line).toBe("No time logged");
     expect(f.months.line).toBe("No activity");
     expect(f.invoices.line).toBe("None in 2024");
     expect(f.payments.line).toBe("None in 2024");
     expect(f.expenses).toEqual({ line: "None yet", figure: "$0.00", figureLabel: "spent" });
+  });
+
+  it("does not say that no time was logged while drafts wait in the year", () => {
+    const drafts = buildAnnualReport({ year: 2024, projects: [], entries: [], invoices: [], waitingMinutes: 225 });
+    const f = yearSectionFacts(drafts, money);
+    expect(f.quarters.line).toBe("No approved time");
+    expect(f.months.line).toBe("No approved time");
   });
 });

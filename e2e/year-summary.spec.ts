@@ -1,4 +1,4 @@
-import { expect, startDemo, test } from "./helpers";
+import { expect, logTimeWithToken, signUpReady, startDemo, test, today, trpc } from "./helpers";
 
 test("the year summary hides empty months until asked, writes empties as dashes, and is compact on a phone", async ({
   page,
@@ -59,4 +59,23 @@ test("rendered in the browser only, the page keeps its tab title and passes the 
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await audit("year-summary");
   await a11y("year-summary");
+});
+
+test("a year with only an agent's draft says how much time waits and leads to the Inbox", async ({ page, audit }) => {
+  await signUpReady(page);
+  const { token } = await trpc<{ token: string }>(page, "account.createApiToken", {
+    name: "Claude",
+    access: "write",
+    expires: "never",
+  });
+  const date = today();
+  await logTimeWithToken(page, { token, project: "Shared Co / General", date, minutes: 225 });
+
+  await page.goto("/dashboard/report");
+  const card = `No approved time in ${date.slice(0, 4)} yet. 3:45 is waiting in your Inbox.`;
+  await expect(page.getByText(card)).toBeVisible();
+  await audit("year-summary-drafts-waiting");
+
+  await page.getByRole("link", { name: "3:45 is waiting in your Inbox" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/inbox/);
 });

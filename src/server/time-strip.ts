@@ -18,7 +18,8 @@ export type TimeStrip = {
   hasRates: boolean;
 };
 
-type MonthRange = { from: string; to: string };
+/** A span of days, both ends included: a month for the strip, a year for the Year summary. */
+type DaySpan = { from: string; to: string };
 type ReadyGroup = { project_id: string; _sum: { minutes: number | null } };
 type PricedProject = {
   id: string;
@@ -28,10 +29,10 @@ type PricedProject = {
 };
 
 /** Every day of a `YYYY-MM` month: dates are compared as strings, so `-31` covers the shorter months too. */
-const monthRange = (month: string): MonthRange => ({ from: `${month}-01`, to: `${month}-31` });
+const monthRange = (month: string): DaySpan => ({ from: `${month}-01`, to: `${month}-31` });
 
 /** Unbilled minutes per project in the month (running timers left out), the same rule as `unbilledByClient`. */
-function unbilledByProject(prisma: PrismaClient, userId: string, range: MonthRange) {
+function unbilledByProject(prisma: PrismaClient, userId: string, range: DaySpan) {
   return prisma.timeEntry.groupBy({
     by: ["project_id"],
     where: {
@@ -47,7 +48,7 @@ function unbilledByProject(prisma: PrismaClient, userId: string, range: MonthRan
 }
 
 /** Unbilled time on the month's non-billable days, per project: it is never invoiced, so it is not ready either. */
-async function offDayMinutes(prisma: PrismaClient, userId: string, range: MonthRange): Promise<Map<string, number>> {
+async function offDayMinutes(prisma: PrismaClient, userId: string, range: DaySpan): Promise<Map<string, number>> {
   const days = [...(await nonBillableDates(prisma, userId, range))];
   const out = new Map<string, number>();
   if (days.length === 0) return out;
@@ -66,8 +67,11 @@ async function offDayMinutes(prisma: PrismaClient, userId: string, range: MonthR
   return out;
 }
 
-/** Draft minutes in the month, running timers included as in the logged hours: they wait for the person to confirm. */
-async function draftMinutes(prisma: PrismaClient, userId: string, range: MonthRange): Promise<number> {
+/**
+ * Draft minutes in a span of days (the strip's month, the Year summary's year), running timers included as in the
+ * logged hours: they wait for the person to confirm. Only `userId`'s drafts are read.
+ */
+export async function draftMinutes(prisma: PrismaClient, userId: string, range: DaySpan): Promise<number> {
   const drafts = await prisma.timeEntry.aggregate({
     where: { user_id: userId, state: "draft", date: { gte: range.from, lte: range.to } },
     _sum: { minutes: true },

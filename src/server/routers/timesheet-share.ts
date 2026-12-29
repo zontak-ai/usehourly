@@ -161,7 +161,11 @@ export const timesheetShareRouter = router({
         bill,
       });
       if (snapshot.total === 0) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "There is no logged time in that range to share." });
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "There is no approved time in that range to share. Drafts are left out until you approve them in the Inbox.",
+        });
       }
       const json = JSON.stringify(snapshot);
       if (json.length > MAX_SNAPSHOT_CHARS) {

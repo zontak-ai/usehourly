@@ -71,7 +71,7 @@ function world(over: { owner?: Partial<Owner>; mail?: "none" | "ok" | "fails"; a
   const prisma = {
     ...memoryNonBillableDays(),
     rateLimit: limiter.rateLimit,
-    timeEntry: { findMany: vi.fn(async () => entries) },
+    timeEntry: { findMany: vi.fn(async () => entries), aggregate: vi.fn(async () => ({ _sum: { minutes: null } })) },
     project: { findMany: vi.fn(async () => projects) },
     invoice: { findMany: vi.fn(async () => invoices) },
     authUser: {
@@ -217,7 +217,7 @@ describe("the email looks like the Year summary page (issue 174)", () => {
       total_cents: 1000,
       total_minutes: 60,
     }));
-    const report = buildAnnualReport({ year: 2026, entries: [], projects: [], invoices });
+    const report = buildAnnualReport({ year: 2026, entries: [], projects: [], invoices, waitingMinutes: 0 });
     const m = annualReportMessage("jo@example.com", {
       year: 2026,
       currency: "USD",

@@ -128,6 +128,7 @@ describe("Exports match the invoice: three 20-minute entries at $150/h", () => {
         { id: "p1", name: "Website", hourly_rate: RATE_CENTS, billable: true, client_id: "acme", client_name: "Acme" },
       ],
       invoices: [],
+      waitingMinutes: 0,
     });
     const wb = await reload(await buildAnnualWorkbook(report, { name: null, ein: null }));
     const summary = sheet(wb, "Summary");

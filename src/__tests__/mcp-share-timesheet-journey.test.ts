@@ -82,7 +82,8 @@ describe("an assistant shares a timesheet for sign-off", () => {
     s.prisma.timeEntry.findMany.mockResolvedValue([]);
     const empty = await s.call("share_timesheet", week);
     expect(empty.isError).toBe(true);
-    expect(empty.text).toContain("no logged time");
+    expect(empty.text).toContain("no approved time");
+    expect(empty.text).not.toContain("no logged time");
     expect(s.prisma.timesheetShare.create).not.toHaveBeenCalled();
   });
 

@@ -232,7 +232,7 @@ describe("the year summary shows one currency at a time", () => {
     ];
     const prisma = {
       ...memoryNonBillableDays(),
-      timeEntry: { findMany: vi.fn(async () => entries) },
+      timeEntry: { findMany: vi.fn(async () => entries), aggregate: vi.fn(async () => ({ _sum: { minutes: null } })) },
       project: { findMany: vi.fn(async () => projects) },
       invoice: { findMany: vi.fn(async () => invoices) },
       authUser: { findUnique: vi.fn(async () => ({ currency: account })) },
