@@ -36,14 +36,29 @@ export async function getPrisma(): Promise<PrismaClient> {
   return client;
 }
 
+/**
+ * The D1 binding of the current request, for what Prisma cannot send: D1's `batch`. Read from the request's context at
+ * each call and never cached.
+ */
+export async function getD1(): Promise<D1Database> {
+  const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+  const { env } = await getCloudflareContext({ async: true });
+  return d1Of(env);
+}
+
+/** The D1 binding in `env`, with reads retried on short-lived errors (src/lib/d1-retry.ts). */
+function d1Of(env: unknown): D1Database {
+  // check-rules-ok: the Cloudflare env type does not declare the D1 binding name
+  return retryTransientD1((env as unknown as { DB: D1Database }).DB);
+}
+
 async function build(env: unknown): Promise<PrismaClient> {
   const [{ PrismaClient }, { PrismaD1 }] = await Promise.all([import("@prisma/client"), import("@prisma/adapter-d1")]);
   // PRISMA_QUERY_LOG=1 (local diagnosis only, never set in production) writes one line per query with its duration.
   const logQueries = process.env.PRISMA_QUERY_LOG === "1";
   const built = new PrismaClient({
-    // a read that D1 fails with a short-lived error is retried (src/lib/d1-retry.ts); the wrapper is per request too
-    // check-rules-ok: the Cloudflare env type does not declare the D1 binding name
-    adapter: new PrismaD1(retryTransientD1((env as unknown as { DB: D1Database }).DB)),
+    // the retry wrapper is per request too
+    adapter: new PrismaD1(d1Of(env)),
     ...(logQueries ? { log: [{ emit: "event" as const, level: "query" as const }] } : {}),
   });
   if (logQueries) {
