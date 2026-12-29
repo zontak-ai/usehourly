@@ -402,13 +402,8 @@ export function InboxView() {
               <Skeleton className="h-60 w-full rounded-3xl" />
             )}
             {isNothingWaiting && (
-              <EmptyState className="flex flex-col items-center gap-2 py-14">
-                <Inbox className="size-6" aria-hidden />
-                <span className="text-foreground font-medium">Nothing is waiting</span>
-                <span className="max-w-md">
-                  Time your assistant logs shows here, for you to check and approve. Questions it asks you show here
-                  too.
-                </span>
+              <EmptyState icon={Inbox} title="Nothing is waiting" className="py-14">
+                Time your assistant logs shows here, for you to check and approve. Questions it asks you show here too.
               </EmptyState>
             )}
             {days.map((day) => (

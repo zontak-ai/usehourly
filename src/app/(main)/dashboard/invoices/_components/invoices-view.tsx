@@ -106,10 +106,8 @@ export function InvoicesView() {
       {invoices.error && <Notice tone="danger">Couldn't load invoices: {invoices.error.message}</Notice>}
       {invoices.isLoading && <Skeleton className="h-96 w-full" />}
       {invoices.data && empty && (
-        <EmptyState className="flex flex-col items-center gap-2 py-14">
-          <FileText className="text-muted-foreground size-8" />
-          <p className="font-medium">No invoices yet.</p>
-          <p className="text-muted-foreground text-sm">Create one from the time you've already logged.</p>
+        <EmptyState icon={FileText} title="No invoices yet." className="py-14">
+          Create one from the time you've already logged.
         </EmptyState>
       )}
       {invoices.data && !empty && (
