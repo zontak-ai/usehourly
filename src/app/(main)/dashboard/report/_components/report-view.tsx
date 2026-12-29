@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import Link from "next/link";
+
 import { ChevronLeft, ChevronRight, Download, Mail } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,6 +13,7 @@ import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocationHash } from "@/components/use-location-hash";
+import { formatDuration } from "@/lib/duration";
 import { downloadAnnualXlsx } from "@/lib/export-annual-xlsx";
 import { feature } from "@/lib/features";
 import { isCurrency } from "@/lib/money";
@@ -172,7 +175,19 @@ export function ReportView() {
       ) : (
         <ClientCurrency currency={data.currency}>
           {data.totals.entryCount === 0 && data.invoices.count === 0 && !withExpenses ? (
-            <EmptyState className="py-14">No time logged or invoices issued in {year}.</EmptyState>
+            <EmptyState className="py-14">
+              {data.waitingMinutes > 0 ? (
+                <p>
+                  No approved time in {year} yet.{" "}
+                  <Link href="/dashboard/inbox" className="text-foreground inline-block py-1 font-medium underline">
+                    {formatDuration(data.waitingMinutes)} is waiting in your Inbox
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <>No time logged or invoices issued in {year}.</>
+              )}
+            </EmptyState>
           ) : (
             <>
               {data.currencies.length > 1 && (

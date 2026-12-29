@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
+import { QUERY_CACHE_KEY } from "../src/lib/offline-cache";
 import {
   callToolWithToken,
   dayEntries,
@@ -12,6 +13,7 @@ import {
   refuseBatchesWith,
   savedInvoices,
   setTheme,
+  signUpByApi,
   signUpReady,
   test,
   today,
@@ -63,6 +65,25 @@ const edit = (page: Page, time: string) => page.getByRole("button", { name: `Edi
 const announced = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 const waiting = (page: Page) =>
   page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: /^Inbox/ });
+/**
+ * For the next page loads, sends each repeat of a refused read in a request of its own. React Query repeats each read on
+ * its own timer, and on a slow machine the repeats leave in separate requests; this makes that happen on every run.
+ */
+const sendRetriesApart = (page: Page) =>
+  page.addInitScript(
+    ({ firstRetryDelayMs, gapMs }) => {
+      const realSetTimeout = window.setTimeout.bind(window);
+      let retryTimers = 0;
+      Object.assign(window, {
+        setTimeout: (handler: TimerHandler, delayMs?: number, ...args: unknown[]) => {
+          const sentMs = delayMs === firstRetryDelayMs ? delayMs + gapMs * retryTimers++ : delayMs;
+          return realSetTimeout(handler, sentMs, ...args);
+        },
+      });
+    },
+    // React Query waits 1000 ms before its first retry.
+    { firstRetryDelayMs: 1000, gapMs: 200 },
+  );
 
 test("an account with a connected agent lands on Inbox, at sign-in too; one without, on Time", async ({ page }) => {
   const user = await signUpReady(page);
@@ -191,6 +212,64 @@ test("four drafts over two days: the layout fits, light and dark, and Approve al
   await expect(logLines(page)).toHaveCount(11);
   await expect(logLines(page).last()).toContainText("Claude drafted 2:00 for Shared Co");
   await expect(more).toHaveCount(0);
+});
+
+/** What makes a box look like a card: its fill, corners, edge and shadow. */
+const surfaceOf = (card: Locator) =>
+  card.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      backgroundColor: style.backgroundColor,
+      borderRadius: style.borderRadius,
+      borderTopWidth: style.borderTopWidth,
+      borderTopStyle: style.borderTopStyle,
+      borderTopColor: style.borderTopColor,
+      boxShadow: style.boxShadow,
+    };
+  });
+
+test("the empty-state card has the surface of the cards beside it, on every page that shows one", async ({
+  page,
+  isPhone,
+  audit,
+  shot,
+}) => {
+  await signUpByApi(page);
+  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  // Each card is found as the parent of its title, or of its sentence where there is no title.
+  const cardAround = (text: string | RegExp) => page.getByText(text, { exact: true }).locator("xpath=..");
+  const otherPages = [
+    { path: "/dashboard/invoices", text: "No invoices yet." },
+    { path: "/dashboard/invoices/new", text: "Add a client and project first, then log some time to invoice." },
+    { path: "/dashboard/report", text: /^No time logged or invoices issued in \d{4}\.$/ },
+  ];
+
+  for (const theme of ["light", "dark"] as const) {
+    await page.goto("/dashboard/inbox");
+    const week = page.getByRole("region", { name: "This week" });
+    const card = cardAround("Nothing is waiting");
+    await expect(week).toBeVisible();
+    await expect(card).toBeVisible();
+    await setTheme(page, theme);
+    const weekSurface = await surfaceOf(week);
+    expect(await surfaceOf(card), `Inbox, ${theme}`).toEqual(weekSurface);
+
+    const tile = card.locator(":scope > span[aria-hidden]");
+    expect((await surfaceOf(tile)).backgroundColor, `icon tile, ${theme}`).not.toBe(weekSurface.backgroundColor);
+    if (!isPhone) {
+      expect(await boxOf(tile)).toMatchObject({ width: 48, height: 48 });
+      expect(await boxOf(tile.locator("svg"))).toMatchObject({ width: 24, height: 24 });
+    }
+    await audit(`Inbox with nothing waiting, ${theme}`);
+    await shot(`inbox-nothing-waiting-${theme}`);
+
+    for (const { path, text } of otherPages) {
+      await page.goto(path);
+      await expect(cardAround(text)).toBeVisible();
+      await setTheme(page, theme);
+      expect(await surfaceOf(cardAround(text)), `${path}, ${theme}`).toEqual(weekSurface);
+    }
+  }
 });
 
 test("the reason field: it fits, light and dark; one line, a day and all are rejected, and the agent reads why", async ({
@@ -344,10 +423,11 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(lines(page).filter({ hasText: "Standup" })).toContainText("0:20");
   await expect(lines(page).filter({ hasText: "Added late" })).toBeVisible();
 
-  // question.list is in the batch of entry.drafts. agentLog.list can be in that batch or in one of its own, so both are
-  // refused; the week's read can be in a refused batch too. Each part has its own notice and its own Try again.
+  // The first try of these reads can share a batch, but each read is repeated on its own timer and can then travel
+  // alone, so each read whose notice is checked is named. Each part has its own notice and its own Try again.
   const failure = (text: string) => page.getByRole("alert").filter({ hasText: text });
-  const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*(entry\.drafts|agentLog\.list)/);
+  const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*(entry\.drafts|question\.list|agentLog\.list)/);
+  await sendRetriesApart(page);
   await page.reload();
   const draftsFailed = failure("Couldn't load your drafts.");
   const questionsFailed = failure("Couldn't load your questions.");
@@ -368,6 +448,9 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(logLines(page).first()).toBeVisible();
 
   const allowWeek = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*entry\.list/);
+  // If the week was read on the page before, the app saves it as that page is left and would show that total instead of
+  // the notice. An init script, because a removal before the reload is undone by the save on `pagehide`.
+  await page.addInitScript((key) => localStorage.removeItem(key), QUERY_CACHE_KEY);
   await page.reload();
   const weekFailed = failure("Couldn't load this week's total.");
   await expect(weekFailed).toBeVisible();

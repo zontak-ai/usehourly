@@ -18,8 +18,9 @@ import { dateRange, exportableEntries } from "@/lib/timesheet";
  *
  *   usehourly-export-<date>.zip
  *     README.txt            what is in the zip, with totals
- *     all-time.xlsx         every billable-day entry in one workbook (grid by week + entry list)
- *     all-entries.csv       every entry, one row each, with a Billable day column (opens anywhere, easy to import)
+ *     all-time.xlsx         every billable-day entry but drafts in one workbook (grid by week + entry list)
+ *     all-entries.csv       every entry, one row each, with a Billable day column (opens anywhere, easy to import);
+ *                           a draft has no Amount
  *     invoices.csv          the invoice history (when there is any)
  *     invoices/<Number>.json    each invoice with its frozen snapshot (lines, seller, client)
  *     expenses.csv          every expense and mileage trip (when there is any)
@@ -117,12 +118,25 @@ function nonBillableLine(count: number): string[] {
       ];
 }
 
+/** The README's line about drafts (empty when there are none). */
+function draftLine(count: number): string[] {
+  if (!count) return [];
+  return count === 1
+    ? [
+        "1 entry is a draft that waits for your approval: it is in all-entries.csv without an Amount, not in the workbooks.",
+      ]
+    : [
+        `${count} entries are drafts that wait for your approval: they are in all-entries.csv without an Amount, not in the workbooks.`,
+      ];
+}
+
 type ReadmeFacts = {
   source: ExportSource;
   listed: SheetEntry[];
   clientCount: number;
   hasWorkbooks: boolean;
   onNonBillableDays: number;
+  drafts: number;
 };
 
 /** The README's "What is in this zip" list: one line per file or folder that is there. */
@@ -148,7 +162,7 @@ function contentsLines(source: ExportSource, hasWorkbooks: boolean): string[] {
 }
 
 /** README.txt: what is in the zip, with totals, one line per file that is there. */
-function readmeText({ source, listed, clientCount, hasWorkbooks, onNonBillableDays }: ReadmeFacts): string {
+function readmeText({ source, listed, clientCount, hasWorkbooks, onNonBillableDays, drafts }: ReadmeFacts): string {
   const totalMinutes = listed.reduce((a, e) => a + e.minutes, 0);
   const dates = listed.map((e) => e.date).sort();
   const lines = [
@@ -165,6 +179,7 @@ function readmeText({ source, listed, clientCount, hasWorkbooks, onNonBillableDa
     "",
     "Hours are decimal (1.5 = one hour thirty). Amounts use each project's hourly rate, in the currency named on the row.",
     ...nonBillableLine(onNonBillableDays),
+    ...draftLine(drafts),
     "Logos and invoice PDFs are not included; each PDF can be made again from its invoices/*.json file.",
   ];
   return `${lines.join("\r\n")}\r\n`;
@@ -172,8 +187,8 @@ function readmeText({ source, listed, clientCount, hasWorkbooks, onNonBillableDa
 
 /**
  * Builds every file in the zip. `today` (YYYY-MM-DD) goes in the README. Zero-minute entries (a timer that just
- * started) are left out everywhere. Entries on days marked non-billable are in all-entries.csv (Billable day = No) and
- * counted in `entryCount`, but not in the workbooks, which are billable grids.
+ * started) are left out everywhere. Entries on days marked non-billable (Billable day = No) and drafts (no Amount) are
+ * in all-entries.csv and counted in `entryCount`, but not in the workbooks, which are billable grids.
  */
 export async function planExport(source: ExportSource): Promise<ExportPlan> {
   const listed = source.entries.filter((e) => e.minutes > 0);
@@ -199,11 +214,12 @@ export async function planExport(source: ExportSource): Promise<ExportPlan> {
     files.push({ path: `by-client/${name}.xlsx`, content: await workbookBytes(byClient.get(client) ?? [], currency) });
   }
 
-  const onNonBillableDays = listed.length - billable.length;
+  const onNonBillableDays = listed.filter((e) => e.non_billable).length;
+  const drafts = listed.filter((e) => e.state === "draft").length;
   const hasWorkbooks = workbookClients.length > 0;
   files.unshift({
     path: "README.txt",
-    content: readmeText({ source, listed, clientCount, hasWorkbooks, onNonBillableDays }),
+    content: readmeText({ source, listed, clientCount, hasWorkbooks, onNonBillableDays, drafts }),
   });
 
   const totalMinutes = listed.reduce((a, e) => a + e.minutes, 0);

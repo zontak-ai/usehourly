@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 
-import { type ExportFile, planExport, zipBytes } from "@/lib/export-all";
+import { type ExportFile, type ExportPlan, planExport, zipBytes } from "@/lib/export-all";
 import type { ExportRecords } from "@/lib/export-records";
 import { fetchAllPages } from "@/lib/fetch-all-pages";
 import type { SheetEntry } from "@/lib/timesheet";
@@ -369,6 +369,52 @@ describe("the zip holds one JSON file per invoice", () => {
   });
 });
 
+/** Every cell of the Entries sheet of all-time.xlsx, as the zip holds it. */
+async function allTimeCells(plan: ExportPlan): Promise<unknown[]> {
+  const zip = await JSZip.loadAsync(await zipBytes(plan));
+  const workbook = await zip.file("all-time.xlsx")?.async("uint8array");
+  const ExcelJS = (await import("exceljs")).default;
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(workbook?.buffer as ArrayBuffer);
+  const cells: unknown[] = [];
+  book.getWorksheet("Entries")?.eachRow((row) => cells.push(...(row.values as unknown[])));
+  return cells;
+}
+
+describe("a draft is in all-entries.csv without an Amount, and out of the workbooks (issue 1269)", () => {
+  const draft = entry({ id: "d1", date: "2026-11-04", note: "waits for approval", state: "draft" });
+
+  it("one draft: its row, the singular README line, not in all-time.xlsx, not a non-billable day", async () => {
+    const plan = await planExport({ entries: [...ENTRIES, draft], invoices: [], today: TODAY });
+    expect(text(plan.files, "all-entries.csv").split("\r\n")).toContain(
+      "2026-11-04,Acme,Website,waits for approval,1,60,Yes,95,,USD,Yes",
+    );
+    const readme = text(plan.files, "README.txt");
+    expect(readme).toContain(
+      "\r\n1 entry is a draft that waits for your approval: it is in all-entries.csv without an Amount, not in the workbooks.\r\n",
+    );
+    expect(readme).toContain("\r\n1 entry is on a day marked non-billable:");
+    const cells = await allTimeCells(plan);
+    expect(cells).toContain("hero");
+    expect(cells).not.toContain("waits for approval");
+  });
+
+  it("two drafts: the plural README line", async () => {
+    const second = entry({ id: "d2", date: "2026-11-05", state: "draft" });
+    const plan = await planExport({ entries: [draft, second], invoices: [], today: TODAY });
+    const readme = text(plan.files, "README.txt");
+    expect(readme).toContain(
+      "\r\n2 entries are drafts that wait for your approval: they are in all-entries.csv without an Amount, not in the workbooks.\r\n",
+    );
+    expect(readme).not.toContain("non-billable");
+  });
+
+  it("with no drafts the README has no draft line", async () => {
+    const plan = await planExport({ entries: ENTRIES, invoices: [], today: TODAY });
+    expect(text(plan.files, "README.txt")).not.toContain("draft");
+  });
+});
+
 describe("time on days marked non-billable is in all-entries.csv, flagged, and out of the workbooks", () => {
   it("one entry: Billable day = No, no amount, the singular README line, not in all-time.xlsx", async () => {
     const plan = await planExport({ entries: ENTRIES, invoices: [], today: TODAY });
@@ -386,13 +432,7 @@ describe("time on days marked non-billable is in all-entries.csv, flagged, and o
       "\r\n1 entry is on a day marked non-billable: it is in all-entries.csv (Billable day = No), not in the workbooks.\r\n",
     );
 
-    const zip = await JSZip.loadAsync(await zipBytes(plan));
-    const workbook = await zip.file("all-time.xlsx")?.async("uint8array");
-    const ExcelJS = (await import("exceljs")).default;
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(workbook?.buffer as ArrayBuffer);
-    const cells: unknown[] = [];
-    book.getWorksheet("Entries")?.eachRow((row) => cells.push(...(row.values as unknown[])));
+    const cells = await allTimeCells(plan);
     expect(cells).toContain("hero");
     expect(cells).not.toContain("on a day off the books");
   });

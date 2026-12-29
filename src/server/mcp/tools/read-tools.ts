@@ -201,7 +201,7 @@ export const READ_TOOLS: McpTool[] = [
     name: "annual_report",
     title: "Year summary for taxes",
     description:
-      "One calendar year: hours and earnings by quarter, month, client and project, plus invoices issued and paid (cash and accrual views).",
+      "One calendar year: hours and earnings by quarter, month, client and project, plus invoices issued and paid (cash and accrual views). Only approved time counts; waitingMinutes is the time in drafts that still waits for approval, so zero totals do not always mean that no time was logged.",
     access: "read",
     idempotent: true,
     input: z.object({ year: z.number().int().min(2000).max(2100).describe("Calendar year, e.g. 2026") }),

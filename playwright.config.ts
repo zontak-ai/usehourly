@@ -33,7 +33,7 @@ const SERIAL_SPECS = /support-notice\.spec\.ts$/;
 // testIgnore replaces the top-level one, so it is listed here too.
 const NORMAL_IGNORE = [SERIAL_SPECS, ...(process.env.SWEEP ? [] : [/every-control/])];
 const PHONE_SPECS =
-  /(first-day(-\d-[a-z-]+)?|clients-split|public|phone-dialogs|phone-header-controls|swipe-nav|left-nav|size-audit|persona-fixes|project-website|account-split|user-menu|team|invoice-actions-height|invoice-pages|month-project-rows|year-summary|year-split|work-items-pages|project-chips|project-search|landing-deck|landing-layout|slide-to-delete|page-descriptions|import-history|side-column|month-rebuild|month-progress|month-day-panel|month-phone|one-month-day|accounting-export-limit|log-button-phone|help|clients-bill-bar-phone|button-words|loading-spinner|typed-hours-not-lost|time-field-words|invoice-running-timer|today-after-midnight|invoices-all|lazy-panels|voice-entry|entry-logged-by|invoice-credits|agents)\.spec\.ts$/;
+  /(first-day(-\d-[a-z-]+)?|clients-split|public|phone-dialogs|phone-header-controls|swipe-nav|left-nav|size-audit|persona-fixes|project-website|account-split|user-menu|team|invoice-actions-height|invoice-pages|month-project-rows|year-summary|year-split|work-items-pages|project-chips|project-search|landing-deck|landing-layout|slide-to-delete|page-descriptions|import-history|side-column|month-rebuild|month-progress|month-day-panel|month-phone|one-month-day|accounting-export-limit|log-button-phone|help|clients-bill-bar-phone|button-words|loading-spinner|typed-hours-not-lost|time-field-words|invoice-running-timer|today-after-midnight|invoices-all|lazy-panels|voice-entry|entry-logged-by|invoice-credits|agents|month-totals)\.spec\.ts$/;
 const SMOKE_SPECS = /\/e2e\/smoke\/[^/]+\.spec\.ts$/;
 
 // A shared CI machine is about twice as slow as a laptop (2 workers on a small machine), so the waits are doubled there.
@@ -43,9 +43,9 @@ const SLOW = CI ? 2 : 1;
 
 // The serial spec flips a setting with SQL on the local database, so it can never run against a live site (the
 // after-deploy smoke test points E2E_BASE_URL at production: running it there failed and rolled the site back).
-// E2E_SKIP_SERIAL=1 leaves the project out too: CI runs the suite in 4 shards (`--shard=i/4`), and Playwright runs a
-// dependency project in EVERY shard, so only shard 1 keeps it. Dropping the project (not `--no-deps`) keeps the
-// shared account below, which every shard needs.
+// E2E_SKIP_SERIAL=1 leaves the project out too: CI runs the suite in 4 shards, each with its own list of spec files
+// (scripts/e2e-shards.mjs), and Playwright runs a dependency project in EVERY shard, so only shard 1 keeps it.
+// Dropping the project (not `--no-deps`) keeps the shared account below, which every shard needs.
 const SKIP_SERIAL = Boolean(external || process.env.E2E_SKIP_SERIAL);
 const SERIAL_FIRST = SKIP_SERIAL ? [] : ["serial"];
 // The one account the shared spec files sign in as (e2e/shared-account.setup.ts, issue 340). Only on the local test

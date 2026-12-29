@@ -12,9 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addDays, toISODate } from "@/lib/dates";
+import { formatDuration } from "@/lib/duration";
 import { checkRange, describeRange, PRESETS, presetRange, rangeFilename } from "@/lib/export-range";
 import { downloadTimesheetXlsx } from "@/lib/export-xlsx";
-import { dateRange } from "@/lib/timesheet";
+import { splitByState } from "@/lib/inbox";
+import { dateRange, exportableEntries } from "@/lib/timesheet";
 import { trpc } from "@/lib/trpc";
 
 /**
@@ -47,8 +49,15 @@ export function RangeExport({
     try {
       const all = await utils.entry.list.fetch({ from, to });
       const shown = projectId ? all.filter((e) => e.project_id === projectId) : all;
-      if (!shown.some((e) => e.minutes > 0)) {
-        toast.info(`No time logged between ${describeRange(from, to).split(" · ")[0]}.`);
+      // Drafts may be logged in the range and still give the file nothing to hold.
+      if (exportableEntries(shown).length === 0) {
+        const span = describeRange(from, to).split(" · ")[0];
+        const { waiting } = splitByState(shown);
+        toast.info(
+          waiting > 0
+            ? `No approved time to export between ${span}. ${formatDuration(waiting)} is waiting in your Inbox.`
+            : `No time to export between ${span}.`,
+        );
         return;
       }
       const projectName = projectId ? shown[0]?.project.name : undefined;

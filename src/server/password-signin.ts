@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import { CredentialsSignin } from "next-auth";
 import { z } from "zod";
 
-import { clientBucketFrom } from "@/lib/client-ip";
+import { clientAddressFrom, clientBucketFrom } from "@/lib/client-ip";
 import { emailField, normalizeEmail } from "@/lib/email";
 import { loginCheck, loginSucceeded } from "@/lib/login-throttle";
 import { passwordMatches } from "@/lib/password";
@@ -46,7 +46,7 @@ export async function passwordSignIn(
 
   // Throttle guessing (see lib/login-throttle.ts); a refused attempt looks like a wrong password.
   const captchaToken = parsed.data.captcha || undefined;
-  const verdict = await loginCheck(prisma, { email, ip, headers, captchaToken });
+  const verdict = await loginCheck(prisma, { email, ip, address: clientAddressFrom(headers), headers, captchaToken });
   if (verdict === "captcha") throw new CaptchaRequired();
   if (verdict === "refused") return null;
 

@@ -22,8 +22,10 @@ import { useToday } from "@/lib/use-today";
 
 import { MonthCalendarTile, MonthLeftColumn } from "./month-calendar-tile";
 import { MonthDayPanel } from "./month-day-panel";
+import { MonthLoadingArea } from "./month-loading-area";
 import { MonthSummary } from "./month-summary";
 import { MonthExportMenu, MonthExportPanel, MonthToolbar, useExportChoice } from "./month-toolbar";
+import { MonthTotals } from "./month-totals";
 import { MonthWeekCard } from "./month-week-card";
 import { QuickCreate } from "./quick-create";
 import { useDaySelection } from "./use-day-selection";
@@ -34,10 +36,10 @@ import { useMonthGoal } from "./use-month-goal";
 import { writeAddress } from "./write-address";
 
 /**
- * Month: a bento grid from 768px. The calendar on the left (about 55%), and on the right one day (today unless another
- * was picked: ‹ › to step, Log time with the timer, its entries) over "This month", or the whole month's list; the week
- * card runs under both. The address
- * holds the month, the day and the view. On a phone the day comes first, then the calendar, "This month" and the week card.
+ * Month: the shown month's totals strip, then a bento grid from 768px. The calendar on the left (about 55%), and on the
+ * right one day (today unless another was picked: ‹ › to step, Log time with the timer, its entries) over "This month",
+ * or the whole month's list; the week card runs under both. The address holds the month, the day and the view. On a
+ * phone the day comes first, then the calendar, "This month" and the week card.
  */
 export function MonthView({ initialProject }: { initialProject?: string }) {
   const params = useSearchParams();
@@ -153,124 +155,127 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         )
       }
       inlineDescription
-      // The month's total is the page's key figure: shown on a phone too.
+      // With a project filter the header holds that project's hours, which the strip does not show: on a phone too.
       descriptionOnPhone
       // The month's name is on the calendar's stepper just below, so the title names the page instead of
       // saying the month twice.
       title="Monthly calendar"
       description={
-        <>
-          <span className="font-display text-foreground text-xl font-extrabold tabular-nums">
-            {formatDuration(sheet.total)}
-          </span>{" "}
-          logged
-        </>
+        projectId ? (
+          <>
+            <span className="font-display text-foreground text-xl font-extrabold tabular-nums">
+              {formatDuration(sheet.total)}
+            </span>{" "}
+            logged on this project
+          </>
+        ) : undefined
       }
     >
-      {entries.error ? (
-        <p className="border-destructive/40 text-destructive rounded-lg border p-3 text-sm">
-          Couldn't load this month: {entries.error.message}
-        </p>
-      ) : entries.isLoading || nonBillableDays.isLoading ? (
-        // Both, so the day panel is seeded from the start (its own query would be a second request).
-        <Skeleton className="h-96 w-full" />
-      ) : (
-        <>
-          {selectMode && feature("multiDay") && (
-            <QuickCreate
-              dates={[...shownPicked].sort()}
-              entries={shown}
-              onSelectWeekdays={() =>
-                setPicked(new Set(monthDays.filter((d) => ![0, 6].includes(fromISODate(d).getDay()))))
-              }
-              onClear={() => setPicked(new Set())}
-              onDone={() => setPicked(new Set())}
-              onExit={() => {
-                setSelectMode(false);
-                setPicked(new Set());
-              }}
-            />
-          )}
-
-          {/* The bento shelf (2026-12-12, the owner's pick of three layouts): from 768px the tiles close into a rectangle.
-              Left: the calendar, then "This month", which grows so both columns end level; right: the day; the week card
-              runs under both. In the whole-month view the list is long, so the left column keeps its own height and
-              stays in view (sticky). */}
-          <div className="grid gap-4 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
-            <MonthLeftColumn sticky={mode !== "day"}>
-              <MonthCalendarTile
-                first={first}
-                thisMonth={thisMonth}
-                goMonth={goMonth}
-                weeks={weeks}
-                today={today}
-                dayTotals={gridSheet.dayTotals}
-                rows={gridSheet.rows}
-                inMonth={inMonth}
-                openDay={day}
-                selectMode={selectMode && feature("multiDay")}
-                rangeSelect={feature("multiDay")}
-                selection={selection}
-                shownPicked={shownPicked}
-                nonBillable={nonBillable}
-                missed={missed}
-                drag={drag}
-                onOpenDay={pickDay}
+      <MonthTotals first={first} firstRun={firstRun} />
+      {/* Both, so the day panel is seeded from the start (its own query would be a second request). */}
+      <MonthLoadingArea isLoading={!entries.error && (entries.isLoading || nonBillableDays.isLoading)}>
+        {entries.error ? (
+          <p className="border-destructive/40 text-destructive rounded-lg border p-3 text-sm">
+            Couldn't load this month: {entries.error.message}
+          </p>
+        ) : (
+          <>
+            {selectMode && feature("multiDay") && (
+              <QuickCreate
+                dates={[...shownPicked].sort()}
+                entries={shown}
+                onSelectWeekdays={() =>
+                  setPicked(new Set(monthDays.filter((d) => ![0, 6].includes(fromISODate(d).getDay()))))
+                }
+                onClear={() => setPicked(new Set())}
+                onDone={() => setPicked(new Set())}
+                onExit={() => {
+                  setSelectMode(false);
+                  setPicked(new Set());
+                }}
               />
-              <MonthSummary
-                month={{ first, last }}
-                entries={entries.data}
-                goal={monthGoal}
-                dayTotals={sheet.dayTotals}
-              />
-            </MonthLeftColumn>
+            )}
 
-            {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
-            <div
-              ref={dayRef}
-              className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 max-md:order-first md:[&>*:last-child]:flex-1"
-            >
-              {mode === "month" && (
-                <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
-              )}
-              {mode === "day" ? (
-                <MonthDayPanel
-                  day={day}
+            {/* The bento shelf (2026-12-12, the owner's pick of three layouts): from 768px the tiles close into a
+                rectangle. Left: the calendar, then "This month", which grows so both columns end level; right: the day;
+                the week card runs under both. In the whole-month view the list is long, so the left column keeps its own
+                height and stays in view (sticky). */}
+            <div className="grid gap-4 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+              <MonthLeftColumn sticky={mode !== "day"}>
+                <MonthCalendarTile
+                  first={first}
+                  thisMonth={thisMonth}
+                  goMonth={goMonth}
+                  weeks={weeks}
                   today={today}
-                  projectId={projectId}
-                  seed={periodSeed(entries, nonBillableDays)}
-                  missed={missedNudge}
-                  drag={drag}
-                  onStep={stepDay}
-                  onPick={pickDay}
-                />
-              ) : shown.length === 0 ? (
-                // Export stays reachable on an empty month: "Export a date range…" covers other months too.
-                <div className="bg-card flex items-center justify-between gap-2 rounded-3xl border p-4">
-                  <p className="text-muted-foreground text-sm">No entries this month.</p>
-                  <MonthExportMenu first={first} monthDays={monthDays} shown={shown} exportChoice={exportChoice} />
-                </div>
-              ) : (
-                // Keyed by month + project so a new view starts on page 1 with a clear search.
-                <WorkItems
-                  key={`${first}-${projectId}`}
-                  entries={shown}
-                  onOpenDay={pickDay}
-                  period="month"
-                  editInPlace
+                  dayTotals={gridSheet.dayTotals}
+                  rows={gridSheet.rows}
+                  inMonth={inMonth}
+                  openDay={day}
+                  selectMode={selectMode && feature("multiDay")}
+                  rangeSelect={feature("multiDay")}
+                  selection={selection}
+                  shownPicked={shownPicked}
                   nonBillable={nonBillable}
-                  actions={
-                    <MonthExportMenu first={first} monthDays={monthDays} shown={shown} exportChoice={exportChoice} />
-                  }
+                  missed={missed}
+                  drag={drag}
+                  onOpenDay={pickDay}
                 />
-              )}
-            </div>
+                <MonthSummary
+                  month={{ first, last }}
+                  entries={entries.data}
+                  goal={monthGoal}
+                  dayTotals={sheet.dayTotals}
+                />
+              </MonthLeftColumn>
 
-            {mode === "day" && <MonthWeekCard day={day} entries={shownGrid} />}
-          </div>
-          {feature("merge") && <MergeDaysPanel entries={shown} />}
-        </>
-      )}
+              {/* The right column's last tile grows when the left column is the taller one, so both end on one line. */}
+              <div
+                ref={dayRef}
+                className="order-2 flex min-w-0 scroll-mt-28 flex-col gap-4 max-md:order-first md:[&>*:last-child]:flex-1"
+              >
+                {mode === "month" && (
+                  <MonthExportPanel exportChoice={exportChoice} first={first} last={last} projectId={projectId} />
+                )}
+                {mode === "day" ? (
+                  <MonthDayPanel
+                    day={day}
+                    today={today}
+                    projectId={projectId}
+                    seed={periodSeed(entries, nonBillableDays)}
+                    missed={missedNudge}
+                    drag={drag}
+                    onStep={stepDay}
+                    onPick={pickDay}
+                  />
+                ) : shown.length === 0 ? (
+                  // Export stays reachable on an empty month: "Export a date range…" covers other months too.
+                  <div className="bg-card flex items-center justify-between gap-2 rounded-3xl border p-4">
+                    <p className="text-muted-foreground text-sm">No entries this month.</p>
+                    <MonthExportMenu first={first} monthDays={monthDays} shown={shown} exportChoice={exportChoice} />
+                  </div>
+                ) : (
+                  // Keyed by month + project so a new view starts on page 1 with a clear search.
+                  <WorkItems
+                    key={`${first}-${projectId}`}
+                    entries={shown}
+                    onOpenDay={pickDay}
+                    period="month"
+                    editInPlace
+                    nonBillable={nonBillable}
+                    actions={
+                      <MonthExportMenu first={first} monthDays={monthDays} shown={shown} exportChoice={exportChoice} />
+                    }
+                  />
+                )}
+              </div>
+
+              {mode === "day" && <MonthWeekCard day={day} entries={shownGrid} />}
+            </div>
+            {feature("merge") && <MergeDaysPanel entries={shown} />}
+          </>
+        )}
+      </MonthLoadingArea>
     </PageShell>
   );
 }

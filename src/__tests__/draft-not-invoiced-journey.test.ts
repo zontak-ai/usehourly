@@ -16,6 +16,8 @@ vi.mock("@/lib/features", async (orig) =>
  * MCP unbilled answer and never put on an invoice, while confirmed time is billed as before. The real procedures, the
  * real MCP endpoint and the real Prisma client run over a migrated SQLite standing in for D1. Client c1 is at $100/h,
  * and e2 (2:00 on 2026-10-03) is already on inv1.
+ *
+ * The same holds for earned money: the year summary and the totals count a draft only once it is approved (issue 1269).
  */
 
 const DAY = "2026-10-09";
@@ -98,16 +100,64 @@ describe("a draft from an assistant is never billed", () => {
   });
 });
 
+describe("a draft from an assistant is not earned time or money (issue 1269)", () => {
+  const month = { period: "month", today: "2026-10-15" } as const;
+  const typedOnly = { minutes: 180, earnedCents: 30000, unpaidCents: 20000, notInvoicedCents: 10000 };
+
+  /** What the year summary and both totals procedures say about the time of 2026. */
+  async function figures({ c }: Awaited<ReturnType<typeof world>>) {
+    const year = (await c.report.annual({ year: 2026 })).totals;
+    const summary = (await c.totals.summary(month)).figures;
+    const client = (await c.totals.clientProjects({ ...month, clientId: "c1" })).figures;
+    return { year, summary, client };
+  }
+
+  it("is left out of the year summary and the totals until the person approves it", async () => {
+    const w = await world();
+    const before = await figures(w);
+    expect(before.year).toMatchObject({ minutes: 180, earnedCents: 30000, entryCount: 2 });
+    expect(before.summary).toMatchObject(typedOnly);
+    expect(before.client).toMatchObject(typedOnly);
+
+    await w.c.entry.approveDraft(await w.versionShown(w.draftId));
+
+    const approved = { minutes: 300, earnedCents: 50000 };
+    const after = await figures(w);
+    expect(after.year).toMatchObject({ ...approved, entryCount: 3 });
+    expect(after.summary).toMatchObject(approved);
+    expect(after.client).toMatchObject(approved);
+  });
+
+  it("stays out of them after the person rejects it", async () => {
+    const w = await world();
+    await w.c.entry.rejectDraft(await w.versionShown(w.draftId));
+
+    const after = await figures(w);
+    expect(after.year).toMatchObject({ minutes: 180, earnedCents: 30000, entryCount: 2 });
+    expect(after.summary).toMatchObject(typedOnly);
+    expect(after.client).toMatchObject(typedOnly);
+  });
+});
+
 /**
- * Approved time a token changes while an invoice is being made is never billed twice, and never with minutes the person
- * did not approve. The other request runs at a fixed point: just before or after one write to time_entries.
+ * Approved time that a token changes, or that a token or the person merges, while an invoice is being made is never
+ * billed twice, and never with minutes the person did not approve. The other request runs at a fixed point: just before
+ * or after one write to time_entries.
  */
-describe("a token changes approved time while an invoice is being made", () => {
+describe("approved time changes while an invoice is being made", () => {
   const CHANGED = "Some of this time changed while the invoice was being made. Check the period and try again.";
   const TAKEN = "Some of this time was just put on another invoice. Check the period and try again.";
   const LOST = "D1_ERROR: Network connection lost.";
   const BOTH = [{ includeInvoiced: true }, { includeInvoiced: false }];
   const conflict = (includeInvoiced: boolean) => ({ code: "CONFLICT", message: includeInvoiced ? CHANGED : TAKEN });
+  const MERGES = BOTH.flatMap((mode) => (["token", "person"] as const).map((by) => ({ ...mode, by })));
+  type Merge = (typeof MERGES)[number];
+
+  /** Who sends the merge, over a client that runs another request around its write. */
+  function mergerOf(w: ReturnType<typeof sqliteWorld>, by: Merge["by"], client: typeof w.prisma) {
+    if (by === "person") return w.callerFor("u1", client);
+    return mcpCallerFor(client, "u1", { tokenId: "t1", tokenName: "Claude" });
+  }
 
   /** The 60 minutes typed in the app, and two entries the person approved: 120 and 30 minutes. e2 stays on inv1. */
   async function approvedWorld() {
@@ -224,12 +274,15 @@ describe("a token changes approved time while an invoice is being made", () => {
     expect(w.stored("e2").invoice_id).toBe("inv1");
   });
 
-  it.each(BOTH)("a merge whose entries are billed before it writes changes nothing (%o)", async (mode) => {
+  it.each(MERGES)("a merge whose entries are billed before it writes changes nothing (%o)", async (merge) => {
     const w = await approvedWorld();
-    const racing = withEntryWriteHooks(w.prisma, { before: () => w.c.invoice.create({ ...request, ...mode }) });
-    const agent = mcpCallerFor(racing, "u1", { tokenId: "t1", tokenName: "Claude" });
+    const { includeInvoiced } = merge;
+    const racing = withEntryWriteHooks(w.prisma, {
+      before: () => w.c.invoice.create({ ...request, includeInvoiced }),
+    });
 
-    await expect(agent.entry.merge({ ids: w.approvedIds })).rejects.toMatchObject({ code: "CONFLICT" });
+    const merging = mergerOf(w, merge.by, racing).entry.merge({ ids: w.approvedIds });
+    await expect(merging).rejects.toMatchObject({ code: "CONFLICT" });
 
     const invoice = await w.newInvoice();
     for (const id of w.approvedIds) expect(w.stored(id)).toEqual({ state: "confirmed", invoice_id: invoice?.id });
@@ -237,28 +290,35 @@ describe("a token changes approved time while an invoice is being made", () => {
     expect(w.reopenedCount()).toEqual({ n: 0 });
   });
 
-  it.each(BOTH)("an invoice made after any write of a merge holds none of its minutes (%o)", async (mode) => {
-    let merged = 0;
+  it.each(MERGES)("an invoice made after any write of a merge never bills its minutes twice (%o)", async (merge) => {
+    const { by, includeInvoiced } = merge;
+    // The person's kept entry stays confirmed, so the invoice bills the sum; a token's is a draft again.
+    const isPerson = by === "person";
+    let invoices = 0;
     for (const nth of [1, 2]) {
       const w = await approvedWorld();
       const racing = withEntryWriteHooks(w.prisma, {
         after: async (write) => {
-          if (write === nth) await w.c.invoice.create({ ...request, ...mode });
+          if (write === nth) await w.c.invoice.create({ ...request, includeInvoiced });
         },
       });
-      const agent = mcpCallerFor(racing, "u1", { tokenId: "t1", tokenName: "Claude" });
 
-      await agent.entry.merge({ ids: w.approvedIds });
+      await mergerOf(w, by, racing).entry.merge({ ids: w.approvedIds });
 
       const invoice = await w.newInvoice();
       if (invoice) {
-        merged++;
-        expect(invoice.total_minutes).toBe(60 + (mode.includeInvoiced ? 120 : 0)); // the app's hour, and e2 if asked
+        invoices++;
+        // The app's hour, the merged entry if it is confirmed, and e2 if asked.
+        expect(invoice.total_minutes).toBe(60 + (isPerson ? 150 : 0) + (includeInvoiced ? 120 : 0));
+        expect(await w.c.invoice.unbilled()).toEqual([]);
       }
       expect(w.left()).toEqual([w.appId, w.draftId].sort());
-      expect(w.stored(w.draftId)).toEqual({ state: "draft", invoice_id: null });
+      expect(w.stored(w.draftId)).toEqual({
+        state: isPerson ? "confirmed" : "draft",
+        invoice_id: isPerson ? (invoice?.id ?? null) : null,
+      });
       expect(await w.minutesOf(w.draftId)).toBe(150);
     }
-    expect(merged).toBeGreaterThan(0);
+    expect(invoices).toBeGreaterThan(0);
   });
 });

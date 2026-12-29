@@ -6,6 +6,7 @@ import { type CurrencyCode, effectiveCurrency } from "@/lib/money";
 
 import { nonBillableDates } from "./non-billable";
 import { chooseCurrency } from "./report-currency";
+import { CONFIRMED_ONLY } from "./unbilled";
 
 type Period = "month" | "year" | "all";
 type Range = { from: string; to: string };
@@ -37,11 +38,11 @@ function periodRange(period: Period, today: string): Range | undefined {
   return { from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31` };
 }
 
-/** Everything the totals count, read for `userId` only, in one round of parallel reads. */
+/** Everything the totals count (drafts are left out), read for `userId` only, in one round of parallel reads. */
 async function readTotalsRows(prisma: PrismaClient, userId: string, range: Range | undefined) {
   const [entries, skipDays, projects, paidInvoices, user] = await Promise.all([
     prisma.timeEntry.findMany({
-      where: { user_id: userId, ...(range ? { date: { gte: range.from, lte: range.to } } : {}) },
+      where: { user_id: userId, ...(range ? { date: { gte: range.from, lte: range.to } } : {}), ...CONFIRMED_ONLY },
       select: { date: true, minutes: true, project_id: true, invoice_id: true },
     }),
     nonBillableDates(prisma, userId, range),
@@ -134,8 +135,8 @@ async function countedMinutes(prisma: PrismaClient, userId: string, input: Total
 /**
  * The caller's totals for this month, this year or all time (taken from the browser's `today`), in ONE currency: hours
  * logged, what they earned at today's project rates, and how that splits into paid, unpaid (invoiced) and not yet
- * invoiced, overall and per client. Time on non-billable days is left out, as in the year summary. Returns integer
- * minutes and whole cents; everything is read for `userId` only.
+ * invoiced, overall and per client. Drafts and time on non-billable days are left out, as in the year summary. Returns
+ * integer minutes and whole cents; everything is read for `userId` only.
  */
 export async function totalsFor(prisma: PrismaClient, userId: string, input: TotalsInput) {
   const { range, projects, minutesByProject, currency, currencies } = await countedMinutes(prisma, userId, input);

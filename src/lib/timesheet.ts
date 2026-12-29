@@ -7,6 +7,8 @@ export type SheetEntry = {
   started_at: Date | string | null;
   /** True when the entry's day is marked non-billable: exports and invoices leave it out (the server sets this). */
   non_billable?: boolean;
+  /** "draft" is an assistant's time that waits for the person's approval (`entry.list` and `entry.listAll` return it). */
+  state?: string;
   /** The team member who logged it (null or absent for the account's own entries). */
   author_id?: string | null;
   author?: { name: string | null } | null;
@@ -19,11 +21,11 @@ export type SheetEntry = {
 };
 
 /**
- * The entries an export file writes: zero-minute entries (a timer that just started) and entries on days marked
+ * The entries an export file writes: zero-minute entries (a timer that just started), drafts and entries on days marked
  * non-billable are left out, so nothing in the file can be mistaken for billable time. Excel, CSV and the zip share it.
  */
-export function exportableEntries<T extends Pick<SheetEntry, "minutes" | "non_billable">>(entries: T[]): T[] {
-  return entries.filter((e) => e.minutes > 0 && !e.non_billable);
+export function exportableEntries<T extends Pick<SheetEntry, "minutes" | "non_billable" | "state">>(entries: T[]): T[] {
+  return entries.filter((e) => e.minutes > 0 && !e.non_billable && e.state !== "draft");
 }
 
 export type Cell = { minutes: number; count: number; running: boolean };

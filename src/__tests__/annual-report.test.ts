@@ -67,7 +67,7 @@ const invoices = [
 ];
 
 describe("annual report numbers", () => {
-  const r = buildAnnualReport({ year: 2026, entries, projects, invoices });
+  const r = buildAnnualReport({ year: 2026, entries, projects, invoices, waitingMinutes: 0 });
 
   it("totals hours, splits billable from non-billable, and ignores other years and unknown projects", () => {
     // 120 + 100 + 600 + 120 + 60
@@ -130,13 +130,14 @@ describe("annual report numbers", () => {
       entries: [],
       projects,
       invoices: [{ ...invoices[0], paid_date: "2027-02-01" }],
+      waitingMinutes: 0,
     });
     expect(late.outstanding).toEqual({ count: 1, totalCents: 50000 });
     expect(late.received.count).toBe(0);
   });
 
   it("an empty year is all zeros, not an error", () => {
-    const empty = buildAnnualReport({ year: 2030, entries: [], projects, invoices: [] });
+    const empty = buildAnnualReport({ year: 2030, entries: [], projects, invoices: [], waitingMinutes: 0 });
     expect(empty.totals).toMatchObject({ minutes: 0, earnedCents: 0, entryCount: 0, workedDays: 0 });
     expect(empty.months).toHaveLength(12);
     expect(empty.invoices).toEqual({ count: 0, totalCents: 0, list: [] });
@@ -149,7 +150,10 @@ describe("annual report procedure", () => {
   function setup() {
     const prisma = {
       ...memoryNonBillableDays(),
-      timeEntry: { findMany: vi.fn(async () => entries.filter((e) => e.date.startsWith("2026"))) },
+      timeEntry: {
+        findMany: vi.fn(async () => entries.filter((e) => e.date.startsWith("2026"))),
+        aggregate: vi.fn(async () => ({ _sum: { minutes: 45 } })),
+      },
       project: {
         findMany: vi.fn(async () =>
           projects.map((p) => ({
@@ -178,8 +182,16 @@ describe("annual report procedure", () => {
     const { prisma, caller } = setup();
     const r = await caller.report.annual({ year: 2026 });
     expect(r.totals.earnedCents).toBe(148917);
+    expect(r.waitingMinutes).toBe(45);
+    expect(prisma.timeEntry.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { user_id: "u1", state: "draft", date: { gte: "2026-01-01", lte: "2026-12-31" } },
+      }),
+    );
     expect(prisma.timeEntry.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { user_id: "u1", date: { gte: "2026-01-01", lte: "2026-12-31" } } }),
+      expect.objectContaining({
+        where: { user_id: "u1", date: { gte: "2026-01-01", lte: "2026-12-31" }, state: "confirmed" },
+      }),
     );
     expect(prisma.project.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { user_id: "u1" } }));
     expect(prisma.invoice.findMany).toHaveBeenCalledWith(
@@ -207,7 +219,7 @@ describe("annual report procedure", () => {
 
 describe("annual report Excel export", () => {
   it("writes real sheets whose figures and SUM formulas match the report", async () => {
-    const report = buildAnnualReport({ year: 2026, entries, projects, invoices });
+    const report = buildAnnualReport({ year: 2026, entries, projects, invoices, waitingMinutes: 0 });
     const wb = await buildAnnualWorkbook(report, { name: "Jo Design LLC", ein: "12-3456789" });
     const read = new ExcelJS.Workbook();
     await read.xlsx.load(await wb.xlsx.writeBuffer());
@@ -246,5 +258,28 @@ describe("annual report Excel export", () => {
     const monthly2 = read.getWorksheet("Monthly");
     expect(monthly2?.getRow(1).getCell(5).value).toBe("Received");
     expect(monthly2?.getRow(2).getCell(5).value).toBe(999.99); // January payment
+  });
+
+  /** The Summary sheet's label and figure pairs for a year with that much draft time. */
+  async function summaryRows(waitingMinutes: number) {
+    const report = buildAnnualReport({ year: 2026, entries, projects, invoices, waitingMinutes });
+    const wb = await buildAnnualWorkbook(report, { name: null, ein: null });
+    const rows = new Map<unknown, unknown>();
+    wb.getWorksheet("Summary")?.eachRow((row) => rows.set(row.getCell(1).value, row.getCell(2).value));
+    return rows;
+  }
+
+  it("names the draft hours that wait, and then counts days with approved time", async () => {
+    const rows = await summaryRows(225);
+    expect(rows.get("Draft hours waiting for approval (not counted)")).toBe(3.75);
+    expect(rows.get("Days with approved time")).toBe(5);
+    expect(rows.has("Days with time logged")).toBe(false);
+  });
+
+  it("without drafts has no draft row and keeps 'Days with time logged'", async () => {
+    const rows = await summaryRows(0);
+    expect(rows.get("Days with time logged")).toBe(5);
+    expect(rows.has("Draft hours waiting for approval (not counted)")).toBe(false);
+    expect(rows.has("Days with approved time")).toBe(false);
   });
 });

@@ -352,7 +352,7 @@ describe("what the server refuses", () => {
 
 describe("expenses in the Year summary's Excel file", () => {
   it("adds an Expenses sheet with a live total, and the net to the Summary", async () => {
-    const report = buildAnnualReport({ year: 2026, entries: [], projects: [], invoices: [] });
+    const report = buildAnnualReport({ year: 2026, entries: [], projects: [], invoices: [], waitingMinutes: 0 });
     const wb = await buildAnnualWorkbook(report, { name: null, ein: null }, [
       {
         date: "2026-05-20",
@@ -401,7 +401,7 @@ describe("expenses in the Year summary's Excel file", () => {
   });
 
   it("leaves the file as it was when expenses are not shown", async () => {
-    const report = buildAnnualReport({ year: 2026, entries: [], projects: [], invoices: [] });
+    const report = buildAnnualReport({ year: 2026, entries: [], projects: [], invoices: [], waitingMinutes: 0 });
     const wb = await buildAnnualWorkbook(report, { name: null, ein: null });
     expect(wb.worksheets.map((s) => s.name)).not.toContain("Expenses");
   });

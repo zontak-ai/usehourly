@@ -102,7 +102,7 @@ To change or clear it later, open **···** on the invoice and choose **Edit pa
     ],
     answer: `**Totals** shows, for the year you pick:
 
-- **Earned**: billable hours times each project's **current** rate. It is what the time is worth, and it moves if you change a rate.
+- **Earned**: billable hours times each project's **current** rate. It is what the time is worth, and it moves if you change a rate. An agent's draft counts once you approve it.
 - **Invoiced**: invoices made that year.
 - **Received**: invoices **by the date they were paid**, also ones made in an earlier year.
 - **Outstanding**: invoices still unpaid at the end of the year.

@@ -5,11 +5,14 @@ import { type CurrencyCode, effectiveCurrency } from "@/lib/money";
 
 import { nonBillableDates } from "./non-billable";
 import { chooseCurrency } from "./report-currency";
+import { draftMinutes } from "./time-strip";
+import { CONFIRMED_ONLY } from "./unbilled";
 
 /**
  * One calendar year of an account's time and invoices, summarized for tax time, in ONE currency (amounts in different
  * currencies are never added together; the default is the account's). Shared by the year summary page and the emailed
- * copy, so the two always say the same thing. Everything is read for `userId` only.
+ * copy, so the two always say the same thing. Only confirmed time counts; a draft counts once its owner approves it.
+ * Until then drafts are only reported, as `waitingMinutes`. Everything is read for `userId` only.
  */
 export async function yearReport(
   prisma: PrismaClient,
@@ -18,11 +21,12 @@ export async function yearReport(
 ) {
   const from = `${input.year}-01-01`;
   const to = `${input.year}-12-31`;
-  const [allEntries, skipDays, projects, invoices, user] = await Promise.all([
+  const [allEntries, waitingMinutes, skipDays, projects, invoices, user] = await Promise.all([
     prisma.timeEntry.findMany({
-      where: { user_id: userId, date: { gte: from, lte: to } },
+      where: { user_id: userId, date: { gte: from, lte: to }, ...CONFIRMED_ONLY },
       select: { date: true, minutes: true, project_id: true },
     }),
+    draftMinutes(prisma, userId, { from, to }),
     nonBillableDates(prisma, userId, { from, to }),
     // Archived projects included: their past time still belongs in the year.
     prisma.project.findMany({
@@ -77,6 +81,7 @@ export async function yearReport(
         client_name: p.client.name,
       })),
     invoices: invoices.filter((i) => effectiveCurrency(i.currency, accountCurrency) === currency),
+    waitingMinutes,
   });
   return { ...report, currency, currencies };
 }

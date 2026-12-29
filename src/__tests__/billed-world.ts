@@ -38,5 +38,5 @@ export function sqliteWorld(billedMinutes = 120) {
     if (!shown) throw new Error(`draft ${id} is not listed`);
     return shown;
   };
-  return { db, prisma, c, callerFor, row, failNext, afterNextWrite, versionsShown, versionShown };
+  return { db, DB, prisma, c, callerFor, row, failNext, afterNextWrite, versionsShown, versionShown };
 }
