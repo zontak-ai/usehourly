@@ -6,9 +6,11 @@ import {
   expect,
   firstClient,
   gotoClient,
+  holdRoute,
   invoiceTodayByApi,
   linkIn,
   mailTo,
+  SLOW,
   savedInvoices,
   seedFirstDay,
   setTheme,
@@ -146,12 +148,15 @@ async function openResetLink(
   return { context, owner };
 }
 
-/** From the screen after a reset to the signed-in app, with the new password. */
+/** From the screen after a reset to the opened Month page, signed in with the new password. */
 async function logInAfterReset(page: Page, email: string) {
   await page.getByRole("link", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/auth\/v2\/login/);
   await logIn(page, email, NEW_PASSWORD);
-  await expect(page).toHaveURL(/dashboard/);
+  // Every sign-in goes to /dashboard first, which draws the layout (and the question in it) around an empty page until
+  // the browser has fetched Month.
+  await expect(page).toHaveURL(/\/dashboard\/month$/);
+  await expect(page.getByRole("heading", { name: "Monthly calendar", level: 1 })).toBeVisible();
 }
 
 /** The question about the invoice details, on every dashboard page after a claim that kept data (issue 1302). */
@@ -233,6 +238,9 @@ test("a reset link asks to keep or start clean; keeping takes one tap", async ({
   expect(body).not.toContain("startClean");
   await expect(owner.getByText(KEPT, { exact: true })).toBeVisible();
 
+  // Issue 1309: a slow answer for Month makes the moment between /dashboard and Month long enough that the page checks
+  // below fail every time if the log-in step does not wait for Month.
+  const month = await holdRoute(owner, "**/dashboard/month*", SLOW);
   await logInAfterReset(owner, user.email);
 
   await test.step("the app asks once to check the invoice details; screenshots for a person's check", async () => {
@@ -249,6 +257,10 @@ test("a reset link asks to keep or start clean; keeping takes one tap", async ({
         });
       }
     }
+    // The hold stays set while the page checks run, and ends before Dismiss: its refresh asks for Month again and must
+    // not be delayed.
+    expect(month.hasArrived()).toBe(true);
+    await owner.unrouteAll({ behavior: "wait" });
     const saved = answerSaved(owner);
     await detailsCheck(owner).getByRole("button", { name: "Dismiss" }).click();
     expect((await saved).ok()).toBe(true);
