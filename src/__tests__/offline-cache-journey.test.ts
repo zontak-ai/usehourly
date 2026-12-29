@@ -49,6 +49,7 @@ describe("the copy of your last data kept for offline", () => {
       "invoice.listPage",
       "invoice.countByClient",
       "report.annual",
+      "timeStrip.month",
     ]) {
       expect(persistable(key(ok))).toBe(true);
     }

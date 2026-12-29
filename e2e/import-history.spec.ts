@@ -56,7 +56,8 @@ test("a freelancer moves their Harvest history over and finds it on Month", asyn
     await expect(page.getByRole("region", { name: "All entries this month" })).toContainText(
       "All entries this month (6)",
     );
-    await expect(page.getByText("8:47 logged")).toBeVisible(); // the month's total, in the header
+    // The month's total, in the strip under the title.
+    await expect(page.getByRole("region", { name: "Month totals" })).toContainText("This month 8:47");
   });
 
   await test.step("the same file again: everything is already here, nothing to import", async () => {
@@ -99,7 +100,8 @@ test("a freelancer moves their Toggl Track history over and finds it on Month", 
     await expect(page).toHaveURL(/dashboard\/month\?date=2026-09-16/);
     // A row with no client or project lands on General, under "No client" (the newest day, opened by the link).
     await expect(dayPanel(page).getByRole("listitem").filter({ hasText: "General · No client" })).toContainText("0:20");
-    await expect(page.getByText("4:21 logged")).toBeVisible(); // the month's total, in the header
+    // The month's total, in the strip under the title.
+    await expect(page.getByRole("region", { name: "Month totals" })).toContainText("This month 4:21");
     // A description with a comma, on the oldest day (a phone pages the whole-month list 3 at a time, so look at its day).
     await page.goto("/dashboard/month?date=2026-09-14");
     await expect(dayPanel(page)).toContainText("Logo sketches, round 2");
