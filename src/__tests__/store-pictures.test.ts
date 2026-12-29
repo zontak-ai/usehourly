@@ -4,10 +4,10 @@ import { existsSync, readFileSync } from "node:fs";
 
 /** The Play Store listing and the README are read outside the app: they must name pictures of the pages it has now. */
 
-const SCREENSHOTS = ["1-month.png", "2-invoices.png", "3-clients.png", "4-year.png"];
+const SCREENSHOTS = ["1-month.png", "2-invoices.png", "3-clients.png", "4-year.png", "5-inbox.png"];
 
 describe("the pictures the store listing and the README show", () => {
-  it("lists the four phone screenshots, and each one is in the repository", () => {
+  it("lists the phone screenshots, and each one is in the repository", () => {
     const listing = readFileSync("android/store/listing.md", "utf8");
     for (const name of SCREENSHOTS) {
       expect(listing).toContain(name);

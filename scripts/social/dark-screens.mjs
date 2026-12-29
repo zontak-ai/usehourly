@@ -6,6 +6,8 @@
 
 import { chromium } from "@playwright/test";
 
+import { SCREENS } from "./app-screens.mjs";
+import { fillInbox } from "./fill-inbox.mjs";
 import { fillToday } from "./fill-today.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -15,12 +17,6 @@ const BASE = process.argv[2] ?? "http://localhost:3028";
 const OUT = process.argv[3] ?? "public/landing/tour-dark";
 const WIDTH = Number(process.argv[4] ?? 1400);
 const root = resolve(import.meta.dirname, "../..");
-const SCREENS = [
-  ["1-month", "/dashboard/month"], // today's day is open, filled by fillToday
-  ["2-invoices", "/dashboard/invoices"],
-  ["3-clients", "/dashboard/clients"],
-  ["4-year", "/dashboard/report"],
-];
 const HIDE =
   "nextjs-portal { display: none !important; } [role=status]:has(a[href*='#claim']) { display: none !important; }";
 const cwebp = (src, out, q = 80, width) =>
@@ -46,6 +42,7 @@ await page
 await page.waitForURL(/dashboard/);
 await fillToday(page, BASE);
 for (const [name, url] of SCREENS) {
+  if (name === "5-inbox") await fillInbox(page, BASE);
   await page.goto(`${BASE}${url}`);
   await page.addStyleTag({ content: HIDE });
   await page.waitForLoadState("networkidle");
