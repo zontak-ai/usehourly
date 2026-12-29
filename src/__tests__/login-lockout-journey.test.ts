@@ -27,9 +27,9 @@ const SIGNED_IN = { id: "u1", name: "Jo", email: OWNER, tv: 0 };
 
 type World = ReturnType<typeof emailWorld>;
 
-/** The same call the Credentials provider's `authorize` makes. */
-const signIn = (w: World, credentials: Record<string, string>, ip = HOME) =>
-  passwordSignIn(w.prisma as never, credentials, new Headers({ "cf-connecting-ip": ip }));
+/** The same call the Credentials provider's `authorize` makes. A null `ip` sends no cf-connecting-ip. */
+const signIn = (w: World, credentials: Record<string, string>, ip: string | null = HOME) =>
+  passwordSignIn(w.prisma as never, credentials, new Headers(ip === null ? {} : { "cf-connecting-ip": ip }));
 
 const right = { email: OWNER, password: "old-password" };
 
@@ -64,7 +64,26 @@ describe("100 wrong passwords for one address, then the owner signs in", () => {
     expect(cloudflare).toHaveBeenCalledTimes(1);
     const sent = cloudflare.mock.calls[0][1].body;
     expect(sent.get("response")).toBe("good-token");
-    expect(sent.get("remoteip")).toBeNull();
+    expect(sent.get("remoteip")).toBe(HOME);
+  });
+
+  it("sends the full IPv6 address to the robot check and counts its /48", async () => {
+    const cloudflare = turnstile("set");
+    const w = await guessedAt();
+    const address = "2001:db8:1:2:3:4:5:6";
+    expect(await signIn(w, { ...right, captcha: "good-token" }, address)).toEqual(SIGNED_IN);
+    expect(cloudflare).toHaveBeenCalledTimes(1);
+    expect(cloudflare.mock.calls[0][1].body.get("remoteip")).toBe(address);
+    expect(w.rateLimits.has("login:ip:2001:db8:1::/48")).toBe(true);
+    expect(w.rateLimits.has(`login:ip:${address}`)).toBe(false);
+  });
+
+  it("sends the robot check no address when the request has none", async () => {
+    const cloudflare = turnstile("set");
+    const w = await guessedAt();
+    expect(await signIn(w, { ...right, captcha: "good-token" }, null)).toEqual(SIGNED_IN);
+    expect(cloudflare).toHaveBeenCalledTimes(1);
+    expect(cloudflare.mock.calls[0][1].body.get("remoteip")).toBeNull();
   });
 
   it("starts the count at 0 after a password reset, so no robot check is needed", async () => {
