@@ -18,6 +18,7 @@ import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 import type { AppRouter } from "@/server/routers/_app";
 
+import { ClientLines } from "./client-lines";
 import { CurrencySelect, OneCurrencyNote } from "./currency-choice";
 import { DraftsWaiting } from "./drafts-waiting";
 
@@ -35,8 +36,9 @@ export function PeriodTotals({ period }: { period: Period }) {
   // "This month" comes from the browser clock (the Worker runs in UTC).
   const today = useToday();
   const [picked, setPicked] = useState<string | null>(null);
+  const periodInput = summaryInput(period, today ?? "2000-01-01");
   const summary = trpc.totals.summary.useQuery(
-    { ...summaryInput(period, today ?? "2000-01-01"), ...(isCurrency(picked) ? { currency: picked } : {}) },
+    { ...periodInput, ...(isCurrency(picked) ? { currency: picked } : {}) },
     { enabled: today !== null },
   );
   const data = summary.data;
@@ -57,7 +59,11 @@ export function PeriodTotals({ period }: { period: Period }) {
           {data.figures.minutes === 0 ? (
             <NoHours sentence={PERIOD_WORDS[period].empty} waitingMinutes={data.waitingMinutes} />
           ) : (
-            <FourFigures name={PERIOD_WORDS[period].name} figures={data.figures} />
+            <>
+              <FourFigures name={PERIOD_WORDS[period].name} figures={data.figures} />
+              {/* The projects of a line are asked in the currency of the lines shown. */}
+              <ClientLines clients={data.clients} question={{ ...periodInput, currency: data.currency }} />
+            </>
           )}
         </ClientCurrency>
       ) : summary.error ? (
