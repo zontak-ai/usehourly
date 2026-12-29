@@ -3,6 +3,8 @@ import { hash } from "bcryptjs";
 
 import { normalizeEmail } from "@/lib/email";
 import { clearEmailLoginCounter } from "@/lib/login-throttle";
+import { DEFAULT_CURRENCY } from "@/lib/money";
+import { getD1 } from "@/lib/prisma";
 import { sessionStillValid } from "@/lib/session-version";
 import { NO_PASSWORD_HASH } from "@/lib/social-login";
 
@@ -13,7 +15,7 @@ import { findLiveToken, nowSeconds } from "./routers/account-shared";
  * confirm link, or a Google or GitHub sign-in). Clears the password, signs every session out, revokes every MCP token
  * (OAuth-made ones too), deletes every OAuth code, revokes every team invite this account sent, pending or accepted,
  * and ends every timesheet link and invoice link. Deletes no other row: clients, projects, entries, invoices and
- * business details are kept.
+ * business details are kept (only the explicit Start clean of `claimWithNewPassword` deletes them).
  *
  * `keepPasswordAndLinks` is for a person who confirms while signed in to the account, which shows both the password and
  * the mailbox: the password and the links stay; everything else ends.
@@ -62,10 +64,21 @@ export async function revokeUnconfirmedAccess(
  * Claims the account for someone who has proved they own its address and chose a new password: cuts off old access
  * when the address was never confirmed, then saves the password, signs every device out, confirms the address and
  * clears the failed-login count of the address.
+ *
+ * `startClean` is the person's explicit choice to also delete the data of a never-confirmed account
+ * (`deleteUnconfirmedData`). `dataDeleted` is false without that choice, and when the address was confirmed before the
+ * delete; the password is saved either way. A failed delete throws before the last write, so the account stays
+ * unconfirmed without a password and the next claim finishes it.
  */
-export async function claimWithNewPassword(prisma: PrismaClient, userId: string, newPassword: string): Promise<void> {
+export async function claimWithNewPassword(
+  prisma: PrismaClient,
+  userId: string,
+  newPassword: string,
+  { startClean = false } = {},
+): Promise<{ dataDeleted: boolean }> {
   const passwordHash = await hash(newPassword, 10);
   await revokeUnconfirmedAccess(prisma, userId);
+  const dataDeleted = startClean && (await deleteUnconfirmedData(userId));
   const updated = await prisma.authUser.update({
     where: { id: userId },
     data: { password_hash: passwordHash, token_version: { increment: 1 }, email_verified_at: new Date() },
@@ -73,6 +86,38 @@ export async function claimWithNewPassword(prisma: PrismaClient, userId: string,
   });
   // A proven owner starts clean; the per-connection counts stay.
   await clearEmailLoginCounter(prisma, normalizeEmail(updated.email));
+  return { dataDeleted };
+}
+
+/**
+ * Deletes the clients, projects, entries, invoices (with their stored logos) and invoice settings of a never-confirmed
+ * account. Returns false, having written nothing, when the address is confirmed or the account does not exist.
+ *
+ * One D1 batch, not a Prisma `$transaction` (the D1 adapter runs those statements separately): D1 runs a batch as one
+ * transaction, so a confirm link lands wholly before it or wholly after it, and a failed statement deletes nothing.
+ * Each statement carries the never-confirmed check itself, because a batch cannot stop after a read.
+ */
+async function deleteUnconfirmedData(userId: string): Promise<boolean> {
+  const db = await getD1();
+  const unconfirmed = "id = ? AND email_verified_at IS NULL";
+  const deleteRows = (table: string) =>
+    db
+      .prepare(`DELETE FROM ${table} WHERE user_id = ? AND EXISTS (SELECT 1 FROM auth_users WHERE ${unconfirmed})`)
+      .bind(userId, userId);
+  // The answer comes from this read: D1's write counts include trigger rows.
+  const [account] = await db.batch([
+    db.prepare(`SELECT id FROM auth_users WHERE ${unconfirmed}`).bind(userId),
+    // children first
+    ...["time_entries", "invoices", "invoice_logos", "projects", "clients"].map(deleteRows),
+    db
+      .prepare(
+        `UPDATE auth_users SET business_name = NULL, ein = NULL, address = NULL, logo = NULL,
+           payment_instructions = NULL, tax_name = NULL, tax_rate = NULL, tax_number = NULL, currency = ?
+         WHERE ${unconfirmed}`,
+      )
+      .bind(DEFAULT_CURRENCY, userId),
+  ]);
+  return account.results.length > 0;
 }
 
 /**
