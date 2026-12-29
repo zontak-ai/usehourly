@@ -64,4 +64,12 @@ describe("security.txt", () => {
       `security.txt has no Canonical: ${CANONICAL} line`,
     ]);
   });
+
+  it("names the same contact as SECURITY.md", () => {
+    const policy = readFileSync(join(process.cwd(), "SECURITY.md"), "utf8");
+    const addresses = policy.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) ?? [];
+    expect(addresses).toHaveLength(1);
+    const contactLines = text.split(/\r?\n/).filter((line) => line.startsWith("Contact:"));
+    expect(contactLines).toEqual([`Contact: mailto:${addresses[0]}`]);
+  });
 });
