@@ -7,6 +7,7 @@ import { cn } from "cn";
 
 import { CurrencyProvider } from "@/components/currency-provider";
 import { DemoBanner } from "@/components/demo-banner";
+import { DetailsCheckNotice } from "@/components/details-check-notice";
 import { GlobalSearch } from "@/components/global-search";
 import { GoogleCalendarProvider } from "@/components/google-calendar-config";
 import { TimerBadge } from "@/components/install-app";
@@ -53,6 +54,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         token_version: true,
         theme_mode: true,
         email_verified_at: true,
+        details_check_due: true,
         is_demo: true,
         currency: true,
         avatar: true,
@@ -140,6 +142,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               <div className="min-h-0 min-w-0 flex-1 overflow-x-clip p-2 has-data-[content-padding=false]:p-0 max-sm:pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-6 md:has-data-[content-padding=false]:p-0">
                 <OfflineSync />
                 <SupportNotice cost={dbUser?.is_demo ? null : (supportNotice?.cost ?? null)} url={donateUrl()} />
+                <DetailsCheckNotice isDue={Boolean(dbUser?.details_check_due)} />
                 {children}
               </div>
             </SidebarInset>

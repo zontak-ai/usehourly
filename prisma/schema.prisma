@@ -26,6 +26,8 @@ model AuthUser {
   tax_number    String?
   token_version Int      @default(0) // bump to sign out every device (see lib/session-version.ts)
   email_verified_at DateTime? // set when the address was confirmed through an emailed link
+  // Set by a claim that kept data, cleared when the owner opens or dismisses the question (issue 1302).
+  details_check_due Boolean @default(false)
   email_bounced_at DateTime? // set when the address bounced for good or reported spam; no more reminder mail
   // Demo accounts are made on the "Try the demo" button, filled with sample data, and deleted after a day
   // unless the visitor turns them into a real account (account.claimDemo).
