@@ -51,12 +51,14 @@ export function TotalsView() {
   return (
     <div className="w-full">
       <div className="mx-auto w-full max-w-6xl print:hidden">
+        {/* On a phone each pill starts at its label's width and shares the free space: four equal quarters are too
+            narrow for "This month". */}
         <SegmentedSwitch
           label="Period"
           options={TABS}
           value={tab}
           onChange={choose}
-          className="w-fit max-sm:w-full max-sm:[&>button]:px-1"
+          className="w-fit max-sm:w-full max-sm:[&>button]:flex-auto max-sm:[&>button]:px-0.5"
         />
       </div>
       {/* The Year summary reads `?year=` only when it mounts, so another year in the address mounts it again. A picked
