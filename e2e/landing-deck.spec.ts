@@ -11,7 +11,7 @@ test("the screens deck flips with the tabs, the arrows, the dots and the arrow k
   const tab = (name: string) => deck.getByRole("tab", { name, exact: true });
   const shows = (title: string) => expect(deck.getByRole("heading", { name: title })).toBeVisible();
 
-  await expect(tab("Month")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Time")).toHaveAttribute("aria-selected", "true");
   await shows("Log a day in seconds");
 
   await tab("Invoices").click();
@@ -19,14 +19,20 @@ test("the screens deck flips with the tabs, the arrows, the dots and the arrow k
   await shows("Paid, waiting, late");
   await expect(page.getByRole("img", { name: /The Invoices screen of UseHourly/ }).first()).toBeVisible();
 
-  // Two screens only: Month, where the day is logged, and the invoice it becomes. Today and Week are not pages.
-  await expect(deck.getByRole("tab")).toHaveCount(2);
-  for (const gone of ["Today", "Week", "Clients", "Year summary"]) await expect(tab(gone)).toHaveCount(0);
+  await tab("Inbox").click();
+  await shows("Your assistant drafts, you decide");
+  await expect(page.getByRole("img", { name: /The Inbox screen of UseHourly/ }).first()).toBeVisible();
 
-  await deck.getByRole("button", { name: "Show the Month screen" }).click(); // a dot
+  // Three screens only, named as in the app's menu: the day logged, the drafts to approve, and the invoice they become.
+  await expect(deck.getByRole("tab")).toHaveCount(3);
+  for (const gone of ["Today", "Week", "Month", "Clients", "Year summary"]) await expect(tab(gone)).toHaveCount(0);
+
+  await deck.getByRole("button", { name: "Show the Time screen" }).click(); // a dot
   await shows("Log a day in seconds");
 
   if (!isMobile) {
+    await deck.getByRole("button", { name: "Next screen" }).click();
+    await shows("Your assistant drafts, you decide");
     await deck.getByRole("button", { name: "Next screen" }).click();
     await shows("Paid, waiting, late");
     await deck.getByRole("button", { name: "Next screen" }).click(); // wraps round to the first
@@ -37,7 +43,7 @@ test("the screens deck flips with the tabs, the arrows, the dots and the arrow k
     await tab("Invoices").focus();
     await page.keyboard.press("ArrowRight");
     await shows("Log a day in seconds");
-    await expect(tab("Month")).toBeFocused(); // focus follows the selection
+    await expect(tab("Time")).toBeFocused(); // focus follows the selection
   }
 });
 
@@ -56,7 +62,7 @@ test("the home page has no repeated story, and the deck picture fills its window
 
   const deck = page.getByRole("region", { name: "Screens of the app" });
   await deck.scrollIntoViewIfNeeded();
-  const img = page.getByRole("img", { name: /The Month screen of UseHourly/ });
+  const img = page.getByRole("img", { name: /The Time screen of UseHourly/ });
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   const fit = await img.evaluate((el: HTMLImageElement) => {

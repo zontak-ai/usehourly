@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
  * dark, and the deck's box has the same shape, so nothing is cropped or left blank by the frame.
  */
 
-const NAMES = ["1-month", "2-invoices", "3-clients", "4-year"];
+const NAMES = ["1-month", "2-invoices", "3-clients", "4-year", "5-inbox"];
 
 /** Width and height of a WebP file (lossy VP8, lossless VP8L or extended VP8X). */
 function webpSize(path: string): { w: number; h: number } {

@@ -4,15 +4,22 @@ import { useRef, useState } from "react";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-// Only the start and the end of the story, logging a day and the invoices it turns into, because two are enough to
-// show what the app does.
+// The story in three steps, because three are enough to show what the app does: a day logged by hand, the time an
+// assistant drafted, and the invoice both turn into. The labels are the words of the app's menu.
 const SCREENS = [
   {
     id: "month",
-    label: "Month",
+    label: "Time",
     file: "1-month",
     title: "Log a day in seconds",
     text: "Type 1h30 or tap a quick time, pick the project, press Enter. A timer is there when you want one.",
+  },
+  {
+    id: "inbox",
+    label: "Inbox",
+    file: "5-inbox",
+    title: "Your assistant drafts, you decide",
+    text: "Each draft says what was done and shows its proof. Nothing counts until you approve it.",
   },
   {
     id: "invoices",
@@ -63,9 +70,9 @@ function Card({ screen, offset }: { screen: Screen; offset: number }) {
           desktop screen shrunk to a phone is too small to read. */}
       <div className="min-h-0 flex-1 dark:hidden">
         <picture className="block size-full">
-          <source media="(max-width: 639px)" srcSet={`/landing/tour-phone/${screen.file}.webp?v=13`} />
+          <source media="(max-width: 639px)" srcSet={`/landing/tour-phone/${screen.file}.webp?v=14`} />
           <img
-            src={`/landing/tour/${screen.file}.webp?v=13`}
+            src={`/landing/tour/${screen.file}.webp?v=14`}
             alt={offset === 0 ? `The ${screen.label} screen of UseHourly: ${screen.title.toLowerCase()}` : ""}
             width={1400}
             height={1260}
@@ -77,9 +84,9 @@ function Card({ screen, offset }: { screen: Screen; offset: number }) {
       </div>
       <div className="hidden min-h-0 flex-1 dark:block">
         <picture className="block size-full">
-          <source media="(max-width: 639px)" srcSet={`/landing/tour-phone-dark/${screen.file}.webp?v=13`} />
+          <source media="(max-width: 639px)" srcSet={`/landing/tour-phone-dark/${screen.file}.webp?v=14`} />
           <img
-            src={`/landing/tour-dark/${screen.file}.webp?v=13`}
+            src={`/landing/tour-dark/${screen.file}.webp?v=14`}
             alt=""
             width={1400}
             height={1260}
