@@ -477,9 +477,8 @@ export const entryRouter = router({
 
   /**
    * Fold several entries (same project, same day) into the first one: hours summed, descriptions
-   * joined. All rows must belong to the caller. The person's merge updates the kept entry before it removes the
-   * others, so a failure part-way can only leave extra rows, never lose time. An access token's merge writes and
-   * removes in one statement (`mergeEntries` in entry-drafts.ts).
+   * joined. All rows must belong to the caller. Every merge writes and removes in one statement (`mergeEntries` in
+   * entry-drafts.ts), and answers CONFLICT when an entry changed since it was read.
    */
   merge: featureProcedure("merge")
     .input(z.object({ ids: z.array(z.string()).min(2).max(20) }))

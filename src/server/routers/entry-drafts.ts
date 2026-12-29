@@ -16,7 +16,7 @@ import { CONFIRMED_ONLY } from "../unbilled";
 
 /** time_entries.state of an assistant's entry that waits for the person (migration 0049). */
 const DRAFT_STATE = "draft";
-/** The state a token's merge gives the entries it removes; a trigger deletes them in that statement (migration 0052). */
+/** The state a merge gives the entries it removes; a trigger deletes them in that statement (migration 0052). */
 const MERGED_STATE = "merged";
 
 /** How far back `drafts` lists the recorded decisions (owner answer Q3, issue 873). */
@@ -270,51 +270,53 @@ async function assertTokenMayMerge(ctx: AccountCtx, ids: string[], keepId: strin
   if (locked) throw new TRPCError({ code: "BAD_REQUEST", message: locked });
 }
 
-/** An entry as it was read for `planMerge`, with the invoice it was on. */
-type PlannedEntry = MergeInput & { invoice_id: string | null };
+/** An entry as it was read for `planMerge`, with its state and the invoice it was on. */
+type PlannedEntry = MergeInput & { invoice_id: string | null; state: string };
 
 /**
  * How many of the account's entries are still what `planMerge` read: same minutes, note, date, project and invoice, and
  * no running timer (planMerge refuses one). The entries are one JSON value, because D1 allows 100 bound values per query.
- * State and decision are left out: the person may approve in between, and the merge then reopens the entry.
+ * The person's merge compares the state too: it does not reopen, so when only one of two drafts is approved in between,
+ * the other draft's time would become confirmed without a decision. A token's merge reopens the kept entry, so an
+ * approval in between is harmless there and the state is left out.
  */
-function countAsPlanned(userId: string, planned: readonly PlannedEntry[]): Prisma.Sql {
-  const values = planned.map(({ id, minutes, note, date, project_id, invoice_id }) => ({
+function countAsPlanned(ctx: WriterCtx, planned: readonly PlannedEntry[]): Prisma.Sql {
+  const values = planned.map(({ id, minutes, note, date, project_id, invoice_id, state }) => ({
     id,
     minutes,
     note,
     date,
     project_id,
     invoice_id,
+    state,
   }));
+  const sameState = needsApproval(ctx)
+    ? Prisma.empty
+    : Prisma.sql`AND same.state = json_extract(planned.value, '$.state')`;
   return Prisma.sql`(SELECT COUNT(*) FROM json_each(${JSON.stringify(values)}) AS planned
     JOIN time_entries AS same ON same.id = json_extract(planned.value, '$.id')
-    WHERE same.user_id = ${userId} AND same.started_at IS NULL
+    WHERE same.user_id = ${ctx.userId} AND same.started_at IS NULL
       AND same.minutes = json_extract(planned.value, '$.minutes') AND same.note = json_extract(planned.value, '$.note')
       AND same.date = json_extract(planned.value, '$.date')
       AND same.project_id = json_extract(planned.value, '$.project_id')
-      AND same.invoice_id IS json_extract(planned.value, '$.invoice_id'))`;
+      AND same.invoice_id IS json_extract(planned.value, '$.invoice_id') ${sameState})`;
 }
 
 /**
  * Writes a planned merge: the kept entry gets the summed minutes and joined note, the others are removed. `planned` is
- * the entries as they were read for the plan, all on one invoice or on none. The person's merge updates the kept entry
- * first, so a failure part-way never loses time. An access token's merge is one UPDATE: the kept entry becomes a draft
- * again if the person approved it (see changeEntry), and the trigger time_entries_merged_away (migration 0052) deletes
- * the others inside that statement, so an invoice made at the same moment never bills a removed entry's minutes too. It
- * changes nothing, and answers CONFLICT, when an entry is gone or no longer what the plan summed (`countAsPlanned`).
+ * the entries as they were read for the plan, all on one invoice or on none. Every merge is one UPDATE: the trigger
+ * time_entries_merged_away (migration 0052) deletes the others inside that statement, so an invoice made at the same
+ * moment never bills a removed entry's minutes too. It changes nothing, and answers CONFLICT, when an entry is gone or
+ * no longer what the plan summed (`countAsPlanned`). For an access token only, `assertTokenMayMerge` can refuse it, and
+ * the kept entry becomes a draft again if the person approved it (see changeEntry).
  */
 export async function mergeEntries(ctx: WriterCtx, plan: MergePlan, planned: readonly PlannedEntry[]): Promise<void> {
   const { keepId, deleteIds, minutes, note } = plan;
-  if (!needsApproval(ctx)) {
-    await ctx.prisma.timeEntry.update({ where: { id: keepId, user_id: ctx.userId }, data: { minutes, note } });
-    await ctx.prisma.timeEntry.deleteMany({ where: { id: { in: deleteIds }, user_id: ctx.userId } });
-    return;
-  }
   const ids = [keepId, ...deleteIds];
-  await assertTokenMayMerge(ctx, ids, keepId, planned[0].invoice_id);
+  const isToken = needsApproval(ctx);
+  if (isToken) await assertTokenMayMerge(ctx, ids, keepId, planned[0].invoice_id);
   const isKept = Prisma.sql`id = ${keepId}`;
-  const isReopened = reopens({ minutes, note });
+  const isReopened = isToken ? reopens({ minutes, note }) : Prisma.sql`FALSE`;
   // The count reads no column of the outer row, so it is decided once for the whole statement.
   const rows = await ctx.prisma.$queryRaw`UPDATE time_entries SET
       minutes = CASE WHEN ${isKept} THEN ${minutes} ELSE minutes END,
@@ -322,7 +324,7 @@ export async function mergeEntries(ctx: WriterCtx, plan: MergePlan, planned: rea
       state = CASE WHEN NOT ${isKept} THEN ${MERGED_STATE} WHEN ${isReopened} THEN ${DRAFT_STATE} ELSE state END,
       decision = CASE WHEN ${isKept} AND ${isReopened} THEN NULL ELSE decision END, updated_at = ${new Date()}
     WHERE user_id = ${ctx.userId} AND id IN (${Prisma.join(ids)})
-      AND ${countAsPlanned(ctx.userId, planned)} = ${ids.length}
+      AND ${countAsPlanned(ctx, planned)} = ${ids.length}
     RETURNING id`;
   if (!changedSchema.parse(rows).some((r) => r.id === keepId)) {
     throw new TRPCError({ code: "CONFLICT", message: MERGE_CHANGED });
