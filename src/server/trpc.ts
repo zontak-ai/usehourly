@@ -8,13 +8,16 @@ import type { Mailer } from "@/lib/mailer";
 
 // Context is built in ./context.ts so this module stays free of next-auth/Prisma
 // runtime imports and routers can be exercised directly in scenario tests.
-// `ip` is the caller's address when known; register uses it to throttle sign-ups (absent in tests).
+// `ip` is the caller's limit key when known (the /64 for IPv6), not the address; register uses it to throttle sign-ups
+// (absent in tests).
 // `mailer` is null when no email service is configured (see src/lib/mailer.ts); `baseUrl` is used for
 // links inside emails.
 export type Context = {
   session: Session | null;
   prisma: PrismaClient;
   ip?: string | null;
+  /** The caller's full address, for outside checks such as Turnstile's remoteip; never a limit key. */
+  address?: string | null;
   mailer?: Mailer | null;
   baseUrl?: string;
   /** Name of the access token making the call (MCP only); new entries store it as `logged_by`. Browser requests leave it unset. */

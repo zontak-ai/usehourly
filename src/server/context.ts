@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { clientBucketFrom, clientIpFrom } from "@/lib/client-ip";
+import { clientAddressFrom, clientBucketFrom, clientIpFrom } from "@/lib/client-ip";
 import { appUrl, createMailer } from "@/lib/mailer";
 import { getPrisma } from "@/lib/prisma";
 import { enforceRequestLimits } from "@/lib/request-limits";
@@ -33,5 +33,6 @@ export async function createContext(req?: Request) {
       calls: callsInTrpcRequest(req.url),
     });
   }
-  return { session, prisma, ip, mailer: createMailer(), baseUrl: appUrl() };
+  const address = clientAddressFrom(req?.headers);
+  return { session, prisma, ip, address, mailer: createMailer(), baseUrl: appUrl() };
 }

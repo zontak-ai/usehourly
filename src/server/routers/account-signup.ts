@@ -53,7 +53,7 @@ export const signupProcedures = {
           });
         }
       }
-      if (turnstileEnabled() && !(await verifyTurnstile(input.captcha, ctx.ip))) {
+      if (turnstileEnabled() && !(await verifyTurnstile(input.captcha, ctx.address))) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Please confirm you're not a robot, then try again.",
