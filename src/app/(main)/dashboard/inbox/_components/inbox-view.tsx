@@ -114,6 +114,7 @@ function useDecisions(days: DayGroup<InboxDraft>[], page: RefObject<HTMLDivEleme
       utils.project.budgets.invalidate(),
       utils.project.totals.invalidate(),
       utils.invoice.unbilled.invalidate(),
+      utils.report.annual.invalidate(),
     ]);
   };
 

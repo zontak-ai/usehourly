@@ -16,6 +16,8 @@ vi.mock("@/lib/features", async (orig) =>
  * MCP unbilled answer and never put on an invoice, while confirmed time is billed as before. The real procedures, the
  * real MCP endpoint and the real Prisma client run over a migrated SQLite standing in for D1. Client c1 is at $100/h,
  * and e2 (2:00 on 2026-10-03) is already on inv1.
+ *
+ * The same holds for earned money: the year summary and the totals count a draft only once it is approved (issue 1269).
  */
 
 const DAY = "2026-10-09";
@@ -95,6 +97,45 @@ describe("a draft from an assistant is never billed", () => {
     const w = await world();
     await markInvoiced(w.prisma, "u1", "inv1", [w.draftId]);
     expect(w.stored(w.draftId)).toEqual({ state: "draft", invoice_id: null });
+  });
+});
+
+describe("a draft from an assistant is not earned time or money (issue 1269)", () => {
+  const month = { period: "month", today: "2026-10-15" } as const;
+  const typedOnly = { minutes: 180, earnedCents: 30000, unpaidCents: 20000, notInvoicedCents: 10000 };
+
+  /** What the year summary and both totals procedures say about the time of 2026. */
+  async function figures({ c }: Awaited<ReturnType<typeof world>>) {
+    const year = (await c.report.annual({ year: 2026 })).totals;
+    const summary = (await c.totals.summary(month)).figures;
+    const client = (await c.totals.clientProjects({ ...month, clientId: "c1" })).figures;
+    return { year, summary, client };
+  }
+
+  it("is left out of the year summary and the totals until the person approves it", async () => {
+    const w = await world();
+    const before = await figures(w);
+    expect(before.year).toMatchObject({ minutes: 180, earnedCents: 30000, entryCount: 2 });
+    expect(before.summary).toMatchObject(typedOnly);
+    expect(before.client).toMatchObject(typedOnly);
+
+    await w.c.entry.approveDraft(await w.versionShown(w.draftId));
+
+    const approved = { minutes: 300, earnedCents: 50000 };
+    const after = await figures(w);
+    expect(after.year).toMatchObject({ ...approved, entryCount: 3 });
+    expect(after.summary).toMatchObject(approved);
+    expect(after.client).toMatchObject(approved);
+  });
+
+  it("stays out of them after the person rejects it", async () => {
+    const w = await world();
+    await w.c.entry.rejectDraft(await w.versionShown(w.draftId));
+
+    const after = await figures(w);
+    expect(after.year).toMatchObject({ minutes: 180, earnedCents: 30000, entryCount: 2 });
+    expect(after.summary).toMatchObject(typedOnly);
+    expect(after.client).toMatchObject(typedOnly);
   });
 });
 
