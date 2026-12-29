@@ -28,6 +28,7 @@ export function WarmPages() {
           void utils.entry.nonBillableDays.prefetch(range);
         }
         void utils.pace.usualDay.prefetch({ before: today }); // Month's goal bar
+        void utils.timeStrip.month.prefetch({ month: today.slice(0, 7) }); // Month's totals strip
         void utils.invoice.listPage.prefetchInfinite({}); // Invoices' All tab, its first page
         void utils.invoice.countByClient.prefetch(); // Clients' invoice count per client
         void utils.invoice.totals.prefetch({ today });
