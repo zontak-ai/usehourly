@@ -17,7 +17,7 @@ const SCREENS: [name: string, url: string][] = [
   ["month", "/dashboard/month"],
   ["invoices", "/dashboard/invoices"],
   ["clients", "/dashboard/clients"],
-  ["report", "/dashboard/report"],
+  ["report", "/dashboard/report?period=tax"],
   ["account", "/dashboard/account"],
   ["team", "/dashboard/team"],
 ];

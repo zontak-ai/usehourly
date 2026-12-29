@@ -234,7 +234,7 @@ export function YearSplit({
       open={open}
       fallback="year"
       headerless="the split view: the Year summary sections and the chosen one, which has its own heading"
-      back={{ href: "/dashboard/report", label: "Year summary" }}
+      back={{ href: "/dashboard/report?period=tax", label: "Year summary" }}
       detailClassName="py-3 sm:py-5"
     >
       {sections.map((s) => (

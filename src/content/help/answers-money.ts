@@ -87,8 +87,13 @@ To change or clear it later, open **···** on the invoice and choose **Edit pa
   },
   {
     id: "year-summary",
-    question: "What do Earned, Invoiced and Received mean on Totals?",
+    question: "What do the figures on Totals mean (Earned, Paid, Unpaid, Invoiced, Received)?",
     keywords: [
+      "paid",
+      "unpaid",
+      "this month",
+      "all time",
+      "tax year",
       "year summary",
       "tax",
       "taxes",
@@ -100,7 +105,16 @@ To change or clear it later, open **···** on the invoice and choose **Edit pa
       "annual",
       "report",
     ],
-    answer: `**Totals** shows, for the year you pick:
+    answer: `On **Totals**, **This month**, **This year** and **All time** show the time you logged in that period, at each project's **current** rate:
+
+- **Hours**: the time you logged.
+- **Earned**: what the billable time is worth. Time not invoiced yet is in Earned only.
+- **Paid**: that time is on an invoice marked paid.
+- **Unpaid**: that time is on an invoice not paid yet.
+
+An agent's draft counts once you approve it.
+
+**Tax year** shows, for the year you pick:
 
 - **Earned**: billable hours times each project's **current** rate. It is what the time is worth, and it moves if you change a rate. An agent's draft counts once you approve it.
 - **Invoiced**: invoices made that year.

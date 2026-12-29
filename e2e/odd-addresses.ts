@@ -22,7 +22,7 @@ export const SETTINGS: Settings = {
   "/dashboard/invoices/[id]": ["full"],
   "/dashboard/invoices/new": ["client", "from", "to"],
   "/dashboard/month": ["project", "month", "date", "view"],
-  "/dashboard/report": ["year"],
+  "/dashboard/report": ["period", "year"],
   "/dashboard/today": ["date", "project"],
   "/dashboard/week": ["date", "project"],
   "/help": ["q", "a"],

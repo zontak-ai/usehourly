@@ -188,6 +188,8 @@ describe("insights.overview", () => {
     expect(out.entriesPerActiveUser30).toBe(5); // 10 entries / 2 active accounts; the sample account's 99 are ignored
     expect(out.signups.last7).toBe(1);
     expect(out.pages[0]).toMatchObject({ page: "today", views30: 50 });
+    // The stored id stays; the page is named as the menu names it.
+    expect(out.pages.find((p) => p.page === "report")).toMatchObject({ label: "Totals" });
     expect(out.daily).toHaveLength(14);
     expect(out.daily.at(-1)).toEqual({ day: usageDay(NOW), views: 30 });
     // The windows are bound as values, in the stored timestamp form, never written into the SQL.

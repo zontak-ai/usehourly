@@ -13,7 +13,8 @@ const PAGES: [label: string, heading: RegExp, url: string][] = [
   ["Invoices", /^Invoices$/, "/dashboard/invoices"],
   ["Agents", /^Agents$/, "/dashboard/agents"],
   ["Account", /^Account$/, "/dashboard/account"],
-  ["Year summary", /^Year summary · \d{4}$/, "/dashboard/report"],
+  ["Year summary", /^Year summary · \d{4}$/, "/dashboard/report?period=tax"],
+  ["Totals", /^Totals$/, "/dashboard/report"],
 ];
 
 test("each busy page loads all its data in a single request", async ({ page }) => {

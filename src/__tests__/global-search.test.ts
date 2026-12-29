@@ -54,7 +54,13 @@ describe("global search", () => {
     expect(titles("week")).toContain("Time"); // Week and Today live on Time now (issue 676)
     expect(titles("today")).toContain("Time");
     expect(titles("month")).toContain("Time"); // the pages' names until issue 878
-    expect(titles("year summary")).toEqual(["Totals"]);
+    for (const q of ["year summary", "taxes"]) {
+      expect(
+        matchPagesAndSettings(q).map((r) => [r.title, r.href]),
+        q,
+      ).toEqual([["Tax year", "/dashboard/report?period=tax"]]);
+    }
+    expect(titles("unpaid")).toContain("Totals");
     expect(titles("password")).toContain("Change password");
     expect(titles("currency")).toContain("Currency");
     expect(titles("delete")).toEqual(["Delete account"]);
@@ -66,7 +72,19 @@ describe("global search", () => {
 
   it("lists the pages in the menu's order", () => {
     const always = allPages().filter((p) => p.title !== "Team"); // Team is there only with its feature
-    const names = ["Inbox", "Time", "Invoices", "New invoice", "Clients", "Totals", "Agents", "Account", "Help"];
+    // "Tax year" is not in the menu: it is a view of Totals that search can open on its own.
+    const names = [
+      "Inbox",
+      "Time",
+      "Invoices",
+      "New invoice",
+      "Clients",
+      "Totals",
+      "Tax year",
+      "Agents",
+      "Account",
+      "Help",
+    ];
     expect(always.map((p) => p.title)).toEqual(names);
   });
 

@@ -183,7 +183,7 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
   });
 
   await test.step("the year summary shows the work", async () => {
-    await page.goto("/dashboard/report");
+    await page.goto("/dashboard/report?period=tax");
     await expect(seen(page, "$180.00")).toBeVisible();
     await shot("year-summary");
     await audit("year summary");
@@ -202,7 +202,7 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
     await shot("non-billable-week");
     await audit("week, non-billable");
 
-    await page.goto("/dashboard/report");
+    await page.goto("/dashboard/report?period=tax");
     await expect(page.getByRole("heading", { name: /Year summary/ })).toBeVisible();
     await expect(page.locator("body")).not.toContainText("3.00 h");
     await shot("non-billable-year-summary");
@@ -210,7 +210,7 @@ test("a new freelancer's first day: invoice", async ({ page, browser, shot, audi
     await page.goto("/dashboard/month");
     await page.getByRole("button", { name: /Non-billable day/ }).click(); // undo
     await expect(page.getByRole("button", { name: "Mark day non-billable" })).toBeVisible();
-    await page.goto("/dashboard/report");
+    await page.goto("/dashboard/report?period=tax");
     await expect(page.locator("body")).toContainText("3.00 h");
   });
 

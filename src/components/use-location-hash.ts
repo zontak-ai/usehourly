@@ -21,9 +21,17 @@ export function useLocationHash(): string {
   );
 }
 
+/**
+ * Asks every `useLocationHash` on the page to read the address again. Next's router writes the address after the render
+ * and sends no event, so without this the hook keeps the old #part.
+ */
+export function rereadLocationHash() {
+  window.dispatchEvent(new Event(HASH_EVENT));
+}
+
 /** Go to another #part of this page (a new history entry, so Back returns), or to none. */
 export function pushLocationHash(hash: string | null) {
   const { pathname, search } = window.location;
   window.history.pushState(null, "", hash ? `#${hash}` : `${pathname}${search}`);
-  window.dispatchEvent(new Event(HASH_EVENT));
+  rereadLocationHash();
 }

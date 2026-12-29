@@ -166,7 +166,7 @@ test("a new freelancer's first day: rate", async ({ page, shot, audit, isPhone }
     const pages: [menu: string, heading: RegExp, title: RegExp][] = [
       ["Invoices", /^Invoices$/, /^Invoices/],
       ["Clients", /^Clients$/, /^Clients/],
-      ["Totals", /^Year summary/, /^Totals/],
+      ["Totals", /^Totals$/, /^Totals/],
       ["Time", /^Monthly calendar/, /^Time/],
       ["Account", /^Account$/, /^Account/],
     ];

@@ -53,8 +53,9 @@ export function LocalFirst({ userId, isDemo }: { userId: string; isDemo: boolean
           // What the screens read may have changed: ask them to read again (answered from the device, no network).
           void queryClient.invalidateQueries({ queryKey: [["entry"]] });
           void queryClient.invalidateQueries({ queryKey: [["project"]] });
-          // The engine sends with its own client, so the provider's link that reloads the totals strip never sees it.
+          // The engine sends with its own client, so the provider's link that reloads the figures never sees it.
           void queryClient.invalidateQueries({ queryKey: [["timeStrip"]] });
+          void queryClient.invalidateQueries({ queryKey: [["totals"]] });
           notifyStatus();
           document.documentElement.dataset.localFirst = e.ready ? "ready" : "copying"; // for tests and debugging
           if (!reloading) channel?.postMessage("changed");

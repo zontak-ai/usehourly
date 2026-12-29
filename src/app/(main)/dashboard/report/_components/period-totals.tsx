@@ -1,0 +1,113 @@
+"use client";
+
+import { useState } from "react";
+
+import Link from "next/link";
+
+import type { inferRouterOutputs } from "@trpc/server";
+
+import { ClientCurrency, useMoney } from "@/components/currency-provider";
+import { EmptyState } from "@/components/empty-state";
+import { LoadFailed } from "@/components/load-failed";
+import { PageShell } from "@/components/page-shell";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDuration } from "@/lib/duration";
+import { isCurrency } from "@/lib/money";
+import { summaryInput, type TotalsTab } from "@/lib/totals-address";
+import { trpc } from "@/lib/trpc";
+import { useToday } from "@/lib/use-today";
+import type { AppRouter } from "@/server/routers/_app";
+
+import { CurrencySelect, OneCurrencyNote } from "./currency-choice";
+import { DraftsWaiting } from "./drafts-waiting";
+
+type Period = Exclude<TotalsTab, "tax">;
+type Figures = inferRouterOutputs<AppRouter>["totals"]["summary"]["figures"];
+
+const PERIOD_WORDS: Record<Period, { name: string; empty: string }> = {
+  month: { name: "Totals for this month", empty: "No hours to show for this month yet." },
+  year: { name: "Totals for this year", empty: "No hours to show for this year yet." },
+  all: { name: "Totals for all time", empty: "No hours to show yet." },
+};
+
+/** Hours, Earned, Paid and Unpaid for the time logged in one period, in one currency. */
+export function PeriodTotals({ period }: { period: Period }) {
+  // "This month" comes from the browser clock (the Worker runs in UTC).
+  const today = useToday();
+  const [picked, setPicked] = useState<string | null>(null);
+  const summary = trpc.totals.summary.useQuery(
+    { ...summaryInput(period, today ?? "2000-01-01"), ...(isCurrency(picked) ? { currency: picked } : {}) },
+    { enabled: today !== null },
+  );
+  const data = summary.data;
+  return (
+    <PageShell
+      nav="report"
+      title="Totals"
+      actions={
+        data &&
+        data.currencies.length > 1 && (
+          <CurrencySelect value={data.currency} currencies={data.currencies} onChange={setPicked} />
+        )
+      }
+    >
+      {data ? (
+        <ClientCurrency currency={data.currency}>
+          {data.currencies.length > 1 && <OneCurrencyNote currency={data.currency} />}
+          {data.figures.minutes === 0 ? (
+            <NoHours sentence={PERIOD_WORDS[period].empty} waitingMinutes={data.waitingMinutes} />
+          ) : (
+            <FourFigures name={PERIOD_WORDS[period].name} figures={data.figures} />
+          )}
+        </ClientCurrency>
+      ) : summary.error ? (
+        <LoadFailed onRetry={() => void summary.refetch()}>Couldn't load the totals.</LoadFailed>
+      ) : (
+        <Skeleton className="h-40 w-full rounded-3xl" />
+      )}
+    </PageShell>
+  );
+}
+
+/** The empty card: it points to the Inbox when drafts wait, else to logging time. */
+function NoHours({ sentence, waitingMinutes }: { sentence: string; waitingMinutes: number }) {
+  if (waitingMinutes > 0) {
+    return (
+      <EmptyState className="py-14">
+        <DraftsWaiting lead={sentence} minutes={waitingMinutes} />
+      </EmptyState>
+    );
+  }
+  return (
+    <EmptyState className="py-14" title={sentence}>
+      <Link href="/dashboard/month" className="text-foreground inline-block py-1 font-medium underline">
+        Log time
+      </Link>
+    </EmptyState>
+  );
+}
+
+function FourFigures({ name, figures }: { name: string; figures: Figures }) {
+  const money = useMoney();
+  const cells = [
+    { label: "Hours", value: formatDuration(figures.minutes), hint: "Time you logged" },
+    { label: "Earned", value: money(figures.earnedCents), hint: "Billable time at today's rates" },
+    { label: "Paid", value: money(figures.paidCents), hint: "On invoices marked paid" },
+    { label: "Unpaid", value: money(figures.unpaidCents), hint: "On invoices not paid yet" },
+  ];
+  return (
+    <section aria-label={name} className="bg-card ring-foreground/10 rounded-3xl shadow-[var(--shadow-sheet)] ring-1">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-5 p-5 lg:grid-cols-4">
+        {cells.map((cell) => (
+          <div key={cell.label} className="flex min-w-0 flex-col gap-1">
+            <dt className="text-foreground/75 font-mono text-[11px] tracking-widest uppercase">{cell.label}</dt>
+            <dd className="font-display text-xl leading-none font-extrabold tabular-nums sm:text-3xl lg:text-2xl xl:text-3xl">
+              {cell.value}
+            </dd>
+            <dd className="text-foreground/75 text-sm">{cell.hint}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

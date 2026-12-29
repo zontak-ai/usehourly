@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import Link from "next/link";
-
 import { ChevronLeft, ChevronRight, Download, Mail } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,7 +11,6 @@ import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocationHash } from "@/components/use-location-hash";
-import { formatDuration } from "@/lib/duration";
 import { downloadAnnualXlsx } from "@/lib/export-annual-xlsx";
 import { feature } from "@/lib/features";
 import { isCurrency } from "@/lib/money";
@@ -22,6 +19,8 @@ import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 import { yearSectionFromHash } from "@/lib/year-sections";
 
+import { CurrencySelect, OneCurrencyNote } from "./currency-choice";
+import { DraftsWaiting } from "./drafts-waiting";
 import { ExpensesSection, expensesIn } from "./expenses-section";
 import { YearSplit } from "./report-body";
 import { ReportLoading } from "./report-client";
@@ -123,18 +122,7 @@ export function ReportView() {
             </Button>
           </div>
           {data && data.currencies.length > 1 && (
-            <select
-              aria-label="Currency"
-              value={data.currency}
-              onChange={(e) => setPicked(e.target.value)}
-              className="border-input bg-card dark:bg-input/30 h-10 rounded-lg border px-2 sm:order-first"
-            >
-              {data.currencies.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <CurrencySelect value={data.currency} currencies={data.currencies} onChange={setPicked} />
           )}
           {/* The two actions share a row on a phone ("Email me this" is hidden in this release). */}
           <div className={`grid gap-2 sm:contents ${withEmail ? "grid-cols-2" : "grid-cols-1"}`}>
@@ -177,25 +165,14 @@ export function ReportView() {
           {data.totals.entryCount === 0 && data.invoices.count === 0 && !withExpenses ? (
             <EmptyState className="py-14">
               {data.waitingMinutes > 0 ? (
-                <p>
-                  No approved time in {year} yet.{" "}
-                  <Link href="/dashboard/inbox" className="text-foreground inline-block py-1 font-medium underline">
-                    {formatDuration(data.waitingMinutes)} is waiting in your Inbox
-                  </Link>
-                  .
-                </p>
+                <DraftsWaiting lead={`No approved time in ${year} yet.`} minutes={data.waitingMinutes} />
               ) : (
                 <>No time logged or invoices issued in {year}.</>
               )}
             </EmptyState>
           ) : (
             <>
-              {data.currencies.length > 1 && (
-                <p className="bg-muted/60 rounded-lg px-3 py-2 text-sm">
-                  Showing the clients billed in <strong>{data.currency}</strong>. Your other currencies have their own
-                  figures: pick one above. Amounts in different currencies are never added together.
-                </p>
-              )}
+              {data.currencies.length > 1 && <OneCurrencyNote currency={data.currency} />}
               <YearSplit
                 data={data}
                 year={year}

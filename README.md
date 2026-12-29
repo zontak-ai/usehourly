@@ -15,7 +15,7 @@ https://github.com/zontak-ai/usehourly/raw/main/public/landing/assistant-demo.mp
 - **Quick entry.** Pick a project, type the time the way you would say it, add a note. Or press Start and let the timer count.
 - **Month calendar.** Every day of the month with week totals and per-project totals; open a day to add, edit or move its entries.
 - **Invoices.** Turn billable hours into a PDF invoice, track paid and unpaid, re-download any time.
-- **Year summary.** Hours, earnings, invoiced and received by quarter and month, ready for your accountant.
+- **Totals.** Hours, earned, paid and unpaid for this month, this year and all time. The Tax year view shows hours, earnings, invoiced and received by quarter and month, with Excel export, ready for your accountant.
 - **Export.** Excel for any week, month or custom date range (for example March 3 to April 20), and one zip with everything: every client, all time.
 - **Try it first.** "Try it with sample data" on the home page opens a throwaway account filled with a month of work. No sign-up; keep it with one click if you like it.
 - **Switching from Toggl or Clockify?** Import their CSV export from the Account page. Clients and projects are created for you, and importing the same file twice adds nothing.

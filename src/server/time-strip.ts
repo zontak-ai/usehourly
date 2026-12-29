@@ -68,12 +68,13 @@ async function offDayMinutes(prisma: PrismaClient, userId: string, range: DaySpa
 }
 
 /**
- * Draft minutes in a span of days (the strip's month, the Year summary's year), running timers included as in the
- * logged hours: they wait for the person to confirm. Only `userId`'s drafts are read.
+ * Draft minutes in a span of days (the strip's month, the Year summary's year, a Totals period) or, without `range`,
+ * in all time, running timers included as in the logged hours: they wait for the person to confirm. Only `userId`'s
+ * drafts are read.
  */
-export async function draftMinutes(prisma: PrismaClient, userId: string, range: DaySpan): Promise<number> {
+export async function draftMinutes(prisma: PrismaClient, userId: string, range?: DaySpan): Promise<number> {
   const drafts = await prisma.timeEntry.aggregate({
-    where: { user_id: userId, state: "draft", date: { gte: range.from, lte: range.to } },
+    where: { user_id: userId, state: "draft", ...(range ? { date: { gte: range.from, lte: range.to } } : {}) },
     _sum: { minutes: true },
   });
   return drafts._sum.minutes ?? 0;

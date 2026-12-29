@@ -87,7 +87,8 @@ test("sample account: every main page loads, and an entry can be added, edited a
     ["/dashboard/month", "Monthly calendar"],
     ["/dashboard/invoices", "Invoices"],
     ["/dashboard/clients", "Clients"],
-    ["/dashboard/report", /Year summary|20\d\d/],
+    ["/dashboard/report", "Totals"],
+    ["/dashboard/report?period=tax", /Year summary/],
   ];
   for (const [path, heading] of pages) {
     await test.step(`${path} loads`, async () => {

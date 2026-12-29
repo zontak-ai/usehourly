@@ -11,6 +11,7 @@ import { useProjectFilter } from "@/components/project-filter";
 import { useProjectLogos } from "@/components/project-logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkItems } from "@/components/work-items";
+import { writeAddress } from "@/components/write-address";
 import { addDays, addMonths, fromISODate, monthBounds, monthGridBounds, startOfWeek } from "@/lib/dates";
 import { missedDaysBetween } from "@/lib/day-nav";
 import { formatDuration } from "@/lib/duration";
@@ -33,7 +34,6 @@ import { useEntryDrag } from "./use-entry-drag";
 import { useFirstRun } from "./use-first-run";
 import { useMissedDays } from "./use-missed-days";
 import { useMonthGoal } from "./use-month-goal";
-import { writeAddress } from "./write-address";
 
 /**
  * Month: the shown month's totals strip, then a bento grid from 768px. The calendar on the left (about 55%), and on the
