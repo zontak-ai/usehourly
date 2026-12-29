@@ -289,6 +289,58 @@ test("with fifty clients every line stays one line on a phone", async ({ page, i
   expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0)).toBe(true);
 });
 
+/** Each pill of the period switch: its label, its lines of text, its height, and whether its track and screen hold it. */
+const periodPills = (page: Page) =>
+  period(page)
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const box = button.getBoundingClientRect();
+        const track = button.closest("fieldset")?.getBoundingClientRect();
+        return {
+          label: button.textContent,
+          lines: new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size,
+          height: Math.round(box.height),
+          // The page clips sideways overflow and a fieldset grows with its content, so both edges are checked.
+          inside:
+            !!track && box.left >= Math.max(track.left, 0) && box.right <= Math.min(track.right, window.innerWidth),
+        };
+      }),
+    );
+
+test("#1313: every period label stays on one line on a phone", async ({ page, isPhone }) => {
+  test.skip(!isPhone, "the width to prove is the phone's");
+  await startDemo(page);
+
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const address of ["/dashboard/report", "/dashboard/report?period=tax"]) {
+      await page.goto(address);
+      const isTax = address.endsWith("tax");
+      await expect(heading(page, isTax ? /^Year summary · \d{4}$/ : "Totals")).toBeVisible();
+      if (isTax) await expect(sections(page)).toBeVisible();
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        const at = `${width} wide, ${address}, ${theme}`;
+        const pills = await periodPills(page);
+        const height = pills[0]?.height ?? 0;
+        expect(height, at).toBeGreaterThanOrEqual(44);
+        expect(pills, at).toEqual(
+          ["This month", "This year", "All time", "Tax year"].map((label) => ({
+            label,
+            lines: 1,
+            height,
+            inside: true,
+          })),
+        );
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), at).toBeLessThanOrEqual(width);
+      }
+    }
+  }
+});
+
 test("Totals in the menu opens This month, also from an open tax year section", async ({ page, isPhone }) => {
   await startDemo(page);
   const expectThisMonth = async () => {
