@@ -48,7 +48,7 @@ First release of UseHourly for Android.
 ## Graphics
 - App icon 512x512: `app-icon-512.png`
 - Feature graphic 1024x500: `feature-graphic.png` (drawn by `node scripts/social/feature-graphic.mjs` from the logo and the phone screenshots)
-- Phone screenshots (1080x1919): `screenshots/1-month.png`, `2-invoices.png`, `3-clients.png`, `4-year.png`.
+- Phone screenshots (1080x1919): `screenshots/1-month.png`, `2-invoices.png`, `3-clients.png`, `4-year.png`, `5-inbox.png`.
 
 ## Answers for "Set up your app"
 - Privacy policy: https://usehourly.app/privacy
