@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { pushLocationHash } from "@/components/use-location-hash";
 import { fileToLogo } from "@/lib/logo";
+import { isPlainClick } from "@/lib/route-progress";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
@@ -58,6 +60,15 @@ export function BusinessDetailsCard({ me }: { me: AccountMe }) {
   const [ein, setEin] = useState(me.ein ?? "");
   const [address, setAddress] = useState(me.address ?? "");
   const [pay, setPay] = useState(me.payment_instructions ?? "");
+  const isNameBlank = name.trim() === "";
+
+  function openYourAccount(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!isPlainClick(e)) return;
+    // A native #part link does not reach Next's router, so the refresh after saving the name would write the old
+    // #part back.
+    e.preventDefault();
+    pushLocationHash("account");
+  }
 
   return (
     <SectionCard
@@ -77,7 +88,25 @@ export function BusinessDetailsCard({ me }: { me: AccountMe }) {
                 onChange={(e) => setName(e.target.value)}
                 placeholder={me.name ?? "Your name or company"}
                 maxLength={100}
+                aria-describedby={isNameBlank ? "businessName-prints" : undefined}
               />
+              {isNameBlank && (
+                <p id="businessName-prints" className="text-muted-foreground text-xs">
+                  Left empty, your invoices show &ldquo;{me.name || me.email}&rdquo;.
+                  {/* A demo account has no Name field under Your account: its name cannot change until it is created. */}
+                  {!me.is_demo && (
+                    <>
+                      {" "}
+                      Change that name under{" "}
+                      {/* biome-ignore lint/a11y/useValidAnchor: a real link to the section; a plain click only changes the #part in place */}
+                      <a href="#account" className="underline" onClick={openYourAccount}>
+                        Your account
+                      </a>
+                      .
+                    </>
+                  )}
+                </p>
+              )}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="ein">Tax ID (EIN)</Label>

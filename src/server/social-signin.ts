@@ -12,7 +12,7 @@ import {
   type VerifiedEmail,
 } from "@/lib/social-login";
 
-import { revokeUnconfirmedAccess } from "./account-claim";
+import { hasInvoiceDetails, revokeUnconfirmedAccess } from "./account-claim";
 
 export type SocialSignInResult =
   | { ok: true; user: { id: string; name: string | null; email: string; token_version: number }; created: boolean }
@@ -92,7 +92,9 @@ export async function resolveSocialUser(
       return { ok: true, user, created: false };
     }
     case "take-over": {
-      await revokeUnconfirmedAccess(prisma, decision.userId);
+      const wasUnconfirmed = await revokeUnconfirmedAccess(prisma, decision.userId);
+      // A confirmed account with a password is taken over too: it gets no question.
+      const detailsCheckDue = wasUnconfirmed && (await hasInvoiceDetails(prisma, decision.userId));
       const user = await prisma.authUser.update({
         where: { id: decision.userId },
         data: {
@@ -100,6 +102,7 @@ export async function resolveSocialUser(
           email_verified_at: new Date(),
           password_hash: NO_PASSWORD_HASH,
           token_version: { increment: 1 },
+          ...(detailsCheckDue ? { details_check_due: true } : {}),
         },
         select,
       });
