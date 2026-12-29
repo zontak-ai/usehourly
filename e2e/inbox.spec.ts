@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { addDays } from "../src/lib/dates";
+import { QUERY_CACHE_KEY } from "../src/lib/offline-cache";
 import {
   callToolWithToken,
   dayEntries,
@@ -64,6 +65,25 @@ const edit = (page: Page, time: string) => page.getByRole("button", { name: `Edi
 const announced = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 const waiting = (page: Page) =>
   page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: /^Inbox/ });
+/**
+ * For the next page loads, sends each repeat of a refused read in a request of its own. React Query repeats each read on
+ * its own timer, and on a slow machine the repeats leave in separate requests; this makes that happen on every run.
+ */
+const sendRetriesApart = (page: Page) =>
+  page.addInitScript(
+    ({ firstRetryDelayMs, gapMs }) => {
+      const realSetTimeout = window.setTimeout.bind(window);
+      let retryTimers = 0;
+      Object.assign(window, {
+        setTimeout: (handler: TimerHandler, delayMs?: number, ...args: unknown[]) => {
+          const sentMs = delayMs === firstRetryDelayMs ? delayMs + gapMs * retryTimers++ : delayMs;
+          return realSetTimeout(handler, sentMs, ...args);
+        },
+      });
+    },
+    // React Query waits 1000 ms before its first retry.
+    { firstRetryDelayMs: 1000, gapMs: 200 },
+  );
 
 test("an account with a connected agent lands on Inbox, at sign-in too; one without, on Time", async ({ page }) => {
   const user = await signUpReady(page);
@@ -403,10 +423,11 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(lines(page).filter({ hasText: "Standup" })).toContainText("0:20");
   await expect(lines(page).filter({ hasText: "Added late" })).toBeVisible();
 
-  // question.list is in the batch of entry.drafts. agentLog.list can be in that batch or in one of its own, so both are
-  // refused; the week's read can be in a refused batch too. Each part has its own notice and its own Try again.
+  // The first try of these reads can share a batch, but each read is repeated on its own timer and can then travel
+  // alone, so each read whose notice is checked is named. Each part has its own notice and its own Try again.
   const failure = (text: string) => page.getByRole("alert").filter({ hasText: text });
-  const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*(entry\.drafts|agentLog\.list)/);
+  const allowDrafts = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*(entry\.drafts|question\.list|agentLog\.list)/);
+  await sendRetriesApart(page);
   await page.reload();
   const draftsFailed = failure("Couldn't load your drafts.");
   const questionsFailed = failure("Couldn't load your questions.");
@@ -427,6 +448,9 @@ test("a draft added or changed after the page loaded stays; a failed load offers
   await expect(logLines(page).first()).toBeVisible();
 
   const allowWeek = await refuseBatchesWith(page, /\/api\/trpc\/[^?]*entry\.list/);
+  // If the week was read on the page before, the app saves it as that page is left and would show that total instead of
+  // the notice. An init script, because a removal before the reload is undone by the save on `pagehide`.
+  await page.addInitScript((key) => localStorage.removeItem(key), QUERY_CACHE_KEY);
   await page.reload();
   const weekFailed = failure("Couldn't load this week's total.");
   await expect(weekFailed).toBeVisible();
