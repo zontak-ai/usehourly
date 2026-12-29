@@ -22,6 +22,7 @@ const APP = [
   "/dashboard/invoices/new",
   "/dashboard/clients",
   "/dashboard/report",
+  "/dashboard/report?period=tax",
   "/dashboard/agents",
   "/dashboard/account",
   "/dashboard/account#invoices",

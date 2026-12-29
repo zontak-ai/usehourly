@@ -30,7 +30,7 @@ test("the tabs are the five pages, with no More menu; Account is in the account 
     await notClipped(link);
   }
   await tabs.getByRole("link", { name: "Totals" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Year summary/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Totals");
 
   await page.getByRole("button", { name: /^Account menu for/ }).click();
   await page.getByRole("menuitem", { name: "Account", exact: true }).click();

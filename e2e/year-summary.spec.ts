@@ -53,7 +53,7 @@ test("rendered in the browser only, the page keeps its tab title and passes the 
   a11y,
 }) => {
   await startDemo(page);
-  await page.goto("/dashboard/report");
+  await page.goto("/dashboard/report?period=tax");
   await expect(page.getByRole("heading", { level: 1, name: /^Year summary · \d{4}$/ })).toBeVisible();
   await expect(page).toHaveTitle("Totals · UseHourly");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -71,7 +71,7 @@ test("a year with only an agent's draft says how much time waits and leads to th
   const date = today();
   await logTimeWithToken(page, { token, project: "Shared Co / General", date, minutes: 225 });
 
-  await page.goto("/dashboard/report");
+  await page.goto("/dashboard/report?period=tax");
   const card = `No approved time in ${date.slice(0, 4)} yet. 3:45 is waiting in your Inbox.`;
   await expect(page.getByText(card)).toBeVisible();
   await audit("year-summary-drafts-waiting");

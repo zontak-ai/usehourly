@@ -11,7 +11,7 @@ test("Email me this sends the year summary to your own confirmed address", async
   await expect(page.getByText("2:00", { exact: true }).locator("visible=true").first()).toBeVisible();
 
   await test.step("an unconfirmed address is told to confirm first, and nothing is sent", async () => {
-    await page.goto("/dashboard/report");
+    await page.goto("/dashboard/report?period=tax");
     await clearMail(user.email);
     await page.getByRole("button", { name: "Email me this" }).click();
     await expect(page.getByText(/Confirm your email address first/)).toBeVisible();

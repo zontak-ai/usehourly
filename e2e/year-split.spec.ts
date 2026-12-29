@@ -14,7 +14,7 @@ const pane = (page: Page, label: string) => page.getByRole("heading", { level: 2
 test("each section opens from the list, the address names it, and reload and Back keep it", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   await startDemo(page);
-  await page.goto("/dashboard/report");
+  await page.goto("/dashboard/report?period=tax");
   await expect(page.getByRole("heading", { level: 1, name: /^Year summary · \d{4}$/ })).toBeVisible();
 
   if (phone) {
@@ -30,14 +30,14 @@ test("each section opens from the list, the address names it, and reload and Bac
   for (const s of SHOWN) {
     const row = list(page).getByRole("link", { name: new RegExp(`^${s.label}`) });
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/dashboard/report#${s.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/dashboard/report\\?period=tax#${s.id}$`));
     await expect(pane(page, s.label)).toBeVisible();
     // Only the chosen section shows; the others wait their turn.
     for (const other of SHOWN.filter((o) => o.id !== s.id)) await expect(pane(page, other.label)).toBeHidden();
     if (phone) {
       await expect(list(page)).toBeHidden();
       await page.getByRole("link", { name: "Year summary", exact: true }).click(); // the phone's "‹ Year summary"
-      await expect(page).toHaveURL(/\/dashboard\/report$/);
+      await expect(page).toHaveURL(/\/dashboard\/report\?period=tax$/);
       await expect(list(page)).toBeVisible();
     } else {
       await expect(row).toHaveAttribute("aria-current", "page");
@@ -58,7 +58,7 @@ test("each section opens from the list, the address names it, and reload and Bac
   await expect(pane(page, "Clients and projects")).toBeVisible();
   await page.goBack();
   if (phone) {
-    await expect(page).toHaveURL(/\/dashboard\/report$/);
+    await expect(page).toHaveURL(/\/dashboard\/report\?period=tax$/);
     await expect(list(page)).toBeVisible();
   } else {
     await expect(page).toHaveURL(/#quarters$/);

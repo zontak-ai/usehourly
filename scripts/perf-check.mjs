@@ -332,7 +332,7 @@ async function person(browser, account, step, stopAt) {
     ],
     ["Invoices", "Invoices", open("/dashboard/invoices", "Invoices")],
     ["Clients", "Clients", open("/dashboard/clients", "Clients")],
-    ["Year summary", "Year summary", open("/dashboard/report", /Year summary|20\d\d/)],
+    ["Year summary", "Year summary", open("/dashboard/report?period=tax", /Year summary|20\d\d/)],
   ];
   const makeInvoice = async () => {
     await page.goto(`${base}/dashboard/invoices/new`);

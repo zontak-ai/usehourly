@@ -241,7 +241,8 @@ test("the empty-state card has the surface of the cards beside it, on every page
   const otherPages = [
     { path: "/dashboard/invoices", text: "No invoices yet." },
     { path: "/dashboard/invoices/new", text: "Add a client and project first, then log some time to invoice." },
-    { path: "/dashboard/report", text: /^No time logged or invoices issued in \d{4}\.$/ },
+    { path: "/dashboard/report?period=tax", text: /^No time logged or invoices issued in \d{4}\.$/ },
+    { path: "/dashboard/report", text: "No hours to show for this month yet." },
   ];
 
   for (const theme of ["light", "dark"] as const) {

@@ -4,8 +4,8 @@ import { observable } from "@trpc/server/observable";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MonthTotals } from "@/app/(main)/dashboard/month/_components/month-totals";
+import { refreshFiguresLink } from "@/lib/figures-refresh";
 import { persistable } from "@/lib/offline-cache";
-import { refreshTimeStripLink } from "@/lib/time-strip-refresh";
 import type { AppRouter } from "@/server/routers/_app";
 
 import { screen } from "./helpers/drawn-screen";
@@ -125,10 +125,13 @@ describe("the Time page's totals strip", () => {
   });
 });
 
-describe("a change the server confirms reloads the strip's figures", () => {
-  const KEY = [["timeStrip", "month"], { input: { month: "2026-12" }, type: "query" }];
+describe("a change the server confirms reloads the figures of the strip and of Totals", () => {
+  const KEYS = [
+    [["timeStrip", "month"], { input: { month: "2026-12" }, type: "query" }],
+    [["totals", "summary"], { input: { period: "month", today: "2026-12-01" }, type: "query" }],
+  ];
 
-  /** The provider's link over a stand-in for HTTP, which refuses every call when `refuses`; the strip is cached. */
+  /** The provider's link over a stand-in for HTTP, which refuses every call when `refuses`; both figures are cached. */
   function setup({ refuses = false } = {}) {
     const queryClient = new QueryClient();
     const terminal: TRPCLink<AppRouter> = () => () =>
@@ -137,9 +140,12 @@ describe("a change the server confirms reloads the strip's figures", () => {
         observer.next({ result: { type: "data", data: { ok: true } } } as never);
         observer.complete();
       });
-    const client = createTRPCClient<AppRouter>({ links: [refreshTimeStripLink(queryClient), terminal] });
-    const cache = () => void queryClient.setQueryData(KEY, DECEMBER);
-    const isOutOfDate = () => queryClient.getQueryState(KEY)?.isInvalidated;
+    const client = createTRPCClient<AppRouter>({ links: [refreshFiguresLink(queryClient), terminal] });
+    const cache = () => {
+      for (const key of KEYS) queryClient.setQueryData(key, DECEMBER);
+    };
+    /** For the strip's figures and for those of Totals, in this order. */
+    const isOutOfDate = () => KEYS.map((key) => queryClient.getQueryState(key)?.isInvalidated);
     cache();
     return { client, cache, isOutOfDate };
   }
@@ -161,21 +167,21 @@ describe("a change the server confirms reloads the strip's figures", () => {
     ];
     for (const change of changes) {
       cache();
-      expect(isOutOfDate()).toBe(false);
+      expect(isOutOfDate()).toEqual([false, false]);
       await change();
-      expect(isOutOfDate()).toBe(true);
+      expect(isOutOfDate()).toEqual([true, true]);
     }
   });
 
   it("leaves them alone after a query", async () => {
     const { client, isOutOfDate } = setup();
     await client.entry.running.query();
-    expect(isOutOfDate()).toBe(false);
+    expect(isOutOfDate()).toEqual([false, false]);
   });
 
   it("leaves them alone after a refused change, whose refusal still arrives", async () => {
     const { client, isOutOfDate } = setup({ refuses: true });
     await expect(client.entry.delete.mutate({ id: "e1" })).rejects.toThrow("Refused.");
-    expect(isOutOfDate()).toBe(false);
+    expect(isOutOfDate()).toEqual([false, false]);
   });
 });
