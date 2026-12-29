@@ -4,6 +4,7 @@ import { csvFilename } from "@/lib/csv";
 import { categoryLabel } from "@/lib/expenses";
 import { type ExportPlan, planExport } from "@/lib/export-all";
 import { type ExpenseCsvRow, entriesCsv } from "@/lib/export-csv";
+import { buildTimesheetWorkbook } from "@/lib/export-xlsx";
 import { exportableEntries, type SheetEntry } from "@/lib/timesheet";
 
 /**
@@ -39,6 +40,21 @@ describe("exportableEntries", () => {
       alsoKept,
     ]);
     expect(out.map((e) => e.id)).toEqual(["a", "d"]);
+  });
+
+  it("drops a draft, and the Excel totals hold the confirmed entry only (issue 1269)", async () => {
+    const confirmed = entry({ id: "a", minutes: 90, state: "confirmed" });
+    const draft = entry({ id: "b", minutes: 120, state: "draft" });
+    const noState = entry({ id: "c", minutes: 15 });
+    expect(exportableEntries([confirmed, draft, noState]).map((e) => e.id)).toEqual(["a", "c"]);
+
+    const days = ["2026-10-20"];
+    const wb = await buildTimesheetWorkbook({ entries: [confirmed, draft], days, range: true });
+    const sheet = wb.getWorksheet("Entries");
+    const header = sheet?.getRow(1).values as unknown[];
+    const totals = sheet?.lastRow;
+    expect(totals?.getCell(header.indexOf("Hours")).value).toMatchObject({ result: 1.5 });
+    expect(totals?.getCell(header.indexOf("Amount")).value).toMatchObject({ result: 150 });
   });
 
   it("gives the CSV row the Week page downloads, and a header-only file when nothing is left", () => {

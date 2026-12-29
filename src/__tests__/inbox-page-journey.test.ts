@@ -227,6 +227,11 @@ describe("the Inbox page", () => {
     expect(api.refetched).toEqual(["entry.list"]);
   });
 
+  it("an approval refreshes the year summary, which now counts the time (issue 1269)", async () => {
+    open([draft]).press("Approve Acme / Website 1:30");
+    await vi.waitFor(() => expect(api.invalidated).toContain("report.annual"));
+  });
+
   describe("the log of what the agents did (issue 877)", () => {
     const LOG_FAILED = "Couldn't load what your agents did.Try again";
     const at = "2026-10-20T10:00:00.000Z";

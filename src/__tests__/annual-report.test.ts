@@ -179,7 +179,9 @@ describe("annual report procedure", () => {
     const r = await caller.report.annual({ year: 2026 });
     expect(r.totals.earnedCents).toBe(148917);
     expect(prisma.timeEntry.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { user_id: "u1", date: { gte: "2026-01-01", lte: "2026-12-31" } } }),
+      expect.objectContaining({
+        where: { user_id: "u1", date: { gte: "2026-01-01", lte: "2026-12-31" }, state: "confirmed" },
+      }),
     );
     expect(prisma.project.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { user_id: "u1" } }));
     expect(prisma.invoice.findMany).toHaveBeenCalledWith(
