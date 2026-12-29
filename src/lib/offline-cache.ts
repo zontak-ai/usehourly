@@ -29,6 +29,7 @@ export const PERSISTED_QUERIES = [
   "invoice.overdue",
   "report.annual",
   "timeStrip.month",
+  "totals.summary",
 ] as const;
 
 export const MAX_QUERIES = 40;

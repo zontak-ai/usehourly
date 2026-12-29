@@ -358,7 +358,7 @@ const invoices = await record("5-invoices", async () => {
 });
 scenes.push(await captioned("5-invoices", clip("5-invoices", invoices), "Send invoices from your own mail"));
 
-await open("/dashboard/report");
+await open("/dashboard/report?period=tax");
 const year = await record("6-year", async () => {
   await wait(300);
   await tap(page.getByText("Clients and projects", { exact: true }).first());

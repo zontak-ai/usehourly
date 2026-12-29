@@ -6,9 +6,11 @@ import {
   expect,
   firstClient,
   gotoClient,
+  holdRoute,
   invoiceTodayByApi,
   linkIn,
   mailTo,
+  SLOW,
   savedInvoices,
   seedFirstDay,
   setTheme,
@@ -120,6 +122,8 @@ const DELETE = "Delete data and save password";
 /** A phone and a desktop width, set on the opened page in both projects. */
 const WIDTHS = [390, 1280];
 const PHONE_WIDTH = WIDTHS[0];
+/** The wide width of the question's screenshots (issue 1302). */
+const DESKTOP_WIDTH = 1440;
 
 /** A never-confirmed account with a client, time and an invoice; `page` then leaves the app (a reset signs it out). */
 async function seedBilledAccount(page: Page) {
@@ -144,13 +148,82 @@ async function openResetLink(
   return { context, owner };
 }
 
-/** From the screen after a reset to the signed-in app, with the new password. */
+/** From the screen after a reset to the opened Month page, signed in with the new password. */
 async function logInAfterReset(page: Page, email: string) {
   await page.getByRole("link", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/auth\/v2\/login/);
   await logIn(page, email, NEW_PASSWORD);
-  await expect(page).toHaveURL(/dashboard/);
+  // Every sign-in goes to /dashboard first, which draws the layout (and the question in it) around an empty page until
+  // the browser has fetched Month.
+  await expect(page).toHaveURL(/\/dashboard\/month$/);
+  await expect(page.getByRole("heading", { name: "Monthly calendar", level: 1 })).toBeVisible();
 }
+
+/** The question about the invoice details, on every dashboard page after a claim that kept data (issue 1302). */
+const detailsCheck = (page: Page) => page.getByRole("note", { name: "Check your invoice details" });
+
+/** The save of the answer: the question hides before it, so leaving the page earlier could cut it off. */
+const answerSaved = (page: Page) =>
+  page.waitForResponse((response) => response.url().includes("account.closeDetailsCheck"));
+
+/** A never-confirmed account claimed by a reset that keeps its data, signed in with the new password. */
+async function claimKeepingData(fixtures: { page: Page; browser: Browser; testInfo: TestInfo }) {
+  const user = await seedBilledAccount(fixtures.page);
+  const { context, owner } = await openResetLink(fixtures, user.email);
+  await choosePassword(owner, SAVE);
+  await expect(owner.getByText(KEPT, { exact: true })).toBeVisible();
+  await logInAfterReset(owner, user.email);
+  await expect(detailsCheck(owner)).toBeVisible();
+  return { context, owner };
+}
+
+test("Check details in the question opens Account > Invoices and closes it", async ({ page, browser }, testInfo) => {
+  const { context, owner } = await claimKeepingData({ page, browser, testInfo });
+  await gotoClient(owner, "Acme Studio");
+
+  const saved = answerSaved(owner);
+  await detailsCheck(owner).getByRole("link", { name: "Check details" }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(owner).toHaveURL(/\/dashboard\/account#invoices$/);
+  await expect(owner.getByRole("heading", { name: "Invoices", level: 2 })).toBeVisible();
+  await expect(detailsCheck(owner)).toHaveCount(0);
+
+  await owner.reload();
+  await expect(owner.getByRole("heading", { name: "Invoices", level: 2 })).toBeVisible();
+  await expect(detailsCheck(owner)).toHaveCount(0);
+  await context.close();
+});
+
+test("Check details on the Account page keeps Invoices open after the save", async ({ page, browser }, testInfo) => {
+  const { context, owner } = await claimKeepingData({ page, browser, testInfo });
+  const invoices = owner.getByRole("heading", { name: "Invoices", level: 2 });
+  await owner.goto("/dashboard/account");
+  // The list shows once the page's script has run and the account has loaded.
+  await expect(owner.getByRole("navigation", { name: "Account sections" })).toBeVisible();
+
+  const saved = answerSaved(owner);
+  // The refresh of the page after the save, not a prefetch.
+  const refreshed = owner.waitForResponse((response) => {
+    const headers = response.request().headers();
+    return (
+      new URL(response.url()).pathname === "/dashboard/account" &&
+      headers.rsc === "1" &&
+      !headers["next-router-prefetch"]
+    );
+  });
+  await detailsCheck(owner).getByRole("link", { name: "Check details" }).click();
+  expect((await saved).ok()).toBe(true);
+  await (await refreshed).finished();
+  await expect(owner).toHaveURL(/\/dashboard\/account#invoices$/);
+  await expect(invoices).toBeVisible();
+  await expect(detailsCheck(owner)).toHaveCount(0);
+
+  await owner.reload();
+  await expect(owner).toHaveURL(/\/dashboard\/account#invoices$/);
+  await expect(invoices).toBeVisible();
+  await expect(detailsCheck(owner)).toHaveCount(0);
+  await context.close();
+});
 
 test("a reset link asks to keep or start clean; keeping takes one tap", async ({ page, browser }, testInfo) => {
   const user = await seedBilledAccount(page);
@@ -165,9 +238,40 @@ test("a reset link asks to keep or start clean; keeping takes one tap", async ({
   expect(body).not.toContain("startClean");
   await expect(owner.getByText(KEPT, { exact: true })).toBeVisible();
 
+  // Issue 1309: a slow answer for Month makes the moment between /dashboard and Month long enough that the page checks
+  // below fail every time if the log-in step does not wait for Month.
+  const month = await holdRoute(owner, "**/dashboard/month*", SLOW);
   await logInAfterReset(owner, user.email);
+
+  await test.step("the app asks once to check the invoice details; screenshots for a person's check", async () => {
+    await expect(detailsCheck(owner)).toBeVisible();
+    for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
+      await owner.setViewportSize({ width, height: 844 });
+      await auditPage(owner, `details check, ${width} wide`, width === PHONE_WIDTH);
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(owner, theme);
+        await owner.screenshot({
+          path: `e2e/report/details-check/${testInfo.project.name}-${width}-${theme}.png`,
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+    }
+    // The hold stays set while the page checks run, and ends before Dismiss: its refresh asks for Month again and must
+    // not be delayed.
+    expect(month.hasArrived()).toBe(true);
+    await owner.unrouteAll({ behavior: "wait" });
+    const saved = answerSaved(owner);
+    await detailsCheck(owner).getByRole("button", { name: "Dismiss" }).click();
+    expect((await saved).ok()).toBe(true);
+    await expect(detailsCheck(owner)).toHaveCount(0);
+  });
+
   await gotoClient(owner, "Acme Studio");
   expect((await savedInvoices(owner)).map((invoice) => invoice.number)).toContain(INVOICE);
+  await owner.reload();
+  await expect(owner.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(detailsCheck(owner)).toHaveCount(0);
   await context.close();
 });
 
@@ -226,6 +330,7 @@ test("start clean warns first, and only the red button deletes", async ({ page, 
     await logInAfterReset(owner, user.email);
     expect(await firstClient(owner)).toBeUndefined();
     expect(await savedInvoices(owner)).toEqual([]);
+    await expect(detailsCheck(owner)).toHaveCount(0);
   });
 
   await context.close();
@@ -245,6 +350,8 @@ test("start clean on an account confirmed meanwhile deletes nothing", async ({ p
   await expect(owner.getByText(NOT_DELETED, { exact: true })).toBeVisible();
   await logInAfterReset(owner, user.email);
   await gotoClient(owner, "Acme Studio");
+  // Confirmed by its own browser before the reset: nothing to ask.
+  await expect(detailsCheck(owner)).toHaveCount(0);
   await context.close();
 });
 

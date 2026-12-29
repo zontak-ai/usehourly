@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { AuthUser, PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 
 import { normalizeEmail } from "@/lib/email";
@@ -69,6 +69,10 @@ export async function revokeUnconfirmedAccess(
  * (`deleteUnconfirmedData`). `dataDeleted` is false without that choice, and when the address was confirmed before the
  * delete; the password is saved either way. A failed delete throws before the last write, so the account stays
  * unconfirmed without a password and the next claim finishes it.
+ *
+ * A claim that kept the data of an account with invoice details sets `details_check_due` in the same last write, so the
+ * app asks the owner to check them (issue 1302). A claim never clears it: a second reset before the first sign-in keeps
+ * the open question.
  */
 export async function claimWithNewPassword(
   prisma: PrismaClient,
@@ -77,11 +81,17 @@ export async function claimWithNewPassword(
   { startClean = false } = {},
 ): Promise<{ dataDeleted: boolean }> {
   const passwordHash = await hash(newPassword, 10);
-  await revokeUnconfirmedAccess(prisma, userId);
+  const wasUnconfirmed = await revokeUnconfirmedAccess(prisma, userId);
   const dataDeleted = startClean && (await deleteUnconfirmedData(userId));
+  const detailsCheckDue = wasUnconfirmed && !dataDeleted && (await hasInvoiceDetails(prisma, userId));
   const updated = await prisma.authUser.update({
     where: { id: userId },
-    data: { password_hash: passwordHash, token_version: { increment: 1 }, email_verified_at: new Date() },
+    data: {
+      password_hash: passwordHash,
+      token_version: { increment: 1 },
+      email_verified_at: new Date(),
+      ...(detailsCheckDue ? { details_check_due: true } : {}),
+    },
     select: { email: true },
   });
   // A proven owner starts clean; the per-connection counts stay.
@@ -102,7 +112,20 @@ const START_CLEAN_SETTINGS = [
   "tax_name",
   "tax_rate",
   "tax_number",
-];
+] as const satisfies readonly (keyof AuthUser)[];
+
+/** What the owner is asked to check: the invoice settings, and the name, which prints without a business name. */
+const CHECKED_DETAILS = ["name", ...START_CLEAN_SETTINGS] as const;
+
+/** Whether the account has a name or a filled-in invoice setting (a currency alone does not count). */
+export async function hasInvoiceDetails(prisma: PrismaClient, userId: string): Promise<boolean> {
+  const select = Object.fromEntries(CHECKED_DETAILS.map((column) => [column, true])) as Record<
+    (typeof CHECKED_DETAILS)[number],
+    true
+  >;
+  const account = await prisma.authUser.findUnique({ where: { id: userId }, select });
+  return CHECKED_DETAILS.some((column) => String(account?.[column] ?? "").trim() !== "");
+}
 
 const UNCONFIRMED_WITH_DATA_SQL = `SELECT id FROM auth_users WHERE id = ? AND email_verified_at IS NULL AND (${[
   ...START_CLEAN_TABLES.map((table) => `EXISTS (SELECT 1 FROM ${table} WHERE ${table}.user_id = auth_users.id)`),

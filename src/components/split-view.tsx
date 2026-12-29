@@ -8,6 +8,7 @@ import { ArrowUpRight, ChevronLeft, type LucideIcon } from "lucide-react";
 
 import { pushLocationHash } from "@/components/use-location-hash";
 import { ROW_FIGURE } from "@/lib/figures";
+import { isPlainClick } from "@/lib/route-progress";
 
 /**
  * A list beside the chosen item, in ONE card (Clients, issue 238; Account, issue 283). From 768px the list sits on the
@@ -94,7 +95,7 @@ export function SplitRow({
 }) {
   function click(e: MouseEvent<HTMLAnchorElement>) {
     // A new tab or window (Ctrl, Cmd, Shift, middle click) is the browser's job.
-    if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (!onOpen || !isPlainClick(e)) return;
     e.preventDefault();
     onOpen();
   }

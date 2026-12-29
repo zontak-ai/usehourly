@@ -116,6 +116,28 @@ describe("totals.summary: hours and money per period, only the caller's own", ()
     }
   });
 
+  it("counts the caller's own drafts per period, apart from the figures, and never another user's", async () => {
+    const w = totalsWorld();
+    w.db.exec(
+      `INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, state, created_at, updated_at) VALUES
+         ('d1', 'u1', 'p1', '2026-10-02', 15, '', 'draft', '2026-10-02T10:00:00.000Z', '2026-10-02T10:00:00.000Z'),
+         ('d2', 'u1', 'p1', '2026-02-02', 30, '', 'draft', '2026-02-02T10:00:00.000Z', '2026-02-02T10:00:00.000Z'),
+         ('d3', 'u1', 'p1', '2024-05-02', 45, '', 'draft', '2024-05-02T10:00:00.000Z', '2024-05-02T10:00:00.000Z'),
+         ('d9', 'u2', 'p9', '2026-10-02', 500, '', 'draft', '2026-10-02T10:00:00.000Z', '2026-10-02T10:00:00.000Z');`,
+    );
+    const c = w.callerFor("u1");
+    const waiting = [];
+    for (const period of PERIODS) {
+      const totals = await c.totals.summary({ period, today: TODAY });
+      waiting.push([totals.waitingMinutes, totals.figures.minutes]);
+    }
+    expect(waiting).toEqual([
+      [15, 340],
+      [45, 400],
+      [90, 600],
+    ]);
+  });
+
   it("refuses a signed-out caller", async () => {
     const anon = createCallerFactory(appRouter)({ prisma: totalsWorld().prisma, session: null } as never);
     await expect(anon.totals.summary({ period: "month", today: TODAY })).rejects.toMatchObject({

@@ -88,6 +88,30 @@ test("each section opens from the list, keeps its address on a reload, and the p
   });
 });
 
+test("the line under Business name leads to Your account, which stays open after the name is saved", async ({
+  page,
+}) => {
+  await startFreshAccount(page);
+  await page.goto("/dashboard/account");
+  await sections(page)
+    .getByRole("link", { name: /^Invoices/ })
+    .click();
+  await expect(page.getByLabel("Business name")).toHaveValue("");
+  await page.getByText("Left empty, your invoices show").getByRole("link", { name: "Your account" }).click();
+  const name = page.getByLabel("Name", { exact: true });
+  await expect(name).toBeVisible();
+  await name.fill("Jo Renamed");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  // The top bar's name comes from the layout, so the refresh after the save has been applied.
+  await expect(page.getByRole("button", { name: "Account menu for Jo Renamed" })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\/account#account$/);
+  await expect(name).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/\/dashboard\/account#account$/);
+  await expect(name).toBeVisible();
+});
+
 /** How long the account request is held, so the page shows its loading state while it starts up after a reload. */
 const SLOW_ME_MS = 2_000;
 

@@ -96,7 +96,7 @@ test("the strip shows the month once, leads to Totals and follows what is logged
     for (const name of [/^Ready to invoice/, /^Waiting for payment/]) {
       await strip(page).getByRole("link", { name }).click();
       await expect(page).toHaveURL(/\/dashboard\/report/);
-      await expect(page.getByRole("heading", { name: /^Year summary/, level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Totals", level: 1 })).toBeVisible();
       await page.goto("/dashboard/month");
     }
   });

@@ -26,7 +26,7 @@ function lastThursday(): string {
 const SCREENS: [name: string, url: string][] = [
   ["week", `/dashboard/month?date=${lastThursday()}`], // a busy day on Month (the file keeps its old name)
   ["month", "/dashboard/month"],
-  ["report", "/dashboard/report"],
+  ["report", "/dashboard/report?period=tax"],
 ];
 
 test("retake the landing page pictures", async ({ page }) => {

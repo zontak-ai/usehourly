@@ -6,6 +6,7 @@ import { type CurrencyCode, effectiveCurrency } from "@/lib/money";
 
 import { nonBillableDates } from "./non-billable";
 import { chooseCurrency } from "./report-currency";
+import { draftMinutes } from "./time-strip";
 import { CONFIRMED_ONLY } from "./unbilled";
 
 type Period = "month" | "year" | "all";
@@ -135,14 +136,20 @@ async function countedMinutes(prisma: PrismaClient, userId: string, input: Total
 /**
  * The caller's totals for this month, this year or all time (taken from the browser's `today`), in ONE currency: hours
  * logged, what they earned at today's project rates, and how that splits into paid, unpaid (invoiced) and not yet
- * invoiced, overall and per client. Drafts and time on non-billable days are left out, as in the year summary. Returns
- * integer minutes and whole cents; everything is read for `userId` only.
+ * invoiced, overall and per client. Drafts and time on non-billable days are left out, as in the year summary: drafts
+ * are not in the figures, only reported as `waitingMinutes`, over every currency. Returns integer minutes and whole
+ * cents; everything is read for `userId` only.
  */
 export async function totalsFor(prisma: PrismaClient, userId: string, input: TotalsInput) {
-  const { range, projects, minutesByProject, currency, currencies } = await countedMinutes(prisma, userId, input);
+  const [counted, waitingMinutes] = await Promise.all([
+    countedMinutes(prisma, userId, input),
+    draftMinutes(prisma, userId, periodRange(input.period, input.today)),
+  ]);
+  const { range, projects, minutesByProject, currency, currencies } = counted;
   const clients = clientLines(projects, minutesByProject);
   const figures = clients.reduce<Figures>(addFigures, zeroFigures());
-  return { period: input.period, from: range?.from, to: range?.to, currency, currencies, figures, clients };
+  const where = { period: input.period, from: range?.from, to: range?.to, currency, currencies };
+  return { ...where, figures, clients, waitingMinutes };
 }
 
 /** One row per project of `clientId` with counted time; biggest earner first, the same order as the client lines. */

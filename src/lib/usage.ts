@@ -21,7 +21,7 @@ export const USAGE_PAGE_LABELS: Record<UsagePage, string> = {
   today: "Today",
   week: "Week",
   month: "Month",
-  report: "Year summary",
+  report: "Totals",
   invoices: "Invoices",
   "new-invoice": "New invoice",
   clients: "Clients",

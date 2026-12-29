@@ -149,6 +149,16 @@ export const profileProcedures = {
       return { saved: true };
     }),
 
+  /** The owner opened or dismissed the question about the invoice details after a claim (issue 1302). */
+  closeDetailsCheck: protectedProcedure.mutation(async ({ ctx }) => {
+    await ctx.prisma.authUser.update({
+      where: { id: ctx.userId },
+      data: { details_check_due: false },
+      select: { id: true },
+    });
+    return { ok: true };
+  }),
+
   /** Business details printed on invoices. Empty strings clear a field. */
   updateBusiness: protectedProcedure
     .input(
