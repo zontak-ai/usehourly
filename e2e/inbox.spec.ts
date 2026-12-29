@@ -12,6 +12,7 @@ import {
   refuseBatchesWith,
   savedInvoices,
   setTheme,
+  signUpByApi,
   signUpReady,
   test,
   today,
@@ -191,6 +192,64 @@ test("four drafts over two days: the layout fits, light and dark, and Approve al
   await expect(logLines(page)).toHaveCount(11);
   await expect(logLines(page).last()).toContainText("Claude drafted 2:00 for Shared Co");
   await expect(more).toHaveCount(0);
+});
+
+/** What makes a box look like a card: its fill, corners, edge and shadow. */
+const surfaceOf = (card: Locator) =>
+  card.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      backgroundColor: style.backgroundColor,
+      borderRadius: style.borderRadius,
+      borderTopWidth: style.borderTopWidth,
+      borderTopStyle: style.borderTopStyle,
+      borderTopColor: style.borderTopColor,
+      boxShadow: style.boxShadow,
+    };
+  });
+
+test("the empty-state card has the surface of the cards beside it, on every page that shows one", async ({
+  page,
+  isPhone,
+  audit,
+  shot,
+}) => {
+  await signUpByApi(page);
+  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  // Each card is found as the parent of its title, or of its sentence where there is no title.
+  const cardAround = (text: string | RegExp) => page.getByText(text, { exact: true }).locator("xpath=..");
+  const otherPages = [
+    { path: "/dashboard/invoices", text: "No invoices yet." },
+    { path: "/dashboard/invoices/new", text: "Add a client and project first, then log some time to invoice." },
+    { path: "/dashboard/report", text: /^No time logged or invoices issued in \d{4}\.$/ },
+  ];
+
+  for (const theme of ["light", "dark"] as const) {
+    await page.goto("/dashboard/inbox");
+    const week = page.getByRole("region", { name: "This week" });
+    const card = cardAround("Nothing is waiting");
+    await expect(week).toBeVisible();
+    await expect(card).toBeVisible();
+    await setTheme(page, theme);
+    const weekSurface = await surfaceOf(week);
+    expect(await surfaceOf(card), `Inbox, ${theme}`).toEqual(weekSurface);
+
+    const tile = card.locator(":scope > span[aria-hidden]");
+    expect((await surfaceOf(tile)).backgroundColor, `icon tile, ${theme}`).not.toBe(weekSurface.backgroundColor);
+    if (!isPhone) {
+      expect(await boxOf(tile)).toMatchObject({ width: 48, height: 48 });
+      expect(await boxOf(tile.locator("svg"))).toMatchObject({ width: 24, height: 24 });
+    }
+    await audit(`Inbox with nothing waiting, ${theme}`);
+    await shot(`inbox-nothing-waiting-${theme}`);
+
+    for (const { path, text } of otherPages) {
+      await page.goto(path);
+      await expect(cardAround(text)).toBeVisible();
+      await setTheme(page, theme);
+      expect(await surfaceOf(cardAround(text)), `${path}, ${theme}`).toEqual(weekSurface);
+    }
+  }
 });
 
 test("the reason field: it fits, light and dark; one line, a day and all are rejected, and the agent reads why", async ({
