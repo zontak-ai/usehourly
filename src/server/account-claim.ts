@@ -89,6 +89,37 @@ export async function claimWithNewPassword(
   return { dataDeleted };
 }
 
+/** The tables whose rows Start clean deletes, children first. */
+const START_CLEAN_TABLES = ["time_entries", "invoices", "invoice_logos", "projects", "clients"];
+
+/** The invoice settings Start clean empties (the currency goes back to the default and does not count as data). */
+const START_CLEAN_SETTINGS = [
+  "business_name",
+  "ein",
+  "address",
+  "logo",
+  "payment_instructions",
+  "tax_name",
+  "tax_rate",
+  "tax_number",
+];
+
+const UNCONFIRMED_WITH_DATA_SQL = `SELECT id FROM auth_users WHERE id = ? AND email_verified_at IS NULL AND (${[
+  ...START_CLEAN_TABLES.map((table) => `EXISTS (SELECT 1 FROM ${table} WHERE ${table}.user_id = auth_users.id)`),
+  ...START_CLEAN_SETTINGS.map((column) => `${column} IS NOT NULL`),
+].join(" OR ")})`;
+
+/**
+ * Whether the reset link may offer Start clean: the link is live, its account was never confirmed, and the account has
+ * data that Start clean would delete. False for a dead or unknown link. Writes nothing.
+ */
+export async function resetLinkHasUnconfirmedData(prisma: PrismaClient, token: string): Promise<boolean> {
+  const row = await findLiveToken({ prisma }, token, "reset");
+  if (!row) return false;
+  const accounts = await prisma.$queryRawUnsafe<{ id: string }[]>(UNCONFIRMED_WITH_DATA_SQL, row.user_id);
+  return accounts.length > 0;
+}
+
 /**
  * Deletes the clients, projects, entries, invoices (with their stored logos) and invoice settings of a never-confirmed
  * account. Returns false, having written nothing, when the address is confirmed or the account does not exist.
@@ -107,12 +138,10 @@ async function deleteUnconfirmedData(userId: string): Promise<boolean> {
   // The answer comes from this read: D1's write counts include trigger rows.
   const [account] = await db.batch([
     db.prepare(`SELECT id FROM auth_users WHERE ${unconfirmed}`).bind(userId),
-    // children first
-    ...["time_entries", "invoices", "invoice_logos", "projects", "clients"].map(deleteRows),
+    ...START_CLEAN_TABLES.map(deleteRows),
     db
       .prepare(
-        `UPDATE auth_users SET business_name = NULL, ein = NULL, address = NULL, logo = NULL,
-           payment_instructions = NULL, tax_name = NULL, tax_rate = NULL, tax_number = NULL, currency = ?
+        `UPDATE auth_users SET ${START_CLEAN_SETTINGS.map((column) => `${column} = NULL`).join(", ")}, currency = ?
          WHERE ${unconfirmed}`,
       )
       .bind(DEFAULT_CURRENCY, userId),

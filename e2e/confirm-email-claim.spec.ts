@@ -1,15 +1,18 @@
-import type { Page } from "@playwright/test";
+import type { Browser, Page, TestInfo } from "@playwright/test";
 
 import {
   anonymous,
   auditPage,
   expect,
+  firstClient,
   gotoClient,
   invoiceTodayByApi,
   linkIn,
   mailTo,
   savedInvoices,
   seedFirstDay,
+  setTheme,
+  signUpByApi,
   test,
   trpc,
 } from "./helpers";
@@ -17,6 +20,9 @@ import {
 /**
  * The owner of an address opens the confirm link in a browser that is not signed in to the account: they choose a new
  * password in the same step, the earlier password and shared links stop working, and the work is all there.
+ *
+ * The owner of a never-confirmed account who opens a password-reset link is asked to keep its data (the default) or to
+ * start clean, and only the red button deletes.
  */
 
 const NEW_PASSWORD = "E2e-Claimed-Password-2026";
@@ -32,10 +38,11 @@ async function logIn(page: Page, email: string, password: string) {
   await page.getByRole("button", { name: "Log in" }).click();
 }
 
-async function choosePassword(page: Page, password: string, again: string) {
-  await page.getByLabel("New password", { exact: true }).fill(password);
+/** Fills the new password in both boxes (`again` differs to try a typing error) and presses the button so named. */
+async function choosePassword(page: Page, button: string, again = NEW_PASSWORD) {
+  await page.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel("New password again").fill(again);
-  await page.getByRole("button", { name: "Save password and confirm" }).click();
+  await page.getByRole("button", { name: button }).click();
 }
 
 test("the confirm link in a browser that is not signed in sets a new password", async ({
@@ -72,9 +79,9 @@ test("the confirm link in a browser that is not signed in sets a new password", 
   await test.step("two different passwords send nothing; a valid one confirms", async () => {
     await owner.goto(link);
     await expect(owner.getByRole("button", { name: "Save password and confirm" })).toBeEnabled();
-    await choosePassword(owner, NEW_PASSWORD, `${NEW_PASSWORD}-typo`);
+    await choosePassword(owner, "Save password and confirm", `${NEW_PASSWORD}-typo`);
     await expect(owner.getByText("The two passwords are not the same.")).toBeVisible();
-    await choosePassword(owner, NEW_PASSWORD, NEW_PASSWORD);
+    await choosePassword(owner, "Save password and confirm");
     await expect(owner.getByText(DONE, { exact: true })).toBeVisible();
   });
 
@@ -96,5 +103,158 @@ test("the confirm link in a browser that is not signed in sets a new password", 
     expect((await savedInvoices(owner)).map((invoice) => invoice.number)).toContain(INVOICE);
   });
 
+  await context.close();
+});
+
+const QUESTION = "This account already has data from before the email was confirmed. Keep it, or start clean?";
+const WARNING =
+  "Deletes all clients, projects, time entries, invoices and invoice settings in this account. Client credits and hours logged here by team members go too. Expenses stay, but lose their client. This can't be undone.";
+const CHECK_NAME = "After you log in, check the name on your account: it prints on your invoices.";
+const SIGNED_OUT = "You were signed out everywhere. Log in with the new password.";
+const KEPT = `Your password is changed and your data was kept. ${SIGNED_OUT} ${CHECK_NAME}`;
+const DELETED = `Your password is changed, and the clients, projects, time entries, invoices and invoice settings in this account were deleted. ${SIGNED_OUT} ${CHECK_NAME}`;
+const NOT_DELETED = `This account is already confirmed, so nothing was deleted. Your new password is saved. ${SIGNED_OUT} ${CHECK_NAME}`;
+const RESET = "Your password is changed, and you were signed out everywhere. Log in with the new one.";
+const SAVE = "Save new password";
+const DELETE = "Delete data and save password";
+/** A phone and a desktop width, set on the opened page in both projects. */
+const WIDTHS = [390, 1280];
+const PHONE_WIDTH = WIDTHS[0];
+
+/** A never-confirmed account with a client, time and an invoice; `page` then leaves the app (a reset signs it out). */
+async function seedBilledAccount(page: Page) {
+  const { user } = await seedFirstDay(page, { rate: 10_000, minutes: [60] });
+  await invoiceTodayByApi(page, INVOICE);
+  await page.goto("about:blank");
+  return user;
+}
+
+/** Asks for a reset link of the address and opens it in a browser that is not signed in. */
+async function openResetLink(
+  { page, browser, testInfo }: { page: Page; browser: Browser; testInfo: TestInfo },
+  email: string,
+) {
+  await trpc(page, "account.requestPasswordReset", { email });
+  const link = linkIn((await mailTo(email, /Reset your UseHourly password/)).text, "/reset-password?token=");
+  const context = await anonymous(browser, testInfo);
+  const owner = await context.newPage();
+  await owner.goto(link);
+  // Off until the page's script runs.
+  await expect(owner.getByRole("button", { name: SAVE })).toBeEnabled();
+  return { context, owner };
+}
+
+/** From the screen after a reset to the signed-in app, with the new password. */
+async function logInAfterReset(page: Page, email: string) {
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/auth\/v2\/login/);
+  await logIn(page, email, NEW_PASSWORD);
+  await expect(page).toHaveURL(/dashboard/);
+}
+
+test("a reset link asks to keep or start clean; keeping takes one tap", async ({ page, browser }, testInfo) => {
+  const user = await seedBilledAccount(page);
+  const { context, owner } = await openResetLink({ page, browser, testInfo }, user.email);
+  await expect(owner.getByText(QUESTION)).toBeVisible();
+  await expect(owner.getByRole("radio", { name: "Keep my data" })).toBeChecked();
+
+  const sent = owner.waitForRequest((request) => request.url().includes("account.resetPassword"));
+  await choosePassword(owner, SAVE);
+  const body = (await sent).postData();
+  expect(body).toContain(NEW_PASSWORD);
+  expect(body).not.toContain("startClean");
+  await expect(owner.getByText(KEPT, { exact: true })).toBeVisible();
+
+  await logInAfterReset(owner, user.email);
+  await gotoClient(owner, "Acme Studio");
+  expect((await savedInvoices(owner)).map((invoice) => invoice.number)).toContain(INVOICE);
+  await context.close();
+});
+
+test("start clean warns first, and only the red button deletes", async ({ page, browser }, testInfo) => {
+  const user = await seedBilledAccount(page);
+  const { context, owner } = await openResetLink({ page, browser, testInfo }, user.email);
+  const startClean = owner.getByRole("radio", { name: "Start clean" });
+  const keep = owner.getByRole("radio", { name: "Keep my data" });
+
+  await test.step("both choices at both widths pass the page checks; screenshots for a person's check", async () => {
+    for (const width of WIDTHS) {
+      await owner.setViewportSize({ width, height: 844 });
+      for (const [choice, radio] of [
+        ["keep", keep],
+        ["start-clean", startClean],
+      ] as const) {
+        await radio.check();
+        await auditPage(owner, `reset, ${choice} picked, ${width} wide`, width === PHONE_WIDTH);
+        for (const theme of ["light", "dark"] as const) {
+          await setTheme(owner, theme);
+          // Its own folder: the screens/ folder is emptied by each run, and the workflow starts a second one.
+          await owner.screenshot({
+            path: `e2e/report/reset-keep-or-clean/${testInfo.project.name}-${width}-${theme}-${choice}.png`,
+            fullPage: true,
+            caret: "initial",
+          });
+        }
+      }
+    }
+  });
+
+  await test.step("picking deletes nothing, and picking Keep again takes the warning away", async () => {
+    await expect(owner.getByText(WARNING, { exact: true })).toBeVisible();
+    await expect(owner.getByRole("button", { name: DELETE })).toHaveAttribute("data-variant", "danger");
+    expect(await firstClient(page)).toBeDefined();
+    expect((await savedInvoices(page)).map((invoice) => invoice.number)).toContain(INVOICE);
+    await keep.check();
+    await expect(owner.getByRole("button", { name: SAVE })).toBeVisible();
+    await expect(owner.getByText(WARNING)).toHaveCount(0);
+  });
+
+  await test.step("two different passwords send nothing", async () => {
+    let resets = 0;
+    owner.on("request", (request) => {
+      if (request.url().includes("account.resetPassword")) resets++;
+    });
+    await startClean.check();
+    await choosePassword(owner, DELETE, `${NEW_PASSWORD}-typo`);
+    await expect(owner.getByText("The two passwords are not the same.")).toBeVisible();
+    expect(resets).toBe(0);
+  });
+
+  await test.step("the red button deletes and saves the password", async () => {
+    await choosePassword(owner, DELETE);
+    await expect(owner.getByText(DELETED, { exact: true })).toBeVisible();
+    await logInAfterReset(owner, user.email);
+    expect(await firstClient(owner)).toBeUndefined();
+    expect(await savedInvoices(owner)).toEqual([]);
+  });
+
+  await context.close();
+});
+
+test("start clean on an account confirmed meanwhile deletes nothing", async ({ page, browser }, testInfo) => {
+  const { user } = await seedFirstDay(page, { rate: 10_000, minutes: [60] });
+  const { context, owner } = await openResetLink({ page, browser, testInfo }, user.email);
+  await owner.getByRole("radio", { name: "Start clean" }).check();
+
+  // The account's own signed-in browser uses its confirm link.
+  await page.goto(linkIn((await mailTo(user.email, /Confirm your email/)).text, "/verify-email?token="));
+  await page.getByRole("button", { name: "Confirm my email" }).click();
+  await expect(page.getByText(/Your email address is confirmed\./)).toBeVisible();
+
+  await choosePassword(owner, DELETE);
+  await expect(owner.getByText(NOT_DELETED, { exact: true })).toBeVisible();
+  await logInAfterReset(owner, user.email);
+  await gotoClient(owner, "Acme Studio");
+  await context.close();
+});
+
+test("a reset link of an account without data asks nothing", async ({ page, browser }, testInfo) => {
+  const user = await signUpByApi(page);
+  const { context, owner } = await openResetLink({ page, browser, testInfo }, user.email);
+  await expect(owner.getByText(QUESTION)).toHaveCount(0);
+  await expect(owner.getByRole("radio")).toHaveCount(0);
+
+  await choosePassword(owner, SAVE);
+  await expect(owner.getByText(RESET, { exact: true })).toBeVisible();
   await context.close();
 });
