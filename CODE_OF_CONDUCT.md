@@ -27,7 +27,7 @@ or identity.
 Maintainers may remove, edit or reject comments, commits, issues and other contributions that do not follow this code,
 and may temporarily or permanently ban someone for behaviour they judge inappropriate, threatening or harmful.
 
-Report a problem privately to **admin@zontakllc.com**. All reports are handled in confidence, and we will not
+Report a problem privately to **denis@zontak.ai**. All reports are handled in confidence, and we will not
 retaliate against anyone who reports in good faith.
 
 This code applies in all project spaces (issues, pull requests, discussions) and when someone represents the project in public.
