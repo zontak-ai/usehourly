@@ -2,10 +2,13 @@ import type { ReactNode } from "react";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ClientLines } from "@/app/(main)/dashboard/report/_components/client-lines";
 import { CurrencySelect } from "@/app/(main)/dashboard/report/_components/currency-choice";
 import { PeriodTotals } from "@/app/(main)/dashboard/report/_components/period-totals";
 import { TotalsView } from "@/app/(main)/dashboard/report/_components/totals-view";
 import { SegmentedSwitch } from "@/components/segmented-switch";
+import { formatDuration } from "@/lib/duration";
+import { formatMoney } from "@/lib/money";
 import type { TotalsTab } from "@/lib/totals-address";
 
 import { screen } from "./helpers/drawn-screen";
@@ -13,18 +16,23 @@ import { mount } from "./helpers/hook-runtime";
 import { totalsWorld } from "./helpers/totals-world";
 
 /**
- * The Totals page (issue 828): which view an address opens, what each period shows, and what it says without figures.
- * The page runs on the small stand-in for React's hooks, over a stand-in for the browser's address and for the tRPC
- * client; `totals.summary` itself is the real procedure on a migrated SQLite, asked with the input the page asked for.
+ * The Totals page (issues 828 and 829): which view an address opens, what each period shows, what it says without
+ * figures, and the client lines with their projects. The page runs on the small stand-in for React's hooks, over a
+ * stand-in for the browser's address and for the tRPC client; `totals.summary` and `totals.clientProjects` themselves
+ * are the real procedures on a migrated SQLite, asked with the input the page asked for.
  */
 
 type Input = { period: "month" | "year" | "all"; today: string; currency?: "EUR" | "USD" };
+type ProjectsInput = Input & { clientId: string };
 
 const api = vi.hoisted(() => ({
   asked: [] as unknown[],
   answers: new Map<string, unknown>(),
   error: null as Error | null,
   retried: 0,
+  projectsAsked: [] as unknown[],
+  projectsError: null as Error | null,
+  projectsRetried: 0,
 }));
 /** What `useSearchParams` returns: the same object until the address changes, as with Next's router. */
 const router = vi.hoisted(() => ({ params: new URLSearchParams() }));
@@ -65,6 +73,13 @@ vi.mock("@/lib/trpc", () => {
             if (enabled) api.asked.push(input);
             const data = enabled ? api.answers.get(JSON.stringify(input)) : undefined;
             return { data, error: api.error, refetch: () => api.retried++ };
+          },
+        },
+        clientProjects: {
+          useQuery: (input: unknown) => {
+            api.projectsAsked.push(input);
+            const data = api.answers.get(JSON.stringify(input));
+            return { data, error: api.projectsError, refetch: () => api.projectsRetried++ };
           },
         },
       },
@@ -161,6 +176,9 @@ beforeEach(() => {
   api.answers.clear();
   api.error = null;
   api.retried = 0;
+  api.projectsAsked.length = 0;
+  api.projectsError = null;
+  api.projectsRetried = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -321,5 +339,157 @@ describe("clients billed in more than one currency", () => {
     expect(month.page.propsOf(CurrencySelect).currencies).toEqual(["USD", "EUR"]);
 
     expect(await pickEuro(month)).toContain("Hours0:30");
+  });
+});
+
+describe("the client lines", () => {
+  type Period = Input["period"];
+  type Amounts = [earned: string, paid: string, unpaid: string, notInvoiced: string];
+
+  /** A line's text as drawn, which is also its button's name. */
+  const line = (name: string, hours: string, [earned, paid, unpaid, notInvoiced]: Amounts) =>
+    `${name},${hours}hours,${earned}earned,${paid} paid, ${unpaid} unpaid, ${notInvoiced} not invoiced`;
+  const LINE_FIGURES = /(\d+:\d\d)hours,(\$[\d,.]+)earned,(\$[\d,.]+) paid, (\$[\d,.]+) unpaid, /g;
+
+  const NOTHING: Amounts = ["$0.00", "$0.00", "$0.00", "$0.00"];
+  const BIRCH_SHORT = line("Birch", "0:45", ["$45.00", "$0.00", "$0.00", "$45.00"]);
+  const ACME_YEAR = line("Acme", "5:55", ["$491.67", "$150.00", "$200.00", "$141.67"]);
+
+  /** u1's page for `period`: its text, and the client lines mounted on their own so that they keep what is opened. */
+  async function clientLinesOf(w: World, period: Period) {
+    browser("/dashboard/report");
+    const view = mount(PeriodTotals, { period });
+    const page = screen(view);
+    const text = await answered(w, "u1", page, () => view.rerender({ period }));
+    return { text, card: screen(mount(ClientLines, page.propsOf(ClientLines))) };
+  }
+
+  /** Answers what the opened lines ask for from the real procedure, and returns the card's text. */
+  async function withProjects(w: World, card: ReturnType<typeof screen>, userId = "u1") {
+    api.projectsAsked.length = 0;
+    card.text();
+    for (const input of api.projectsAsked) {
+      api.answers.set(JSON.stringify(input), await w.callerFor(userId).totals.clientProjects(input as ProjectsInput));
+    }
+    return card.text();
+  }
+
+  it.each([
+    ["month", line("Acme", "4:55", ["$391.67", "$150.00", "$200.00", "$41.67"]) + BIRCH_SHORT],
+    ["year", ACME_YEAR + BIRCH_SHORT],
+    ["all", ACME_YEAR + line("Birch", "4:05", ["$245.00", "$200.00", "$0.00", "$45.00"])],
+  ] as const)("%s: one line per client, biggest earner first", async (period, lines) => {
+    const { card } = await clientLinesOf(totalsWorld(), period);
+    expect(card.text()).toContain(`ClientsPaidUnpaidNot invoiced${lines}`);
+  });
+
+  it.each([
+    ["month", ["5:40", "$436.67", "$150.00", "$200.00"]],
+    ["year", ["6:40", "$536.67", "$150.00", "$200.00"]],
+    ["all", ["10:00", "$736.67", "$350.00", "$200.00"]],
+  ] as const)("%s: the lines add up to the four figures above them", async (period, [hours, earned, paid, unpaid]) => {
+    const { text, card } = await clientLinesOf(totalsWorld(), period);
+    for (const figure of figures(hours, earned, paid, unpaid)) expect(text).toContain(figure);
+
+    const lines = [...card.text().matchAll(LINE_FIGURES)];
+    const sum = (column: number, read: (shown: string) => number) =>
+      lines.reduce((total, found) => total + read(found[column] ?? ""), 0);
+    const minutes = (shown: string) => Number(shown.split(":")[0]) * 60 + Number(shown.split(":")[1]);
+    const cents = (shown: string) => Math.round(Number(shown.replace(/[$,]/g, "")) * 100);
+    expect(lines).toHaveLength(2);
+    expect(formatDuration(sum(1, minutes))).toBe(hours);
+    expect([2, 3, 4].map((column) => formatMoney(sum(column, cents), "USD"))).toEqual([earned, paid, unpaid]);
+  });
+
+  it("asks for a client's projects only on a press, and a second press removes them", async () => {
+    const w = totalsWorld();
+    const { card } = await clientLinesOf(w, "year");
+    card.text();
+    expect(api.projectsAsked).toEqual([]);
+
+    card.press(ACME_YEAR);
+    const opened = await withProjects(w, card);
+
+    expect(api.projectsAsked).toContainEqual({ period: "year", today: "2026-10-01", currency: "USD", clientId: "c1" });
+    expect(opened).toContain(
+      ACME_YEAR +
+        line("Website", "4:55", ["$491.67", "$150.00", "$200.00", "$141.67"]) +
+        line("Support", "1:00", NOTHING) +
+        BIRCH_SHORT,
+    );
+
+    card.press(ACME_YEAR);
+    expect(card.text()).toContain(ACME_YEAR + BIRCH_SHORT);
+    expect(card.text()).not.toContain("Website");
+  });
+
+  it("asks for the projects in the picked currency", async () => {
+    const w = totalsWorld();
+    addWork(w, { id: "usd", minutes: 60 });
+    addWork(w, { id: "eur", currency: "EUR", minutes: 30 });
+    browser("/dashboard/report");
+    const props = { period: "month" as const };
+    const view = mount(PeriodTotals, props);
+    const page = screen(view);
+    const show = () => answered(w, "u3", page, () => view.rerender(props));
+    await show();
+    page.propsOf(CurrencySelect).onChange("EUR");
+    await show();
+    const card = screen(mount(ClientLines, page.propsOf(ClientLines)));
+
+    card.press(line("Client eur", "0:30", ["€30.00", "€0.00", "€0.00", "€30.00"]));
+    const opened = await withProjects(w, card, "u3");
+
+    expect(api.projectsAsked).toContainEqual({
+      period: "month",
+      today: "2026-10-01",
+      currency: "EUR",
+      clientId: "c-eur",
+    });
+    expect(opened).toContain(line("Project eur", "0:30", ["€30.00", "€0.00", "€0.00", "€30.00"]));
+  });
+
+  it("shows a skeleton while the projects load, then a failed load with a retry, and keeps the lines", async () => {
+    const { card } = await clientLinesOf(totalsWorld(), "year");
+    const closed = card.text();
+
+    card.press(ACME_YEAR);
+    expect(card.skeletons()).toBe(1);
+    expect(card.text()).toBe(closed);
+
+    api.projectsError = new Error("down");
+    expect(card.alerts()).toEqual(["Couldn't load the projects.Try again"]);
+    expect(card.skeletons()).toBe(0);
+    card.press("Try again");
+    expect(api.projectsRetried).toBe(1);
+    expect(card.text()).toContain(ACME_YEAR);
+    expect(card.text()).toContain(BIRCH_SHORT);
+  });
+
+  it("says so when the opened client's time is gone by then", async () => {
+    const w = totalsWorld();
+    const { card } = await clientLinesOf(w, "year");
+    w.db.exec("DELETE FROM time_entries WHERE project_id IN ('p1', 'p3')");
+
+    card.press(ACME_YEAR);
+
+    expect(await withProjects(w, card)).toContain("No hours to show for this client.");
+  });
+
+  it("are not shown beside the empty card, while loading or after a failed load", async () => {
+    const none = "No ClientLines is shown";
+    const empty = open("/dashboard/report");
+    expect(await answered(totalsWorld(), "u3", empty.page)).toContain(EMPTY);
+    expect(() => empty.page.propsOf(ClientLines)).toThrow(none);
+
+    api.answers.clear();
+    const loading = open("/dashboard/report");
+    expect(loading.page.skeletons()).toBe(1);
+    expect(() => loading.page.propsOf(ClientLines)).toThrow(none);
+
+    api.error = new Error("down");
+    const failed = open("/dashboard/report");
+    expect(failed.page.alerts()).toHaveLength(1);
+    expect(() => failed.page.propsOf(ClientLines)).toThrow(none);
   });
 });

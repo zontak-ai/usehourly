@@ -1,11 +1,12 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { expect, setTheme, signUpByApi, startDemo, test, trpc } from "./helpers";
+import { expect, setTheme, signUpByApi, sql, startDemo, test, trpc } from "./helpers";
 
 /**
- * Totals (issue 828): This month, This year, All time and Tax year, on a desktop (1440 wide) and a phone (390 wide). The
- * time and invoices are those of src/__tests__/helpers/totals-world.ts without its non-billable day, made through the
- * API, with the clock pinned to Thursday, October 15, 2026.
+ * Totals (issues 828 and 829): This month, This year, All time and Tax year, on a desktop (1440 wide) and a phone (390
+ * wide), with one line per client under the figures: its bar's widths, opening its projects, and fifty clients on a
+ * phone. The time and invoices are those of src/__tests__/helpers/totals-world.ts without its non-billable day, made
+ * through the API, with the clock pinned to Thursday, October 15, 2026.
  */
 const TODAY = "2026-10-15";
 
@@ -16,11 +17,61 @@ const heading = (page: Page, name: string | RegExp) => page.getByRole("heading",
 const menuTotals = (page: Page) =>
   page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: "Totals" });
 
+/** A line's name, time and the three parts of its earned amount, in cents. */
+type Line = { name: string; time: string; paid: number; unpaid: number; notInvoiced: number };
+
+const ACME_YEAR: Line = { name: "Acme", time: "5:55", paid: 15000, unpaid: 20000, notInvoiced: 14167 };
+const BIRCH_SHORT: Line = { name: "Birch", time: "0:45", paid: 0, unpaid: 0, notInvoiced: 4500 };
+
 const VIEWS = [
-  { id: "month", label: "This month", figures: ["5:40", "$436.67", "$150.00", "$200.00"] },
-  { id: "year", label: "This year", figures: ["6:40", "$536.67", "$150.00", "$200.00"] },
-  { id: "all", label: "All time", figures: ["10:00", "$736.67", "$350.00", "$200.00"] },
+  {
+    id: "month",
+    label: "This month",
+    figures: ["5:40", "$436.67", "$150.00", "$200.00"],
+    lines: [{ name: "Acme", time: "4:55", paid: 15000, unpaid: 20000, notInvoiced: 4167 }, BIRCH_SHORT],
+  },
+  {
+    id: "year",
+    label: "This year",
+    figures: ["6:40", "$536.67", "$150.00", "$200.00"],
+    lines: [ACME_YEAR, BIRCH_SHORT],
+  },
+  {
+    id: "all",
+    label: "All time",
+    figures: ["10:00", "$736.67", "$350.00", "$200.00"],
+    lines: [ACME_YEAR, { name: "Birch", time: "4:05", paid: 20000, unpaid: 0, notInvoiced: 4500 }],
+  },
 ] as const;
+
+const dollars = (cents: number) =>
+  `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** A line's text, with the words a screen reader gets. */
+const lineText = ({ name, time, paid, unpaid, notInvoiced }: Line) =>
+  `${name}, ${time} hours, ${dollars(paid + unpaid + notInvoiced)} earned, ` +
+  `${dollars(paid)} paid, ${dollars(unpaid)} unpaid, ${dollars(notInvoiced)} not invoiced`;
+
+const clientsCard = (page: Page) => page.getByRole("region", { name: "Clients", exact: true });
+const clientLine = (page: Page, name: string) =>
+  clientsCard(page).getByRole("button", { name: new RegExp(`^${name}`) });
+
+async function setWidth(page: Page, isPhone: boolean) {
+  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+}
+
+/** The bar's coloured parts are as wide as their share of earned, within 3 pixels; a part of zero is not drawn. */
+async function expectBar(line: Locator, amounts: Line) {
+  const parts = (["paid", "unpaid", "notInvoiced"] as const).filter((part) => amounts[part] > 0);
+  await expect(line.locator("[data-part]")).toHaveCount(parts.length);
+  const track = (await line.locator('[data-cell="bar"] > [aria-hidden="true"]').boundingBox())?.width ?? 0;
+  expect(track).toBeGreaterThan(0);
+  const earned = amounts.paid + amounts.unpaid + amounts.notInvoiced;
+  for (const part of parts) {
+    const width = (await line.locator(`[data-part="${part}"]`).boundingBox())?.width ?? 0;
+    expect(Math.abs(width - (track * amounts[part]) / earned), `${amounts.name}: ${part}`).toBeLessThanOrEqual(3);
+  }
+}
 
 async function seed(page: Page) {
   await signUpByApi(page);
@@ -72,7 +123,7 @@ test("each period shows its figures, the address keeps the choice, and every vie
   isPhone,
   audit,
 }) => {
-  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await setWidth(page, isPhone);
   await seed(page);
   await page.goto("/dashboard/report");
   await expect(heading(page, "Totals")).toBeVisible();
@@ -120,6 +171,122 @@ test("each period shows its figures, the address keeps the choice, and every vie
       if (isPhone) expect((await segment.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
   }
+});
+
+test("each period shows one line per client, with a bar split by status", async ({ page, isPhone }) => {
+  await setWidth(page, isPhone);
+  await seed(page);
+  await page.goto("/dashboard/report");
+
+  for (const view of VIEWS) {
+    await test.step(view.label, async () => {
+      await choice(page, view.label).click();
+      await expectFigures(page, view.figures);
+      const lines = clientsCard(page).locator("button[aria-expanded]");
+      await expect(lines).toHaveText(view.lines.map(lineText));
+      for (const line of view.lines) await expectBar(clientLine(page, line.name), line);
+    });
+  }
+});
+
+test("a client opens its projects and closes them again, by press and by keyboard", async ({
+  page,
+  isPhone,
+  audit,
+}) => {
+  await setWidth(page, isPhone);
+  await seed(page);
+  await page.goto("/dashboard/report?period=year");
+  const acme = clientLine(page, "Acme");
+  const projects = clientsCard(page).getByRole("list", { name: "Projects of Acme" }).getByRole("listitem");
+  const expectOpen = async () => {
+    await expect(acme).toHaveAttribute("aria-expanded", "true");
+    await expect(projects).toHaveText(
+      [
+        { ...ACME_YEAR, name: "Website", time: "4:55" },
+        { name: "Support", time: "1:00", paid: 0, unpaid: 0, notInvoiced: 0 },
+      ].map(lineText),
+    );
+  };
+  const expectClosed = async () => {
+    await expect(acme).toHaveAttribute("aria-expanded", "false");
+    await expect(projects).toHaveCount(0);
+    await expect(acme).toBeVisible();
+  };
+
+  await expectClosed();
+  await acme.click();
+  await expectOpen();
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    await audit(`totals-client-open-${theme}`);
+  }
+  await acme.click();
+  await expectClosed();
+
+  await acme.focus();
+  await page.keyboard.press("Enter");
+  await expectOpen();
+  await page.keyboard.press("Enter");
+  await expectClosed();
+});
+
+const LONG_NAME = "Abcdefghij".repeat(8);
+
+/**
+ * Adds `count` clients to the signed-in account, each with one project at $100 an hour and time today, straight into the
+ * local database. The first has an 80-character name and 1001 hours ($100,100).
+ */
+async function addClients(page: Page, count: number) {
+  const session = (await (await page.request.get("/api/auth/session")).json()) as { user?: { id?: string } };
+  const userId = session.user?.id ?? "";
+  expect(userId).toMatch(/^[0-9a-f-]{20,}$/);
+  const numbers = `WITH RECURSIVE n(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM n WHERE n < ${Math.floor(count)})`;
+  const now = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+  const run = (insert: string) => sql(`${numbers} ${insert}`.replace(/\s+/g, " "));
+  run(`INSERT INTO clients (id, user_id, name, created_at)
+    SELECT 'c' || n || '-${userId}', '${userId}', CASE n WHEN 1 THEN '${LONG_NAME}' ELSE 'Client ' || n END, ${now} FROM n`);
+  run(`INSERT INTO projects (id, user_id, client_id, name, hourly_rate, billable, created_at)
+    SELECT 'p' || n || '-${userId}', '${userId}', 'c' || n || '-${userId}', 'Work', 10000, 1, ${now} FROM n`);
+  run(`INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, created_at, updated_at)
+    SELECT 'e' || n || '-${userId}', '${userId}', 'p' || n || '-${userId}', '${TODAY}',
+      CASE n WHEN 1 THEN 60060 ELSE 30 END, '', ${now}, ${now} FROM n`);
+}
+
+test("with fifty clients every line stays one line on a phone", async ({ page, isPhone }) => {
+  test.skip(!isPhone, "the width to prove is the phone's");
+  await setWidth(page, isPhone);
+  await seed(page);
+  await addClients(page, 48); // and Acme and Birch
+  await page.goto("/dashboard/report");
+
+  const lines = clientsCard(page).locator("button[aria-expanded]");
+  await expect(lines).toHaveCount(50);
+  const drawn = await lines.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const rightEdge = button.closest("section")?.getBoundingClientRect().right ?? 0;
+      const cells = [...button.querySelectorAll<HTMLElement>("[data-cell]")];
+      const texts = cells.filter((cell) => cell.dataset.cell !== "bar");
+      return {
+        height: Math.round(button.getBoundingClientRect().height),
+        wraps: texts.some(
+          (cell) => cell.getBoundingClientRect().height > 1.5 * Number.parseFloat(getComputedStyle(cell).lineHeight),
+        ),
+        cut: texts.some((cell) => cell.dataset.cell !== "name" && cell.scrollWidth > cell.clientWidth + 1),
+        outside: cells.some((cell) => cell.getBoundingClientRect().right > rightEdge),
+      };
+    }),
+  );
+  expect(new Set(drawn.map((line) => line.height)).size).toBe(1);
+  expect(drawn[0]?.height).toBeGreaterThanOrEqual(44);
+  expect(drawn.filter((line) => line.wraps || line.cut || line.outside)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  const long = clientLine(page, LONG_NAME);
+  await expect(long).toContainText("1001:00 hours, $100,100.00 earned");
+  const name = long.locator('[data-cell="name"]');
+  await expect(name).toHaveCSS("text-overflow", "ellipsis");
+  expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0)).toBe(true);
 });
 
 test("Totals in the menu opens This month, also from an open tax year section", async ({ page, isPhone }) => {
