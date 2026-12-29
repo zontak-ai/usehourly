@@ -19,6 +19,8 @@ function world() {
       update: vi.fn(),
       deleteMany: vi.fn(),
     },
+    // A merge writes with a raw UPDATE.
+    $queryRaw: vi.fn(),
     authUser: { findUnique: vi.fn(), create: vi.fn() },
   };
   const as = (id: string | null) =>
@@ -27,7 +29,8 @@ function world() {
 }
 
 function expectUntouched(prisma: ReturnType<typeof world>["prisma"]) {
-  for (const spy of [prisma.timeEntry.findMany, prisma.timeEntry.update, prisma.timeEntry.deleteMany]) {
+  const { findMany, update, deleteMany } = prisma.timeEntry;
+  for (const spy of [findMany, update, deleteMany, prisma.$queryRaw]) {
     expect(spy).toHaveBeenCalledTimes(0);
   }
 }
