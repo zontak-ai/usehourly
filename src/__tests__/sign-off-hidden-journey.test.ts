@@ -107,5 +107,9 @@ describe("an assistant while sign-off is hidden", () => {
     const text = JSON.stringify(r.result);
     expect(text).toContain("get_timesheet");
     expect(text).not.toContain("share_timesheet");
+    const { messages } = r.result as { messages: { content: { text: string } }[] };
+    expect(messages.map((m) => m.content.text)).toEqual([
+      "Prepare the timesheet for Acme for 2026-10-05 to 2026-10-11. Call get_timesheet for that client and range and show it as a table: a row per project, a column per day with hours, and the totals. List any weekdays with nothing logged and ask whether anything is missing before going on.",
+    ]);
   });
 });

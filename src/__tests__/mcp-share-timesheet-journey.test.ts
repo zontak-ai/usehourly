@@ -139,6 +139,11 @@ describe("an assistant shares a timesheet for sign-off", () => {
     expect(text).toContain("get_timesheet");
     expect(text).toContain("share_timesheet");
     expect(text).toMatch(/confirm/i);
+    expect(text).toContain("work descriptions");
+    expect(text).toContain("how long the link should work");
+    expect(text).toContain("whether the link shows amounts");
+    expect(text).toContain("the default is hours only");
+    expect(text).toContain("include_amounts");
     const { prompts } = (await s.rpc("prompts/list")).result as { prompts: { name: string; description: string }[] };
     expect(prompts.find((p) => p.name === "client_timesheet")?.description).toContain("sign-off");
   });
