@@ -85,7 +85,7 @@ export const PROMPTS: {
     build: (a) =>
       `Prepare the timesheet for ${a.client} for ${a.from} to ${a.to}. Call get_timesheet for that client and range and show it as a table: a row per project, a column per day with hours, and the totals. List any weekdays with nothing logged and ask whether anything is missing before going on.` +
       (feature("signOff")
-        ? " Then ask me whether to include the work descriptions and how long the link should work, and only after I confirm call share_timesheet and give me the link to send to the client."
+        ? " Then ask me whether to include the work descriptions, whether the link shows amounts (each project's rate, the amounts and the total; the default is hours only) and how long the link should work. Set include_amounts to true only if I say yes to amounts. Only after I confirm call share_timesheet and give me the link to send to the client."
         : ""),
   },
   {
