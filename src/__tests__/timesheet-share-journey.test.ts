@@ -62,14 +62,14 @@ describe("making a link for a client", () => {
 
   it("will not share another account's project even if its id is guessed", async () => {
     const w = world();
-    await expect(w.as("u2").timesheetShare.create({ ...range, projectId: "p3" })).rejects.toThrow(/no logged time/);
+    await expect(w.as("u2").timesheetShare.create({ ...range, projectId: "p3" })).rejects.toThrow(/no approved time/);
     expect(w.shares).toHaveLength(0);
   });
 
   it("refuses empty ranges, huge ranges, bad lifetimes, sample accounts and strangers, creating nothing", async () => {
     const w = world();
     await expect(w.as("u1").timesheetShare.create({ from: "2026-12-01", to: "2026-12-07" })).rejects.toThrow(
-      /no logged time/,
+      /no approved time/,
     );
     await expect(w.as("u1").timesheetShare.create({ from: "2025-01-01", to: "2026-12-31" })).rejects.toThrow(
       /up to a year/,

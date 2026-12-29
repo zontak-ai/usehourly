@@ -136,6 +136,7 @@ export function setup(over: Partial<TokenRow> = {}) {
       update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => entryRow(data)),
       deleteMany: vi.fn(async () => ({ count: 1 })),
       groupBy: vi.fn(async () => []),
+      aggregate: vi.fn(async () => ({ _sum: { minutes: null } })),
     },
     invoice: {
       findFirst: vi.fn(async () => null),

@@ -738,7 +738,7 @@
     {
       "name": "annual_report",
       "title": "Year summary for taxes",
-      "description": "One calendar year: hours and earnings by quarter, month, client and project, plus invoices issued and paid (cash and accrual views).",
+      "description": "One calendar year: hours and earnings by quarter, month, client and project, plus invoices issued and paid (cash and accrual views). Only approved time counts; waitingMinutes is the time in drafts that still waits for approval, so zero totals do not always mean that no time was logged.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -781,6 +781,10 @@
             },
             "required": ["minutes", "billableMinutes", "earnedCents", "nonBillableMinutes", "entryCount", "workedDays"],
             "additionalProperties": {}
+          },
+          "waitingMinutes": {
+            "type": "number",
+            "description": "Draft minutes in the year that wait for the person's approval; not in totals or any other figure"
           },
           "months": {
             "type": "array",
@@ -1009,6 +1013,7 @@
         "required": [
           "year",
           "totals",
+          "waitingMinutes",
           "months",
           "quarters",
           "projects",

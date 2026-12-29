@@ -20,7 +20,8 @@ const DRAFT_DAY = { from: "2026-10-14", to: "2026-10-14" };
 const MONTH = { from: "2026-10-01", to: "2026-10-31" };
 const DRAFT_ID = "draft-entry-7f3a";
 const DRAFT_NOTE = "guessed by the assistant";
-const NOTHING_TO_SHARE = "There is no logged time in that range to share.";
+const NOTHING_TO_SHARE =
+  "There is no approved time in that range to share. Drafts are left out until you approve them in the Inbox.";
 
 /** The week's two entries; `draftState` is 'confirmed' to see today's output with no drafts at all. */
 function world(draftState: "draft" | "confirmed" = "draft") {

@@ -47,11 +47,17 @@ export async function buildAnnualWorkbook(
   if (business.ein) sum.addRow(["EIN", business.ein]);
   sum.addRow([]);
   const t = report.totals;
+  // Drafts are in no other figure, so while some wait the sheet names them and does not call the days "logged".
+  const hasDrafts = report.waitingMinutes > 0;
+  const draftRows: [string, number, string][] = hasDrafts
+    ? [["Draft hours waiting for approval (not counted)", report.waitingMinutes / 60, "0.00"]]
+    : [];
   const rows: [string, number | string, string?][] = [
     ["Total hours worked", t.minutes / 60, "0.00"],
     ["Billable hours", t.billableMinutes / 60, "0.00"],
     ["Non-billable hours", t.nonBillableMinutes / 60, "0.00"],
-    ["Days with time logged", t.workedDays, "0"],
+    [hasDrafts ? "Days with approved time" : "Days with time logged", t.workedDays, "0"],
+    ...draftRows,
     ["Earned (billable hours × project rate)", dollars(t.earnedCents), money],
     [
       `Invoiced (${report.invoices.count} invoice${report.invoices.count === 1 ? "" : "s"} issued in ${report.year})`,

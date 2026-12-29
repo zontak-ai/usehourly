@@ -40,7 +40,10 @@ function world() {
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     invoiceEmail: { create: vi.fn(async () => ({})) },
-    timeEntry: { findMany: vi.fn(async () => [{ date: "2026-03-02", minutes: 60, project_id: "p1" }]) },
+    timeEntry: {
+      findMany: vi.fn(async () => [{ date: "2026-03-02", minutes: 60, project_id: "p1" }]),
+      aggregate: vi.fn(async () => ({ _sum: { minutes: null } })),
+    },
     project: {
       findMany: vi.fn(async () => [
         {

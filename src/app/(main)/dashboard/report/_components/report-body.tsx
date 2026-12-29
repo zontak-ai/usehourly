@@ -15,6 +15,7 @@ import {
   INVOICE_HEAD,
   invoiceRows,
   monthRows,
+  noTimeWords,
   PAYMENT_HEAD,
   PAYMENT_NOTE,
   PERIOD_HEAD,
@@ -32,10 +33,10 @@ import { YearChart, YearFigures } from "./year-visuals";
 export type AnnualReport = inferRouterOutputs<AppRouter>["report"]["annual"];
 
 /** Phones: "Billable 12:30 · Received $800.00" under the month, skipping empty figures. */
-const periodDetail = (r: string[]) =>
+const periodDetail = (data: AnnualReport) => (r: string[]) =>
   [r[1] !== "–" && `${r[1]} worked`, r[2] !== "–" && `${r[2]} billable`, r[4] !== "–" && `${r[4]} received`]
     .filter(Boolean)
-    .join(" · ") || "Nothing logged";
+    .join(" · ") || noTimeWords(data, "Nothing logged");
 
 function QuarterTable({ data }: { data: AnnualReport }) {
   const money = useMoney();
@@ -44,7 +45,7 @@ function QuarterTable({ data }: { data: AnnualReport }) {
       head={["Quarter", ...PERIOD_HEAD]}
       rows={quarterRows(data, money)}
       total={periodTotal(data, money)}
-      phoneSummary={{ valueIndex: 3, detail: periodDetail }}
+      phoneSummary={{ valueIndex: 3, detail: periodDetail(data) }}
     />
   );
 }
@@ -62,12 +63,14 @@ function MonthTable({ data }: { data: AnnualReport }) {
         head={["Month", ...PERIOD_HEAD]}
         rows={monthRows(shownMonths, money)}
         total={periodTotal(data, money)}
-        phoneSummary={{ valueIndex: 3, detail: periodDetail }}
+        phoneSummary={{ valueIndex: 3, detail: periodDetail(data) }}
       />
       {(hidden > 0 || allMonths) && active.length > 0 && (
         <div className="border-t px-4 py-2 print:hidden">
           <Button type="button" variant="ghost" size="sm" onClick={() => setAllMonths((v) => !v)}>
-            {allMonths ? "Show only months with activity" : `Show all 12 months (${hidden} with nothing)`}
+            {allMonths
+              ? "Show only months with activity"
+              : `Show all 12 months (${hidden} with ${data.waitingMinutes > 0 ? "no approved time" : "nothing"})`}
           </Button>
         </div>
       )}
@@ -80,7 +83,13 @@ const ROW = "grid grid-cols-[minmax(0,1fr)_4.5rem_6.5rem] items-baseline gap-x-3
 
 function ClientProjectList({ data }: { data: AnnualReport }) {
   const money = useMoney();
-  if (data.clients.length === 0) return <Nothing>No time logged in {data.year}.</Nothing>;
+  if (data.clients.length === 0) {
+    return (
+      <Nothing>
+        {noTimeWords(data, "No time logged")} in {data.year}.
+      </Nothing>
+    );
+  }
   return (
     <div className="divide-y">
       {data.clients.map((c) => (

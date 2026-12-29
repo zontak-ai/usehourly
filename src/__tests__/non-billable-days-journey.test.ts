@@ -65,6 +65,7 @@ function world(initialDays: { user_id: string; date: string }[] = []) {
           (e) => e.user_id === where.user_id && (!where.date || (e.date >= where.date.gte && e.date <= where.date.lte)),
         ).map((e) => ({ ...e, project_id: "p1", started_at: null, project: withProject })),
       ),
+      aggregate: vi.fn(async () => ({ _sum: { minutes: null } })),
     },
     client: {
       count: vi.fn(async () => 0),
