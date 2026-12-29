@@ -10,8 +10,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const WEIGHTS_FILE = "e2e/shard-weights.json";
-const SPEC_FOLDER = "e2e";
+/** The committed timings, `{ "seconds": { "<spec file>": <seconds> } }`; scripts/e2e-shards.mjs plans with them. */
+export const WEIGHTS_FILE = "e2e/shard-weights.json";
+/** The folder of the browser tests; the keys of the timings start with it. */
+export const SPEC_FOLDER = "e2e";
 const MS_PER_TENTH_OF_SECOND = 100;
 
 // Every spec of one results.json, however deep its suite is nested (a file, then each `describe` inside it).
