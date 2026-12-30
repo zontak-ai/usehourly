@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { addDays, toISODate } from "../src/lib/dates";
 import { FEATURES } from "../src/lib/features";
@@ -8,8 +8,10 @@ import {
   dayTotal,
   expect,
   gotoClient,
+  newUser,
   openEntryEdit,
   pickClient,
+  refuse,
   seedFirstDay,
   setTheme,
   signUpByApi,
@@ -212,6 +214,88 @@ const mainLink = (page: Page, name: "Time" | "Invoices" | "Clients") =>
 /** A mark on the window, which a reload would lose. */
 const markDocument = (page: Page) => page.evaluate(() => Object.assign(window, { sameDocument: true }));
 const isSameDocument = (page: Page) => page.evaluate(() => "sameDocument" in window);
+
+/** Adds a client through the form and returns the short message that says so. */
+async function addClient(page: Page, name: string) {
+  await page.getByRole("button", { name: "New client" }).click();
+  await page.getByLabel("New client name").fill(name);
+  await page.getByRole("button", { name: "Add client" }).click();
+  return page.locator("[data-sonner-toast]").filter({ hasText: "Client added. Add its projects next." });
+}
+
+const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main pages" });
+
+/** How far the message's bottom edge is above the menu's top edge, in px; below 0 the two overlap. */
+async function gapAboveMenu(page: Page, message: Locator) {
+  const [box, menu] = await Promise.all([message.boundingBox(), mainMenu(page).boundingBox()]);
+  return box && menu ? menu.y - (box.y + box.height) : Number.NaN;
+}
+
+/** How far the message's bottom edge is from `expected` px above the bottom of the window. */
+async function offBottomPlace(page: Page, message: Locator, expected: number) {
+  const box = await message.boundingBox();
+  const height = page.viewportSize()?.height ?? 0;
+  return box ? Math.abs(height - (box.y + box.height) - expected) : Number.NaN;
+}
+
+test("on a phone a short message stands above the bottom menu, so a tab can be tapped", async ({ page, isPhone }) => {
+  test.skip(!isPhone, "a wide screen has no bottom menu");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startFreshAccount(page, "Acme Studio");
+
+  await test.step("at 390 px the message is above the menu and Time opens while it shows", async () => {
+    await page.goto("/dashboard/clients");
+    const message = await addClient(page, "Second Co");
+    await expect.poll(() => gapAboveMenu(page, message)).toBeGreaterThanOrEqual(0);
+    // A plain tap waits until a covered tab is free again, so the message must still be there and the tap be quick.
+    await expect(message).toBeVisible();
+    await mainLink(page, "Time").tap({ timeout: 1000 });
+    await expect(page).toHaveURL(/\/dashboard\/month/);
+  });
+
+  await test.step("at 620 px, past sonner's own phone width, the menu is still at the bottom", async () => {
+    await page.setViewportSize({ width: 620, height: 844 });
+    await page.goto("/dashboard/clients");
+    const message = await addClient(page, "Third Co");
+    await expect.poll(() => gapAboveMenu(page, message)).toBeGreaterThanOrEqual(0);
+  });
+
+  await test.step("with a bottom safe area the menu and the message both move up", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/dashboard/clients");
+    await expect(mainMenu(page)).toBeVisible();
+    const before = await mainMenu(page).boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, right: 0, bottom: 34, left: 0 } });
+    await page.goto("/dashboard/clients");
+    await expect.poll(async () => (await mainMenu(page).boundingBox())?.y).toBeCloseTo((before?.y ?? 0) - 34, 0);
+    const message = await addClient(page, "Fourth Co");
+    await expect.poll(() => gapAboveMenu(page, message)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+test("on a wide screen a short message keeps its place at the bottom", async ({ page, isPhone }) => {
+  test.skip(isPhone, "a phone places the message above its menu");
+  await startFreshAccount(page, "Acme Studio");
+  await page.goto("/dashboard/clients");
+  const message = await addClient(page, "Second Co");
+  await expect.poll(() => offBottomPlace(page, message, 24)).toBeLessThanOrEqual(1);
+});
+
+test("on a phone a page without the menu keeps a short message at the bottom", async ({ page, isPhone }) => {
+  test.skip(!isPhone, "a wide screen has its own place for the message");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await refuse(page, "account.register", "Sign-up is closed for a moment.");
+  await page.goto("/auth/v2/register");
+  await page.waitForLoadState("networkidle"); // before the page's script runs, the button would post the form itself
+  const user = newUser();
+  await page.getByLabel("Name", { exact: true }).fill(user.name);
+  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  const message = page.locator("[data-sonner-toast]").filter({ hasText: "Sign-up is closed for a moment." });
+  await expect.poll(() => offBottomPlace(page, message, 16)).toBeLessThanOrEqual(1);
+});
 
 test("a saved rate and then a changed entry show on Clients without a reload", async ({ page, isPhone }) => {
   await seedFirstDay(page, { rate: 0, minutes: [120] });
