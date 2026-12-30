@@ -12,6 +12,8 @@ export function MonthSummary(props: {
   entries: Parameters<typeof MonthProgress>[0]["entries"];
   goal: Parameters<typeof MonthProgress>[0]["goal"];
   dayTotals: Record<string, number>;
+  /** The shown month's time in drafts, which `dayTotals` leaves out. */
+  waitingMinutes: number;
 }) {
   const worked = Object.values(props.dayTotals).some((m) => m > 0);
   return (
@@ -21,7 +23,9 @@ export function MonthSummary(props: {
       {worked ? (
         <MonthFacts dayTotals={props.dayTotals} />
       ) : (
-        <p className="text-muted-foreground text-sm">No time logged this month yet.</p>
+        <p className="text-muted-foreground text-sm">
+          {props.waitingMinutes > 0 ? "No approved time this month yet." : "No time logged this month yet."}
+        </p>
       )}
     </section>
   );

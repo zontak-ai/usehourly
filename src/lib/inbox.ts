@@ -1,6 +1,6 @@
 /**
- * The rules of the Inbox page: the drafts by day, what an approval names, where the focus goes, the week's split, and
- * the words and times of the agents' log.
+ * The rules of the Inbox page: the drafts by day, what an approval names, where the focus goes, and the words and times
+ * of the agents' log.
  */
 import type { inferRouterOutputs } from "@trpc/server";
 
@@ -47,17 +47,6 @@ export function nextToApprove(days: readonly DayGroup<Shown>[], id: string): str
   const ids = days.flatMap((day) => day.items.filter((d) => d.started_at === null || d.id === id)).map((d) => d.id);
   const at = ids.indexOf(id);
   return ids[at + 1] ?? ids[at - 1] ?? null;
-}
-
-/** The minutes of a week's entries, split into confirmed ones and drafts that wait. */
-export function splitByState(entries: readonly { state: string; minutes: number }[]) {
-  let confirmed = 0;
-  let waiting = 0;
-  for (const { state, minutes } of entries) {
-    if (state === "draft") waiting += minutes;
-    else confirmed += minutes;
-  }
-  return { confirmed, waiting };
 }
 
 type DecidedEvent = Extract<InboxEvent, { kind: "decided" }>;

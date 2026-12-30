@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { LoadFailed } from "@/components/load-failed";
 import { PageShell } from "@/components/page-shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WaitingLink } from "@/components/waiting-link";
 import { formatDuration } from "@/lib/duration";
 import { isCurrency } from "@/lib/money";
 import { summaryInput, type TotalsTab } from "@/lib/totals-address";
@@ -60,7 +61,11 @@ export function PeriodTotals({ period }: { period: Period }) {
             <NoHours sentence={PERIOD_WORDS[period].empty} waitingMinutes={data.waitingMinutes} />
           ) : (
             <>
-              <FourFigures name={PERIOD_WORDS[period].name} figures={data.figures} />
+              <FourFigures
+                name={PERIOD_WORDS[period].name}
+                figures={data.figures}
+                waitingMinutes={data.waitingMinutes}
+              />
               {/* The projects of a line are asked in the currency of the lines shown. */}
               <ClientLines clients={data.clients} question={{ ...periodInput, currency: data.currency }} />
             </>
@@ -93,10 +98,16 @@ function NoHours({ sentence, waitingMinutes }: { sentence: string; waitingMinute
   );
 }
 
-function FourFigures({ name, figures }: { name: string; figures: Figures }) {
+/** `waitingMinutes` is the period's time in drafts, which Hours leaves out. */
+function FourFigures({ name, figures, waitingMinutes }: { name: string; figures: Figures; waitingMinutes: number }) {
   const money = useMoney();
   const cells = [
-    { label: "Hours", value: formatDuration(figures.minutes), hint: "Time you logged" },
+    {
+      label: "Hours",
+      value: formatDuration(figures.minutes),
+      beside: <WaitingLink minutes={waitingMinutes} />,
+      hint: "Time you logged",
+    },
     { label: "Earned", value: money(figures.earnedCents), hint: "Billable time at today's rates" },
     { label: "Paid", value: money(figures.paidCents), hint: "On invoices marked paid" },
     { label: "Unpaid", value: money(figures.unpaidCents), hint: "On invoices not paid yet" },
@@ -107,8 +118,9 @@ function FourFigures({ name, figures }: { name: string; figures: Figures }) {
         {cells.map((cell) => (
           <div key={cell.label} className="flex min-w-0 flex-col gap-1">
             <dt className="text-foreground/75 font-mono text-[11px] tracking-widest uppercase">{cell.label}</dt>
-            <dd className="font-display text-xl leading-none font-extrabold tabular-nums sm:text-3xl lg:text-2xl xl:text-3xl">
+            <dd className="font-display flex flex-wrap items-center gap-x-2 text-xl leading-none font-extrabold tabular-nums sm:text-3xl lg:text-2xl xl:text-3xl">
               {cell.value}
+              {cell.beside}
             </dd>
             <dd className="text-foreground/75 text-sm">{cell.hint}</dd>
           </div>

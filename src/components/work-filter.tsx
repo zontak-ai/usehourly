@@ -4,6 +4,7 @@ import { EntryRow } from "@/components/day/entry-row";
 import { HoursChip } from "@/components/hours-chip";
 import { useProjectShade } from "@/components/project-logo";
 import { SegmentedSwitch } from "@/components/segmented-switch";
+import { WaitingLink } from "@/components/waiting-link";
 import { fromISODate } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { savedId } from "@/lib/optimistic-entries";
@@ -111,7 +112,10 @@ export function ProjectGroups({
             {g.project} <span className="text-muted-foreground font-normal">· {g.client}</span>
           </span>
         </h3>
-        <HoursChip label="Total">{formatDuration(g.minutes)}</HoursChip>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-2">
+          <WaitingLink minutes={g.waiting} />
+          <HoursChip label="Total">{formatDuration(g.minutes)}</HoursChip>
+        </div>
       </div>
       <ul className="divide-foreground/10 divide-y">
         {g.items.map((e) => (
@@ -148,7 +152,7 @@ export function WorkToolbar({
       <div className="flex flex-wrap items-center gap-2">
         <WorkModeSwitch mode={mode} onMode={onMode} />
         <p className="text-muted-foreground text-xs">
-          {mode === "day" ? "Newest day first." : "The project with the most time first."}
+          {mode === "day" ? "Newest day first." : "The project with the most approved time first."}
         </p>
       </div>
       {projects && projects.length > 1 && onProjectId && (

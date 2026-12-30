@@ -189,30 +189,43 @@ export const projectRouter = router({
     }),
   ),
 
-  /** Logged minutes per project: all-time and within [from, to] (e.g. this month). */
+  /**
+   * Minutes per project: `total` (all time) and `range` (within [from, to], e.g. this month) count approved time only,
+   * `waiting` is the range's time in drafts, and `last` is the newest day of any entry, drafts included.
+   */
   totals: protectedProcedure
     .input(z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
     .query(async ({ ctx, input }) => {
       const [all, range] = await Promise.all([
-        // The newest day too (the Clients list says how long a quiet client has been quiet); the covering index has it.
+        // The newest day too (the Clients list says how long a quiet client has been quiet). Grouped by `state` as well,
+        // to leave drafts out of the sums; the covering index does not hold `state`.
         ctx.prisma.timeEntry.groupBy({
-          by: ["project_id"],
+          by: ["project_id", "state"],
           where: { user_id: ctx.userId },
           _sum: { minutes: true },
           _max: { date: true },
         }),
         ctx.prisma.timeEntry.groupBy({
-          by: ["project_id"],
+          by: ["project_id", "state"],
           where: { user_id: ctx.userId, date: { gte: input.from, lte: input.to } },
           _sum: { minutes: true },
         }),
       ]);
-      const out: Record<string, { total: number; range: number; last: string | null }> = {};
-      for (const r of all) out[r.project_id] = { total: r._sum.minutes ?? 0, range: 0, last: r._max?.date ?? null };
+      const out: Record<string, { total: number; range: number; waiting: number; last: string | null }> = {};
+      const totalsOf = (projectId: string) => {
+        out[projectId] ??= { total: 0, range: 0, waiting: 0, last: null };
+        return out[projectId];
+      };
+      for (const r of all) {
+        const project = totalsOf(r.project_id);
+        const newest = r._max?.date ?? null;
+        if (newest && (!project.last || newest > project.last)) project.last = newest;
+        if (r.state !== "draft") project.total += r._sum.minutes ?? 0;
+      }
       for (const r of range) {
-        const entry = out[r.project_id] ?? { total: 0, range: 0, last: null };
-        entry.range = r._sum.minutes ?? 0;
-        out[r.project_id] = entry;
+        const project = totalsOf(r.project_id);
+        if (r.state === "draft") project.waiting += r._sum.minutes ?? 0;
+        else project.range += r._sum.minutes ?? 0;
       }
       return out;
     }),
