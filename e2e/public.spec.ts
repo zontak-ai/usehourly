@@ -64,6 +64,19 @@ test.describe("public pages", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(screenWidth);
   });
 
+  test("hours calculator: from-to times are counted and each line shows how it was read", async ({ page, isPhone }) => {
+    const screenWidth = isPhone ? 390 : 1440;
+    await page.setViewportSize({ width: screenWidth, height: isPhone ? 844 : 900 });
+    await page.goto("/tools/hours-calculator");
+    await page.waitForLoadState("networkidle"); // typed before the page's script runs, the text would be lost
+    await page.getByLabel("One time per line").fill("9-5\n22:00-01:00\n9-");
+
+    await expect(page.getByText("11.00 hours")).toBeVisible();
+    const rows = page.getByRole("list", { name: "How each line was read" }).getByRole("listitem");
+    await expect(rows).toHaveText([/9:00 to 17:00, 8:00$/, /22:00 to 1:00 the next day, 3:00$/, /left out$/]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(screenWidth);
+  });
+
   test("the privacy page says how voice entry handles your speech", async ({ page }) => {
     await page.goto("/privacy");
     const uses = page.getByRole("heading", { name: "What we do with it" }).locator("xpath=following-sibling::ul[1]");

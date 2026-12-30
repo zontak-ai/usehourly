@@ -3,25 +3,13 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { LogoMark } from "@/components/logo";
+import { minutesAfterMidnight, minutesBetween } from "@/lib/time-of-day";
 
 export const metadata: Metadata = {
   title: "Time between two times: hours and decimal hours | UseHourly",
   description: "The time from one clock time to another, as hours and minutes and as decimal hours. Free.",
   alternates: { canonical: "/tools/time-between" },
 };
-
-const DAY = 24 * 60;
-
-/** Minutes after midnight for a time such as "17:30", or null when it is not a time of day. */
-function minutesAfterMidnight(clock: string): number | null {
-  const [hours, minutes] = clock.split(":");
-  const hour = Number(hours);
-  // Without a colon, `minutes` is undefined and becomes NaN, so the result is null.
-  const minute = Number(minutes);
-  const inDay = Number.isInteger(hour) && hour >= 0 && hour < 24;
-  const inHour = Number.isInteger(minute) && minute >= 0 && minute < 60;
-  return inDay && inHour ? hour * 60 + minute : null;
-}
 
 const hoursAndMinutes = (total: number) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 
@@ -66,7 +54,7 @@ export default async function TimeBetweenPage({ searchParams }: { searchParams: 
   const to = String(search.to || "17:30");
   const start = minutesAfterMidnight(from);
   const end = minutesAfterMidnight(to);
-  const between = start === null || end === null ? null : (end - start + DAY) % DAY;
+  const between = start === null || end === null ? null : minutesBetween(start, end);
   return (
     <div className="bg-background text-foreground min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center px-6 py-5">
