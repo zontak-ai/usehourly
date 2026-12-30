@@ -2,11 +2,14 @@
 
 import { type KeyboardEvent, useRef, useState } from "react";
 
+import Link from "next/link";
+
 import { Archive, Pencil } from "lucide-react";
 
 import { ClientInitial } from "@/components/client-initial";
 import { ClientCurrency, useMoney } from "@/components/currency-provider";
 import { MoreMenu } from "@/components/more-menu";
+import { Button } from "@/components/ui/button";
 import { usualRate } from "@/lib/client-list";
 import { formatDuration } from "@/lib/duration";
 import { ROW_FIGURE } from "@/lib/figures";
@@ -94,7 +97,19 @@ export function ClientProfile({
             />
           </header>
 
-          <Figures unbilledCents={unbilled?.cents ?? 0} monthMinutes={monthMinutes} allMinutes={allMinutes} />
+          <Figures unbilled={unbilled} monthMinutes={monthMinutes} allMinutes={allMinutes} />
+
+          {/* Hidden while a form is open, so it cannot replace a form with unsaved text. */}
+          {unbilled && unbilled.noRate.minutes > 0 && !formOpen && (
+            <SetRate
+              client={c}
+              projectIds={unbilled.noRate.projectIds}
+              onEdit={(projectId) => {
+                setTab("projects");
+                editing.startEditing(projectId);
+              }}
+            />
+          )}
 
           <Tabs tabs={tabs} value={tab} onChange={setTab} clientId={c.id} />
 
@@ -139,19 +154,30 @@ function ProfileFacts({ email, rate }: { email: string | null; rate: number | nu
   return <p className="text-foreground/70 truncate text-sm">{parts.join(" · ")}</p>;
 }
 
-/** Three calm figures of equal weight (ROW_FIGURE, no amber): the money waiting, this month, all time. */
+/**
+ * Three calm figures of equal weight (ROW_FIGURE, no amber): what is waiting, this month, all time. Waiting is money;
+ * hours on projects without a rate are named under it, or are the figure when there is no money.
+ */
 function Figures({
-  unbilledCents,
+  unbilled,
   monthMinutes,
   allMinutes,
 }: {
-  unbilledCents: number;
+  unbilled: Unbilled | undefined;
   monthMinutes: number;
   allMinutes: number;
 }) {
   const money = useMoney();
-  const items = [
-    { label: "Not invoiced", value: money(unbilledCents) },
+  const cents = unbilled?.cents ?? 0;
+  const noRateMinutes = unbilled?.noRate.minutes ?? 0;
+  const noRate = formatDuration(noRateMinutes);
+  let waiting: { value: string; note?: string } = { value: money(cents) };
+  if (noRateMinutes > 0) {
+    waiting =
+      cents > 0 ? { value: money(cents), note: `+ ${noRate} with no rate` } : { value: noRate, note: "with no rate" };
+  }
+  const items: { label: string; value: string; note?: string }[] = [
+    { label: "Not invoiced", ...waiting },
     { label: "This month", value: formatDuration(monthMinutes) },
     { label: "All time", value: formatDuration(allMinutes) },
   ];
@@ -161,9 +187,39 @@ function Figures({
         <div key={f.label} className="bg-muted/70 flex min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2.5">
           <dt className="text-foreground/70 font-mono text-[10.5px] tracking-wider uppercase">{f.label}</dt>
           <dd className={`truncate ${ROW_FIGURE}`}>{f.value}</dd>
+          {/* Wraps, never truncates: a cell is narrow on a phone. */}
+          {f.note && <dd className="text-foreground/70 text-xs">{f.note}</dd>}
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * The way to the missing rate: the edit form of the first project here that has time without one. When none is on this
+ * card (it is archived, so it has no edit form here), New invoice has the rate box, for archived projects too.
+ */
+function SetRate({
+  client,
+  projectIds,
+  onEdit,
+}: {
+  client: ClientRow;
+  projectIds: string[];
+  onEdit: (projectId: string) => void;
+}) {
+  const project = client.projects.find((p) => projectIds.includes(p.id));
+  if (!project) {
+    return (
+      <Button asChild variant="outline" className="h-11 self-start">
+        <Link href={`/dashboard/invoices/new?client=${client.id}`}>Set a rate on a new invoice</Link>
+      </Button>
+    );
+  }
+  return (
+    <Button type="button" variant="outline" className="h-11 max-w-full self-start" onClick={() => onEdit(project.id)}>
+      <span className="truncate">Set a rate for {project.name}</span>
+    </Button>
   );
 }
 

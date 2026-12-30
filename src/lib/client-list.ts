@@ -7,6 +7,7 @@ import { fromISODate, spanDays } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { count } from "@/lib/plural";
 import { splitIdFromPath } from "@/lib/split-path";
+import type { Unbilled } from "@/lib/unbilled";
 
 /**
  * Clients with time this month first, then the quiet ones (no time this month), each group alphabetical. Before the
@@ -25,19 +26,23 @@ export function orderClients<T extends { id: string; name: string }>(
 }
 
 /**
- * The list in two groups: "To bill" (clients with billable time not on an invoice yet, the most money first, then by
- * name) and "All billed up" (time this month first, then the quiet ones, each alphabetical).
+ * The list in two groups: "To bill" (clients with billable time not on an invoice yet: the most money first, then the
+ * most time without an hourly rate, then by name) and "All billed up" (time this month first, then the quiet ones, each
+ * alphabetical).
  */
 export function groupClientList<T extends { id: string; name: string }>(
   clients: readonly T[],
-  unbilledCents: (client: T) => number,
+  unbilledOf: (client: T) => Pick<Unbilled, "cents" | "noRate"> | undefined,
   monthMinutes: (client: T) => number | undefined,
 ): { toBill: T[]; billed: { client: T; quiet: boolean }[] } {
+  const cents = (c: T) => unbilledOf(c)?.cents ?? 0;
+  const noRateMinutes = (c: T) => unbilledOf(c)?.noRate.minutes ?? 0;
+  const isWaiting = (c: T) => cents(c) > 0 || noRateMinutes(c) > 0;
   const toBill = clients
-    .filter((c) => unbilledCents(c) > 0)
-    .sort((a, b) => unbilledCents(b) - unbilledCents(a) || a.name.localeCompare(b.name));
+    .filter(isWaiting)
+    .sort((a, b) => cents(b) - cents(a) || noRateMinutes(b) - noRateMinutes(a) || a.name.localeCompare(b.name));
   const billed = orderClients(
-    clients.filter((c) => unbilledCents(c) <= 0),
+    clients.filter((c) => !isWaiting(c)),
     monthMinutes,
   );
   return { toBill, billed };

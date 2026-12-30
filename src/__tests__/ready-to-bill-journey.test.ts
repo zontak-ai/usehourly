@@ -34,7 +34,14 @@ describe("money right: the same hours are never billed twice", () => {
     const { prisma, entries } = memoryDb();
     const c = caller(prisma);
     expect(await c.invoice.unbilled()).toEqual([
-      { clientId: "c1", minutes: 120, cents: 20000, from: "2026-10-02", to: "2026-10-03" },
+      {
+        clientId: "c1",
+        minutes: 120,
+        cents: 20000,
+        noRate: { minutes: 0, projectIds: [] },
+        from: "2026-10-02",
+        to: "2026-10-03",
+      },
     ]);
 
     const { snapshot } = await c.invoice.create({ ...october, number: "INV-2026-001" });
