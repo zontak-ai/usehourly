@@ -11,6 +11,7 @@ import {
   openEntryEdit,
   pickClient,
   seedFirstDay,
+  setTheme,
   signUpByApi,
   startFreshAccount,
   test,
@@ -218,16 +219,20 @@ test("a saved rate and then a changed entry show on Clients without a reload", a
   await markDocument(page);
   const profile = page.getByRole("region", { name: "Acme Studio", exact: true });
   const figures = profile.getByTestId("client-figures");
-  await expect(figures).toContainText("Not invoiced$0.00");
+  await expect(figures).toContainText("Not invoiced2:00with no rate");
   await expect(figures).toContainText("This month2:00");
 
   await test.step("a saved rate: the card and the list show the money", async () => {
-    await profile.getByRole("button", { name: "Edit General" }).click();
+    const setRate = profile.getByRole("button", { name: "Set a rate for General" });
+    await setRate.click();
     await page.getByLabel("Rate per hour").fill("60");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(figures).toContainText("Not invoiced$120.00");
+    await expect(figures).not.toContainText("no rate");
+    await expect(setRate).toHaveCount(0);
     if (isPhone) await page.getByRole("link", { name: "All clients" }).click();
     await expect(clientRow(page, "Acme Studio")).toContainText("$120.00");
+    await expect(clientRow(page, "Acme Studio")).not.toContainText("no rate");
   });
 
   await test.step("a changed entry: the list and the card follow", async () => {
@@ -246,6 +251,79 @@ test("a saved rate and then a changed entry show on Clients without a reload", a
   });
 
   expect(await isSameDocument(page)).toBe(true);
+});
+
+/** Money only, money and hours without a rate, only such hours, and only time on a project that is not billable. */
+async function seedRates(page: Page) {
+  await signUpByApi(page);
+  const plan = [
+    { name: "Money Co", projects: [{ name: "Site", hourlyRate: 10_000, billable: true, minutes: 60 }] },
+    {
+      name: "Both Co",
+      projects: [
+        { name: "Build", hourlyRate: 20_000, billable: true, minutes: 60 },
+        { name: "Extras", hourlyRate: 0, billable: true, minutes: 120 },
+      ],
+    },
+    { name: "Hours Co", projects: [{ name: "Design", hourlyRate: 0, billable: true, minutes: 120 }] },
+    { name: "Internal Co", projects: [{ name: "Admin", hourlyRate: 0, billable: false, minutes: 60 }] },
+  ];
+  for (const c of plan) {
+    const client = await trpc<{ id: string }>(page, "clients.create", { name: c.name });
+    for (const { minutes, ...fields } of c.projects) {
+      const project = await trpc<{ id: string }>(page, "project.create", { clientId: client.id, ...fields });
+      await trpc(page, "entry.create", { projectId: project.id, date: PINNED_TODAY, minutes, note: "" });
+    }
+  }
+}
+
+test("hours without a rate stand under To bill, and the list and the profile say so", async ({
+  page,
+  isPhone,
+  audit,
+  shot,
+}) => {
+  await seedRates(page);
+  await page.clock.install({ time: MID_MONTH });
+  await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto("/dashboard/clients");
+  await expect(page.getByText("4 clients · $300.00 not invoiced yet")).toBeVisible();
+
+  await test.step("money first, then only hours; a project that is not billable waits for nothing", async () => {
+    const toBill = listGroup(page, "To bill").getByRole("link");
+    await expect(toBill).toHaveCount(3);
+    await expect(toBill.nth(0)).toContainText("Both Co");
+    await expect(toBill.nth(0)).toContainText("$200.00+ 2:00 no rate");
+    await expect(toBill.nth(1)).toContainText("Money Co");
+    await expect(toBill.nth(1)).toContainText("$100.00");
+    await expect(toBill.nth(1)).not.toContainText("no rate");
+    await expect(toBill.nth(2)).toContainText("Hours Co");
+    await expect(toBill.nth(2)).toContainText("2:00no rate");
+    const billed = listGroup(page, "All billed up").getByRole("link");
+    await expect(billed).toHaveCount(1);
+    await expect(billed.first()).toContainText("Internal Co");
+    await expect(billed.first()).not.toContainText("no rate");
+  });
+
+  const profiles = [
+    { name: "Hours Co", project: "Design", figure: "Not invoiced2:00with no rate" },
+    { name: "Both Co", project: "Extras", figure: "Not invoiced$200.00+ 2:00 with no rate" },
+  ];
+  for (const theme of ["light", "dark"] as const) {
+    await page.goto("/dashboard/clients");
+    await expect(listGroup(page, "To bill")).toBeVisible();
+    await setTheme(page, theme);
+    await audit(`Clients with hours without a rate, ${theme}`);
+    await shot(`clients-no-rate-${theme}`);
+    for (const { name, project, figure } of profiles) {
+      await pickClient(page, name);
+      const profile = page.getByRole("region", { name, exact: true });
+      await expect(profile.getByTestId("client-figures")).toContainText(figure);
+      await expect(profile.getByRole("button", { name: `Set a rate for ${project}` })).toBeVisible();
+      await audit(`${name}, ${theme}`);
+      await shot(`${name.replace(" ", "-").toLowerCase()}-${theme}`);
+    }
+  }
 });
 
 test("a lower rate reorders the list and the card stays on the same client", async ({ page, isPhone }) => {

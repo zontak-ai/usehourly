@@ -65,6 +65,15 @@ export async function undoInvoice(prisma: PrismaClient, userId: string, invoiceI
 
 type ProjectRow = { id: string; client_id: string; billable: boolean; hourly_rate: number };
 
+/** Adds a project's waiting minutes to its client's row, with their money; without a rate they are also in `noRate`. */
+function addWaiting(row: Unbilled, project: ProjectRow, minutes: number): void {
+  row.minutes += minutes;
+  row.cents += amountCents(minutes, project.hourly_rate);
+  if (project.hourly_rate > 0) return;
+  row.noRate.minutes += minutes;
+  row.noRate.projectIds.push(project.id);
+}
+
 /**
  * For clients on an invoice schedule: the unbilled time inside the latest period that is over (issue 100), unless an
  * invoice for the client already covers that whole period. `offDays` are the account's non-billable days.
@@ -142,8 +151,9 @@ async function dueInvoices(
 
 /**
  * Per client: the billable time not invoiced yet (running timers and drafts left out). One grouped read over the
- * entries plus the account's projects; the account filter on both is the isolation boundary. With the browser's
- * `today`, each row also says whether an invoice is due under the client's schedule (`due`).
+ * entries plus the account's projects; the account filter on both is the isolation boundary. Each row also names the
+ * part of that time on projects without an hourly rate (`noRate`), which `cents` alone cannot tell from no time. With
+ * the browser's `today`, each row also says whether an invoice is due under the client's schedule (`due`).
  */
 export async function unbilledByClient(prisma: PrismaClient, userId: string, today?: string): Promise<Unbilled[]> {
   // Independent reads started together (one round trip); the grouped sum is served by the partial index on
@@ -195,11 +205,11 @@ export async function unbilledByClient(prisma: PrismaClient, userId: string, tod
       clientId: p.client_id,
       minutes: 0,
       cents: 0,
+      noRate: { minutes: 0, projectIds: [] },
       from: g._min.date,
       to: g._max.date,
     };
-    row.minutes += minutes;
-    row.cents += amountCents(minutes, p.hourly_rate);
+    addWaiting(row, p, minutes);
     if (g._min.date < row.from) row.from = g._min.date;
     if (g._max.date > row.to) row.to = g._max.date;
     out.set(p.client_id, row);

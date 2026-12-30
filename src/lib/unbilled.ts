@@ -8,6 +8,11 @@ export type Unbilled = {
   minutes: number;
   /** What they are worth at the projects' current rates (rounding rules are applied only on the invoice itself). */
   cents: number;
+  /**
+   * The part of `minutes` that lies on billable projects without an hourly rate (it adds nothing to `cents`), and those
+   * projects; 0 and [] when every project has a rate.
+   */
+  noRate: { minutes: number; projectIds: string[] };
   /** The oldest and newest day with unbilled time. */
   from: string;
   to: string;

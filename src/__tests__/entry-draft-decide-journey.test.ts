@@ -65,7 +65,14 @@ describe("the person decides on drafts", () => {
 
     expect(w.stateOf("d1")).toBe("confirmed");
     expect(await w.c.invoice.unbilled()).toEqual([
-      { clientId: "c1", minutes: 90, cents: 15000, from: "2026-10-09", to: "2026-10-09" },
+      {
+        clientId: "c1",
+        minutes: 90,
+        cents: 15000,
+        noRate: { minutes: 0, projectIds: [] },
+        from: "2026-10-09",
+        to: "2026-10-09",
+      },
     ]);
     expect(w.decisions()).toEqual([
       {

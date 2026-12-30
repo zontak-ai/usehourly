@@ -13,12 +13,14 @@ export type ListItem = {
   line: string;
   /** What is waiting to be billed, written in the client's currency (only in "To bill"). */
   amount?: string;
+  /** The waiting hours on projects without an hourly rate, like "2:00" (only in "To bill"). */
+  noRate?: string;
   quiet?: boolean;
 };
 
 /**
- * The left half of the split view: a search, then "To bill · N" (each client with its amount) and "All billed up · N".
- * Each row is a real link to the client's own address (so it opens in a new tab and works without script); a plain
+ * The left half of the split view: a search, then "To bill · N" (each client with its amount, and its hours without a
+ * rate) and "All billed up · N". Each row is a real link to the client's own address (so it opens in a new tab and works without script); a plain
  * click selects it in place, keeping the search and the scroll.
  */
 export function ClientListPane({
@@ -87,11 +89,23 @@ function Row({ item, selected, onOpen }: { item: ListItem; selected: boolean; on
       title={c.name}
       line={item.line}
       quiet={item.quiet}
-      trailing={
-        item.amount && (
-          <span className="font-mono text-[13px] font-semibold tracking-tight tabular-nums">{item.amount}</span>
-        )
-      }
+      trailing={<Waiting amount={item.amount} noRate={item.noRate} />}
     />
+  );
+}
+
+/** The right end of a row: the money, or the hours without a rate when there is no money; a small line names them. */
+function Waiting({ amount, noRate }: Pick<ListItem, "amount" | "noRate">) {
+  const figure = amount ?? noRate;
+  if (!figure) return null;
+  return (
+    <span className="flex flex-col items-end">
+      <span className="font-mono text-[13px] font-semibold tracking-tight tabular-nums">{figure}</span>
+      {noRate && (
+        <span className="text-foreground/70 text-xs whitespace-nowrap">
+          {amount ? `+ ${noRate} no rate` : "no rate"}
+        </span>
+      )}
+    </span>
   );
 }
