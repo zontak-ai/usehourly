@@ -51,7 +51,7 @@ test("a project picked by hand for a meeting becomes a one-tap rule, used for th
   });
 });
 
-test("the last working day with no time gets one calm line: Add it now opens it, Not now hides it for that day", async ({
+test("the last working day with no time gets one calm line: Add it now opens it, Not now hides it for that day; the No time buttons have their own Not now", async ({
   page,
 }) => {
   await startFreshAccount(page);
@@ -116,5 +116,18 @@ test("the last working day with no time gets one calm line: Add it now opens it,
         .getByRole("navigation", { name: "Days with no time" })
         .getByRole("button", { name: new RegExp(`^${weekdayName},`) }),
     ).toBeVisible();
+  });
+
+  await test.step("the No time buttons' own Not now is a 44px target and removes their line, also after a reload", async () => {
+    const chips = page.getByRole("navigation", { name: "Days with no time" });
+    const notNow = chips.getByRole("button", { name: "Not now: hide the days with no time" });
+    const box = await notNow.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await notNow.click();
+    await expect(chips).toHaveCount(0);
+    await page.reload();
+    await expect(dayPanel(page)).toBeVisible();
+    await expect(chips).toHaveCount(0);
   });
 });

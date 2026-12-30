@@ -6,7 +6,7 @@ import { CalendarX } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { fromISODate } from "@/lib/dates";
-import { loadNotNow, MISSED_SHOWN, nudgeDay, saveNotNow } from "@/lib/day-nav";
+import { CHIPS_NOT_NOW_KEY, loadNotNow, MISSED_SHOWN, nudgeDay, saveNotNow } from "@/lib/day-nav";
 import { safeStorage } from "@/lib/offline-cache";
 
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -18,8 +18,9 @@ const full = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long"
 /**
  * The ONE place Today tells about days with no time (2026-10-23, the nudge since issue 99). The last weekday, when it
  * has nothing, gets a calm line: "Nothing logged on Thursday. Add it now · Not now" ("Not now" hides it for that date
- * on this device). Older empty weekdays are small buttons that open the day. Nothing shows when there are none. In the
- * app only: no email ever says this.
+ * on this device). Older empty weekdays are small buttons that open the day, with their own "Not now": it hides every
+ * day on that line for good on this device (issue 1341). Nothing shows when there are none. In the app only: no email
+ * ever says this.
  */
 export function MissedDays({
   days,
@@ -33,11 +34,15 @@ export function MissedDays({
   onPick: (d: string) => void;
 }) {
   const [notNow, setNotNow] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => setNotNow(loadNotNow(safeStorage())), []);
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    setNotNow(loadNotNow(safeStorage()));
+    setDismissed(loadNotNow(safeStorage(), CHIPS_NOT_NOW_KEY));
+  }, []);
 
   const others = days.filter((d) => d !== date);
   const nudge = nudgeDay(others, today, notNow);
-  const chips = others.filter((d) => d !== nudge);
+  const chips = others.filter((d) => d !== nudge && !dismissed.has(d));
   if (!nudge && chips.length === 0) return null;
   const shown = chips.slice(-MISSED_SHOWN); // the most recent ones
   const more = chips.length - shown.length;
@@ -68,7 +73,7 @@ export function MissedDays({
               size="sm"
               variant="ghost"
               className="h-8"
-              onClick={() => setNotNow(saveNotNow(safeStorage(), nudge))}
+              onClick={() => setNotNow(saveNotNow(safeStorage(), [nudge]))}
             >
               Not now
             </Button>
@@ -93,6 +98,17 @@ export function MissedDays({
             </button>
           ))}
           {more > 0 && <span className="text-foreground/60">and {more} more</span>}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            // min-h, not h: the sm size sets max-md:h-9, which would win on a phone. ml-0.5 makes the nav's gap 8px.
+            className="ml-0.5 min-h-11 min-w-11"
+            aria-label="Not now: hide the days with no time"
+            onClick={() => setDismissed(saveNotNow(safeStorage(), chips, CHIPS_NOT_NOW_KEY))}
+          >
+            Not now
+          </Button>
         </nav>
       )}
     </div>
