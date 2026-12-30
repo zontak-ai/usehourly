@@ -68,8 +68,8 @@ export function useInstallApp(): { offer: InstallOffer; install: () => Promise<v
 
 /**
  * While a timer runs, the home-screen icon carries a badge (App Badge API: installed apps on Android, Windows, macOS and
- * iPhone from iOS 16.4). It only READS the running-timer data the timer screens already fetch, so it adds no request to
- * any page; a stop anywhere in the app updates that data and clears the badge.
+ * iPhone from iOS 16.4). It only READS the running-timer data that the clock in the top bar fetches on every signed-in
+ * page (issue 1333), so it adds no request of its own; a stop anywhere in the app updates that data and clears the badge.
  */
 export function TimerBadge() {
   const running = trpc.entry.running.useQuery(undefined, { enabled: false });

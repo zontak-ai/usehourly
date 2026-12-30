@@ -1,12 +1,17 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   addEntries,
+  boxOf,
   dayEntries,
   dayTotal,
   expect,
+  expectHeaderFits,
   firstClient,
+  openAllEntries,
+  PHONE_SIZES,
   pastTimerLock,
+  setTheme,
   startFreshAccount,
   test,
   today,
@@ -279,4 +284,142 @@ test("after Stop, the buttons −5 min and +5 min say what they do (#1324)", asy
   await minus.click();
   await expect(watch).toContainText("Saved 0:01");
   await expect(minus).toBeDisabled();
+});
+
+// Issue 1333: the running timer in the top bar of every signed-in page.
+
+const topClock = (page: Page) => topBar(page).getByRole("timer");
+const topStop = (page: Page) => topBar(page).getByRole("button", { name: "Stop timer" });
+const topClockLink = (page: Page) => topBar(page).getByRole("link", { name: /Timer running/ });
+
+async function openTab(page: Page, name: "Time" | "Clients") {
+  await page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name }).click();
+  await expect(page).toHaveURL(name === "Time" ? /\/dashboard\/month/ : /\/dashboard\/clients/);
+}
+
+async function expectNoOverlapInARow(parts: Locator[]) {
+  const boxes = (await Promise.all(parts.map(boxOf))).sort((left, right) => left.x - right.x);
+  for (const [index, box] of boxes.entries()) {
+    const before = boxes[index - 1];
+    if (before) expect(box.x).toBeGreaterThanOrEqual(before.x + before.width - 0.5);
+  }
+}
+
+for (const size of [...PHONE_SIZES, { width: 1440, height: 900 }]) {
+  test(`at ${size.width} px, a running timer shows with Stop in the top bar of Clients (issue 1333)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await startFreshAccount(page, "Acme");
+    await openTab(page, "Clients");
+    await expect(page.getByRole("heading", { name: "Clients", level: 1 })).toBeVisible();
+    await expect(topClock(page)).toHaveCount(0);
+    const plainHeight = (await boxOf(topBar(page))).height;
+
+    await openTab(page, "Time");
+    await startButton(page).click();
+    await expect(stopButton(page)).toBeVisible();
+    await openTab(page, "Clients");
+    await expect(page.getByRole("heading", { name: "Clients", level: 1 })).toBeVisible();
+
+    for (const mode of ["light", "dark"] as const) {
+      await setTheme(page, mode);
+      await expect(topClock(page)).toBeInViewport({ ratio: 1 });
+      await expect(topStop(page)).toBeInViewport({ ratio: 1 });
+      expect((await boxOf(topBar(page))).height).toBeCloseTo(plainHeight, 0);
+      await expectHeaderFits(topBar(page), size.width);
+      await expectNoOverlapInARow([
+        topBar(page).getByRole("link", { name: "UseHourly", exact: true }),
+        topClockLink(page),
+        topStop(page),
+        topBar(page).getByRole("button", { name: "Search" }).locator("visible=true"),
+        topBar(page).getByRole("button", { name: "Dark mode" }),
+        topBar(page).getByRole("button", { name: /^Account menu for/ }),
+      ]);
+    }
+
+    await topStop(page).click();
+    await expect(topClock(page)).toHaveCount(0);
+    await expect(page.getByText("Saved 0:01 · General · Acme")).toBeVisible();
+    await openTab(page, "Time");
+    await expect(dayEntries(page)).toHaveCount(1);
+    await expect(startButton(page)).toBeVisible();
+  });
+}
+
+test("at 360 px, a long project name is cut and a run of over 10 hours is not (issue 1333)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startFreshAccount(page, "Acme");
+  const [project] = (await firstClient(page)).projects;
+  const longName = "Portal redesign ".repeat(4).slice(0, 60);
+  await trpc(page, "project.update", { id: project.id, name: longName });
+  await page.goto("/dashboard/clients");
+  await expect(page.getByRole("heading", { name: "Clients", level: 1 })).toBeVisible();
+  const plainHeight = (await boxOf(topBar(page))).height;
+
+  await trpc(page, "entry.start", { projectId: project.id, date: today(), note: "" });
+  // Only the browser's clock moves ahead: the server's start time stays as it is.
+  await page.clock.setFixedTime(new Date(Date.now() + 11 * 60 * 60_000));
+  await page.reload();
+  await expect(topClock(page)).toHaveText(/^1[01]:\d\d:\d\d$/);
+
+  const isCut = (part: Locator) => part.evaluate((element) => element.scrollWidth > element.clientWidth);
+  expect(await isCut(topClockLink(page).getByText(longName, { exact: true }))).toBe(true);
+  expect(await isCut(topClock(page))).toBe(false);
+  expect((await boxOf(topBar(page))).height).toBeCloseTo(plainHeight, 0);
+  await expectHeaderFits(topBar(page), 360);
+  await expectNoOverlapInARow([topClock(page), topStop(page)]);
+});
+
+test("on Time only one clock shows, and the Month view uses the top bar's (issue 1333)", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  const visibleClocks = page.getByRole("timer").locator("visible=true");
+  await startButton(page).click();
+  await expect(timerRegion(page).getByRole("timer")).toBeVisible();
+  await expect(visibleClocks).toHaveCount(1);
+
+  await page.goto("/dashboard/month?date=2026-01-15");
+  await expect(page.getByRole("region", { name: "Timer running" }).getByRole("timer")).toBeVisible();
+  await expect(visibleClocks).toHaveCount(1);
+
+  await page.goto("/dashboard/month");
+  await expect(stopButton(page)).toBeVisible();
+  await openAllEntries(page);
+  await expect(topClock(page)).toBeVisible();
+  await expect(visibleClocks).toHaveCount(1);
+});
+
+test("the clock in the top bar opens Time, which shows its own strip (issue 1333)", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  await startButton(page).click();
+  await expect(stopButton(page)).toBeVisible();
+  await openTab(page, "Clients");
+  await topClockLink(page).click();
+  await expect(page).toHaveURL(/\/dashboard\/month/);
+  await expect(stopButton(page)).toBeVisible();
+  await expect(page.locator("[data-topbar-timer]")).toBeHidden();
+});
+
+test("Stop in the top bar after a stop in another tab ends that clock too (issue 1333)", async ({ page }) => {
+  await startHereStopInAnotherTab(page);
+  await openTab(page, "Clients");
+  await topStop(page).click();
+  await expect(page.getByText("No timer is running.")).toBeVisible();
+  await expect(topClock(page)).toHaveCount(0);
+  await expect(topStop(page)).toHaveCount(0);
+});
+
+test("Help shows the clock of a running timer to a signed-in person (issue 1333)", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  const [project] = (await firstClient(page)).projects;
+  await trpc(page, "entry.start", { projectId: project.id, date: today(), note: "" });
+  // Help's top bar holds no tabs, so it is found by its light/dark switch.
+  const header = page.locator("header").filter({ has: page.getByRole("button", { name: "Dark mode" }) });
+  for (const size of PHONE_SIZES) {
+    await page.setViewportSize(size);
+    await page.goto("/help");
+    await expect(header.getByRole("timer")).toBeInViewport({ ratio: 1 });
+    await expect(header.getByRole("button", { name: "Stop timer" })).toBeInViewport({ ratio: 1 });
+    await expectHeaderFits(header, size.width);
+  }
 });

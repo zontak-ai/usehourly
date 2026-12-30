@@ -3,6 +3,10 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* The running timer (issue 1333): `timer-strip:` while the page draws the Time page's own timer, `topbar-timer:` while
+   the clock in the top bar is the one shown. */
+@custom-variant timer-strip (&:is(body:has([data-timer-strip]) *));
+@custom-variant topbar-timer (&:is(body:has([data-topbar-timer]):not(:has([data-timer-strip])) *));
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);

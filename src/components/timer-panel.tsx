@@ -18,11 +18,35 @@ export const STOPPED_EVENT = "hourly:timer-stopped";
 
 export type Stopped = { id: string; minutes: number; where: string; projectId?: string; note?: string };
 
-export function timerParts(totalSeconds: number) {
+function timerParts(totalSeconds: number) {
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
   return { h, m, s, text: `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` };
+}
+
+/**
+ * The running timer, the one source of every clock in the app: the query, a tick each second and the elapsed time.
+ * `entry` is null when no timer runs. `seconds` (and `text`, as h:mm:ss) is the whole entry: the minutes a resumed
+ * entry already had, plus this run (`runSeconds`).
+ */
+export function useRunningTimer() {
+  const running = trpc.entry.running.useQuery();
+  const [now, setNow] = useState(() => Date.now());
+  const entry = running.data?.started_at ? running.data : null;
+
+  useEffect(() => {
+    if (!entry) return;
+    // At once, not a second later: the clock in the top bar is mounted long before a timer starts.
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [entry]);
+
+  const startedAt = entry?.started_at ? new Date(entry.started_at).getTime() : 0;
+  const runSeconds = entry ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
+  const seconds = (entry?.minutes ?? 0) * 60 + runSeconds;
+  return { entry, now, startedAt, runSeconds, seconds, text: timerParts(seconds).text };
 }
 
 /**
@@ -75,14 +99,11 @@ export function useStopTimer() {
  */
 export function TimerPanel() {
   const utils = trpc.useUtils();
-  const running = trpc.entry.running.useQuery();
+  const { entry, text } = useRunningTimer();
   const discard = trpc.entry.delete.useMutation();
   const { stopTimer, stopping } = useStopTimer();
-  const [now, setNow] = useState(() => Date.now());
   const [stopped, setStopped] = useState<Stopped | null>(null);
   const lockedUntil = useRef(0);
-
-  const entry = running.data?.started_at ? running.data : null;
 
   useEffect(() => {
     const onStopped = (e: Event) => {
@@ -101,15 +122,6 @@ export function TimerPanel() {
     const id = setTimeout(() => setStopped(null), DECIDE_MS);
     return () => clearTimeout(id);
   }, [stopped]);
-
-  useEffect(() => {
-    if (!entry) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [entry]);
-
-  const startedAt = entry?.started_at ? new Date(entry.started_at).getTime() : 0;
-  const t = timerParts(Math.max(0, Math.floor((now - startedAt) / 1000)));
 
   async function onDiscard() {
     if (!stopped || Date.now() < lockedUntil.current) return;
@@ -164,7 +176,8 @@ export function TimerPanel() {
   if (!entry) return null;
 
   return (
-    <section aria-label="Timer running" className={shell}>
+    // `data-timer-strip` hides the clock in the top bar while this one is on the page (globals.css).
+    <section aria-label="Timer running" data-timer-strip className={shell}>
       <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
         <span className="bg-amber size-2.5 shrink-0 animate-pulse rounded-full" aria-hidden />
         <div className="min-w-0">
@@ -177,7 +190,7 @@ export function TimerPanel() {
         </div>
       </div>
       <span role="timer" aria-live="off" className="font-display text-3xl leading-none font-extrabold tabular-nums">
-        {t.text}
+        {text}
       </span>
       <button
         type="button"
