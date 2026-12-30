@@ -2,6 +2,7 @@ import type { FormEvent, ReactElement, ReactNode } from "react";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { InvoiceDetailsCard } from "@/app/(main)/dashboard/invoices/new/_components/invoice-details-card";
 import { InvoicePreviewCard } from "@/app/(main)/dashboard/invoices/new/_components/invoice-preview";
 import { InvoiceReview } from "@/app/(main)/dashboard/invoices/new/_components/invoice-review";
 import { NewInvoiceView } from "@/app/(main)/dashboard/invoices/new/_components/new-invoice-view";
@@ -16,15 +17,17 @@ import { callToolOverHttp } from "./helpers/mcp-http-call";
 
 /**
  * New invoice with a draft waiting (issue 1339): the live card, "Preview invoice" and the saved invoice show the same
- * amount, and the page names what it leaves out. The page runs on the small stand-in for React's hooks, over a stand-in
- * for the tRPC client that answers from the real procedures on a migrated SQLite; the drafts come from the real MCP
- * endpoint.
+ * amount, and the page names what it leaves out. "Preview invoice" also waits for the suggested invoice number, so that
+ * no press is lost (issue 1368). The page runs on the small stand-in for React's hooks, over a stand-in for the tRPC
+ * client that answers from the real procedures on a migrated SQLite; the drafts come from the real MCP endpoint.
  */
 const api = vi.hoisted(() => ({
   /** Each query asked for, by procedure and input. */
   asked: new Map<string, { name: string; input: unknown }>(),
   /** Its answer as the browser receives it; the same object on each render. */
   answers: new Map<string, unknown>(),
+  /** The procedures whose query fails, each with its error. */
+  failures: new Map<string, Error>(),
   call: async (_name: string, _input: unknown): Promise<unknown> => undefined,
 }));
 
@@ -56,6 +59,8 @@ vi.mock("@/lib/trpc", () => {
   const procedure = (name: string) => ({
     useQuery: (input?: unknown, options?: { enabled?: boolean }) => {
       if (options?.enabled === false) return { data: undefined, error: null, isLoading: false, isPending: true };
+      const failure = api.failures.get(name);
+      if (failure) return { data: undefined, error: failure, isLoading: false, isPending: false };
       const key = `${name} ${JSON.stringify(input ?? null)}`;
       api.asked.set(key, { name, input });
       const waiting = !api.answers.has(key);
@@ -88,6 +93,7 @@ beforeEach(() => {
   vi.stubGlobal("document", new EventTarget());
   api.asked.clear();
   api.answers.clear();
+  api.failures.clear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -111,8 +117,12 @@ async function world({ rate = 6000, confirmed = 46 } = {}) {
   return { ...w, draft };
 }
 
-/** The New invoice page over `w`, once everything it asks for is answered. */
-async function open(w: Awaited<ReturnType<typeof world>>) {
+/**
+ * The New invoice page over `w`, once everything it asks for is answered. With `isNumberHeld`, the suggested invoice
+ * number stays unanswered until `answerNumber`.
+ */
+async function open(w: Awaited<ReturnType<typeof world>>, { isNumberHeld = false } = {}) {
+  let heldProcedure = isNumberHeld ? "invoice.nextNumber" : null;
   const overTheWire = <T>(data: T) => JSON.parse(JSON.stringify(data ?? null)) as T;
   const procedures = w.c as unknown as Record<string, Record<string, (input: unknown) => Promise<unknown>>>;
   api.call = async (name, input) => {
@@ -129,9 +139,9 @@ async function open(w: Awaited<ReturnType<typeof world>>) {
   async function settle() {
     for (;;) {
       page.text();
-      const open = [...api.asked.keys()].filter((key) => !api.answers.has(key));
+      const open = [...api.asked].filter(([key, query]) => !api.answers.has(key) && query.name !== heldProcedure);
       if (!open.length) return;
-      for (const key of open) await answer(key);
+      for (const [key] of open) await answer(key);
       view.rerender({});
     }
   }
@@ -150,6 +160,13 @@ async function open(w: Awaited<ReturnType<typeof world>>) {
       return /Total[\d.]+ h(\$[\d,.]+)/.exec(card)?.[1];
     },
     previewDisabled: () => page.propsOf(DocButton).disabled,
+    /** The invoice number the form holds. */
+    number: () => page.propsOf(InvoiceDetailsCard).values.number,
+    typeNumber: (value: string) => page.propsOf(InvoiceDetailsCard).onNumber(value),
+    async answerNumber() {
+      heldProcedure = null;
+      await settle();
+    },
     submit: () =>
       (view.value as ReactElement<{ onSubmit: (e: FormEvent) => void }>).props.onSubmit({
         preventDefault: () => undefined,
@@ -280,5 +297,55 @@ describe("New invoice with a draft waiting (issue 1339)", () => {
     const invoice = await open(await world({ rate: 0 }));
 
     expect(invoice.page.text()).toContain(`Every project in this period has a $0.00 ${ZERO}`);
+  });
+});
+
+describe("New invoice before the suggested number is there (issue 1368)", () => {
+  it("#1368: Preview invoice waits for the suggested number, and the review step carries it", async () => {
+    const invoice = await open(await world(), { isNumberHeld: true });
+
+    expect(invoice.total()).toBe("$46.00");
+    expect(invoice.previewDisabled()).toBe(true);
+
+    await invoice.answerNumber();
+
+    expect(invoice.previewDisabled()).toBe(false);
+    invoice.submit();
+    // The world already holds INV-2026-004 (billed-world.ts).
+    expect((await invoice.review()).snapshot.number).toBe("INV-2026-005");
+  });
+
+  it("#1368: when the suggestion fails, Preview invoice is on and a typed number is previewed", async () => {
+    api.failures.set("invoice.nextNumber", new Error("The server did not answer"));
+    const invoice = await open(await world());
+
+    expect(invoice.number()).toBe("");
+    expect(invoice.previewDisabled()).toBe(false);
+
+    invoice.typeNumber("INV-2026-042");
+    invoice.submit();
+
+    expect((await invoice.review()).snapshot.number).toBe("INV-2026-042");
+  });
+
+  it("#1368: a number typed while the suggestion is unanswered turns the button on and is kept", async () => {
+    const invoice = await open(await world(), { isNumberHeld: true });
+
+    invoice.typeNumber("A-7");
+    expect(invoice.previewDisabled()).toBe(false);
+
+    await invoice.answerNumber();
+
+    expect(invoice.number()).toBe("A-7");
+  });
+
+  it("#1368: a number cleared by hand leaves Preview invoice on, so the browser can point at the field", async () => {
+    const invoice = await open(await world());
+    expect(invoice.number()).toBe("INV-2026-005");
+
+    invoice.typeNumber("");
+
+    expect(invoice.number()).toBe("");
+    expect(invoice.previewDisabled()).toBe(false);
   });
 });
