@@ -1,7 +1,9 @@
 // Quick look at the staging copy after a deploy: the health check, the banner, no indexing, and the public pages.
 //   npm run staging:smoke            (uses https://staging.usehourly.app; STAGING_URL overrides)
 // Exits 1 on the first problem. The browser suite can also be pointed at staging with E2E_BASE_URL.
-const base = (process.env.STAGING_URL ?? "https://staging.usehourly.app").replace(/\/+$/, "");
+import { STAGING_URL } from "./stress/recreate-staging.mjs";
+
+const base = (process.env.STAGING_URL ?? STAGING_URL).replace(/\/+$/, "");
 let failed = false;
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);

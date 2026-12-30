@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 /** The same public pages the smoke test opens first (e2e/smoke/production.spec.ts). */
 const PUBLIC_PAGES = ["/", "/auth/v2/login", "/auth/v2/register", "/help", "/privacy"];
 const WAIT_TRIES = 30;
-const WAIT_MS = 10_000;
+export const WAIT_MS = 10_000;
 const BUILT_ASSETS_DIR = ".open-next/assets";
 const GIVE_UP_WARNING =
   "::warning::The new version's script files were not all served after 5 minutes; the smoke test decides";
@@ -71,28 +71,43 @@ async function problemsOnce({ baseUrl, builtAssetsDir, fetch }) {
 }
 
 /**
- * Waits (up to WAIT_TRIES tries, WAIT_MS apart) until every public page answers 200 and asks only for script files
- * that are in `builtAssetsDir` and answer 200. `log` gets each line as it is made. Throws when `fetch` throws.
- * @param {{ baseUrl: string, builtAssetsDir: string, fetch: typeof globalThis.fetch,
+ * The bounded wait: up to WAIT_TRIES tries, WAIT_MS apart, until `findProblems` returns no problem. `log` gets each
+ * line as it is made. Throws when `findProblems` throws.
+ * @param {{ findProblems: () => Promise<string[]>, readyLine: string,
  *   sleep: (ms: number) => Promise<void>, log?: (line: string) => void }} options
  * @returns {Promise<{ isReady: boolean, tries: number, lines: string[] }>}
  */
-export async function waitForNewScripts({ baseUrl, builtAssetsDir, fetch, sleep, log }) {
+export async function waitUntilNoProblems({ findProblems, readyLine, sleep, log }) {
   const lines = [];
   const note = (line) => {
     lines.push(line);
     log?.(line);
   };
   for (let tries = 1; tries <= WAIT_TRIES; tries++) {
-    const problems = await problemsOnce({ baseUrl, builtAssetsDir, fetch });
+    const problems = await findProblems();
     if (problems.length === 0) {
-      note(`try ${tries}: every public page asks for this build's script files and each answered 200`);
+      note(`try ${tries}: ${readyLine}`);
       return { isReady: true, tries, lines };
     }
     for (const problem of problems) note(`try ${tries}: ${problem}`);
     if (tries < WAIT_TRIES) await sleep(WAIT_MS);
   }
   return { isReady: false, tries: WAIT_TRIES, lines };
+}
+
+/**
+ * Waits (`waitUntilNoProblems`) until every public page answers 200 and asks only for script files that are in
+ * `builtAssetsDir` and answer 200. Throws when `fetch` throws.
+ * @param {{ baseUrl: string, builtAssetsDir: string, fetch: typeof globalThis.fetch,
+ *   sleep: (ms: number) => Promise<void>, log?: (line: string) => void }} options
+ */
+export function waitForNewScripts({ baseUrl, builtAssetsDir, fetch, sleep, log }) {
+  return waitUntilNoProblems({
+    findProblems: () => problemsOnce({ baseUrl, builtAssetsDir, fetch }),
+    readyLine: "every public page asks for this build's script files and each answered 200",
+    sleep,
+    log,
+  });
 }
 
 async function main() {

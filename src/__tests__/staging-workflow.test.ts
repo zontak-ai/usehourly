@@ -116,8 +116,16 @@ describe("the staging workflow", () => {
       "node scripts/ci-wrangler-config.mjs staging",
       "npm run staging:deploy -- --build-only",
       "npm run staging:deploy -- --publish-only",
+      "node scripts/wait-for-staging-version.mjs",
       "npm run staging:smoke",
     ]);
+    // The build writes the deployed commit into the site, and the wait asks for that same commit.
+    const [, , build, , wait] = steps;
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written
+    expect(build).toContain("\n          NEXT_PUBLIC_APP_COMMIT: ${{ github.event.workflow_run.head_sha }}\n");
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written
+    expect(wait).toContain("\n          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha }}\n");
+    expect(wait).not.toContain("continue-on-error");
     const jobTimeout = Number(jobNamed("deploy-staging").match(/\n {4}timeout-minutes: (\d+)\n/)?.[1]);
     const stepTimeouts = steps.map(timeoutOf);
     for (const minutes of stepTimeouts) expect(minutes).toBeGreaterThan(0);
