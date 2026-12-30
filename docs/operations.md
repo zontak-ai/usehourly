@@ -94,7 +94,7 @@ Events you may see (all `level: "error"`), and what they mean:
 | `drill_started`, `drill_stopped`, `drill_expired` (warn) | STAGING only: a planned test failure began, was stopped or ran out (`fault`, `expires`) | Nothing: errors between started and stopped/expired are the drill (see "Drills") |
 | `drill_limit_failed` (warn) | STAGING only: the /api/drill rate-limit counter could not be written; the call got 503 and nothing ran. Field: `message` | One is a D1 blip; many in a row: see d1_write_failed and D1 metrics; "Invalid array buffer length": see docs/incidents/2026-12-18-d1-counter-write-invalid-array-buffer.md |
 | `drill_refused` (warn) | STAGING only: a call to `/api/drill` with a wrong or missing token | One is a typo; many is someone guessing (20 per 15 minutes per connection) |
-| `drill_read_failed` | STAGING only: the drill setting could not be read; the path runs normally | Harmless |
+| `drill_read_failed`, `drill_read_timeout` (warn) | STAGING only: the drill setting could not be read (`drill_read_failed`), or the health check's drill reads gave no answer within 1000 ms (`drill_read_timeout`, field `message`); the path runs as if no drill ran | Harmless alone; many `drill_read_timeout` in a row mean staging's D1 is slow |
 
 ### Known log noise
 
