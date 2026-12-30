@@ -11,6 +11,8 @@
 //   5. writes the new database id into wrangler.staging.jsonc (git-ignored) and applies every migration to it
 // EVERYTHING on staging goes, not only the stress accounts: test accounts, Night Watch's account, the drill setting.
 // The Worker still points at the old id until the next `npm run staging:deploy`; until then staging answers errors.
+// The automatic staging deploy (.github/workflows/staging.yml) reads the id from the variable D1_DATABASE_ID of the
+// GitHub environment `staging`: set it to the new id, otherwise the next automatic deploy is refused.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -47,7 +49,8 @@ export function refusal(stagingText, prodText) {
   return null;
 }
 
-function wrangler(args, { capture = true } = {}) {
+/** Runs `npx wrangler` and returns its output; with `capture: false` it writes to the terminal instead. */
+export function wrangler(args, { capture = true } = {}) {
   return execFileSync("npx", ["wrangler", ...args], { encoding: "utf8", stdio: capture ? "pipe" : "inherit" });
 }
 
@@ -80,6 +83,7 @@ async function main() {
   console.log(`New ${STAGING_DB}: ${newId} (written to ${STAGING_CONFIG}).`);
   wrangler(["d1", "migrations", "apply", "DB", "--remote", "--config", STAGING_CONFIG], { capture: false });
   console.log("Done. Run `npm run staging:deploy` so the Worker uses the new database.");
+  console.log(`Also set the variable D1_DATABASE_ID of the GitHub environment staging to ${newId}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -114,6 +114,7 @@ describe("the switch can never be armed on production", () => {
       "package.json",
       "scripts/ci-wrangler-config.mjs",
       ".github/workflows/ci.yml",
+      ".github/workflows/staging.yml",
       "wrangler.example.jsonc",
     ])
       expect(read(f), f).not.toContain("NEXT_PUBLIC_APP_ENV");

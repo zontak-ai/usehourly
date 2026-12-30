@@ -1,0 +1,113 @@
+name: Staging
+
+# After a green CI push run on main, whose `deploy` job has shipped production, this deploys the same commit to
+# https://staging.usehourly.app and smoke-tests it. It is a workflow of its own, not a job in ci.yml: release.yml waits
+# for the whole ci.yml run, and the next push to main waits for its concurrency group, so a job there could delay a
+# release or turn it red. GitHub runs `workflow_run` only from the file on main.
+#
+# It reads from the GitHub Environment `staging` (Settings > Environments), whose deployment branches are limited to
+# main, so no other branch can read the token:
+#   secret   CLOUDFLARE_API_TOKEN   a token with Workers Scripts: Edit and D1: Edit
+#   variable CLOUDFLARE_ACCOUNT_ID  the Cloudflare account id
+#   variable D1_DATABASE_ID         the id of the D1 database hourly-staging-db, never production's
+# While one of them is missing, the run ends green with one warning. Owner set-up: docs/operations.md, "Staging and
+# releases".
+
+permissions:
+  contents: read
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy-staging:
+    # `push` matters: the branch filter also matches a pull request from a fork whose branch is called main.
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: staging
+      url: https://staging.usehourly.app
+    # On the job, not on the workflow, so that a skipped run never replaces a waiting one.
+    concurrency:
+      group: staging-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Staging is set up
+        id: setup
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          HAS_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          missing=""
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then missing="$missing CLOUDFLARE_ACCOUNT_ID"; fi
+          if [ -z "$D1_DATABASE_ID" ]; then missing="$missing D1_DATABASE_ID"; fi
+          if [ "$HAS_CLOUDFLARE_API_TOKEN" != "true" ]; then missing="$missing CLOUDFLARE_API_TOKEN"; fi
+          if [ -z "$missing" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "::warning::Staging is not deployed: the GitHub environment staging lacks$missing (docs/operations.md, Staging and releases)."
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+      - name: Check out the commit that production got
+        if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Set up Node
+        if: steps.setup.outputs.ready == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the packages
+        if: steps.setup.outputs.ready == 'true'
+        timeout-minutes: 10
+        run: npm ci
+      - name: Write wrangler.staging.jsonc from the environment's variables
+        if: steps.setup.outputs.ready == 'true'
+        timeout-minutes: 2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: node scripts/ci-wrangler-config.mjs staging
+      - name: Build
+        if: steps.setup.outputs.ready == 'true'
+        timeout-minutes: 15
+        run: npm run staging:deploy -- --build-only
+      - name: Apply migrations and deploy
+        if: steps.setup.outputs.ready == 'true'
+        timeout-minutes: 10
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npm run staging:deploy -- --publish-only
+      - name: Smoke test staging
+        if: steps.setup.outputs.ready == 'true'
+        timeout-minutes: 3
+        run: npm run staging:smoke
+
+  # A job of its own, because permissions are per job: `npm ci`, the build and the Cloudflare steps never run with
+  # `issues: write`, and this job never has the Cloudflare token.
+  report-staging-failure:
+    name: Report the failed staging deploy
+    needs: [deploy-staging]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open the issue, or comment on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          body="The automatic staging deploy of commit $COMMIT failed. Production is not affected. Staging may still run an older build. Repair the cause in a pull request into next, or after a short fault re-run the failed job."
+          bash scripts/release-issue.sh "Staging: the deploy failed" "$body"
