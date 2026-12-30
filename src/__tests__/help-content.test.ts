@@ -62,6 +62,9 @@ describe("the Help page's answers", () => {
     expect(answer).toContain("open **Inbox** and approve or edit each draft, and answer or skip its questions.");
     expect(answer).toContain("press **Reject** in **Inbox**: on the line, on a day, or for all.");
     expect(answer).toContain("it reads your corrections with `list_corrections` before it drafts again.");
+    expect(answer).toContain(
+      "A month's total counts approved time only; press **+ 3:15 waiting** beside it to open the Inbox.",
+    );
   });
 
   it("only link to answers that are shown, the privacy and terms pages, and https addresses", () => {

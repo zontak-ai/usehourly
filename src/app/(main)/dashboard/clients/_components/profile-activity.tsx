@@ -3,13 +3,16 @@
 import Link from "next/link";
 
 import { InvoiceLoadMore } from "@/app/(main)/dashboard/invoices/_components/invoice-load-more";
+import { EntryBadges } from "@/components/day/entry-badges";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoicePages } from "@/components/use-invoice-pages";
+import { WaitingLink } from "@/components/waiting-link";
 import { shortDay } from "@/lib/client-list";
 import { formatDuration } from "@/lib/duration";
 import { ROW_FIGURE } from "@/lib/figures";
 import { formatMoney } from "@/lib/money";
 import { count } from "@/lib/plural";
+import { splitByState } from "@/lib/timesheet";
 import { trpc } from "@/lib/trpc";
 
 import { type InvoiceFact, invoiceStatus } from "./client-facts";
@@ -27,12 +30,15 @@ export function ProfileTime({
 }) {
   const entries = trpc.entry.list.useQuery(month);
   const mine = (entries.data ?? []).filter((e) => e.project.client_id === c.id);
-  const total = mine.reduce((sum, e) => sum + e.minutes, 0);
+  const { confirmed, waiting } = splitByState(mine);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-foreground/70 px-3 text-sm">
-        This month · {count(mine.length, "entry", "entries")} · {formatDuration(total)}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-2 px-3">
+        <p className="text-foreground/70 text-sm">
+          This month · {count(mine.length, "entry", "entries")} · {formatDuration(confirmed)}
+        </p>
+        <WaitingLink minutes={waiting} />
+      </div>
       {entries.isLoading && <Skeleton className="h-24 w-full" />}
       {entries.data && mine.length === 0 && (
         <p className="text-foreground/70 px-3 py-3 text-sm">No time logged for {c.name} this month.</p>
@@ -45,7 +51,7 @@ export function ProfileTime({
           >
             <span className="text-foreground/70">{shortDay(e.date, today)}</span>
             <span className="min-w-0">
-              <span className="font-medium">{e.project.name}</span>
+              <span className="font-medium">{e.project.name}</span> <EntryBadges entry={{ state: e.state }} />
               {e.note && <span className="text-foreground/70 block truncate">{e.note}</span>}
               {e.invoice_id && <span className="text-foreground/60 text-xs">Invoiced</span>}
             </span>

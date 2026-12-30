@@ -10,6 +10,7 @@ import { PageShell } from "@/components/page-shell";
 import { useProjectFilter } from "@/components/project-filter";
 import { useProjectLogos } from "@/components/project-logo";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WaitingLink } from "@/components/waiting-link";
 import { WorkItems } from "@/components/work-items";
 import { writeAddress } from "@/components/write-address";
 import { addDays, addMonths, fromISODate, monthBounds, monthGridBounds, startOfWeek } from "@/lib/dates";
@@ -17,7 +18,7 @@ import { missedDaysBetween } from "@/lib/day-nav";
 import { formatDuration } from "@/lib/duration";
 import { feature } from "@/lib/features";
 import { defaultMonthDay, type MonthMode, readMonthAddress } from "@/lib/month-address";
-import { buildSheet, dateRange } from "@/lib/timesheet";
+import { buildSheet, dateRange, splitByState } from "@/lib/timesheet";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 
@@ -77,7 +78,9 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
     () => shownGrid.filter((e) => e.date >= (first ?? "") && e.date <= last),
     [shownGrid, first, last],
   );
-  const sheet = useMemo(() => buildSheet(shown), [shown]);
+  // The month's figures count approved time only; the drafts' minutes are named beside them.
+  const sheet = useMemo(() => buildSheet(shown.filter((e) => e.state !== "draft")), [shown]);
+  const { waiting } = splitByState(shown);
   const gridSheet = useMemo(() => buildSheet(shownGrid), [shownGrid]);
   // From ALL entries (not the project filter), so "no hours" means no hours at all.
   const missed = useMemo(
@@ -166,7 +169,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
             <span className="font-display text-foreground text-xl font-extrabold tabular-nums">
               {formatDuration(sheet.total)}
             </span>{" "}
-            logged on this project
+            logged on this project <WaitingLink minutes={waiting} />
           </>
         ) : undefined
       }
@@ -226,6 +229,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                   entries={entries.data}
                   goal={monthGoal}
                   dayTotals={sheet.dayTotals}
+                  waitingMinutes={waiting}
                 />
               </MonthLeftColumn>
 

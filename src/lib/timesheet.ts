@@ -28,6 +28,17 @@ export function exportableEntries<T extends Pick<SheetEntry, "minutes" | "non_bi
   return entries.filter((e) => e.minutes > 0 && !e.non_billable && e.state !== "draft");
 }
 
+/** The entries' minutes, split into confirmed ones and drafts that wait for approval. */
+export function splitByState(entries: readonly Pick<SheetEntry, "state" | "minutes">[]) {
+  let confirmed = 0;
+  let waiting = 0;
+  for (const { state, minutes } of entries) {
+    if (state === "draft") waiting += minutes;
+    else confirmed += minutes;
+  }
+  return { confirmed, waiting };
+}
+
 export type Cell = { minutes: number; count: number; running: boolean };
 
 export type SheetRow = {

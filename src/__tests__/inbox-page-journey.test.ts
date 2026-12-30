@@ -334,6 +334,7 @@ describe("the Inbox page", () => {
   it("an approval refreshes the year summary, which now counts the time (issue 1269)", async () => {
     open([draft]).press("Approve Acme / Website 1:30");
     await vi.waitFor(() => expect(api.invalidated).toContain("report.annual"));
+    expect(api.invalidated).toContain("entry.list"); // the month card on Time is drawn from it
   });
 
   describe("the log of what the agents did (issue 877)", () => {

@@ -1,4 +1,4 @@
-import type { SheetEntry } from "@/lib/timesheet";
+import { type SheetEntry, splitByState } from "@/lib/timesheet";
 
 export const WORK_ITEMS_PAGE_SIZE = 5;
 
@@ -58,28 +58,42 @@ export type ProjectGroup<T> = {
   project: string;
   client: string;
   color: string;
+  /** Approved time. */
   minutes: number;
+  /** Time in drafts, which `minutes` leaves out. */
+  waiting: number;
   items: T[];
 };
 
-/** Entries ordered by project (the project with the most time first, then each project's newest day first). */
-export function orderByProject<T extends { project_id: string; date: string; minutes: number }>(items: T[]): T[] {
-  const totals = new Map<string, number>();
-  for (const e of items) totals.set(e.project_id, (totals.get(e.project_id) ?? 0) + e.minutes);
+type Timed = { project_id: string; minutes: number; state?: string };
+
+/** Each project's approved and waiting minutes. */
+function projectTotals(entries: readonly Timed[]): Map<string, ReturnType<typeof splitByState>> {
+  const byProject = new Map<string, Timed[]>();
+  for (const e of entries) {
+    const own = byProject.get(e.project_id);
+    if (own) own.push(e);
+    else byProject.set(e.project_id, [e]);
+  }
+  return new Map([...byProject].map(([projectId, own]) => [projectId, splitByState(own)]));
+}
+
+/** Entries ordered by project (the project with the most approved time first, then each project's newest day first). */
+export function orderByProject<T extends Timed & { date: string }>(items: T[]): T[] {
+  const totals = projectTotals(items);
   return [...items].sort(
     (a, b) =>
-      (totals.get(b.project_id) ?? 0) - (totals.get(a.project_id) ?? 0) ||
+      (totals.get(b.project_id)?.confirmed ?? 0) - (totals.get(a.project_id)?.confirmed ?? 0) ||
       a.project_id.localeCompare(b.project_id) ||
       b.date.localeCompare(a.date),
   );
 }
 
-/** Consecutive items of the same project become one group; `minutes` totals that project across ALL matches. */
+/** Consecutive items of the same project become one group; its totals cover that project across ALL matches. */
 export function groupByProject<
-  T extends { project_id: string; minutes: number; project: { name: string; client: { name: string; color: string } } },
+  T extends Timed & { project: { name: string; client: { name: string; color: string } } },
 >(items: T[], all: T[]): ProjectGroup<T>[] {
-  const totals = new Map<string, number>();
-  for (const e of all) totals.set(e.project_id, (totals.get(e.project_id) ?? 0) + e.minutes);
+  const totals = projectTotals(all);
   const groups: ProjectGroup<T>[] = [];
   for (const e of items) {
     const last = groups[groups.length - 1];
@@ -90,7 +104,8 @@ export function groupByProject<
         project: e.project.name,
         client: e.project.client.name,
         color: e.project.client.color,
-        minutes: totals.get(e.project_id) ?? 0,
+        minutes: totals.get(e.project_id)?.confirmed ?? 0,
+        waiting: totals.get(e.project_id)?.waiting ?? 0,
         items: [e],
       });
     }

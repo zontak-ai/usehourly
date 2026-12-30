@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { pageSlots } from "@/lib/paginate";
 import type { SheetEntry } from "@/lib/timesheet";
-import { countEntryDays, groupByDay, paginate, searchWorkItems, WORK_ITEMS_PAGE_SIZE } from "@/lib/work-items";
+import {
+  countEntryDays,
+  groupByDay,
+  groupByProject,
+  orderByProject,
+  paginate,
+  searchWorkItems,
+  WORK_ITEMS_PAGE_SIZE,
+} from "@/lib/work-items";
 
 function entry(i: number, over: Partial<SheetEntry> = {}): SheetEntry {
   return {
@@ -116,6 +124,26 @@ describe("grouping by day", () => {
       ["2026-10-05", 90],
       ["2026-10-04", 60],
     ]);
+  });
+});
+
+describe("grouping by project", () => {
+  it("totals each project without its drafts, orders by that total, and keeps the drafts in the day's total", () => {
+    const all = [
+      entry(1, { project_id: "drafted", date: "2026-10-05", minutes: 30 }),
+      entry(2, { project_id: "drafted", date: "2026-10-05", minutes: 200, state: "draft" }),
+      entry(3, { project_id: "approved", date: "2026-10-05", minutes: 45, state: "confirmed" }),
+    ];
+
+    const ordered = orderByProject(all);
+    const groups = groupByProject(ordered, ordered);
+
+    expect(groups.map((g) => [g.projectId, g.minutes, g.waiting])).toEqual([
+      ["approved", 45, 0],
+      ["drafted", 30, 200],
+    ]);
+    expect(groups[1].items.map((e) => e.id)).toEqual(["e1", "e2"]);
+    expect(groupByDay(all, all)[0].minutes).toBe(275);
   });
 });
 

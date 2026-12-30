@@ -199,6 +199,18 @@ describe("the figures of each period", () => {
     expect(text).toContain("Totals");
     expect(api.asked).toContainEqual({ period, today: "2026-10-01" });
   });
+
+  it("counts approved time in Hours and names the drafts beside it, leading to the Inbox", async () => {
+    const w = totalsWorld();
+    addWork(w, { id: "usd", minutes: 60 });
+    addWork(w, { id: "d", minutes: 75, state: "draft" });
+    const { page } = open("/dashboard/report");
+
+    const text = await answered(w, "u3", page);
+
+    expect(text).toContain("Hours1:00+ 1:15 waiting");
+    expect(page.link("+ 1:15 waiting")).toBe("/dashboard/inbox");
+  });
 });
 
 describe("the page's address", () => {

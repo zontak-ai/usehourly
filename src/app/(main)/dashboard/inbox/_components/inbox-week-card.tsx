@@ -1,7 +1,7 @@
 import { HeaderCard } from "@/components/header-card";
 import { formatDuration } from "@/lib/duration";
 import { ROW_FIGURE } from "@/lib/figures";
-import { splitByState } from "@/lib/inbox";
+import { splitByState } from "@/lib/timesheet";
 
 /** This week's total (the entries it is given), split into confirmed time and drafts that wait. Read only. */
 export function InboxWeekCard({ entries }: { entries: readonly { state: string; minutes: number }[] }) {

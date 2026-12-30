@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 
 import Link from "next/link";
 
@@ -10,6 +10,7 @@ import { ClientInitial } from "@/components/client-initial";
 import { ClientCurrency, useMoney } from "@/components/currency-provider";
 import { MoreMenu } from "@/components/more-menu";
 import { Button } from "@/components/ui/button";
+import { WaitingLink } from "@/components/waiting-link";
 import { usualRate } from "@/lib/client-list";
 import { formatDuration } from "@/lib/duration";
 import { ROW_FIGURE } from "@/lib/figures";
@@ -62,6 +63,7 @@ export function ClientProfile({
   const [adding, setAdding] = useState(false);
   const monthMinutes = c.projects.reduce((sum, p) => sum + (totals?.[p.id]?.range ?? 0), 0);
   const allMinutes = c.projects.reduce((sum, p) => sum + (totals?.[p.id]?.total ?? 0), 0);
+  const waitingMinutes = c.projects.reduce((sum, p) => sum + (totals?.[p.id]?.waiting ?? 0), 0);
   const rate = usualRate(c.projects, (id) => totals?.[id]?.total ?? 0);
   // A form with its own solid Save is open (Billing, editing a project, adding one): the bill bar's button steps down
   // (one solid button per screen), and on a phone the bar stops covering the form.
@@ -97,7 +99,12 @@ export function ClientProfile({
             />
           </header>
 
-          <Figures unbilled={unbilled} monthMinutes={monthMinutes} allMinutes={allMinutes} />
+          <Figures
+            unbilled={unbilled}
+            monthMinutes={monthMinutes}
+            waitingMinutes={waitingMinutes}
+            allMinutes={allMinutes}
+          />
 
           {/* Hidden while a form is open, so it cannot replace a form with unsaved text. */}
           {unbilled && unbilled.noRate.minutes > 0 && !formOpen && (
@@ -161,24 +168,31 @@ function ProfileFacts({ email, rate }: { email: string | null; rate: number | nu
 function Figures({
   unbilled,
   monthMinutes,
+  waitingMinutes,
   allMinutes,
 }: {
   unbilled: Unbilled | undefined;
   monthMinutes: number;
+  /** This month's time in drafts, named under its figure. */
+  waitingMinutes: number;
   allMinutes: number;
 }) {
   const money = useMoney();
   const cents = unbilled?.cents ?? 0;
   const noRateMinutes = unbilled?.noRate.minutes ?? 0;
   const noRate = formatDuration(noRateMinutes);
-  let waiting: { value: string; note?: string } = { value: money(cents) };
+  let notInvoiced: { value: string; note?: string } = { value: money(cents) };
   if (noRateMinutes > 0) {
-    waiting =
+    notInvoiced =
       cents > 0 ? { value: money(cents), note: `+ ${noRate} with no rate` } : { value: noRate, note: "with no rate" };
   }
-  const items: { label: string; value: string; note?: string }[] = [
-    { label: "Not invoiced", ...waiting },
-    { label: "This month", value: formatDuration(monthMinutes) },
+  const items: { label: string; value: string; note?: ReactNode }[] = [
+    { label: "Not invoiced", ...notInvoiced },
+    {
+      label: "This month",
+      value: formatDuration(monthMinutes),
+      note: waitingMinutes > 0 ? <WaitingLink minutes={waitingMinutes} /> : undefined,
+    },
     { label: "All time", value: formatDuration(allMinutes) },
   ];
   return (

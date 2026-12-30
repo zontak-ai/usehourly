@@ -3,6 +3,7 @@
 import { ClientInitial } from "@/components/client-initial";
 import { ListSearch } from "@/components/list-search";
 import { SplitGroup, SplitRow } from "@/components/split-view";
+import { WaitingLink } from "@/components/waiting-link";
 import { clientPath } from "@/lib/client-list";
 
 import type { ClientRow } from "./client-types";
@@ -16,6 +17,8 @@ export type ListItem = {
   /** The waiting hours on projects without an hourly rate, like "2:00" (only in "To bill"). */
   noRate?: string;
   quiet?: boolean;
+  /** This month's time in drafts, which `line` leaves out. */
+  waitingMinutes?: number;
 };
 
 /**
@@ -72,6 +75,8 @@ function Group({
       {items.map((item) => (
         <li key={item.client.id}>
           <Row item={item} selected={item.client.id === selectedId} onOpen={onOpen} />
+          {/* Beside the row, not inside it: the row is a link itself. Indented to the row's text. */}
+          <WaitingLink minutes={item.waitingMinutes ?? 0} className="ml-15" />
         </li>
       ))}
     </SplitGroup>

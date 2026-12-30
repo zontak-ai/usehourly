@@ -82,6 +82,21 @@ describe("the Time page's totals strip", () => {
     expect(page.link("Ready to invoice $2,831.25")).toBeUndefined();
   });
 
+  it("names the time in drafts beside the hours and leads to the Inbox, also without a rate", () => {
+    for (const hasRates of [true, false]) {
+      api.answer = { data: { ...DECEMBER, hasRates, waitingMinutes: 195 } };
+      const page = strip();
+      expect(page.text()).toContain("This month 60:00+ 3:15 waiting");
+      expect(page.link("+ 3:15 waiting")).toBe("/dashboard/inbox");
+    }
+  });
+
+  it("says nothing about waiting without drafts, or while another month loads", () => {
+    expect(strip().text()).not.toContain("waiting");
+    api.answer = { data: { ...DECEMBER, waitingMinutes: 195 }, isPlaceholderData: true };
+    expect(strip().text()).not.toContain("waiting");
+  });
+
   it("shows 0:00 and no money before the first entry, also with a rate set", () => {
     api.answer = { data: { ...DECEMBER, minutes: 0, readyCents: 0, waitingCents: 0 } };
     expect(strip(true).text()).toBe("This month 0:00");

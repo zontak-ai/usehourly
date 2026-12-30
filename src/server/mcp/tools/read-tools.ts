@@ -158,7 +158,8 @@ export const READ_TOOLS: McpTool[] = [
   defineTool({
     name: "project_totals",
     title: "Hours per project",
-    description: "Logged hours per project: all time and within a date range (for example this month).",
+    description:
+      "Logged hours per project: all time and within a date range (for example this month). Only approved time counts; drafts that wait for approval are left out.",
     access: "read",
     idempotent: true,
     input: z.object({

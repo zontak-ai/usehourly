@@ -138,6 +138,55 @@ test("the full journey: an agent drafts, Time marks it, the person approves, the
     .toEqual([[180, 30_000]]);
 });
 
+test("This month is one number on Time, Clients and Totals, with the drafts waiting beside it", async ({
+  page,
+  audit,
+}) => {
+  await signUpReady(page);
+  const projectId = (await firstClient(page)).projects[0].id;
+  await trpc(page, "project.update", { id: projectId, hourlyRate: 10_000, billable: true });
+  const date = today();
+  await trpc(page, "entry.create", { projectId, date, minutes: 60, note: "Typed by hand" });
+  const { token } = await makeWriteToken(page);
+  await logTimeWithToken(page, { token, project: PROJECT, date, minutes: 120, note: "Checkout page" });
+  await logTimeWithToken(page, { token, project: PROJECT, date, minutes: 30, note: "Still waiting" });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const goTo = (name: string) =>
+    page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name, exact: true }).click();
+  const strip = page.getByRole("region", { name: "Month totals" });
+  const card = page.getByRole("region", { name: "This month", exact: true });
+  const client = page.getByTestId("client-figures");
+  const totals = page.getByRole("region", { name: "Totals for this month" });
+  /** Starting on Time, reads the four figures, moving with the menu links only. */
+  const readAll = async ({ hours, words, drafts }: { hours: string; words: string; drafts: string }) => {
+    await expect(strip).toContainText(`This month ${hours}${drafts}`);
+    await expect(card).toContainText(`This month${words} of `);
+    await expect(card).toContainText(drafts);
+    await audit(`Time with drafts waiting, ${hours}`);
+    await goTo("Clients");
+    await page
+      .getByTestId(/^clients-group-/)
+      .getByRole("link", { name: /Shared Co/ })
+      .click();
+    await expect(client).toContainText(`This month${hours}${drafts}`);
+    await audit(`Clients with drafts waiting, ${hours}`);
+    await goTo("Totals");
+    await expect(totals).toContainText(`Hours${hours}${drafts}`);
+  };
+
+  await page.goto("/dashboard/month");
+  await readAll({ hours: "1:00", words: "1 h", drafts: "+ 2:30 waiting" });
+
+  await totals.getByRole("link", { name: "+ 2:30 waiting" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+  await approve(page, "2:00").click();
+  await expect(lines(page)).toHaveCount(1);
+
+  await goTo("Time");
+  await readAll({ hours: "3:00", words: "3 h", drafts: "+ 0:30 waiting" });
+});
+
 test("four drafts over two days: the layout fits, light and dark, and Approve all empties the list", async ({
   page,
   isPhone,
