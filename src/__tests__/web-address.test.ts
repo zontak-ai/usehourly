@@ -4,11 +4,11 @@ import { parseWebsite, WEBSITE_ERROR } from "@/lib/web-address";
 
 describe("parseWebsite: a project's website", () => {
   it("completes a bare address and keeps http and https", () => {
-    expect(parseWebsite("magsmith.com")).toEqual({ ok: true, url: "https://magsmith.com/" });
-    expect(parseWebsite("https://magsmith.com")).toEqual({ ok: true, url: "https://magsmith.com/" });
-    expect(parseWebsite("  HTTPS://MagSmith.com/shop?x=1  ")).toEqual({
+    expect(parseWebsite("example.com")).toEqual({ ok: true, url: "https://example.com/" });
+    expect(parseWebsite("https://example.com")).toEqual({ ok: true, url: "https://example.com/" });
+    expect(parseWebsite("  HTTPS://Example.com/shop?x=1  ")).toEqual({
       ok: true,
-      url: "https://magsmith.com/shop?x=1",
+      url: "https://example.com/shop?x=1",
     });
     expect(parseWebsite("http://x.com")).toEqual({ ok: true, url: "http://x.com/" });
   });
@@ -33,7 +33,7 @@ describe("parseWebsite: a project's website", () => {
     ];
     expect(bad.at(-1)).toHaveLength(301);
     for (const text of bad) expect(parseWebsite(text), text).toEqual({ ok: false, message: WEBSITE_ERROR });
-    expect(WEBSITE_ERROR).toBe("That doesn't look like a web address. Try magsmith.com.");
+    expect(WEBSITE_ERROR).toBe("That doesn't look like a web address. Try example.com.");
   });
 
   it("takes an address of exactly 300 characters", () => {
