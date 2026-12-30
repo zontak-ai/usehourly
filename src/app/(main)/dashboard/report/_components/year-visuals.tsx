@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 
+import Link from "next/link";
+
 import { useMoney } from "@/components/currency-provider";
+import { toISODate } from "@/lib/dates";
 import { h as hours, MONTHS as MONTH_NAMES, yearFigures } from "@/lib/year-summary-rows";
 
 import type { AnnualReport } from "./report-body";
@@ -42,7 +45,10 @@ export function YearFigures({ data, year }: { data: AnnualReport; year: number }
   );
 }
 
-/** Twelve bars, one per month: switch between hours and earnings; hover or focus a bar to read it. */
+/**
+ * Twelve columns, one per month: switch between hours and earnings. A month with time is a link that opens it on Time;
+ * hover or focus shows its amount.
+ */
 export function YearChart({ data }: { data: AnnualReport }) {
   const money = useMoney();
   const [mode, setMode] = useState<"earned" | "hours">("earned");
@@ -78,11 +84,13 @@ export function YearChart({ data }: { data: AnnualReport }) {
         {data.months.map((m, i) => {
           const v = values[i];
           const pct = Math.max(v ? 4 : 0, (v / max) * 100);
+          const monthName = MONTH_NAMES[m.month - 1];
+          const amount = `${monthName}: ${read(v)}`;
           return (
             <li key={m.month} className="group relative flex h-full flex-col justify-end">
               {/* From 640px every month with time shows its amount, whole dollars so neighbours never collide
                   (walkthrough 2026-10-26: amounts only on hover went unseen); a phone's columns are too narrow, so
-                  there it stays the tap/hover tip. */}
+                  there it stays the hover/focus tip: a tap opens the month. */}
               {v > 0 && (
                 <span
                   aria-hidden
@@ -99,12 +107,23 @@ export function YearChart({ data }: { data: AnnualReport }) {
               >
                 {read(v)}
               </span>
-              <button
-                type="button"
-                aria-label={`${MONTH_NAMES[m.month - 1]}: ${read(v)}`}
-                className={`focus-visible:ring-amber/40 w-full rounded-t-lg outline-none group-hover:opacity-80 focus-visible:ring-4 ${i === latest ? "bg-amber-fill" : "bg-foreground/30"}`}
-                style={{ height: `${pct}%`, opacity: v ? 1 : 0.18 }}
-              />
+              {/* The minutes decide, not the bar's height: non-billable time earns nothing and can still be opened. */}
+              {m.minutes > 0 ? (
+                <Link
+                  href={`/dashboard/month?date=${toISODate(new Date(data.year, m.month - 1, 1))}&view=month`}
+                  prefetch={false}
+                  className="group/bar absolute inset-0 flex flex-col justify-end outline-none"
+                >
+                  <span className="sr-only">{`${amount}. Open ${monthName} ${data.year} on Time`}</span>
+                  <span
+                    aria-hidden
+                    className={`group-focus-visible/bar:ring-amber/40 block w-full rounded-t-lg group-focus-visible/bar:ring-4 ${i === latest ? "bg-amber-fill" : "bg-foreground/30"}`}
+                    style={{ height: `${pct}%` }}
+                  />
+                </Link>
+              ) : (
+                <span className="sr-only">{amount}</span>
+              )}
             </li>
           );
         })}

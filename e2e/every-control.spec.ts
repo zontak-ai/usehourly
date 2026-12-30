@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 
 /**
  * "Does every control do something?" Opens each page with sample data, then clicks every button, tab and radio on it
@@ -8,7 +8,7 @@ import { expect, type Page, test } from "@playwright/test";
  *
  * It is slow (a few minutes), so it runs with the rest of the browser tests nightly and before a release:
  *   npm run e2e:sweep           (everything)
- *   SWEEP_PAGES=week npx playwright test e2e/every-control.spec.ts --project=desktop   (pages whose path contains "week")
+ *   SWEEP=1 SWEEP_PAGES=week npx playwright test e2e/every-control.spec.ts --project=desktop   (paths with "week")
  * A control that really has no visible effect is listed in QUIET below with the reason, never silently ignored.
  */
 const PAGES = [
@@ -120,7 +120,11 @@ test.describe("every control does something", () => {
         });
         const before = { url: page.url(), downloads, popups, pickers };
         let requests = 0;
-        const onRequest = () => requests++;
+        const onRequest = (request: Request) => {
+          // UsageBeacon (src/components/usage-beacon.tsx) sends this by itself after a page opens: it says nothing
+          // about the click.
+          if (new URL(request.url()).pathname !== "/api/usage") requests++;
+        };
         page.on("request", onRequest);
         try {
           await control.click({ timeout: 5000 });
