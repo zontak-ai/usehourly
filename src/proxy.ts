@@ -11,6 +11,7 @@ import {
   isMalformedPath,
   isStrayFormPost,
   LOGIN_PATH,
+  NOT_FOUND_PATH,
 } from "@/lib/route-access";
 import { buildCsp } from "@/lib/security-policy.mjs";
 
@@ -59,7 +60,12 @@ export default auth((req) => {
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
-  const res = NextResponse.next({ request: { headers } });
+  // A 404 is rewritten to an address no route serves, never passed on with its own address: a route missing from the
+  // list, or a percent-encoded form of a real address such as /dash%62oard/today, would then be served signed out.
+  const res =
+    decision === "not-found"
+      ? NextResponse.rewrite(new URL(NOT_FOUND_PATH, req.nextUrl), { request: { headers } })
+      : NextResponse.next({ request: { headers } });
   res.headers.set("Content-Security-Policy", csp);
   return res;
 });

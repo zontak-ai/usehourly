@@ -258,7 +258,7 @@ check `/api/health` and a sign-in, then deploy `main` again and record the time 
 `.open-next/assets/_headers` before any Worker code runs, so a first visit never waits for an idle Worker to start.
 Every other page still goes through the Worker and `src/proxy.ts` (per-request nonce CSP, sign-in check). So does an
 unknown address: its 404 is `src/app/global-not-found.tsx` (`experimental.globalNotFound` in `next.config.mjs`), which
-reads the proxy's nonce. `npm run build` fails if that 404 (`/_not-found`) or any page but `/` is built static.
+reads the proxy's nonce. `npm run build` fails if that 404 (`/_not-found`) or any page but `/` is built static. A signed-out visitor gets the same 404: the proxy rewrites an address not in `src/lib/route-access.ts` to `NOT_FOUND_PATH`, which no route serves.
 
 - **The post-build step:** `npm run landing:static` (`scripts/landing-static.mjs`) runs right after
   `opennextjs-cloudflare build`. It writes the prerendered `.next/server/app/index.html` to `.open-next/assets/index.html`
