@@ -34,6 +34,7 @@ export function InvoicePreviewCard({
   const money = useMoney();
   const currency = useCurrency();
   const { tax } = figures;
+  const draftsWait = totals.waitingMinutes > 0 || totals.waitingTimers > 0;
   return (
     // A sheet of paper: it settles onto the page; its total is shown exact at once.
     <div className="bg-card overflow-hidden rounded-md border shadow-[var(--shadow-sheet)] motion-safe:animate-[settle_.7s_cubic-bezier(.2,.8,.2,1)]">
@@ -48,9 +49,10 @@ export function InvoicePreviewCard({
         <p className="text-destructive px-4 py-6 text-sm">Couldn't load time: {error}</p>
       ) : totals.lines.length === 0 ? (
         <p className="text-muted-foreground px-4 py-8 text-center text-sm">
-          No billable time for {clientName} in this period.
-          {/* A running timer has its own notice and choice below; with none, say where time comes from (issue 431). */}
-          {totals.runningTimers === 0 && (
+          {draftsWait ? "No approved time to bill" : "No billable time"} for {clientName} in this period.
+          {/* A running timer has its own notice and choice below, and waiting drafts have their own note there; with
+              neither, say where time comes from (issue 431). */}
+          {totals.runningTimers === 0 && !draftsWait && (
             <>
               {" "}
               Log time on the{" "}

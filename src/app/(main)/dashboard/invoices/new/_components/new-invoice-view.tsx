@@ -118,7 +118,7 @@ export function NewInvoiceView() {
   );
   // Match by the project's client (not the active-project list) so archived projects count, exactly as the server does.
   // Days marked non-billable are never invoiced, and time already on an invoice is left out unless asked for (the
-  // server does the same).
+  // server does the same). Drafts stay in this list: `buildInvoice` leaves them off and reports what waits.
   const billableEntries = useMemo(
     () =>
       (entries.data ?? []).filter(
@@ -128,8 +128,9 @@ export function NewInvoiceView() {
   );
   const totals = useMemo(() => buildInvoice(billableEntries, rounding), [billableEntries, rounding]);
   // The timer on THIS invoice's time (this client, this period, a billable project). It is billed only once stopped, so
-  // Create invoice asks about it first (issue 431); a timer anywhere else does not touch this invoice.
-  const runningEntry = billableEntries.find((e) => e.started_at && e.project.billable) ?? null;
+  // Create invoice asks about it first (issue 431); a timer anywhere else does not touch this invoice. `buildInvoice`
+  // counts no draft as running (stopping it would not bill it), and an account has at most one running timer.
+  const runningEntry = totals.runningTimers > 0 ? (billableEntries.find((e) => e.started_at) ?? null) : null;
   const [runningChoice, setRunningChoice] = useState<RunningChoice | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const alreadyInvoiced = (entries.data ?? [])
