@@ -30,7 +30,9 @@ test("Download everything holds clients, projects, business details and every in
 
   const csv = (await zip.file("all-entries.csv")?.async("string")) ?? "";
   const header = csv.replace(String.fromCharCode(0xfeff), "").split("\r\n")[0];
-  expect(header).toBe("Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency,Billable day");
+  expect(header).toBe(
+    "Date,Client,Project,Note,Hours (decimal),Total minutes,Billable,Rate (per hour),Amount,Currency,Billable day",
+  );
 
   const business = JSON.parse((await zip.file("business.json")?.async("string")) ?? "{}") as { email?: string };
   expect(business.email).toMatch(/@/);

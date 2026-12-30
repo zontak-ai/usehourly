@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { entriesCsv } from "@/lib/export-csv";
 import { readTimeCsv } from "@/lib/import-csv";
 import { QUOTAS } from "@/lib/quotas";
+import type { SheetEntry } from "@/lib/timesheet";
 import { appRouter } from "@/server/routers/_app";
 import { createCallerFactory } from "@/server/trpc";
 
@@ -362,6 +364,70 @@ describe("moving over from Harvest: file, preview, import, import again", () => 
       code: "FORBIDDEN",
     });
     expectNoWrites(db);
+  });
+});
+
+describe("importing the app's own CSV export (issue 1344)", () => {
+  const HEADER = "Date,Client,Project,Note,Hours (decimal),Total minutes,Billable,Rate (per hour),Amount,Currency";
+
+  const entry = (
+    over: { date: string; minutes: number; note: string },
+    client: string,
+    project: string,
+    billable = true,
+  ): SheetEntry => ({
+    id: `${over.date} ${project}`,
+    project_id: project,
+    started_at: null,
+    project: { name: project, hourly_rate: 10000, billable, client: { name: client, color: "#10b981" } },
+    ...over,
+  });
+
+  // In the export's row order. 1, 20 and 50 minutes have rounded decimal hours; 1440 is the longest day.
+  const EXPORTED = [
+    entry({ date: "2026-10-01", minutes: 1, note: "Ping" }, "Acme", "Website"),
+    entry({ date: "2026-10-02", minutes: 20, note: 'Review, "final"\nand send' }, "Acme", "Website"),
+    entry({ date: "2026-10-03", minutes: 50, note: "" }, "Globex", "Support", false),
+    entry({ date: "2026-10-04", minutes: 1440, note: "Launch day" }, "Globex", "Support", false),
+  ];
+
+  /** What is stored, with the client and project named as a person sees them. */
+  const stored = (db: ReturnType<typeof fakeDb>) =>
+    db.entries.map((e) => {
+      const project = db.projects.find((p) => p.id === e.project_id);
+      const client = db.clients.find((c) => c.id === project?.client_id);
+      return [client?.name, project?.name, e.date, e.minutes, e.note];
+    });
+
+  it.each([
+    { form: "the Week/Month CSV", billableDayColumn: false, header: HEADER },
+    { form: "the zip's CSV", billableDayColumn: true, header: `${HEADER},Billable day` },
+  ])("$form imports into an empty account with the same entries, once", async ({ billableDayColumn, header }) => {
+    const csv = entriesCsv(EXPORTED, "USD", { billableDayColumn });
+    expect(csv.replace(/^﻿/, "").split("\r\n")[0]).toBe(header);
+
+    const db = fakeDb();
+    const c = as(db.prisma);
+    const rows = rowsOf(csv);
+    await c.timeImport.importRows({ rows });
+    expect(stored(db)).toEqual(EXPORTED.map((e) => [e.project.client.name, e.project.name, e.date, e.minutes, e.note]));
+
+    expect(await c.timeImport.importRows({ rows })).toMatchObject({ created: 0, duplicates: EXPORTED.length });
+    expect(db.entries).toHaveLength(EXPORTED.length);
+  });
+
+  it('a file exported before, with the headers "Hours" and "Minutes", still imports', async () => {
+    const old = [
+      "Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency",
+      "2026-10-01,Acme,Website,Hero,3,180,Yes,100,300,USD",
+      "2026-10-02,Globex,Support,Call,0.33,20,No,,,USD",
+    ].join("\r\n");
+    const db = fakeDb();
+    await as(db.prisma).timeImport.importRows({ rows: rowsOf(`﻿${old}\r\n`) });
+    expect(stored(db)).toEqual([
+      ["Acme", "Website", "2026-10-01", 180, "Hero"],
+      ["Globex", "Support", "2026-10-02", 20, "Call"],
+    ]);
   });
 });
 
