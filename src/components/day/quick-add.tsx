@@ -203,7 +203,7 @@ export function QuickAdd({
     try {
       await create.mutateAsync({ projectId, date, minutes, note, clientId });
       countLogged();
-      await Promise.all([utils.entry.list.invalidate(), utils.project.budgets.invalidate()]);
+      await utils.entry.list.invalidate();
       if (!row) finish();
       // Only now, with the server's yes: an Undo pressed before it would have nothing to delete.
       setSaved({ ...justSaved, undone: false });
@@ -395,6 +395,7 @@ export function QuickAdd({
               <ProjectPicker
                 labelledBy={projectLabel}
                 projects={pickableProjects(clients.data ?? [])}
+                showClient={(clients.data?.length ?? 0) > 1}
                 value={projectId}
                 onChange={remember}
                 onPicked={() => durationRef.current?.focus({ preventScroll: true })}

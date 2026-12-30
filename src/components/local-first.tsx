@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import { toast } from "sonner";
 
+import { markFiguresOutOfDate } from "@/lib/figures-refresh";
 import { localFirstOn, notifyStatus, setActiveEngine } from "@/lib/local-sync/active";
 import { SyncEngine } from "@/lib/local-sync/engine";
 import { idbStore, localStoreAvailable } from "@/lib/local-sync/idb-store.client";
@@ -54,8 +55,7 @@ export function LocalFirst({ userId, isDemo }: { userId: string; isDemo: boolean
           void queryClient.invalidateQueries({ queryKey: [["entry"]] });
           void queryClient.invalidateQueries({ queryKey: [["project"]] });
           // The engine sends with its own client, so the provider's link that reloads the figures never sees it.
-          void queryClient.invalidateQueries({ queryKey: [["timeStrip"]] });
-          void queryClient.invalidateQueries({ queryKey: [["totals"]] });
+          markFiguresOutOfDate(queryClient);
           notifyStatus();
           document.documentElement.dataset.localFirst = e.ready ? "ready" : "copying"; // for tests and debugging
           if (!reloading) channel?.postMessage("changed");

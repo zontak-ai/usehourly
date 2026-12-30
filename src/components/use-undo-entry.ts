@@ -20,7 +20,6 @@ export function useUndoEntry() {
       await Promise.all([
         utils.entry.list.invalidate(),
         utils.entry.drafts.invalidate(), // a timer an assistant started is a draft
-        utils.project.budgets.invalidate(),
       ]);
       return true;
     } catch (err) {

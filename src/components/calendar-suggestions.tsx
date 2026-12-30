@@ -184,7 +184,7 @@ function SuggestionRow({
           },
         });
       }
-      await Promise.all([utils.entry.list.invalidate(), utils.project.budgets.invalidate()]);
+      await utils.entry.list.invalidate();
     } catch (err) {
       toastError(err, "Couldn't add that.");
     }

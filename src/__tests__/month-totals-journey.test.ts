@@ -125,13 +125,17 @@ describe("the Time page's totals strip", () => {
   });
 });
 
-describe("a change the server confirms reloads the figures of the strip and of Totals", () => {
+describe("a change the server confirms reloads the figures of the strip, of Totals and of Clients", () => {
+  const MONTH = { from: "2026-12-01", to: "2026-12-31" };
   const KEYS = [
     [["timeStrip", "month"], { input: { month: "2026-12" }, type: "query" }],
     [["totals", "summary"], { input: { period: "month", today: "2026-12-01" }, type: "query" }],
+    [["invoice", "unbilled"], { input: { today: "2026-12-01" }, type: "query" }],
+    [["project", "totals"], { input: MONTH, type: "query" }],
+    [["project", "budgets"], { input: MONTH, type: "query" }],
   ];
 
-  /** The provider's link over a stand-in for HTTP, which refuses every call when `refuses`; both figures are cached. */
+  /** The provider's link over a stand-in for HTTP, which refuses every call when `refuses`; all figures are cached. */
   function setup({ refuses = false } = {}) {
     const queryClient = new QueryClient();
     const terminal: TRPCLink<AppRouter> = () => () =>
@@ -144,7 +148,7 @@ describe("a change the server confirms reloads the figures of the strip and of T
     const cache = () => {
       for (const key of KEYS) queryClient.setQueryData(key, DECEMBER);
     };
-    /** For the strip's figures and for those of Totals, in this order. */
+    /** For the strip's figures, those of Totals and the three of Clients, in the order of `KEYS`. */
     const isOutOfDate = () => KEYS.map((key) => queryClient.getQueryState(key)?.isInvalidated);
     cache();
     return { client, cache, isOutOfDate };
@@ -167,21 +171,21 @@ describe("a change the server confirms reloads the figures of the strip and of T
     ];
     for (const change of changes) {
       cache();
-      expect(isOutOfDate()).toEqual([false, false]);
+      expect(isOutOfDate()).toEqual([false, false, false, false, false]);
       await change();
-      expect(isOutOfDate()).toEqual([true, true]);
+      expect(isOutOfDate()).toEqual([true, true, true, true, true]);
     }
   });
 
   it("leaves them alone after a query", async () => {
     const { client, isOutOfDate } = setup();
     await client.entry.running.query();
-    expect(isOutOfDate()).toEqual([false, false]);
+    expect(isOutOfDate()).toEqual([false, false, false, false, false]);
   });
 
   it("leaves them alone after a refused change, whose refusal still arrives", async () => {
     const { client, isOutOfDate } = setup({ refuses: true });
     await expect(client.entry.delete.mutate({ id: "e1" })).rejects.toThrow("Refused.");
-    expect(isOutOfDate()).toEqual([false, false]);
+    expect(isOutOfDate()).toEqual([false, false, false, false, false]);
   });
 });
