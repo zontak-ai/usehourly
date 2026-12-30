@@ -60,15 +60,18 @@ export function lastWorkday(today: string): string {
 /**
  * The day the gentle "Nothing logged on Thursday" line on Today points at (issue 99): the last weekday before today,
  * when it is one of the missed days (so it had no time, was not marked non-billable, and came after the person started)
- * and "Not now" was not pressed for it. Null otherwise. Older missed days stay as the quiet "No time:" buttons.
+ * and the line's "Not now" was not pressed for it. Null otherwise. Older missed days stay as the quiet "No time:"
+ * buttons, and so does this day after that "Not now" (the buttons have a "Not now" of their own).
  */
 export function nudgeDay(missed: readonly string[], today: string, notNow: ReadonlySet<string>): string | null {
   const d = lastWorkday(today);
   return missed.includes(d) && !notNow.has(d) ? d : null;
 }
 
-/** Where "Not now" is remembered: dates only, in this browser. */
+/** Where the nudge line's "Not now" is remembered (the day stays a "No time:" button): dates only, in this browser. */
 export const NOT_NOW_KEY = "hourly:missedNotNow";
+/** Where the "Not now" of the "No time:" buttons is remembered (those days leave the line): dates only, too. */
+export const CHIPS_NOT_NOW_KEY = "hourly:missedChipsNotNow";
 const MAX_NOT_NOW = 30;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -83,9 +86,9 @@ export function loadNotNow(storage: StorageLike | null, key = NOT_NOW_KEY): Set<
   }
 }
 
-/** Remembers "Not now" for a date (the newest few are kept). */
-export function saveNotNow(storage: StorageLike | null, date: string, key = NOT_NOW_KEY): Set<string> {
-  const next = new Set([...loadNotNow(storage, key), date]);
+/** Remembers "Not now" for these dates (the newest few are kept). `key` picks which line's list. */
+export function saveNotNow(storage: StorageLike | null, dates: readonly string[], key = NOT_NOW_KEY): Set<string> {
+  const next = new Set([...loadNotNow(storage, key), ...dates]);
   try {
     storage?.setItem(key, JSON.stringify([...next].sort().slice(-MAX_NOT_NOW)));
   } catch {
