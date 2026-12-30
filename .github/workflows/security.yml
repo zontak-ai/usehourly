@@ -2,6 +2,8 @@ name: Security
 
 # Weekly and on pull requests, not on every push to main: a newly published advisory must never be able to
 # block an urgent fix from deploying. Findings show up here and in the Security tab instead.
+# `audit` runs weekly, by hand and on pull requests, except those into main and this repository's own
+# release-sync/ pull requests into next. `dependency-review` runs on every pull request.
 
 permissions:
   contents: read
@@ -15,6 +17,9 @@ on:
 jobs:
   audit:
     name: npm audit (production dependencies)
+    # Holding a release for an advisory against a live package protects nobody, and the sync pull request after it only
+    # carries the tree of next. The repository is public: the same branch name from a fork still runs the audit.
+    if: github.base_ref != 'main' && !(github.base_ref == 'next' && startsWith(github.head_ref, 'release-sync/') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

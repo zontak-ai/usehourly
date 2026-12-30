@@ -25,7 +25,7 @@ type World = {
   issues: FakeIssue[];
   comments: { number: number; body: string }[];
   seen: SeenRequest[];
-  hasLabel: boolean;
+  labels: Set<string>;
   failures: Map<string, number>;
 };
 
@@ -78,9 +78,10 @@ function issueRoute(world: World, request: SeenRequest): [number, unknown] {
 function route(world: World, request: SeenRequest): [number, unknown] {
   const failure = world.failures.get(`${request.method} ${request.path}`);
   if (failure) return [failure, { message: "failure" }];
-  if (request.path === "/labels/security") return world.hasLabel ? [200, { name: "security" }] : [404, {}];
+  const [, label] = request.path.match(/^\/labels\/([^/]+)$/) ?? [];
+  if (label) return world.labels.has(label) ? [200, { name: label }] : [404, {}];
   if (request.method === "POST" && request.path === "/labels") {
-    world.hasLabel = true;
+    world.labels.add(String(request.body.name));
     return [201, request.body];
   }
   return issueRoute(world, request);
@@ -109,8 +110,8 @@ function handle(world: World, req: IncomingMessage, res: ServerResponse) {
 }
 
 /** Starts a fake API holding `issues`; returns its base URL and the live world (issues, comments, requests seen). */
-export async function fakeGithub({ issues = [] as FakeIssue[], hasLabel = true } = {}) {
-  const world: World = { issues, comments: [], seen: [], hasLabel, failures: new Map() };
+export async function fakeGithub({ issues = [] as FakeIssue[], labels = ["security", "hold"] } = {}) {
+  const world: World = { issues, comments: [], seen: [], labels: new Set(labels), failures: new Map() };
   const server = createServer((req, res) => handle(world, req, res));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   servers.push({
