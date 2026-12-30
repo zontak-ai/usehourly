@@ -694,8 +694,10 @@ describe("client invoice journey", () => {
     }
     // Work descriptions appear in the line items too (project row, then its distinct notes).
     expect(text.match(/homepage hero/g)?.length).toBe(2); // line items + time detail
-    // Project and Description are separate columns; a note-less entry says so instead of going blank.
-    expect(text).toContain("No description");
+    // A note-less entry keeps its row in the time detail, with an empty Description cell (issue 1340).
+    expect(text).toContain("(Oct 3, 2026)");
+    expect(text).toContain("(0.75)");
+    expect(text).not.toContain("No description");
     expect(text).not.toContain("—");
   });
 });

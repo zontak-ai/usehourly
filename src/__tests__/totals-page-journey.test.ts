@@ -200,6 +200,18 @@ describe("the figures of each period", () => {
     expect(api.asked).toContainEqual({ period, today: "2026-10-01" });
   });
 
+  it.each([
+    ["month", ", for this month's work"],
+    ["year", ""],
+    ["all", ""],
+  ])("#1340: %s says which work Paid and Unpaid count", async (period, scope) => {
+    const { page } = open(`/dashboard/report?period=${period}`);
+    const text = await answered(totalsWorld(), "u1", page);
+    expect(text).toContain(`On invoices marked paid${scope}`);
+    expect(text).toContain(`On invoices not paid yet${scope}`);
+    expect(text.split("for this month's work")).toHaveLength(scope ? 3 : 1);
+  });
+
   it("counts approved time in Hours and names the drafts beside it, leading to the Inbox", async () => {
     const w = totalsWorld();
     addWork(w, { id: "usd", minutes: 60 });

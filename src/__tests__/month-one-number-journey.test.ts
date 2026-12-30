@@ -189,7 +189,7 @@ describe("this month's hours on Time, Clients and Totals", () => {
 
     const before = w.figures();
     expect(before.strip.words).toContain("This month 3:46+ 3:15 waiting");
-    expect(before.card.words).toContain("3 h 46 of ");
+    expect(before.card.words).toContain("3 h 46 of 184 h (your usual month) · 2%");
     expect(before.client.words).toContain("This month3:46+ 3:15 waiting");
     expect(before.totals().words).toContain("Hours3:46+ 3:15 waiting");
     expect(before.row.words).toContain("3:46 this month");

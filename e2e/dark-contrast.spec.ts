@@ -245,6 +245,12 @@ for (const theme of ["dark", "light"] as const) {
       }
       const field = await read(page, time);
       expect(edgeRatio(field, "time field"), `time field edge ${theme}`).toBeGreaterThanOrEqual(EDGE_MIN);
+      // A typed time turns Start timer off and dims it: clear the box to measure it as it looks when it can be pressed.
+      await time.fill("");
+      const startButton = day.getByRole("button", { name: "Start timer" });
+      await expect(startButton).toBeEnabled();
+      atLeast(edgeRatio(await read(page, startButton), "Start timer"), EDGE_MIN, `Start timer edge ${theme}`);
+      await time.fill("1:00");
     });
 
     const card = await test.step("log 1:00 and open it for editing", async () => {

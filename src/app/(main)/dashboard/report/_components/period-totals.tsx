@@ -26,10 +26,18 @@ import { DraftsWaiting } from "./drafts-waiting";
 type Period = Exclude<TotalsTab, "tax">;
 type Figures = inferRouterOutputs<AppRouter>["totals"]["summary"]["figures"];
 
-const PERIOD_WORDS: Record<Period, { name: string; empty: string }> = {
-  month: { name: "Totals for this month", empty: "No hours to show for this month yet." },
-  year: { name: "Totals for this year", empty: "No hours to show for this year yet." },
-  all: { name: "Totals for all time", empty: "No hours to show yet." },
+/**
+ * `workScope` ends the lines under Paid and Unpaid. A month says that they count by the day of the work, so that "paid
+ * this month" is not read into them.
+ */
+const PERIOD_WORDS: Record<Period, { name: string; empty: string; workScope: string }> = {
+  month: {
+    name: "Totals for this month",
+    empty: "No hours to show for this month yet.",
+    workScope: ", for this month's work",
+  },
+  year: { name: "Totals for this year", empty: "No hours to show for this year yet.", workScope: "" },
+  all: { name: "Totals for all time", empty: "No hours to show yet.", workScope: "" },
 };
 
 /** Hours, Earned, Paid and Unpaid for the time logged in one period, in one currency. */
@@ -63,6 +71,7 @@ export function PeriodTotals({ period }: { period: Period }) {
             <>
               <FourFigures
                 name={PERIOD_WORDS[period].name}
+                workScope={PERIOD_WORDS[period].workScope}
                 figures={data.figures}
                 waitingMinutes={data.waitingMinutes}
               />
@@ -99,7 +108,17 @@ function NoHours({ sentence, waitingMinutes }: { sentence: string; waitingMinute
 }
 
 /** `waitingMinutes` is the period's time in drafts, which Hours leaves out. */
-function FourFigures({ name, figures, waitingMinutes }: { name: string; figures: Figures; waitingMinutes: number }) {
+function FourFigures({
+  name,
+  workScope,
+  figures,
+  waitingMinutes,
+}: {
+  name: string;
+  workScope: string;
+  figures: Figures;
+  waitingMinutes: number;
+}) {
   const money = useMoney();
   const cells = [
     {
@@ -109,8 +128,8 @@ function FourFigures({ name, figures, waitingMinutes }: { name: string; figures:
       hint: "Time you logged",
     },
     { label: "Earned", value: money(figures.earnedCents), hint: "Billable time at today's rates" },
-    { label: "Paid", value: money(figures.paidCents), hint: "On invoices marked paid" },
-    { label: "Unpaid", value: money(figures.unpaidCents), hint: "On invoices not paid yet" },
+    { label: "Paid", value: money(figures.paidCents), hint: `On invoices marked paid${workScope}` },
+    { label: "Unpaid", value: money(figures.unpaidCents), hint: `On invoices not paid yet${workScope}` },
   ];
   return (
     <section aria-label={name} className="bg-card ring-foreground/10 rounded-3xl shadow-[var(--shadow-sheet)] ring-1">

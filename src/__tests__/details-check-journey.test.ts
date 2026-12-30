@@ -63,6 +63,8 @@ describe("The question about the invoice details after a claim", () => {
     await w.reset();
 
     expect(w.isDue()).toBe(true);
+    expect(w.notice()).toContain("You had not confirmed your email before. Please check these details.");
+    expect(w.notice()).not.toContain("This account was in use before");
     expect(w.notice()).toContain(QUESTION);
     expect(w.notice()).toContain('href="/dashboard/account#invoices"');
     expect(w.notice()).toContain("Dismiss");
