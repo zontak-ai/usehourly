@@ -49,9 +49,21 @@ test("an entry is deleted only after confirming, from the list and from the day"
     await entryAction(row, "Delete");
     const ask = row.getByRole("region", { name: "Delete this entry?" });
     await expect(ask).toContainText("delete me on Today");
+    await expect(ask).not.toContainText("undone"); // the delete can be undone, so the question does not say otherwise
     await ask.getByRole("button", { name: "Delete entry" }).click();
     await expect(page.getByText("delete me on Today")).toHaveCount(0);
     await expect(page.getByText("keep me").first()).toBeVisible();
+
+    const deleted = page.locator("[data-sonner-toast]").filter({ hasText: "Entry deleted." });
+    await deleted.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("delete me on Today").first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("delete me on Today").first()).toBeVisible();
+
+    // Deleted for good this time, without Undo.
+    await entryAction(row, "Delete");
+    await ask.getByRole("button", { name: "Delete entry" }).click();
+    await expect(page.getByText("delete me on Today")).toHaveCount(0);
   });
 });
 
