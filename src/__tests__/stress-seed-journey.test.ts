@@ -17,7 +17,9 @@ import {
   userId,
   weekdaysBefore,
 } from "../../scripts/stress/seed.mjs";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -264,5 +266,46 @@ describe("stress test: filling staging with a realistic mix of accounts and remo
     expect(refusal(staging("hourly-staging-db", undefined, "hourly"), prod)).toMatch(/not the hourly-staging Worker/);
     const two = `{ "name": "hourly-staging", "d1_databases": [ { "binding": "X", "database_name": "hourly-staging-db" }, { "binding": "DB", "database_name": "hourly-db" } ] }`;
     expect(refusal(two, prod)).toMatch(/exactly one/);
+  });
+
+  it("reminds to set the GitHub variable D1_DATABASE_ID as soon as it has the new id, also when the migrations fail", () => {
+    const oldId = "df342815-d477-4367-9c4a-07709a0e54e1";
+    const newId = "11111111-2222-4333-8444-555555555555";
+    const root = mkdtempSync(path.join(tmpdir(), "recreate-staging-"));
+    try {
+      writeFileSync(
+        path.join(root, "wrangler.staging.jsonc"),
+        `{ "name": "hourly-staging", "d1_databases": [ { "binding": "DB", "database_name": "hourly-staging-db", "database_id": "${oldId}" } ] }`,
+      );
+      // Stands in for npx: the old database's info, the new database's id, and migrations that fail.
+      mkdirSync(path.join(root, "bin"));
+      const stub = `#!/bin/sh
+case "$*" in
+  "wrangler d1 info"*) echo '{"uuid":"${oldId}"}' ;;
+  "wrangler d1 create"*) echo 'database_id = "${newId}"' ;;
+  "wrangler d1 migrations apply"*) exit 1 ;;
+esac
+`;
+      writeFileSync(path.join(root, "bin", "npx"), stub, { mode: 0o755 });
+
+      const script = path.join(process.cwd(), "scripts/stress/recreate-staging.mjs");
+      const env = { ...process.env, PATH: `${path.join(root, "bin")}${path.delimiter}${process.env.PATH}` };
+      const run = spawnSync(process.execPath, [script], {
+        cwd: root,
+        env,
+        input: "hourly-staging-db\n",
+        encoding: "utf8",
+      });
+
+      expect(run.status).toBe(1);
+      const lines = run.stdout.trim().split("\n");
+      const newIdLine = lines.findIndex((line) => line.includes(`New hourly-staging-db: ${newId}`));
+      expect(newIdLine).toBeGreaterThan(-1);
+      expect(lines.slice(newIdLine + 1)).toEqual([
+        `Set the variable D1_DATABASE_ID of the GitHub environment staging to ${newId}.`,
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

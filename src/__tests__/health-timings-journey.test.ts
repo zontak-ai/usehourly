@@ -84,6 +84,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   prismaMock.mockReset();
 });
 
@@ -106,6 +107,37 @@ describe("the health check reports how long the database takes", () => {
     }
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
     expect((await HEAD()).status).toBe(200);
+  });
+
+  const COMMIT = "c".repeat(40);
+  const buildOf = (appEnv: string, commit: string | undefined) => {
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", appEnv);
+    vi.stubEnv("NEXT_PUBLIC_APP_COMMIT", commit);
+  };
+
+  it("a staging build made from a commit names it as its version", async () => {
+    buildOf("staging", COMMIT);
+    prismaMock.mockResolvedValue(realDb().prisma);
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, version: COMMIT });
+  });
+
+  it.each([
+    ["staging build deployed by hand, without a commit", "staging", undefined],
+    ["build that is not staging, even with a commit", "", COMMIT],
+  ])("no version in the answer of a %s", async (_, appEnv, commit) => {
+    buildOf(appEnv, commit);
+    prismaMock.mockResolvedValue(realDb().prisma);
+    expect(Object.keys((await (await GET()).json()) as object).sort()).toEqual(["db", "ok"]);
+  });
+
+  it("a staging 503 stays { ok: false }, without the version", async () => {
+    buildOf("staging", COMMIT);
+    prismaMock.mockRejectedValue(new Error("binding DB missing"));
+    const res = await GET();
+    expect(res.status).toBe(503);
+    expect(await res.text()).toBe('{"ok":false}');
   });
 
   it("the probe reads no one's data: a real account's entries never change the answer or appear in it", async () => {
