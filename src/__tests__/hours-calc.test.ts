@@ -35,6 +35,15 @@ describe("the public hours calculator", () => {
     expect(await open(search)).toContain(total);
   });
 
+  it("draws both fields with the shared control edge, so they can be seen", async () => {
+    const html = await open("");
+    for (const id of ["hc-times", "hc-rate"]) {
+      const field = new RegExp(`<(?:textarea|input)[^>]*id="${id}"[^>]*>`).exec(html)?.[0];
+      expect(field, id).toContain("border-[var(--control-edge)]");
+    }
+    expect(html).toContain("5.50 hours");
+  });
+
   it("adds mixed notations, prices the total, and flags what it could not read", () => {
     const t = summarize(readLines("1:30\n2h\n\n45m\n1.25\nnonsense"), 85);
     expect(t).toMatchObject({ minutes: 330, unreadable: ["nonsense"], clock: "5:30", decimal: "5.50" });

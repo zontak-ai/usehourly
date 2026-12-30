@@ -46,7 +46,7 @@ export function SearchField({ placeholder, className = "" }: { placeholder: stri
       aria-label="Search"
       title="Search (Ctrl or Cmd + K)"
       onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
-      className={`bg-background text-foreground/70 hover:bg-muted flex h-10 items-center gap-2 rounded-lg border px-3 text-left text-sm ${className}`}
+      className={`bg-background text-foreground/70 hover:bg-muted flex h-10 items-center gap-2 rounded-lg border border-[var(--control-edge)] px-3 text-left text-sm ${className}`}
     >
       <Search aria-hidden className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{placeholder}</span>
@@ -162,7 +162,7 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
       >
         <Search />
       </Button>
-      <SearchField placeholder="Search everything…" className="hidden w-52 xl:flex" />
+      <SearchField placeholder="Search" className="hidden w-52 xl:flex" />
       <Dialog
         open={open}
         onOpenChange={(o) => {
@@ -197,7 +197,7 @@ export function GlobalSearch({ demo = false }: { demo?: boolean }) {
               }}
               onKeyDown={onKeyDown}
               placeholder="Search: password, Acme, invoice maths, INV-2026…"
-              className="bg-background focus-visible:ring-ring h-11 w-full rounded-lg border pr-10 pl-9 text-base outline-none focus-visible:ring-2"
+              className="bg-background focus-visible:ring-ring h-11 w-full rounded-lg border border-[var(--control-edge)] pr-10 pl-9 text-base outline-none focus-visible:ring-2"
             />
           </div>
           {failed.length > 0 && (

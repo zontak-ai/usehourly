@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { readLines, summarize } from "@/lib/hours-calc";
 import { formatMoney } from "@/lib/money";
 import { count, word } from "@/lib/plural";
@@ -31,23 +33,23 @@ export function HoursCalculator({ initialText = "1:30\n2h\n45m\n1.25" }: { initi
         <label htmlFor="hc-times" className="text-sm font-medium">
           One time per line
         </label>
-        <textarea
+        <Textarea
           id="hc-times"
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={8}
-          className="bg-card w-full rounded-md border p-3 font-mono text-base"
+          className="field-sizing-fixed p-3 font-mono text-base md:text-base"
           placeholder={"1:30\n2h\n45m\n1.5"}
         />
         <label htmlFor="hc-rate" className="block text-sm font-medium">
           Hourly rate (optional, USD)
         </label>
-        <input
+        <Input
           id="hc-rate"
           inputMode="decimal"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
-          className="bg-card h-11 w-full rounded-md border px-3 text-base"
+          className="h-11 text-base md:text-base"
           placeholder="85"
         />
       </div>

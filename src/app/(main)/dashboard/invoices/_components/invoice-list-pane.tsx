@@ -4,6 +4,7 @@ import { ClientInitial } from "@/components/client-initial";
 import { ListSearch } from "@/components/list-search";
 import { LoadFailed } from "@/components/load-failed";
 import { Pagination } from "@/components/pagination";
+import { SEGMENT_CHOSEN, SEGMENT_FILL } from "@/components/segmented-switch";
 import { ShowMore } from "@/components/show-more";
 import { SplitGroup, SplitRow } from "@/components/split-view";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,7 +91,11 @@ export function InvoiceListPane({
         <MoneyLines lines={money} />
       )}
       {/* Four equal cells, the count under each word: one row on a 320px phone and in the list column. */}
-      <div role="tablist" aria-label="Show invoices" className="bg-muted grid grid-cols-4 gap-0.5 rounded-xl p-1">
+      <div
+        role="tablist"
+        aria-label="Show invoices"
+        className={`${SEGMENT_FILL} grid grid-cols-4 gap-0.5 rounded-xl p-1`}
+      >
         {INVOICE_TABS.map((t) => (
           <button
             key={t.id}
@@ -99,13 +104,11 @@ export function InvoiceListPane({
             aria-selected={tab === t.id}
             onClick={() => onTab(t.id)}
             className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-lg px-1 text-[13px] leading-tight font-medium transition-colors ${
-              tab === t.id
-                ? "bg-card text-foreground ring-foreground/10 dark:bg-foreground/15 shadow-sm ring-1"
-                : "text-foreground/75 hover:text-foreground"
+              tab === t.id ? SEGMENT_CHOSEN : "text-foreground/75 hover:text-foreground"
             }`}
           >
             {t.label}
-            {counts && <span className="font-mono text-[11px] tabular-nums opacity-70">{counts[t.id]}</span>}
+            {counts && <span className="font-mono text-[11px] tabular-nums">{counts[t.id]}</span>}
             {/* The height of the count's line, so the tabs do not jump. */}
             {!counts && !onRetrySums && <Skeleton className="h-[13.75px] w-4" />}
           </button>

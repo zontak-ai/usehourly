@@ -207,6 +207,39 @@ test("a new client opens its own profile, which says how to start", async ({ pag
   await expect(add).toHaveAttribute("aria-expanded", "false");
 });
 
+/** The narrowest the list column may be on a wide screen (20rem). */
+const WIDE_LIST_MIN = 320;
+
+test("a long client name is shown in full in the list, on a wide screen and on a phone", async ({ page }) => {
+  await signUpByApi(page);
+  const name = "Harborview Property Management";
+  const client = await trpc<{ id: string }>(page, "clients.create", { name });
+  const project = await trpc<{ id: string }>(page, "project.create", {
+    clientId: client.id,
+    name: "Upkeep",
+    hourlyRate: 12_000,
+  });
+  await trpc(page, "entry.create", { projectId: project.id, date: PINNED_TODAY, minutes: 150, note: "" });
+  await page.clock.install({ time: MID_MONTH });
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dashboard/clients");
+    const title = clientRow(page, name).getByText(name, { exact: true });
+    await expect(title).toBeVisible();
+    const isWhole = await title.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    );
+    expect(isWhole, `the name is cut at ${width} px`).toBe(true);
+    if (width === 1440) {
+      const list = await page.locator("[data-view] > div").first().boundingBox();
+      expect(list?.width).toBeGreaterThanOrEqual(WIDE_LIST_MIN);
+    }
+    const sideways = await page.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(sideways, `scrolls sideways at ${width} px`).toBeLessThanOrEqual(0);
+  }
+});
+
 /** A link of the app's own navigation: following it keeps the page and its cached figures. */
 const mainLink = (page: Page, name: "Time" | "Invoices" | "Clients") =>
   page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name, exact: true });

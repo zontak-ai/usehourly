@@ -60,6 +60,17 @@ test("the top-bar search finds a setting, a client and an entry, and takes you t
   await expect(page.getByText(/Nothing found for/)).toBeVisible();
 });
 
+test("at 1440 px the header's search field reads Search in full and opens the panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dashboard/month");
+  const field = page.locator("header").getByRole("button", { name: "Search", exact: true });
+  const words = field.getByText("Search", { exact: true });
+  await expect(words).toBeVisible();
+  expect(await words.evaluate((el) => el.scrollWidth <= el.clientWidth), "the word is cut").toBe(true);
+  await field.click();
+  await expect(page.getByRole("combobox", { name: /Search pages, settings/ })).toBeVisible();
+});
+
 test("a failed search says so at 390 px, keeps the results it has, and Try again repeats it (issue 1060)", async ({
   page,
 }) => {
