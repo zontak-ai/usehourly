@@ -101,14 +101,14 @@ describe("Exports match the invoice: three 20-minute entries at $150/h", () => {
     expectSumsHonest(list);
   });
 
-  it("the CSV has Amount 50 and Minutes 20 on each row, adding up to $150.00 and 60 minutes", () => {
+  it("the CSV has Amount 50 and Total minutes 20 on each row, adding up to $150.00 and 60 minutes", () => {
     // No field here holds a comma or a quote, so a plain split reads it (BOM first).
     const [header, ...rows] = entriesCsv(entries)
       .replace(/^﻿/, "")
       .trim()
       .split("\r\n")
       .map((line) => line.split(","));
-    const minutesCol = header.indexOf("Minutes");
+    const minutesCol = header.indexOf("Total minutes");
     const amountCol = header.indexOf("Amount");
     expect(rows).toHaveLength(3);
     for (const row of rows) {

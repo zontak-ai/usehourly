@@ -60,11 +60,13 @@ describe("exportableEntries", () => {
   it("gives the CSV row the Week page downloads, and a header-only file when nothing is left", () => {
     const csv = entriesCsv(exportableEntries([entry({ id: "a", minutes: 90, note: "Design" })]), "USD");
     expect(csv.split("\r\n").slice(0, 2)).toEqual([
-      "﻿Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency",
+      "﻿Date,Client,Project,Note,Hours (decimal),Total minutes,Billable,Rate (per hour),Amount,Currency",
       "2026-10-20,Acme,General,Design,1.5,90,Yes,100,150,USD",
     ]);
     const empty = entriesCsv(exportableEntries([entry({ id: "b", minutes: 0 })]), "USD");
-    expect(empty).toBe("﻿Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency\r\n");
+    expect(empty).toBe(
+      "﻿Date,Client,Project,Note,Hours (decimal),Total minutes,Billable,Rate (per hour),Amount,Currency\r\n",
+    );
   });
 });
 

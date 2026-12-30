@@ -25,7 +25,7 @@ export type InvoiceRow = {
 
 /**
  * Hours as a 2-decimal number, for CSV and README text only: a CSV has no number format, so
- * unrounded hours would print 0.3333333333333333. The exact Minutes column sits next to it, and
+ * unrounded hours would print 0.3333333333333333. The exact Total minutes column sits next to it, and
  * amounts come from minutes, never from these rounded hours. The .xlsx files write minutes / 60.
  */
 export const csvHours = (m: number) => Math.round((m / 60) * 100) / 100;
@@ -39,13 +39,16 @@ export type EntriesCsvOptions = {
   billableDayColumn?: boolean;
 };
 
+/** The unit is in the name: beside "Total minutes", a bare "Hours" reads as hours plus minutes (issue 1344). */
+const HOURS_HEADER = "Hours (decimal)";
+
 const ENTRIES_HEADER = [
   "Date",
   "Client",
   "Project",
   "Note",
-  "Hours",
-  "Minutes",
+  HOURS_HEADER,
+  "Total minutes",
   "Billable",
   "Rate (per hour)",
   "Amount",
@@ -91,7 +94,19 @@ export function entriesCsv(entries: SheetEntry[], accountCurrency?: string, opti
 /** The invoice history, one row per invoice, in the order given. */
 export function invoicesCsv(invoices: InvoiceRow[]): string {
   const rows: (string | number | null)[][] = [
-    ["Number", "Client", "Issued", "Due", "Paid", "Period from", "Period to", "Hours", "Total", "Currency", "Status"],
+    [
+      "Number",
+      "Client",
+      "Issued",
+      "Due",
+      "Paid",
+      "Period from",
+      "Period to",
+      HOURS_HEADER,
+      "Total",
+      "Currency",
+      "Status",
+    ],
   ];
   for (const i of invoices) {
     rows.push([

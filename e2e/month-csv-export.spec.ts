@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
  * rules (no 0-minute entries, so no just-started timer). September 2026 is used, so the dates never depend on today.
  */
 const MONTH = "/dashboard/month?month=2026-09&date=2026-09-08";
-const HEADER = "Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency";
+const HEADER = "Date,Client,Project,Note,Hours (decimal),Total minutes,Billable,Rate (per hour),Amount,Currency";
 
 /** A new account (currency USD) with client Acme and its project General, billable at $100 an hour. */
 async function seed(page: Page) {
