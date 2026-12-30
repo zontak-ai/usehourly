@@ -20,6 +20,7 @@ import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
 
 export const STAGING_DB = "hourly-staging-db";
+export const STAGING_URL = "https://staging.usehourly.app";
 const STAGING_CONFIG = "wrangler.staging.jsonc";
 const PROD_CONFIG = "wrangler.jsonc";
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
@@ -81,9 +82,10 @@ async function main() {
   if (!newId) throw new Error(`Made ${STAGING_DB} but could not read its id. Put it in ${STAGING_CONFIG} by hand.`);
   writeFileSync(STAGING_CONFIG, stagingText.replace(/("database_id"\s*:\s*")[^"]*(")/, `$1${newId}$2`));
   console.log(`New ${STAGING_DB}: ${newId} (written to ${STAGING_CONFIG}).`);
+  // Before the migrations, so that the reminder is also printed when they fail.
+  console.log(`Set the variable D1_DATABASE_ID of the GitHub environment staging to ${newId}.`);
   wrangler(["d1", "migrations", "apply", "DB", "--remote", "--config", STAGING_CONFIG], { capture: false });
   console.log("Done. Run `npm run staging:deploy` so the Worker uses the new database.");
-  console.log(`Also set the variable D1_DATABASE_ID of the GitHub environment staging to ${newId}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

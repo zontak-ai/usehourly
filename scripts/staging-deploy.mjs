@@ -17,8 +17,10 @@
 //   npm run staging:deploy -- --build-only      build and check the bundle; needs no Cloudflare token (staging.yml)
 //   npm run staging:deploy -- --publish-only    check the built bundle and the database, migrate, deploy
 //   node scripts/staging-deploy.mjs --restore   only put parked env files back
+//
+// staging.yml also sets NEXT_PUBLIC_APP_COMMIT for the build, which /api/health answers with; a hand deploy has none.
 
-import { d1Entries, refusal, STAGING_DB, wrangler } from "./stress/recreate-staging.mjs";
+import { d1Entries, refusal, STAGING_DB, STAGING_URL, wrangler } from "./stress/recreate-staging.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +36,6 @@ if (unknown !== undefined) {
 const root = process.cwd();
 const PARK = join(root, ".staging-parked");
 const FILES = [".env", ".env.local", ".env.production", ".env.production.local", ".env.development.local", ".dev.vars"];
-const APP_URL = "https://staging.usehourly.app";
 const CONFIG = "wrangler.staging.jsonc";
 
 /** Puts every parked file back (safe to call any number of times). */
@@ -146,7 +147,7 @@ try {
   for (const f of FILES) {
     if (existsSync(join(root, f))) renameSync(join(root, f), join(PARK, f));
   }
-  const env = { NEXT_PUBLIC_APP_URL: APP_URL, NEXT_PUBLIC_APP_ENV: "staging" };
+  const env = { NEXT_PUBLIC_APP_URL: STAGING_URL, NEXT_PUBLIC_APP_ENV: "staging" };
   if (mode !== "--publish-only") {
     await run("npx", ["opennextjs-cloudflare", "build", "--config", CONFIG], env);
     // The landing page as a static file, from this same build and with the same env (its origin check needs the URL).

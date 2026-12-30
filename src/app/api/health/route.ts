@@ -1,3 +1,4 @@
+import { stagingCommit } from "@/lib/app-env";
 import { HEALTH_SLOW_MS } from "@/lib/drill";
 import { DRILL_READS_MS, type HealthStep, OPEN_MS, QUERY_MS, RETRY_WAIT_MS, shouldRetryHealth } from "@/lib/health";
 import { describeError, logError, logWarn } from "@/lib/log";
@@ -83,11 +84,12 @@ async function tryOnce(progress: Progress, question: DrillQuestion) {
 
 /**
  * For an uptime monitor: 200 when the app can reach its database, 503 when it cannot. With 200 it also says how
- * long the database took: `selectMs` for `SELECT 1`, `probeMs` for one realistic indexed read. It reveals nothing
- * else (no counts, no versions, no error text) and needs no sign-in. A quick failure is tried once more
- * (`shouldRetryHealth` in lib/health.ts), so the worst case is 6.75 s on production and 7.75 s on staging, both under
- * Night Watch's 10 s. A failed check logs one `health_check_failed` line: the step, the error and how long the whole
- * check took. A drill read timeout (staging) logs `drill_read_timeout` and does not fail the check.
+ * long the database took: `selectMs` for `SELECT 1`, `probeMs` for one realistic indexed read. Staging's 200 also
+ * names the commit of its build (`version`, `stagingCommit`), which the `Staging` workflow waits for; production's
+ * never does. It reveals nothing else (no counts, no error text) and needs no sign-in. A quick failure is tried once
+ * more (`shouldRetryHealth` in lib/health.ts), so the worst case is 6.75 s on production and 7.75 s on staging, both
+ * under Night Watch's 10 s. A failed check logs one `health_check_failed` line: the step, the error and how long the
+ * whole check took. A drill read timeout (staging) logs `drill_read_timeout` and does not fail the check.
  */
 async function check() {
   const checkStart = performance.now();
@@ -113,7 +115,8 @@ async function check() {
       break;
     }
   }
-  const body = db ? { ok: true, db } : { ok: false };
+  // JSON leaves out `version` when it is undefined.
+  const body = db ? { ok: true, db, version: stagingCommit() } : { ok: false };
   // A drilled 503 says so in a header (the body stays `{ok:false}`), so triage can tell it from a real outage.
   const headers = { "Cache-Control": "no-store", ...(drilled ? { "X-Drill": "health-503" } : {}) };
   return Response.json(body, { status: db ? 200 : 503, headers });

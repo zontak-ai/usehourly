@@ -10,10 +10,8 @@
 //   Required:  CLOUDFLARE_ACCOUNT_ID, D1_DATABASE_ID (of hourly-staging-db)
 //   The Worker name, database name and address are fixed here, so no variable can point staging at production.
 
-import { refusal, STAGING_DB } from "./stress/recreate-staging.mjs";
+import { refusal, STAGING_DB, STAGING_URL } from "./stress/recreate-staging.mjs";
 import { writeFileSync } from "node:fs";
-
-const STAGING_HOST = "staging.usehourly.app";
 
 const need = (name) => {
   const v = process.env[name];
@@ -62,8 +60,8 @@ const stagingConfig = () =>
   configOf({
     workerName: "hourly-staging",
     databaseName: STAGING_DB,
-    appUrl: `https://${STAGING_HOST}`,
-    domain: STAGING_HOST,
+    appUrl: STAGING_URL,
+    domain: new URL(STAGING_URL).host,
   });
 
 const args = process.argv.slice(2);
