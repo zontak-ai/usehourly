@@ -1,13 +1,41 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { expect, firstClient, setTheme, startFreshAccount, test, trpc } from "./helpers";
+import { expect, firstClient, openEntryEdit, setTheme, startFreshAccount, test, trpc } from "./helpers";
 
 /**
  * Month on a phone (issue 675): the day and its Log time box first, then a compact grid (rows about 48 px, the hours in
  * 12 px, the week totals in a 40 px column at the end of each row). Every day cell stays a 44 px touch target. Checked
- * at 390 px wide, light and dark, and at 1440 px for the wide order. March 2026, so no date depends on the real today.
+ * at 390 px wide, light and dark, and at 1440 px for the wide order. The month's list (issue 1325): at 390 and 360 px an
+ * open entry stays inside the card and the date is a row above the day's entries; at 640 and 1440 px the date stays at
+ * their left. March 2026, so no date depends on the real today.
  */
 const MARCH = "/dashboard/month?month=2026-03&date=2026-03-16";
+const MARCH_LIST = "/dashboard/month?month=2026-03&view=month";
+
+const allEntries = (page: Page) => page.getByRole("region", { name: "All entries this month" });
+/** March 17 in the list: the button that opens the day, and the day's first entry row. */
+const march17 = (card: Locator) => ({
+  dateButton: card.getByRole("button", { name: "Open Tuesday, March 17" }),
+  firstRow: card.getByRole("region", { name: "Tuesday, March 17", exact: true }).locator("li[data-entry-id]").first(),
+});
+
+/** The card has not moved sideways (nor can it), and every field and button of its entry rows is inside its edges. */
+async function expectFormsInside(card: Locator) {
+  expect(await card.evaluate((el) => el.scrollLeft)).toBe(0);
+  const outside = await card.evaluate((el) => {
+    const edges = el.getBoundingClientRect();
+    return [...el.querySelectorAll("li input, li select, li textarea, li button")]
+      .map((control) => ({ control, box: control.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && (box.left < edges.left - 0.5 || box.right > edges.right + 0.5))
+      .map(({ control }) => control.outerHTML.slice(0, 100));
+  });
+  expect(outside).toEqual([]);
+  const forced = await card.evaluate((el) => {
+    el.scrollLeft = 50;
+    return el.scrollLeft;
+  });
+  expect(forced).toBe(0);
+}
 
 const cell = (page: Page, date: string) => page.getByRole("button", { name: new RegExp(`^${date}: `) });
 
@@ -71,6 +99,73 @@ test("on a phone the day and its Log time box come first, above a compact calend
   await expect(page.getByRole("region", { name: "Tuesday, March 17", exact: true })).toBeInViewport();
 });
 
+test("#1325: on a phone an open entry stays inside the list's card, and the names are whole", async ({
+  page,
+  isPhone,
+}) => {
+  test.skip(!isPhone, "phone layout");
+  await startFreshAccount(page, "Acme");
+  const { id: clientId } = await firstClient(page);
+  const project = await trpc<{ id: string }>(page, "project.create", {
+    clientId,
+    name: "Website redesign",
+    hourlyRate: 0,
+  });
+  for (const [date, note] of [
+    ["2026-03-16", "Kickoff"],
+    ["2026-03-17", "Build"],
+    ["2026-03-17", "Review"],
+  ]) {
+    await trpc(page, "entry.create", { projectId: project.id, date, minutes: 90, note });
+  }
+
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const mode of ["light", "dark"] as const) {
+      await test.step(`${width} px, ${mode}`, async () => {
+        await page.goto(MARCH_LIST);
+        await setTheme(page, mode);
+        const card = allEntries(page);
+        const shot = (state: "closed" | "open") =>
+          page.screenshot({ path: `e2e/report/month-phone/list-${width}-${mode}-${state}.png`, fullPage: true });
+
+        const names = card.getByText("Website redesign", { exact: true });
+        await expect(names).toHaveCount(3);
+        for (const name of await names.all()) {
+          const size = await name.evaluate((el) => ({ shown: el.clientWidth, needed: el.scrollWidth }));
+          expect(size.shown).toBeGreaterThan(0);
+          expect(size.needed).toBeLessThanOrEqual(size.shown);
+        }
+
+        const { dateButton, firstRow } = march17(card);
+        const dateBox = await dateButton.boundingBox();
+        const rowBox = await firstRow.boundingBox();
+        expect(dateBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect((dateBox?.y ?? 0) + (dateBox?.height ?? 0)).toBeLessThanOrEqual(rowBox?.y ?? 0);
+        expect(Math.abs((dateBox?.x ?? 0) - (rowBox?.x ?? 0))).toBeLessThanOrEqual(1);
+        await shot("closed");
+
+        const row = await openEntryEdit(card);
+        await expect(card.getByLabel("Time", { exact: true })).toBeFocused();
+        await expectFormsInside(card);
+        await row.getByRole("button", { name: "Cancel" }).click();
+
+        await card.getByRole("button", { name: "Edit Tuesday, March 17", exact: true }).click();
+        await expect(card.getByLabel("Day", { exact: true })).toHaveCount(2);
+        await expectFormsInside(card);
+        await shot("open");
+        await card.getByRole("button", { name: "Stop editing Tuesday, March 17", exact: true }).click();
+        await expect(card.getByLabel("Day", { exact: true })).toHaveCount(0);
+
+        await card.getByRole("button", { name: "By project", exact: true }).click();
+        await openEntryEdit(card);
+        await expect(card.getByLabel("Time", { exact: true })).toBeFocused();
+        await expectFormsInside(card);
+      });
+    }
+  }
+});
+
 test("on a wide screen the calendar is left of the day", async ({ page, isPhone }) => {
   test.skip(isPhone, "wide layout");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -83,4 +178,16 @@ test("on a wide screen the calendar is left of the day", async ({ page, isPhone 
   const day = await page.getByRole("region", { name: "Monday, March 16", exact: true }).boundingBox();
   expect((calendar?.x ?? 0) + (calendar?.width ?? 0)).toBeLessThanOrEqual(day?.x ?? 0);
   await page.screenshot({ path: "e2e/report/month-phone/month-1440.png", fullPage: true });
+
+  // In the month's list the date stays a leaf at the left of the day's entries (issue 1325).
+  for (const width of [1440, 640]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(MARCH_LIST);
+    const { dateButton, firstRow } = march17(allEntries(page));
+    await expect(dateButton).toBeVisible();
+    await expect(firstRow).toBeVisible();
+    const dateBox = await dateButton.boundingBox();
+    const rowBox = await firstRow.boundingBox();
+    expect((dateBox?.x ?? 0) + (dateBox?.width ?? 0)).toBeLessThanOrEqual(rowBox?.x ?? 0);
+  }
 });
