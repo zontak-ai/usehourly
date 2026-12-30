@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import Link from "next/link";
 
@@ -43,8 +43,9 @@ export function periodSeed(
 
 /**
  * The editor for one day, as ONE card: a header (the day's name, the entry count, the total, the non-billable button),
- * its entries (change hours, notes, project, delete) and the add form. It reuses the Today page's rows and quick-add, so
- * everything behaves exactly as it does there. `projectFilter` shows only that project's rows. Used on Week and Month.
+ * its entries (change hours, notes, project, delete) and the add form; with `formFirst` the form stands above the
+ * entries. It reuses the Today page's rows and quick-add, so everything behaves exactly as it does there.
+ * `projectFilter` shows only that project's rows. Used on Week and Month.
  */
 export function DayEditorPanel({
   date,
@@ -53,6 +54,7 @@ export function DayEditorPanel({
   entryGrip,
   onStep,
   addForm,
+  formFirst,
 }: {
   date: string;
   projectFilter?: string;
@@ -70,6 +72,8 @@ export function DayEditorPanel({
    * the plain Log time form shows (Week).
    */
   addForm?: (dayMinutes: number) => ReactNode;
+  /** A phone shows the add form above the entries. */
+  formFirst?: boolean;
 }) {
   // With a seed the day is read straight from the page's own period list (kept up to date by the same optimistic
   // changes and refreshes), so it never asks again: a copy restored from the device would otherwise be refetched.
@@ -90,6 +94,30 @@ export function DayEditorPanel({
     );
   }
   if (entries.isLoading) return <Skeleton className="h-24 w-full" />;
+  // The keys stay with their block when the order changes, so React moves the form instead of making a new one: a typed
+  // time and description survive a rotated phone.
+  const entriesBlock = (
+    <Fragment key="entries">
+      {rows.length > 0 && (
+        <>
+          <ul className="divide-y border-y">
+            {rows.map((e) => (
+              <EntryRow key={e.id} entry={e} bare grip={entryGrip?.(e)} />
+            ))}
+          </ul>
+          {feature("merge") && <MergeEntriesBar entries={rows} />}
+        </>
+      )}
+    </Fragment>
+  );
+  // The add form lives in the same card (one card for the day, not two).
+  const formBlock = (
+    <Fragment key="form">
+      {hasProjects
+        ? (addForm?.(total) ?? <QuickAdd date={date} dayMinutes={total} showDate={false} bare />)
+        : !clients.isLoading && <NoProjects />}
+    </Fragment>
+  );
   return (
     <HeaderCard
       header={
@@ -109,20 +137,7 @@ export function DayEditorPanel({
         </div>
       }
     >
-      {rows.length > 0 && (
-        <>
-          <ul className="divide-y border-y">
-            {rows.map((e) => (
-              <EntryRow key={e.id} entry={e} bare grip={entryGrip?.(e)} />
-            ))}
-          </ul>
-          {feature("merge") && <MergeEntriesBar entries={rows} />}
-        </>
-      )}
-      {/* The add form lives in the same card (one card for the day, not two). */}
-      {hasProjects
-        ? (addForm?.(total) ?? <QuickAdd date={date} dayMinutes={total} showDate={false} bare />)
-        : !clients.isLoading && <NoProjects />}
+      {formFirst ? [formBlock, entriesBlock] : [entriesBlock, formBlock]}
     </HeaderCard>
   );
 }

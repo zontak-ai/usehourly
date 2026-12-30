@@ -26,7 +26,7 @@ const longDayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month
  * held (issue 676): the Log time form, open at once, with the timer (inside the form on today, as its own bar with Stop
  * on another day), the day's entries, the nudge about missed days, and the
  * connected calendar's meetings. A new account with no project yet sees the first-client question here instead. Another day
- * shows "Back to today" above it.
+ * shows "Back to today" above it. On a phone (`formFirst`) the form stands above the entries.
  */
 export function MonthDayPanel(props: {
   day: string;
@@ -38,6 +38,7 @@ export function MonthDayPanel(props: {
   drag: ReturnType<typeof useEntryDrag>;
   onStep: (delta: -1 | 1) => void;
   onPick: (day: string) => void;
+  formFirst: boolean;
 }) {
   const { day, today, drag, seed } = props;
   const clients = trpc.clients.list.useQuery();
@@ -80,6 +81,7 @@ export function MonthDayPanel(props: {
         date={day}
         projectFilter={props.projectId}
         onStep={props.onStep}
+        formFirst={props.formFirst}
         addForm={(dayMinutes) => (
           <DayLog
             date={day}

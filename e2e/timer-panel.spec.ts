@@ -15,6 +15,7 @@ import {
   startFreshAccount,
   test,
   today,
+  topBar,
   trpc,
 } from "./helpers";
 
@@ -149,9 +150,6 @@ test("Started earlier after a stop in another tab ends the clock here too (#1324
   await timerRegion(page).getByRole("button", { name: "Started 15 min earlier" }).click();
   await expectTimerEndedHere(page);
 });
-
-const topBar = (page: Page) =>
-  page.locator("header").filter({ has: page.getByRole("navigation", { name: "Main pages" }) });
 
 /**
  * A phone with five entries today, scrolled so that Start timer is just below the header and the time box of the form is
