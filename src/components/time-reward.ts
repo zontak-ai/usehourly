@@ -125,12 +125,15 @@ function onJustLogged(listener: () => void) {
   return () => justLoggedListeners.delete(listener);
 }
 
-/** Marks the row of entry `id` (null clears it) and brings it into view when it is off screen. */
+/** Marks the row of entry `id` (null clears it); from 640px it also brings the row into view when it is off screen. */
 export function markJustLogged(id: string | null) {
   if (justLogged === id) return;
   justLogged = id;
   for (const listener of justLoggedListeners) listener();
   if (!id) return;
+  // On a phone the new row is under the form, so a scroll to it would move the time box away after every save. The
+  // "Logged ..." line (`role="status"`) announces the entry there.
+  if (window.matchMedia("(max-width: 639px)").matches) return;
   requestAnimationFrame(() =>
     document
       .querySelector(`[data-entry-id="${CSS.escape(id)}"]`)

@@ -1,13 +1,30 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, firstClient, openEntryEdit, setTheme, startFreshAccount, test, trpc } from "./helpers";
+import {
+  addEntries,
+  boxOf,
+  dayEntries,
+  dayPanel,
+  dayTotal,
+  expect,
+  firstClient,
+  openEntryEdit,
+  setTheme,
+  startFreshAccount,
+  test,
+  today,
+  topBar,
+  trpc,
+} from "./helpers";
 
 /**
  * Month on a phone (issue 675): the day and its Log time box first, then a compact grid (rows about 48 px, the hours in
  * 12 px, the week totals in a 40 px column at the end of each row). Every day cell stays a 44 px touch target. Checked
  * at 390 px wide, light and dark, and at 1440 px for the wide order. The month's list (issue 1325): at 390 and 360 px an
  * open entry stays inside the card and the date is a row above the day's entries; at 640 and 1440 px the date stays at
- * their left. March 2026, so no date depends on the real today.
+ * their left. March 2026, so no date depends on the real today. The day card (issue 1336): on a phone the Log time form
+ * stands above the day's entries, in the document too, and a picked day shows from its start; on a wide screen the
+ * entries stay above the form. The logging tests use today.
  */
 const MARCH = "/dashboard/month?month=2026-03&date=2026-03-16";
 const MARCH_LIST = "/dashboard/month?month=2026-03&view=month";
@@ -38,6 +55,125 @@ async function expectFormsInside(card: Locator) {
 }
 
 const cell = (page: Page, date: string) => page.getByRole("button", { name: new RegExp(`^${date}: `) });
+
+const bottomMenu = (page: Page) => page.getByRole("navigation", { name: "Main pages" });
+
+/** The open day's card: its name, the form's time box and button, and the description. */
+function dayCard(page: Page) {
+  const panel = dayPanel(page);
+  return {
+    heading: panel.getByRole("heading", { level: 2 }),
+    time: panel.getByLabel("Time to add"),
+    logTime: panel.getByRole("button", { name: /^Log time/ }),
+    description: panel.getByLabel("Description"),
+  };
+}
+
+/** True when `first` comes before `then` in the document, the order a keyboard and a screen reader follow. */
+async function isBefore(first: Locator, then: Locator) {
+  return first.evaluate(
+    (element, other) =>
+      other !== null && (element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    await then.elementHandle(),
+  );
+}
+
+/** True when every part is between the bottom of the top bar and the top of the bottom menu: neither covers it. */
+async function areUncovered(page: Page, parts: Locator[]) {
+  const [header, menu, ...boxes] = await Promise.all([topBar(page), bottomMenu(page), ...parts].map(boxOf));
+  return boxes.every((box) => box.y >= header.y + header.height && box.y + box.height <= menu.y);
+}
+
+test("#1336: on a phone the Log time form stands above the day's entries", async ({ page, isPhone }) => {
+  test.skip(!isPhone, "phone layout");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startFreshAccount(page, "Acme");
+  await addEntries(page, today(), 5);
+  await page.goto("/dashboard/month");
+  await expect(dayEntries(page)).toHaveCount(5);
+  const { heading, time, logTime, description } = dayCard(page);
+  const firstRow = dayEntries(page).first();
+
+  await test.step("the time box and Log time are above the bottom menu without a scroll", async () => {
+    await expect.poll(() => areUncovered(page, [time, logTime])).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  await test.step("the day's name and Total, then the form, then the entries", async () => {
+    expect(await isBefore(heading, time)).toBe(true);
+    expect(await isBefore(dayTotal(page), time)).toBe(true);
+    expect(await isBefore(time, firstRow)).toBe(true);
+    const [headingBox, totalBox, timeBox, rowBox] = await Promise.all(
+      [heading, dayTotal(page), time, firstRow].map(boxOf),
+    );
+    expect(headingBox.y).toBeLessThan(timeBox.y);
+    expect(totalBox.y).toBeLessThan(timeBox.y);
+    expect(timeBox.y).toBeLessThan(rowBox.y);
+  });
+
+  await test.step("a logged entry is announced, is first under the form, and the page stays", async () => {
+    await time.fill("1:00");
+    await description.fill("Logged on the phone");
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" })); // typing may have moved the page
+    await logTime.click();
+    const savedLine = dayPanel(page)
+      .getByRole("status")
+      .filter({ hasText: /^Logged 1:00 on / });
+    await expect(savedLine).toBeVisible();
+    await expect(dayEntries(page)).toHaveCount(6);
+    await expect(firstRow).toContainText("Logged on the phone");
+    await page.waitForTimeout(500); // nothing to wait for: a wrong scroll fires no event and would show by now
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await areUncovered(page, [time, savedLine])).toBe(true);
+    expect((await boxOf(savedLine)).y).toBeLessThan((await boxOf(firstRow)).y);
+  });
+
+  await test.step("turned on its side: entries first, and what was typed stays", async () => {
+    await time.fill("0:30");
+    await description.fill("Still typing");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(() => isBefore(firstRow, time)).toBe(true);
+    await expect(time).toHaveValue("0:30");
+    await expect(description).toHaveValue("Still typing");
+  });
+});
+
+test("#1336: on a phone a day tapped in the calendar shows from its start", async ({ page, isPhone }) => {
+  test.skip(!isPhone, "phone layout");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startFreshAccount(page, "Acme");
+  await addEntries(page, "2026-03-17", 5);
+  await page.goto(MARCH);
+  await expect(page.getByRole("region", { name: "Monday, March 16", exact: true })).toBeVisible();
+  await expect(dayEntries(page)).toHaveCount(0);
+
+  // The second tap is on the day that is already open, with its entries.
+  for (const state of ["another day is open", "the day is already open"]) {
+    await test.step(state, async () => {
+      const march17Cell = cell(page, "2026-03-17");
+      await march17Cell.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await march17Cell.click();
+      await expect(page.getByRole("region", { name: "Tuesday, March 17", exact: true })).toBeVisible();
+      await expect(dayEntries(page)).toHaveCount(5);
+      const { heading, time, logTime } = dayCard(page);
+      await expect.poll(() => areUncovered(page, [heading, time, logTime])).toBe(true);
+    });
+  }
+});
+
+test("#1336: on a wide screen the day's entries stay above the Log time form", async ({ page, isPhone }) => {
+  test.skip(isPhone, "wide layout");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startFreshAccount(page, "Acme");
+  await addEntries(page, today(), 5);
+  await page.goto("/dashboard/month");
+  await expect(dayEntries(page)).toHaveCount(5);
+  const { time } = dayCard(page);
+  const lastRow = dayEntries(page).last();
+  expect(await isBefore(lastRow, time)).toBe(true);
+  const [rowBox, timeBox] = await Promise.all([lastRow, time].map(boxOf));
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(timeBox.y);
+});
 
 test("on a phone the day and its Log time box come first, above a compact calendar", async ({ page, isPhone }) => {
   test.skip(!isPhone, "phone layout");
