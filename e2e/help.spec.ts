@@ -1,11 +1,26 @@
+import type { Locator } from "@playwright/test";
+
 import { FEATURES } from "../src/lib/features";
 import { logFirstEntry } from "./first-entry";
-import { allMail, expect, mailWhere, signUpReady, startFreshAccount, test } from "./helpers";
+import {
+  allMail,
+  expect,
+  expectHeaderFits,
+  mailWhere,
+  PHONE_SIZES,
+  signUpByApi,
+  signUpReady,
+  startFreshAccount,
+  test,
+} from "./helpers";
 
 const GITHUB_ISSUES = 'a[href*="github.com/zontak-ai/usehourly/issues"]';
 
 /** The Help page (issue #216): one search box, seven common questions that open in place, and old guide links that still land. */
-test("a visitor finds an answer by searching, opens it in place, and old guide links still land", async ({ page }) => {
+test("a visitor finds an answer by searching, opens it in place, and old guide links still land", async ({
+  page,
+  isMobile,
+}) => {
   const search = page.getByRole("searchbox", { name: "Search help" });
   await page.goto("/help");
   await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
@@ -90,8 +105,31 @@ test("a visitor finds an answer by searching, opens it in place, and old guide l
   await test.step("a visitor with no account sees a plain header, not the app's pages", async () => {
     await expect(page.getByRole("navigation", { name: "Main pages" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/auth/v2/login");
-    await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/auth/v2/register");
+    const createAccount = page.getByRole("link", { name: "Create account" });
+    if (isMobile) await expect(createAccount).toHaveCount(0);
+    else await expect(createAccount).toHaveAttribute("href", "/auth/v2/register");
     await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
+  });
+});
+
+test("on a phone every control of Help's top bar is inside the screen, signed out and signed in", async ({ page }) => {
+  const header = page.locator("header").filter({ has: page.getByRole("button", { name: "Dark mode" }) });
+  const checkEachPhone = async (accountControl: Locator) => {
+    for (const size of PHONE_SIZES) {
+      await page.setViewportSize(size);
+      await page.goto("/help");
+      await expect(header.getByRole("button", { name: "Dark mode" })).toBeVisible();
+      await expect(accountControl).toBeVisible();
+      await expectHeaderFits(header, size.width);
+    }
+  };
+
+  await test.step("signed out", async () => {
+    await checkEachPhone(header.getByRole("link", { name: "Log in" }));
+  });
+  await test.step("signed in", async () => {
+    await signUpByApi(page);
+    await checkEachPhone(header.getByRole("link", { name: "Account", exact: true }));
   });
 });
 

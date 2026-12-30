@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { cn } from "cn";
+
 import { SwipeArea, type SwipeDirection } from "@/components/swipe-area";
 import { adminLinks, navLinks } from "@/navigation/sidebar/sidebar-items";
 
@@ -34,6 +36,7 @@ export function PageShell({
   children?: ReactNode;
 }) {
   const Icon = nav ? [...navLinks, ...adminLinks].find((l) => l.id === nav)?.icon : undefined;
+  const hasDescriptionRowOnPhone = Boolean(description) && descriptionOnPhone && !inlineDescription;
   // v4: no frame around the page. The title sits on the page itself and the cards below are the only surfaces.
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col">
@@ -41,8 +44,15 @@ export function PageShell({
         className={`flex flex-wrap items-start justify-between gap-x-2 gap-y-2 px-1 pt-2 pb-3 sm:px-1 sm:pt-4 sm:pb-5`}
       >
         {/* The title block takes the room left beside the actions; a long description wraps under the title instead of
-            pushing the actions onto a row of their own (on a phone they stayed stuck at the left). */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            pushing the actions onto a row of their own (on a phone they stayed stuck at the left). On a phone that room
+            is too narrow for a shown description: the two wrappers dissolve (`contents`), so the icon, title and actions
+            share one line and the description takes its own row below, over the full width. */}
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
+            hasDescriptionRowOnPhone && "max-sm:contents",
+          )}
+        >
           {Icon && (
             <span
               className={`bg-card text-amber flex size-10 shrink-0 items-center justify-center rounded-xl shadow-[var(--shadow-sheet)]`}
@@ -50,11 +60,28 @@ export function PageShell({
               <Icon className="size-5" aria-hidden />
             </span>
           )}
-          <div className={inlineDescription ? "flex min-w-0 flex-wrap items-baseline gap-x-2" : "min-w-0"}>
-            <h1 className={`text-[clamp(1.375rem,6.5vw,2.25rem)] leading-10 font-semibold`}>{title}</h1>
+          <div
+            className={cn(
+              inlineDescription ? "flex min-w-0 flex-wrap items-baseline gap-x-2" : "min-w-0",
+              hasDescriptionRowOnPhone && "max-sm:contents",
+            )}
+          >
+            <h1
+              className={cn(
+                "text-[clamp(1.375rem,6.5vw,2.25rem)] leading-10 font-semibold",
+                hasDescriptionRowOnPhone && "max-sm:min-w-0 max-sm:flex-1",
+              )}
+            >
+              {title}
+            </h1>
             {description && (
               <p
-                className={`text-foreground/75 text-sm ${inlineDescription ? "sm:shrink-0" : ""} ${descriptionOnPhone ? "" : "max-sm:hidden"}`}
+                className={cn(
+                  "text-foreground/75 text-sm",
+                  inlineDescription && "sm:shrink-0",
+                  !descriptionOnPhone && "max-sm:hidden",
+                  hasDescriptionRowOnPhone && "max-sm:order-last max-sm:basis-full",
+                )}
               >
                 {description}
               </p>

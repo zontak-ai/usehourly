@@ -1,4 +1,6 @@
-import { expect, newUser, setTheme, sql, startFreshAccount, test } from "./helpers";
+import type { Locator } from "@playwright/test";
+
+import { boxOf, expect, newUser, PHONE_SIZES, setTheme, sql, startFreshAccount, test } from "./helpers";
 
 /** The Agents page (issue 880): from the homepage to it, the connect steps, a token made by hand, and Turn off. */
 test("from the homepage, a new user signs up and lands on Agents, ready to connect one", async ({ page, shot }) => {
@@ -136,6 +138,44 @@ test("a long list of agents is paged, three to a page on a phone", async ({ page
   await pager.getByRole("button", { name: /Next/ }).click();
   await expect(rows).toHaveCount(1); // the fourth agent is on page 2
   await expect(pager).toContainText("4–4 of 4");
+});
+
+test("on a phone, Turn off and Delete stand under an agent's text", async ({ page }) => {
+  const user = await startFreshAccount(page, "Acme");
+  addAgents(user.email, 1, "write");
+  const usedAt = Math.floor(Date.now() / 1000); // so the row shows two dates
+  sql(
+    `UPDATE api_tokens SET last_used_at = ${usedAt}
+     WHERE user_id IN (SELECT id FROM auth_users WHERE email='${user.email}')`,
+  );
+  await page.goto("/dashboard/agents");
+  const row = page.getByRole("listitem").filter({ hasText: "Last activity" });
+  const activity = row.getByText(/^Last activity/);
+
+  /** `button` is below `above`, starts where the text starts, and the text reaches the row's right padding. */
+  const expectUnderText = async (button: Locator, above: Locator) => {
+    for (const size of PHONE_SIZES) {
+      await page.setViewportSize(size);
+      await expect(button).toBeVisible();
+      const [rowBox, textBox, aboveBox, buttonBox] = await Promise.all([
+        boxOf(row),
+        boxOf(activity),
+        boxOf(above),
+        boxOf(button),
+      ]);
+      expect(buttonBox.y).toBeGreaterThanOrEqual(aboveBox.y + aboveBox.height);
+      expect(Math.abs(buttonBox.x - textBox.x)).toBeLessThanOrEqual(2);
+      expect(rowBox.x + rowBox.width - (textBox.x + textBox.width)).toBeLessThanOrEqual(24);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+    }
+  };
+
+  const turnOff = page.getByRole("button", { name: "Turn off Helper 1" });
+  await expectUnderText(turnOff, row.getByText("Time from this agent waits for your OK"));
+  await turnOff.click();
+  await page.getByRole("button", { name: "Yes, turn off" }).click();
+  await page.getByText("Not connected (1)").click();
+  await expectUnderText(page.getByRole("button", { name: "Delete Helper 1" }), activity);
 });
 
 test("the page fits at 1440 and 390, light and dark", async ({ page, isPhone, audit, a11y, shot }) => {
