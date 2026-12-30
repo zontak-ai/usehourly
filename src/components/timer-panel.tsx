@@ -43,11 +43,7 @@ export function useStopTimer() {
     busy.current = true;
     try {
       const e = await stop.mutateAsync(minutesAgo ? { minutesAgo } : undefined);
-      await Promise.all([
-        utils.entry.running.invalidate(),
-        utils.entry.list.invalidate(),
-        utils.project.budgets.invalidate(),
-      ]);
+      await Promise.all([utils.entry.running.invalidate(), utils.entry.list.invalidate()]);
       const detail: Stopped = {
         id: e.id,
         minutes: e.minutes,
@@ -127,7 +123,6 @@ export function TimerPanel() {
       await Promise.all([
         utils.entry.list.invalidate(),
         utils.entry.drafts.invalidate(), // a timer an assistant started is a draft
-        utils.project.budgets.invalidate(),
       ]);
       setStopped(null);
       toast.success("Timer discarded. Nothing was saved.");

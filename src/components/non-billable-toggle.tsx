@@ -41,11 +41,7 @@ export function NonBillableToggle({
     const undo = await optimistic.markDay(date, !on);
     try {
       await set.mutateAsync({ date, nonBillable: !on });
-      await Promise.all([
-        utils.entry.nonBillableDays.invalidate(),
-        utils.entry.list.invalidate(),
-        utils.project.budgets.invalidate(),
-      ]);
+      await Promise.all([utils.entry.nonBillableDays.invalidate(), utils.entry.list.invalidate()]);
     } catch (err) {
       undo();
       toastError(err, "Couldn't change that day.");

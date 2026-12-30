@@ -30,7 +30,6 @@ export function DeleteInvoiceConfirm({
         utils.invoice.latest.invalidate(),
         utils.invoice.totals.invalidate(),
         utils.invoice.overdue.invalidate(),
-        utils.invoice.unbilled.invalidate(),
         utils.entry.list.invalidate(),
       ]);
       toast.success(`Invoice ${number} deleted.`);

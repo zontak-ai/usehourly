@@ -23,7 +23,6 @@ import { buildInvoiceRequest } from "@/lib/invoice-request";
 import type { Rounding } from "@/lib/rounding";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
-import { invoicePeriodStart } from "@/lib/unbilled";
 
 import { InvoiceCreditsCard } from "./invoice-credits-card";
 import { InvoiceDetailsCard } from "./invoice-details-card";
@@ -31,10 +30,12 @@ import { AlreadyInvoiced, InvoiceNotices, MissingProfileNotice, NewInvoiceIntro 
 import { InvoicePreviewCard, TaxChoice } from "./invoice-preview";
 import { InvoiceReview } from "./invoice-review";
 import { InvoiceSummary } from "./invoice-summary";
-import { defaultClientId, periodFromParams } from "./new-invoice-start";
+import { defaultClientId, defaultPeriodStart, periodFromParams } from "./new-invoice-start";
 import { type RunningChoice, RunningTimerDialog } from "./running-timer-dialog";
 import { useClientEntries } from "./use-client-entries";
 import { useInvoiceCredits } from "./use-invoice-credits";
+
+type InvoiceRequest = NonNullable<ReturnType<typeof buildInvoiceRequest>>;
 
 export function NewInvoiceView() {
   const router = useRouter();
@@ -86,9 +87,12 @@ export function NewInvoiceView() {
     if (clientId || !clients.data?.length || !unbilled.data) return;
     setClientId(defaultClientId(clients.data, unbilled.data, wantedClient));
   }, [clients.data, clientId, unbilled.data, wantedClient]);
-  // The period starts at the client's oldest unbilled day ("since the last invoice") and ends today.
-  const unbilledFrom = unbilled.data?.find((u) => u.clientId === clientId)?.from;
-  const defaultFrom = today ? invoicePeriodStart(today, unbilledFrom) : "";
+  // The review step (2026-11-06): Preview invoice shows the invoice first; only Save and download PDF makes it. The
+  // request it was made from is kept with it, also after Back to edit.
+  const [review, setReview] = useState<{ request: InvoiceRequest; snapshot: InvoiceSnapshot } | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  // The period starts where `defaultPeriodStart` says (a reviewed one is kept) and ends today.
+  const defaultFrom = defaultPeriodStart({ today, clientId, unbilled: unbilled.data, reviewed: review?.request });
   useEffect(() => {
     if (rangeTouched || !today) return;
     setFrom(defaultFrom);
@@ -127,8 +131,6 @@ export function NewInvoiceView() {
   // Create invoice asks about it first (issue 431); a timer anywhere else does not touch this invoice.
   const runningEntry = billableEntries.find((e) => e.started_at && e.project.billable) ?? null;
   const [runningChoice, setRunningChoice] = useState<RunningChoice | null>(null);
-  // The review step (2026-11-06): Preview invoice shows the invoice first; only Save and download PDF makes it.
-  const [review, setReview] = useState<InvoiceSnapshot | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const alreadyInvoiced = (entries.data ?? [])
     .filter((e) => e.project.client_id === clientId && e.invoice_id && e.project.billable && !e.non_billable)
@@ -149,7 +151,7 @@ export function NewInvoiceView() {
     void openPreview();
   }
 
-  /** The invoice as the form describes it: what the preview shows and what Save makes. */
+  /** The invoice as the form describes it: what the preview is asked for. Save sends the preview's own request. */
   function invoiceRequest() {
     const form = { from, to, number, netDays, notes, includeDetail, compactNotes, includeInvoiced };
     return buildInvoiceRequest({ client, today, form: { ...form, addTax: !!taxSetting && addTax }, credits: inputs });
@@ -163,7 +165,8 @@ export function NewInvoiceView() {
     try {
       // Straight from the server every time, never a cached answer: the time may have changed since.
       const { snapshot } = await utils.client.invoice.preview.query(request);
-      setReview(snapshot);
+      setReview({ request, snapshot });
+      setReviewOpen(true);
       setRunningChoice(null);
       return true;
     } catch (err) {
@@ -174,10 +177,12 @@ export function NewInvoiceView() {
     }
   }
 
-  /** Makes the invoice from what the server holds now, downloads its PDF and goes to the list; true once it is made. */
-  async function createInvoice(): Promise<boolean> {
-    const request = invoiceRequest();
-    if (!request) return false;
+  /**
+   * Makes the invoice the review shows: it sends the request the review was made from, so figures reloaded since cannot
+   * change the period, the credits or the number. The server prices it from what it holds now. Then downloads the PDF
+   * and goes to the list; true once the invoice is made.
+   */
+  async function createInvoice(request: InvoiceRequest): Promise<boolean> {
     try {
       const { snapshot } = await create.mutateAsync(request);
       await Promise.all([
@@ -186,7 +191,6 @@ export function NewInvoiceView() {
         utils.invoice.countByClient.invalidate(),
         utils.invoice.totals.invalidate(),
         utils.invoice.overdue.invalidate(),
-        utils.invoice.unbilled.invalidate(),
         utils.entry.list.invalidate(),
       ]);
       try {
@@ -223,19 +227,16 @@ export function NewInvoiceView() {
           <EmptyState>Add a client and project first, then log some time to invoice.</EmptyState>
         ) : (
           <>
-            {review && (
+            {review && reviewOpen && (
               <InvoiceReview
-                snapshot={review}
+                snapshot={review.snapshot}
                 saving={create.isPending}
-                onSave={() => void createInvoice()}
-                onBack={() => setReview(null)}
+                onSave={() => void createInvoice(review.request)}
+                onBack={() => setReviewOpen(false)}
               />
             )}
             {/* Hidden, not removed, during the review: Back to edit finds every field (and "More options") as it was. */}
-            <div
-              hidden={review !== null}
-              className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"
-            >
+            <div hidden={reviewOpen} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
               <div className="flex flex-col gap-4">
                 <InvoiceSummary clientName={client?.name} values={details} today={today}>
                   <InvoiceDetailsCard

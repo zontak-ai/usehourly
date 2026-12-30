@@ -35,7 +35,6 @@ export function MergeEntriesBar({ entries }: { entries: Entry[] }) {
         utils.entry.list.invalidate(),
         utils.entry.drafts.invalidate(),
         utils.entry.running.invalidate(),
-        utils.project.budgets.invalidate(),
       ]);
       toast.success(`Merged ${r.merged} entries into one (${formatDuration(r.minutes)}).`);
     } catch (err) {

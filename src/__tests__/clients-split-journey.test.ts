@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { createTRPCClient, TRPCClientError, type TRPCLink } from "@trpc/client";
+import { observable } from "@trpc/server/observable";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   billBarDetail,
@@ -9,7 +12,11 @@ import {
   groupClientList,
   usualRate,
 } from "@/lib/client-list";
+import { refreshFiguresLink } from "@/lib/figures-refresh";
 import { usagePageForPath } from "@/lib/usage";
+import type { AppRouter } from "@/server/routers/_app";
+
+import { sqliteWorld } from "./billed-world";
 
 // Issue #238: the Clients split view. A freelancer with four clients opens Clients: the ones with time to bill come
 // first (most money first), the profile of the top one shows, and its bill bar says how much and since when.
@@ -64,6 +71,95 @@ describe("Clients split view: the list", () => {
     expect(clientListLine(0, "2026-10-22", today)).toBe("quiet for 1 day");
     expect(clientListLine(0, "2026-08-01", today)).toBe("quiet for 11 weeks");
     expect(clientListLine(0, "2026-10-01", null)).toBe("No time this month"); // before the browser's date is known
+  });
+});
+
+describe("Clients split view: figures after a change", () => {
+  const today = "2026-12-15";
+  const month = { from: "2026-12-01", to: "2026-12-31" };
+
+  /**
+   * What Clients watches, over the real procedures and the provider's link: p1 has no rate, a $1,000 monthly budget and
+   * 2:00 of work today. The figures are cached for a minute, as in the provider.
+   */
+  async function watchClients() {
+    const w = sqliteWorld();
+    await w.c.project.update({
+      id: "p1",
+      hourlyRate: 0,
+      budgetAmount: 100_000,
+      budgetUnit: "dollars",
+      budgetPeriod: "month",
+    });
+    const entry = await w.c.entry.create({ projectId: "p1", date: today, minutes: 120, note: "" });
+
+    const queryClient = new QueryClient();
+    /** Stands in for HTTP: hands the two changes of this journey to the server's procedures. */
+    const server: TRPCLink<AppRouter> =
+      () =>
+      ({ op }) =>
+        observable((observer) => {
+          const call =
+            op.path === "project.update"
+              ? w.c.project.update(op.input as Parameters<typeof w.c.project.update>[0])
+              : w.c.entry.update(op.input as Parameters<typeof w.c.entry.update>[0]);
+          call.then(
+            (data) => {
+              observer.next({ result: { type: "data", data } });
+              observer.complete();
+            },
+            (err) => observer.error(TRPCClientError.from(err)),
+          );
+        });
+    const client = createTRPCClient<AppRouter>({ links: [refreshFiguresLink(queryClient), server] });
+
+    const watch = <T>(path: string[], input: object, queryFn: () => Promise<T>) => {
+      const observer = new QueryObserver(queryClient, {
+        queryKey: [path, { input, type: "query" }],
+        queryFn,
+        staleTime: 60_000,
+      });
+      const stop = observer.subscribe(() => undefined);
+      return { data: () => observer.getCurrentResult().data, stop };
+    };
+    const unbilled = watch(["invoice", "unbilled"], { today }, () => w.c.invoice.unbilled({ today }));
+    const totals = watch(["project", "totals"], month, () => w.c.project.totals(month));
+    const budgets = watch(["project", "budgets"], month, () => w.c.project.budgets(month));
+
+    return {
+      client,
+      entryId: entry.id,
+      figures: () => ({
+        unbilled: unbilled.data()?.find((u) => u.clientId === "c1"),
+        totals: totals.data()?.p1,
+        budget: budgets.data()?.p1,
+      }),
+      close: () => {
+        for (const query of [unbilled, totals, budgets]) query.stop();
+        queryClient.clear();
+      },
+    };
+  }
+
+  it("shows a saved rate and then a changed entry without a reload", async () => {
+    const { client, entryId, figures, close } = await watchClients();
+    await vi.waitFor(() => expect(figures()).toMatchObject({ totals: { range: 120 }, budget: { used: 0 } }));
+
+    // Only the id and the rate: what the warning on New invoice sends.
+    await client.project.update.mutate({ id: "p1", hourlyRate: 6000 });
+    await vi.waitFor(() =>
+      expect(figures()).toMatchObject({ unbilled: { cents: 12_000, minutes: 120 }, budget: { used: 12_000 } }),
+    );
+
+    await client.entry.update.mutate({ id: entryId, minutes: 150 });
+    await vi.waitFor(() =>
+      expect(figures()).toMatchObject({
+        unbilled: { cents: 15_000, minutes: 150 },
+        totals: { range: 150 },
+        budget: { used: 15_000 },
+      }),
+    );
+    close();
   });
 });
 

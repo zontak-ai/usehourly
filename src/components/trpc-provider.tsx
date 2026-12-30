@@ -29,7 +29,8 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
       links: [
         // Local-first spike (issue #95): answers entry reads and writes from the device when the switch is on.
         localFirstLink({ engine: getActiveEngine }),
-        // Every change the server confirms reloads the figures of the Time page's strip and of Totals.
+        // Every change the server confirms reloads the figures of the Time page's strip, of Totals and of the Clients
+        // page, and the budget bars.
         refreshFiguresLink(queryClient),
         httpBatchLink({
           url: "/api/trpc",
