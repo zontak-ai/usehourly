@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useUnbilled } from "@/components/use-unbilled";
 import { clientIdFromPath, clientListLine, clientPath, defaultClientId, groupClientList } from "@/lib/client-list";
 import { toISODate } from "@/lib/dates";
+import { formatDuration } from "@/lib/duration";
 import { feature } from "@/lib/features";
 import { effectiveCurrency, formatMoney } from "@/lib/money";
 import { count } from "@/lib/plural";
@@ -94,7 +95,7 @@ export function ClientsView() {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const groups = groupClientList(
     all.filter((c) => matches(c, words)),
-    (c) => unbilledOf(c.id)?.cents ?? 0,
+    (c) => unbilledOf(c.id),
     (c) => (totals.data ? clientMinutes(c, totals.data, "range") : undefined),
   );
   const item = (c: ClientRow, quiet = false): ListItem => {
@@ -104,6 +105,7 @@ export function ClientsView() {
       quiet,
       line: clientListLine(clientMinutes(c, totals.data, "range"), lastDay(c, totals.data), today),
       amount: u && u.cents > 0 ? formatMoney(u.cents, currencyOf(c)) : undefined,
+      noRate: u && u.noRate.minutes > 0 ? formatDuration(u.noRate.minutes) : undefined,
     };
   };
 
@@ -111,7 +113,7 @@ export function ClientsView() {
   const orderReady = Boolean(clients.data) && (unbilled.data !== undefined || unbilled.isError);
   const fullGroups = groupClientList(
     all,
-    (c) => unbilledOf(c.id)?.cents ?? 0,
+    (c) => unbilledOf(c.id),
     (c) => (totals.data ? clientMinutes(c, totals.data, "range") : undefined),
   );
   // The default client is held for the visit: a saved change can reorder the list, and the card on screen must not

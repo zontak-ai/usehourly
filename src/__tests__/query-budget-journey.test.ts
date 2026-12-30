@@ -162,7 +162,16 @@ describe("'not invoiced yet' costs one round of queries, and never reads the who
     expect(events.slice(0, 3).sort()).toEqual(["start days", "start projects", "start sums"]);
     expect(events.indexOf("start off-day entries")).toBeGreaterThan(events.indexOf("end days"));
     // 4 hours logged, 1 of them on a non-billable day: 3 hours at $100 are waiting to be billed
-    expect(rows).toEqual([{ clientId: "c1", minutes: 180, cents: 30000, from: "2026-10-01", to: "2026-10-20" }]);
+    expect(rows).toEqual([
+      {
+        clientId: "c1",
+        minutes: 180,
+        cents: 30000,
+        noRate: { minutes: 0, projectIds: [] },
+        from: "2026-10-01",
+        to: "2026-10-20",
+      },
+    ]);
   });
 
   it("asks only for the caller's stopped, unbilled, confirmed time", async () => {
