@@ -1,6 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { copyInvoices, expect, invoiceRows, openInvoice, renumberCopy, sql, startDemo, test } from "./helpers";
+import {
+  copyInvoices,
+  expect,
+  invoiceRows,
+  invoiceTodayByApi,
+  openInvoice,
+  renumberCopy,
+  sql,
+  startDemo,
+  startFreshAccount,
+  test,
+  trpc,
+} from "./helpers";
 import { createHash, randomBytes } from "node:crypto";
 
 const numbersOf = (rows: ReturnType<typeof invoiceRows>) =>
@@ -337,4 +349,104 @@ test("Open full size shows the invoice alone with Download PDF and Print; the do
   await page.getByRole("link", { name: "Back to invoices" }).click();
   await expect(page).toHaveURL(/\/dashboard\/invoices\/[^/?]+$/);
   await expect(page.getByRole("region", { name: `Invoice ${number}`, exact: true })).toBeVisible();
+});
+
+/** Where the card around an invoice's table stands, and where the text of each row's amount (its last cell) does. */
+const amountPlaces = (table: Locator) =>
+  table.evaluate((element) => {
+    const card = element.parentElement as HTMLElement;
+    const box = card.getBoundingClientRect();
+    const amounts = [...element.querySelectorAll("tbody tr, tfoot tr")].map((row) => {
+      const range = document.createRange();
+      range.selectNodeContents(row.lastElementChild as Element);
+      const text = range.getBoundingClientRect();
+      return { amount: row.lastElementChild?.textContent ?? "", left: text.left, right: text.right };
+    });
+    return {
+      amounts,
+      left: box.left,
+      right: box.right,
+      scrollWidth: card.scrollWidth,
+      clientWidth: card.clientWidth,
+      pageWidth: document.documentElement.scrollWidth,
+    };
+  });
+
+test("#1319: on a phone every amount of an invoice is inside its card", async ({ page, isPhone }) => {
+  test.skip(!isPhone, "the widths to prove are the phone's");
+  await startFreshAccount(page);
+  const { id } = await invoiceTodayByApi(page, "INV-2099-1319");
+  const { token } = await trpc<{ token: string }>(page, "invoiceLink.create", { invoiceId: id });
+
+  // The longest texts and a five-figure amount. The figures do not add up: only the layout is under test.
+  const cents = 1_234_567;
+  const worded = "Website redesign ".repeat(5).slice(0, 80);
+  const creditReason = "Counted twice on one day. ".repeat(5).slice(0, 120);
+  const layout = {
+    currency: "USD",
+    lines: [
+      { projectId: "p1", project: worded, minutes: 930, rateCents: 9500, amountCents: cents },
+      { projectId: "p2", project: "W".repeat(80), minutes: 60, rateCents: 1_000_000, amountCents: cents },
+    ],
+    credits: [
+      { kind: "credit", projectId: "p1", reason: creditReason, minutes: 0, rateCents: 9500, amountCents: cents },
+      {
+        kind: "freeHours",
+        projectId: "p1",
+        reason: "Free hours, on us",
+        minutes: 30,
+        rateCents: 9500,
+        amountCents: cents,
+      },
+    ],
+    subtotalCents: cents,
+    tax: { name: "V".repeat(30), rate: 2000, cents },
+    totalMinutes: 990,
+    totalCents: cents,
+  };
+  sql(`UPDATE invoices SET snapshot = json_patch(snapshot, '${JSON.stringify(layout)}') WHERE id = '${id}'`);
+
+  await page.goto("/dashboard/invoices");
+  await openInvoice(page);
+  const views = [
+    { view: "public link", address: `/invoice/${token}`, table: page.locator("table") },
+    { view: "owner's view", address: page.url(), table: page.getByTestId("invoice-preview").locator("table") },
+  ];
+
+  for (const { view, address, table } of views) {
+    const word = (name: string) => table.getByText(name, { exact: true });
+    const underName = table.getByText("15.50 h at $95.00/h", { exact: true });
+    const expectFourColumns = async (at: string) => {
+      for (const name of ["Project", "Hours", "Rate", "Amount"]) await expect(word(name), at).toBeVisible();
+      await expect(underName, at).toBeHidden();
+    };
+
+    for (const width of [390, 360]) {
+      const at = `${view} at ${width}px`;
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(address);
+      await expect(underName, at).toBeVisible();
+      await expect(word("Hours"), at).toBeHidden();
+      await expect(word("Rate"), at).toBeHidden();
+
+      const { amounts, left, right, scrollWidth, clientWidth, pageWidth } = await amountPlaces(table);
+      expect(amounts, at).toHaveLength(7); // two lines, two credits, Subtotal, tax, Total
+      expect(amounts.at(-1)?.amount, at).toBe("$12,345.67");
+      expect(
+        amounts.filter((a) => a.left < left || a.right > right),
+        at,
+      ).toEqual([]);
+      expect(scrollWidth, at).toBeLessThanOrEqual(clientWidth);
+      expect(pageWidth, at).toBeLessThanOrEqual(width);
+      const edges = amounts.map((a) => a.right);
+      expect(Math.max(...edges) - Math.min(...edges), at).toBeLessThanOrEqual(1);
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ media: "print" });
+    await expectFourColumns(`${view} on paper`);
+    await page.emulateMedia({ media: "screen" });
+    await page.setViewportSize({ width: 640, height: 844 });
+    await expectFourColumns(`${view} at 640px`);
+  }
 });
