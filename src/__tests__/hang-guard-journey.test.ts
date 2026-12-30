@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { newApiToken } from "@/lib/api-token";
-import { OPEN_MS, QUERY_MS, RETRY_MAX_ELAPSED_MS, RETRY_WAIT_MS } from "@/lib/health";
+import { newDrill } from "@/lib/drill";
+import { DRILL_READS_MS, OPEN_MS, QUERY_MS, RETRY_MAX_ELAPSED_MS, RETRY_WAIT_MS } from "@/lib/health";
 import { forgetDrillCache } from "@/server/drill";
 import { handleMcpHttp } from "@/server/mcp/http";
 
@@ -59,10 +60,39 @@ function workingDb() {
   return {
     ...memoryRateLimit(),
     apiToken: { findUnique: vi.fn(async () => tokenRow), update: vi.fn(async () => tokenRow) },
-    appSetting: { findUnique: vi.fn(async () => null), deleteMany: vi.fn(async () => ({ count: 0 })) },
+    appSetting: {
+      findUnique: vi.fn(async (): Promise<{ value: string } | null> => null),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
     $queryRaw: vi.fn(async () => [{ 1: 1 }]),
   };
 }
+
+/** The staging build with an armed drill switch, and a database whose every call works. */
+function stagingDb() {
+  vi.stubEnv("NEXT_PUBLIC_APP_ENV", "staging");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://staging.usehourly.app");
+  vi.stubEnv("DRILL_TOKEN", "FAKE-drill-token-0123456789abcdef0123456789abcdef");
+  const db = workingDb();
+  prismaMock.mockResolvedValue(db);
+  return db;
+}
+
+const D1_DROP = "D1_ERROR: Network connection lost.";
+/** Runs `then` once the clock reaches `ms`: its value or its throw is the answer. */
+const later = <T>(ms: number, then: () => T) =>
+  new Promise<Awaited<T>>((resolve, reject) =>
+    setTimeout(async () => {
+      try {
+        resolve(await then());
+      } catch (err) {
+        reject(err);
+      }
+    }, ms),
+  );
+const fail = () => {
+  throw new Error(D1_DROP);
+};
 
 let logs: string[];
 const events = () => logs.map((l) => (JSON.parse(l) as { event: string }).event);
@@ -99,18 +129,6 @@ describe("the health check answers when the database stalls", () => {
     expect(logs.find((l) => l.includes("health_check_failed"))).toContain("health database open");
   });
 
-  it("A1: on staging, the drill read never finishes: 503 within 2 s", async () => {
-    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "staging");
-    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://staging.usehourly.app");
-    vi.stubEnv("DRILL_TOKEN", "FAKE-drill-token-0123456789abcdef0123456789abcdef");
-    const db = workingDb();
-    db.appSetting.findUnique.mockImplementation(never);
-    prismaMock.mockResolvedValue(db);
-    const res = GET();
-    expect(await answersWithin(res, 2000)).toBe("settled");
-    expect((await res).status).toBe(503);
-  });
-
   it("A2: SELECT 1 never finishes: 503 { ok: false } within 2 + 3 s, and a timeout is never tried again", async () => {
     const db = workingDb();
     db.$queryRaw.mockImplementation(never);
@@ -137,22 +155,6 @@ describe("the health check answers when the database stalls", () => {
 describe("the health check's one retry stays inside Night Watch's 10 s", () => {
   // The route times the whole check with performance.now(), so the fake clock drives it too.
   beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }));
-
-  const D1_DROP = "D1_ERROR: Network connection lost.";
-  /** Runs `then` once the clock reaches `ms`: its value or its throw is the answer. */
-  const later = <T>(ms: number, then: () => T) =>
-    new Promise<Awaited<T>>((resolve, reject) =>
-      setTimeout(async () => {
-        try {
-          resolve(await then());
-        } catch (err) {
-          reject(err);
-        }
-      }, ms),
-    );
-  const fail = () => {
-    throw new Error(D1_DROP);
-  };
 
   it("ms covers the whole check: a quick first failure, the wait and a slow second failure", async () => {
     const db = workingDb();
@@ -196,6 +198,106 @@ describe("the health check's one retry stays inside Night Watch's 10 s", () => {
     expect(prismaMock).toHaveBeenCalledTimes(2);
     expect(failedLine()).toMatchObject({ step: "select", attempt: 2, timedOut: true });
     expect(failedLine().ms).toBeLessThanOrEqual(worst);
+    expect(worst).toBeLessThan(10_000);
+  });
+});
+
+describe("on staging, a drill read that gives no answer in time counts as no drill", () => {
+  // The route times the whole check with performance.now(), so the fake clock drives it too.
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }));
+
+  const timeoutLines = () => logs.filter((l) => l.includes('"event":"drill_read_timeout"'));
+  const drillRow = (startedAt: number, minutes: number) => ({
+    value: JSON.stringify(newDrill("health-503", minutes, startedAt)),
+  });
+
+  async function expectHealthyWithin(ms: number) {
+    const res = GET();
+    expect(await answersWithin(res, ms)).toBe("settled");
+    expect((await res).status).toBe(200);
+    expect(await (await res).json()).toEqual({
+      ok: true,
+      db: { selectMs: expect.any(Number), probeMs: expect.any(Number) },
+    });
+    expect(events()).not.toContain("health_check_failed");
+  }
+
+  /** A real failure: 503 within `ms`, at `SELECT 1`, not marked as a drill. */
+  async function expectSelectTimeoutWithin(ms: number) {
+    const res = GET();
+    expect(await answersWithin(res, ms)).toBe("settled");
+    expect((await res).status).toBe(503);
+    expect((await res).headers.get("x-drill")).toBeNull();
+    expect(await (await res).json()).toEqual({ ok: false });
+    expect(failedLine()).toMatchObject({ step: "select", timedOut: true, drilled: false });
+  }
+
+  it("the drill read never answers and both queries answer: 200 within 1.5 s with one warning", async () => {
+    stagingDb().appSetting.findUnique.mockImplementation(never);
+    await expectHealthyWithin(1500);
+    expect(timeoutLines()).toHaveLength(1);
+    expect(JSON.parse(timeoutLines()[0] ?? "{}")).toMatchObject({ level: "warn" });
+  });
+
+  it("the drill read and SELECT 1 both never answer: 503 at the select step within 5 s", async () => {
+    const db = stagingDb();
+    db.appSetting.findUnique.mockImplementation(never);
+    db.$queryRaw.mockImplementation(never);
+    await expectSelectTimeoutWithin(5000);
+  });
+
+  it("the retry does not ask about the drill again: the limit holds for the whole check", async () => {
+    const db = stagingDb();
+    db.appSetting.findUnique.mockImplementation(never);
+    db.$queryRaw.mockImplementationOnce(async () => fail());
+    await expectHealthyWithin(1500);
+    expect(events()).toContain("health_check_retry");
+    expect(db.appSetting.findUnique).toHaveBeenCalledTimes(1);
+    expect(timeoutLines()).toHaveLength(1);
+  });
+
+  it("both drill reads share the limit: a slow failed read, then one that never answers", async () => {
+    const db = stagingDb();
+    db.appSetting.findUnique.mockImplementationOnce(() => later(900, fail)).mockImplementation(never);
+    await expectHealthyWithin(1500);
+    expect(db.appSetting.findUnique).toHaveBeenCalledTimes(2);
+    expect(timeoutLines()).toHaveLength(1);
+  });
+
+  it("the removal of an expired drill never answers: 200 within 1.5 s", async () => {
+    const db = stagingDb();
+    db.appSetting.findUnique.mockResolvedValue(drillRow(Date.now() - 120_000, 1));
+    db.appSetting.deleteMany.mockImplementation(never);
+    await expectHealthyWithin(1500);
+    expect(db.appSetting.deleteMany).toHaveBeenCalled();
+    expect(timeoutLines()).toHaveLength(1);
+  });
+
+  it("a running drill that is read too late does not mark a real failure as a drill", async () => {
+    const db = stagingDb();
+    db.appSetting.findUnique.mockImplementation(() => later(1500, () => drillRow(Date.now(), 10)));
+    db.$queryRaw.mockImplementation(never);
+    await expectSelectTimeoutWithin(5000);
+  });
+
+  it("the drill read does not use up the time for opening the client", async () => {
+    const db = stagingDb();
+    db.appSetting.findUnique.mockImplementation(never);
+    prismaMock.mockImplementation(() => later(1500, () => db));
+    await expectHealthyWithin(2500);
+  });
+
+  it("worst case with a retry and every step at its limit: 503 within 7.75 s, under 10 s", async () => {
+    const worst = RETRY_MAX_ELAPSED_MS + RETRY_WAIT_MS + OPEN_MS + DRILL_READS_MS + QUERY_MS;
+    expect(worst).toBe(7750);
+    const db = stagingDb();
+    db.appSetting.findUnique.mockImplementation(never);
+    db.$queryRaw.mockImplementation(never);
+    prismaMock
+      .mockImplementationOnce(() => later(RETRY_MAX_ELAPSED_MS - 1, fail))
+      .mockImplementationOnce(() => later(OPEN_MS - 1, () => db));
+    await expectSelectTimeoutWithin(worst);
+    expect(failedLine()).toMatchObject({ attempt: 2 });
     expect(worst).toBeLessThan(10_000);
   });
 });
