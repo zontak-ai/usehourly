@@ -85,7 +85,8 @@ export function EntryEditForm({
   // Labelled fields stacked full width (project and time side by side from sm up), so nothing is squeezed next to the
   // time box; Save and Cancel are real buttons at the bottom.
   return (
-    <div className="grid gap-4 px-4 py-4 lg:grid-cols-2 lg:gap-x-8">
+    // On a phone the one column may be narrower than its content (`grid-cols-1` is minmax(0,1fr)), so the fields shrink.
+    <div className="grid gap-4 px-4 py-4 max-sm:grid-cols-1 max-sm:px-3 lg:grid-cols-2 lg:gap-x-8">
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${uid}-project`} className={FIELD_LABEL}>
@@ -174,9 +175,9 @@ export function EntryEditForm({
         />
       </div>
       {notice}
-      <div className="border-foreground/10 flex items-center justify-between gap-3 border-t pt-3 lg:col-span-2">
+      <div className="border-foreground/10 flex items-center justify-between gap-3 border-t pt-3 max-sm:flex-wrap lg:col-span-2">
         {remove}
-        <div className="ml-auto flex gap-2 max-sm:w-full">
+        <div className="ml-auto flex gap-2 max-sm:flex-1">
           <Button ref={cancelButton} variant="cancel" onClick={onCancel} className="max-sm:flex-1">
             Cancel
           </Button>

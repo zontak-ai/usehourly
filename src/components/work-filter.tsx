@@ -163,18 +163,22 @@ const monthFmt = new Intl.DateTimeFormat(undefined, { month: "short" });
 const longDayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 
 /**
- * A small calendar leaf: weekday, a big day number, month. It stays in view while the day's rows scroll past. With
- * `onPick` it is a button that opens that day.
+ * A day's date: weekday, day number, month. On a phone it is a heading row above the day's entries; from `sm` it is a
+ * small calendar leaf that stays in view while the day's rows scroll past. With `onPick` it is a button that opens that
+ * day.
  */
 export function DateBlock({ date, onPick }: { date: string; onPick?: (date: string) => void }) {
   const d = fromISODate(date);
   const leaf =
-    "sticky top-32 flex w-full flex-col items-center rounded-2xl bg-muted py-2 text-center ring-1 ring-foreground/10";
+    "flex w-full items-center rounded-2xl bg-muted ring-1 ring-foreground/10 max-sm:min-h-10 max-sm:gap-2 max-sm:px-3 sm:sticky sm:top-32 sm:flex-col sm:py-2 sm:text-center";
+  const small = "text-foreground/70 font-mono text-[10px] tracking-widest uppercase max-sm:text-xs";
   const face = (
     <>
-      <span className="text-foreground/70 font-mono text-[10px] tracking-widest uppercase">{weekdayFmt.format(d)}</span>
-      <span className="font-display text-2xl leading-none font-extrabold tabular-nums">{d.getDate()}</span>
-      <span className="text-foreground/70 font-mono text-[10px] tracking-widest uppercase">{monthFmt.format(d)}</span>
+      <span className={small}>{weekdayFmt.format(d)}</span>
+      <span className="font-display text-2xl leading-none font-extrabold tabular-nums max-sm:text-base">
+        {d.getDate()}
+      </span>
+      <span className={small}>{monthFmt.format(d)}</span>
     </>
   );
   if (!onPick) {

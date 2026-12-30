@@ -35,7 +35,7 @@ export function WorkItems({
   actions,
 }: {
   entries: SheetEntry[];
-  /** Opens a day: the date leaf at the left of each day becomes a button (Week picks the day, Month shows it in Day). */
+  /** Opens a day: each day's date (a row above its entries on a phone, a leaf at their left from `sm`) is a button (Week picks the day, Month shows it in Day). */
   onOpenDay: (date: string) => void;
   period?: string;
   /** Edit an entry right where it sits in the list (no jump to the day editor). */
@@ -86,9 +86,10 @@ export function WorkItems({
   if (entries.length === 0) return null;
 
   return (
+    // On a phone the card is clipped, not only hidden: the focus on a form's time box must not scroll it sideways.
     <section
       aria-label={`All entries this ${period}`}
-      className="bg-card overflow-hidden rounded-3xl border shadow-[var(--shadow-sheet)]"
+      className="bg-card overflow-hidden rounded-3xl border shadow-[var(--shadow-sheet)] max-sm:overflow-clip"
     >
       <header className="bg-band-2 flex flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-4">
         <div className={`flex min-w-0 items-center justify-between gap-2 ${actions ? "w-full" : "flex-1"}`}>
@@ -129,9 +130,10 @@ export function WorkItems({
               <section
                 key={g.date}
                 aria-label={dayFmt.format(fromISODate(g.date))}
-                className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 sm:gap-4"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-[3.75rem_minmax(0,1fr)] sm:gap-4"
               >
-                {/* The day as a small calendar leaf at the left: the date is the label of the group, not another column. */}
+                {/* The date is the label of the group: a row above the entries on a phone (the names get the width), a
+                    small calendar leaf at their left from `sm`. */}
                 <DateBlock date={g.date} onPick={onOpenDay} />
                 <div className="flex min-w-0 flex-col gap-2">
                   <div className="flex items-center justify-between gap-2 px-1">
