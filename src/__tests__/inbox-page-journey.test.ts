@@ -118,6 +118,25 @@ afterEach(() => {
 
 const LISTS = ["entry.list", "entry.drafts"];
 const listsRefreshed = () => LISTS.filter((name) => api.invalidated.includes(name));
+/** The server's refusal with this code, as the tRPC client throws it. */
+const refusal = (code: string, message = "No.") =>
+  TRPCClientError.from({ error: { message, code: -32000, data: { code, httpStatus: 400 } } });
+
+describe("Stop on the timer bar after the timer was stopped elsewhere (issue 1324)", () => {
+  it.each([
+    { code: "NOT_FOUND", message: "No timer is running.", refreshed: ["entry.running", "entry.list"] },
+    { code: "INTERNAL_SERVER_ERROR", message: "Something went wrong.", refreshed: [] },
+  ])("refused with $code, it shows the message and refreshes $refreshed", async ({ code, message, refreshed }) => {
+    const project = { name: "Website", client: { name: "Acme" } };
+    api.queries["entry.running"] = { data: { id: "t1", started_at: "2026-10-20T10:00:00.000Z", note: "", project } };
+    api.answer = () => Promise.reject(refusal(code, message));
+    const view = mount(TimerPanel, undefined);
+    screen(view).press("Stop");
+    await vi.waitFor(() => expect(toast.error).toHaveBeenLastCalledWith(message));
+    expect(api.invalidated).toEqual(refreshed);
+    view.unmount();
+  });
+});
 
 describe("the menu's count after an action elsewhere (issue 1043)", () => {
   it("a merge on a day refreshes the drafts", async () => {
@@ -308,9 +327,6 @@ describe("the Inbox page", () => {
     page.form().onSave({ ...entryFormText(draft), projectId, minutes: 45 });
     await vi.waitFor(() => expect(page.announced()).toBe(text));
   });
-
-  const refusal = (code: string) =>
-    TRPCClientError.from({ error: { message: "No.", code: -32000, data: { code, httpStatus: 400 } } });
 
   describe("rejecting, and saying why (issue 1097)", () => {
     const REASON = "Reason (optional)";
