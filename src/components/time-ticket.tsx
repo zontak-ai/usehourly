@@ -6,14 +6,14 @@ import { MAX_MINUTES, MIN_MINUTES, NUDGE, type TodayTimer } from "@/components/t
 import { formatDuration } from "@/lib/duration";
 
 const NUDGE_BUTTON =
-  "grid size-9 place-items-center rounded-full text-lg ring-1 ring-foreground/20 hover:bg-muted disabled:opacity-40";
+  "inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm ring-1 ring-foreground/20 hover:bg-muted disabled:opacity-40";
 const LINK_BUTTON = "inline-flex min-h-9 items-center gap-1.5 rounded-full px-2 text-sm hover:bg-muted";
 /** A quiet toy to rest the eyes after a block of work (Denis's pond on zontak-1, 2026-10-29). Opens in a new tab. */
 export const POND_URL = "https://quiet.zontakllc.com/pond/";
 
 /**
  * After Stop (issue 218, 2026-10-23): the time is ALREADY an entry in the timesheet, so the strip says so ("Saved 0:42") instead
- * of asking to "Add to timesheet". Beside it: - / + 5 min to correct it, Undo (the entry goes away, as if the timer never
+ * of asking to "Add to timesheet". Beside it: "−5 min" and "+5 min" to correct it, Undo (the entry goes away, as if the timer never
  * ran), Resume (the stopwatch carries on with the same entry, or a new one if the entry is already on an invoice) and Done (the strip goes back to Start timer). Under them, one
  * small line offers a pause: the pond, in a new tab so the work stays open.
  */
@@ -36,21 +36,19 @@ export function TimeTicket({ timer }: { timer: TodayTimer }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            aria-label="Take off 5 min"
             disabled={minutes <= MIN_MINUTES}
             onClick={() => timer.onNudge(-NUDGE)}
             className={NUDGE_BUTTON}
           >
-            −
+            {`−${NUDGE} min`}
           </button>
           <button
             type="button"
-            aria-label="Add 5 min"
             disabled={minutes >= MAX_MINUTES}
             onClick={() => timer.onNudge(NUDGE)}
             className={NUDGE_BUTTON}
           >
-            +
+            {`+${NUDGE} min`}
           </button>
         </div>
       </div>

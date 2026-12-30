@@ -13,7 +13,7 @@ import {
 } from "./helpers";
 
 /*
- * Issue 451: the Invoices list holds the newest 200 invoices, but the money line, the tab counts, the Overdue tab and
+ * Issue 451: the Invoices list holds the newest 200 invoices, but the money line, the tab counts, the Late tab and
  * "Download everything" must count EVERY invoice. An old unpaid invoice, older than the newest 200, is still chased.
  */
 
@@ -51,28 +51,27 @@ async function seedOldLateInvoice(page: Page) {
   );
 }
 
-test("an old late invoice beyond the newest 200 is in the Overdue tab and the late figure, and leaves both once paid", async ({
+test("an old late invoice beyond the newest 200 is in the Late tab and the late figure, and leaves both once paid", async ({
   page,
 }) => {
   await seedOldLateInvoice(page);
   await page.goto("/dashboard/invoices");
   const tabs = page.getByRole("tablist", { name: "Show invoices" });
-  const overdueTab = tabs.getByRole("tab", { name: /^Overdue/ });
+  const lateTab = tabs.getByRole("tab", { name: /^Late/ });
   const money = page.getByTestId("invoice-money");
 
   await test.step("the counts and the money line cover all 221 invoices", async () => {
     await expect(tabs.getByRole("tab", { name: /^All/ })).toHaveText(/All\s*221$/);
-    await expect(overdueTab).toHaveText(/Overdue\s*1$/);
+    await expect(lateTab).toHaveText(/Late\s*1$/);
     await expect(money).toContainText("$22,000.00 paid"); // the newest 200 alone hold $20,000.00
-    await expect(money).toContainText("$100.00 unpaid");
-    await expect(money).toContainText("$100.00 late");
+    await expect(money).toContainText("$100.00 unpaid, $100.00 of it late");
   });
 
-  await test.step("the Overdue tab lists the old invoice; mark it paid", async () => {
+  await test.step("the Late tab lists the old invoice; mark it paid", async () => {
     await page.evaluate(() => {
       (window as { notReloaded?: boolean }).notReloaded = true;
     });
-    await overdueTab.click();
+    await lateTab.click();
     await expect(invoiceRows(page)).toHaveCount(1);
     await expect(invoiceRows(page).first()).toHaveAttribute("data-number", LATE);
     const { detail } = await openInvoice(page, 0);
@@ -82,10 +81,10 @@ test("an old late invoice beyond the newest 200 is in the Overdue tab and the la
     await expect(detail.getByTestId("invoice-state")).toHaveText(/Paid \w{3} \d+/);
   });
 
-  await test.step("without a reload, it leaves the Overdue tab and the late figure", async () => {
+  await test.step("without a reload, it leaves the Late tab and the late figure", async () => {
     await page.goBack(); // on a phone the list is the screen before the invoice; on a wide screen it is beside it
     await expect(page).toHaveURL(/\/dashboard\/invoices$/);
-    await expect(overdueTab).toHaveText(/Overdue\s*0$/);
+    await expect(lateTab).toHaveText(/Late\s*0$/);
     await expect(invoiceRows(page)).toHaveCount(0);
     await expect(page.getByText("Nothing is late. Nice.")).toBeVisible();
     await expect(money).toContainText("$22,100.00 paid");

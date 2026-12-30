@@ -58,21 +58,21 @@ beforeEach(() => {
 });
 
 describe("the Time page's totals strip", () => {
-  it("shows the month's hours, ready money and unpaid money, both amounts leading to Totals", () => {
+  it("shows the month's hours, ready money leading to Totals and unpaid money leading to its invoices", () => {
     const page = strip();
     expect(api.asked[0]).toEqual({ month: "2026-12" });
     expect(page.text()).toContain("This month 60:00");
     expect(page.text()).toContain("Ready to invoice $2,831.25");
-    expect(page.text()).toContain("Waiting for payment $4,961.25");
+    expect(page.text()).toContain("Unpaid $4,961.25");
     expect(page.link("Ready to invoice $2,831.25")).toBe("/dashboard/report");
-    expect(page.link("Waiting for payment $4,961.25")).toBe("/dashboard/report");
+    expect(page.link("Unpaid $4,961.25")).toBe("/dashboard/invoices?month=2026-12");
   });
 
   it("writes the amounts in the account's currency", () => {
     api.answer = { data: { ...DECEMBER, currency: "EUR" } };
     const text = strip().text();
     expect(text).toContain("Ready to invoice €2,831.25");
-    expect(text).toContain("Waiting for payment €4,961.25");
+    expect(text).toContain("Unpaid €4,961.25");
   });
 
   it("shows the hours only without a rate", () => {
@@ -90,7 +90,7 @@ describe("the Time page's totals strip", () => {
   it("while another month loads keeps its labels and shows none of the previous month's figures", () => {
     api.answer = { data: DECEMBER, isPlaceholderData: true };
     const page = strip();
-    for (const label of ["This month", "Ready to invoice", "Waiting for payment"]) {
+    for (const label of ["This month", "Ready to invoice", "Unpaid"]) {
       expect(page.text()).toContain(label);
     }
     expect(page.text()).not.toMatch(FIGURES);

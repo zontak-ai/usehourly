@@ -6,6 +6,7 @@ import { Play, Square } from "lucide-react";
 import { toast } from "sonner";
 
 import { useProjectShade } from "@/components/project-logo";
+import { lessMotion } from "@/components/time-reward";
 import { TimeTicket } from "@/components/time-ticket";
 import { STOPPED_EVENT, type Stopped, TIMER_LOCK_MS, timerParts, useStopTimer } from "@/components/timer-panel";
 import { UNDONE_TEXT, useUndoEntry } from "@/components/use-undo-entry";
@@ -13,7 +14,7 @@ import { playClick } from "@/lib/click-sound";
 import { formatDuration } from "@/lib/duration";
 import { NOTE_MAX } from "@/lib/notes";
 import { pickableProjects } from "@/lib/project-shade";
-import { toastError } from "@/lib/toast-error";
+import { isNotFound, toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
 /** Sent when a timer starts, so the add form clears the description it used. */
@@ -115,6 +116,9 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
   const [shiftedId, setShiftedId] = useState<string | null>(null);
   const lockedUntil = useRef(0);
   const nudges = useRef<Promise<unknown>>(Promise.resolve());
+  /** The row with the running clock and Stop timer. */
+  const runningRow = useRef<HTMLDivElement>(null);
+  const startedHere = useRef(false);
   const locked = () => Date.now() < lockedUntil.current;
   const lock = useCallback(() => {
     lockedUntil.current = Date.now() + TIMER_LOCK_MS;
@@ -139,6 +143,13 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
   useEffect(() => {
     if (entry) setStopped(null);
   }, [entry]);
+  // Start timer is at the foot of the form and the clock appears at its top, so a start made here brings the clock into
+  // view. In an effect: the row is drawn only once the timer has loaded. A timer started elsewhere never moves the page.
+  useEffect(() => {
+    if (!entry || !startedHere.current) return;
+    startedHere.current = false;
+    runningRow.current?.scrollIntoView({ block: "nearest", behavior: lessMotion() ? "auto" : "smooth" });
+  }, [entry]);
   useEffect(() => {
     if (!entry) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -155,8 +166,11 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
     if (!entry) return;
     const prev = document.title;
     document.title = `⏱ ${text} · ${entry.project.name} · UseHourly`;
+    // Read back: the browser collapses spaces, so it can differ from the string set above.
+    const written = document.title;
     return () => {
-      document.title = prev;
+      // After a page change the next page has already set its own title: leave that one.
+      if (document.title === written) document.title = prev;
     };
   }, [entry, text]);
 
@@ -171,6 +185,7 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
     playClick("start");
     try {
       await start.mutateAsync({ projectId: timerProjectId, date, note });
+      startedHere.current = true;
       await refresh();
       window.dispatchEvent(new Event(TIMER_STARTED_EVENT));
     } catch (err) {
@@ -240,6 +255,8 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
       await refresh();
     } catch (err) {
       toastError(err, "Couldn't move the start.");
+      // No timer runs any more (stopped elsewhere): end the clock here, as Stop does.
+      if (isNotFound(err)) await refresh();
     }
   }
 
@@ -254,6 +271,7 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
 
   return {
     entry,
+    runningRow,
     stopped,
     seconds,
     runMinutes: Math.floor(runSeconds / 60),
@@ -431,7 +449,11 @@ export function TimerControls({ timer }: { timer: TodayTimer }) {
         <TimeTicket timer={timer} />
       ) : timer.entry ? (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {/* The scroll margins are what covers the page: the sticky header and a phone's bottom menu. */}
+          <div
+            ref={timer.runningRow}
+            className="flex scroll-mt-16 flex-wrap items-center gap-x-4 gap-y-2 max-sm:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]"
+          >
             <span
               aria-hidden
               className="inline-block size-2.5 shrink-0 rounded-full bg-[rgb(255_69_58)] motion-safe:animate-[blink_1.6s_ease-in-out_infinite]"

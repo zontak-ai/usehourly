@@ -178,6 +178,48 @@ describe("timeStrip.month: the Time page strip's month figures, only the caller'
     expect(strip).toMatchObject({ minutes: 4800, readyCents: 283125, waitingCents: 496125 });
   });
 
+  it("Unpaid on Time is the sum of the unpaid invoices that Invoices lists for the month", async () => {
+    const w = stripWorld();
+    // December then holds a late invoice (invA), a waiting one (invB) and a paid one. invNov is unpaid from another
+    // month, and every seeded invoice bills work of its own issue day, so two more bill work of July and August.
+    // A stored summary spares the list from reading the seeded, empty snapshot.
+    w.db.exec(
+      `UPDATE invoices SET summary = 'Work';
+       UPDATE invoices SET due_date = '2026-12-10' WHERE id = 'invA';
+       UPDATE invoices SET period_from = '2026-07-01', period_to = '2026-07-31' WHERE id IN ('invA', 'invPaid');
+       UPDATE invoices SET period_from = '2026-08-01', period_to = '2026-08-31' WHERE id = 'invB';`,
+    );
+    const u1 = w.callerFor("u1");
+    const range = { from: "2026-12-01", to: "2026-12-31" };
+    const { waitingCents } = await u1.timeStrip.month({ month: "2026-12" });
+    const totals = await u1.invoice.totals({ today: "2026-12-15", ...range });
+    const { items } = await u1.invoice.listPage(range);
+    const listed = items.filter((i) => !i.paid_date && i.currency === "USD");
+
+    expect(waitingCents).toBe(496125);
+    expect(totals.money.find((line) => line.currency === "USD")).toEqual({
+      currency: "USD",
+      paid: 22500,
+      unpaid: waitingCents,
+      late: 300000,
+    });
+    expect(totals.counts).toEqual({ all: 4, waiting: 2, overdue: 1, paid: 1 });
+    expect(listed.reduce((sum, i) => sum + i.total_cents, 0)).toBe(waitingCents);
+  });
+
+  it("the month's invoice totals count only the caller's invoices", async () => {
+    const w = stripWorld();
+    const december = { today: "2026-12-15", from: "2026-12-01", to: "2026-12-31" };
+    // u2's one invoice (inv20) is in the same month as u1's four.
+    expect(await w.callerFor("u2").invoice.totals(december)).toEqual({
+      money: [{ currency: "USD", paid: 0, unpaid: 70000, late: 0 }],
+      counts: { all: 1, waiting: 1, overdue: 0, paid: 0 },
+    });
+    const u1 = await w.callerFor("u1").invoice.totals(december);
+    expect(u1.money.find((line) => line.currency === "USD")?.unpaid).toBe(496125);
+    expect(u1.counts.all).toBe(4);
+  });
+
   it("November and January only see the entries and invoices dated in them", async () => {
     const w = stripWorld();
     const november = await w.callerFor("u1").timeStrip.month({ month: "2026-11" });

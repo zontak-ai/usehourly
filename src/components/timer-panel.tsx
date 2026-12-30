@@ -6,7 +6,7 @@ import { CircleCheck, Square, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { formatDuration } from "@/lib/duration";
-import { toastError } from "@/lib/toast-error";
+import { isNotFound, toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
 /** After Stop the bar asks "keep or discard?" this long, then keeps the time and quietly goes away. */
@@ -27,12 +27,14 @@ export function timerParts(totalSeconds: number) {
 
 /**
  * Stopping the timer, the same way from every button: once per press (a second click while it saves does nothing), the
- * lists refresh, then the timer bar is told what was saved so it can ask "keep or discard?".
+ * lists refresh, then the timer bar is told what was saved so it can ask "keep or discard?". When the server says that
+ * no timer runs (it was stopped elsewhere), the timer and the day refresh too, so the clock here ends.
  */
 export function useStopTimer() {
   const utils = trpc.useUtils();
   const stop = trpc.entry.stop.useMutation();
   const busy = useRef(false);
+  const refresh = () => Promise.all([utils.entry.running.invalidate(), utils.entry.list.invalidate()]);
   /**
    * `minutesAgo` stops the timer at an earlier moment ("Still working?"); left out, it stops now. Gives back the stopped
    * entry, or null when a stop is already under way or it failed (the toast has said why), so a caller can go on only
@@ -43,7 +45,7 @@ export function useStopTimer() {
     busy.current = true;
     try {
       const e = await stop.mutateAsync(minutesAgo ? { minutesAgo } : undefined);
-      await Promise.all([utils.entry.running.invalidate(), utils.entry.list.invalidate()]);
+      await refresh();
       const detail: Stopped = {
         id: e.id,
         minutes: e.minutes,
@@ -55,6 +57,8 @@ export function useStopTimer() {
       return e;
     } catch (err) {
       toastError(err, "Couldn't stop the timer.");
+      // Only this answer says that the clock shown here is out of date; another failure says nothing about the timer.
+      if (isNotFound(err)) await refresh();
       return null;
     } finally {
       busy.current = false;
@@ -65,8 +69,8 @@ export function useStopTimer() {
 
 /**
  * The timer bar above the add form. While a timer runs: a pulsing dot, the project and client, the elapsed h:mm:ss and
- * Stop (the day dial above already counts the running minutes; the tab title shows the time too). Once stopped, it does
- * not vanish (the form below would jump up under the pointer): it stays in place and asks whether to keep the time
+ * Stop (the day dial above already counts the running minutes; the tab title, written by `useTodayTimer`, shows the time
+ * too). Once stopped, it does not vanish (the form below would jump up under the pointer): it stays in place and asks whether to keep the time
  * (already saved) or discard it, then keeps it on its own after a while.
  */
 export function TimerPanel() {
@@ -106,15 +110,6 @@ export function TimerPanel() {
 
   const startedAt = entry?.started_at ? new Date(entry.started_at).getTime() : 0;
   const t = timerParts(Math.max(0, Math.floor((now - startedAt) / 1000)));
-
-  useEffect(() => {
-    if (!entry) return;
-    const prev = document.title;
-    document.title = `⏱ ${t.text} · ${entry.project.name} · UseHourly`;
-    return () => {
-      document.title = prev;
-    };
-  }, [entry, t.text]);
 
   async function onDiscard() {
     if (!stopped || Date.now() < lockedUntil.current) return;
