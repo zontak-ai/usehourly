@@ -2,7 +2,7 @@
 // `npm audit --json` output and the open audit-watch issues. No disk or network: scripts/audit-watch.mjs runs the
 // commands and the GitHub calls. Tested by src/__tests__/audit-watch-journey.test.ts.
 
-/** The CI level (`npm run audit:prod` uses --audit-level=high): only these severities fail a PR. */
+/** The CI level (`npm run audit:prod` uses --audit-level=high): only these fail the audit check of a PR into `next`. */
 const FAILING_SEVERITIES = new Set(["high", "critical"]);
 const NO_FIX = "no fix published yet";
 const FIX_BY_AUDIT_FIX = "available through `npm audit fix`";
@@ -90,10 +90,15 @@ const advisoryLines = (finding) =>
 /** The issue title, e.g. `npm audit: effect (high)`. */
 export const issueTitle = (finding) => `npm audit: ${finding.pkg} (${finding.severity})`;
 
-/** The new issue's body: why it matters, the advisories, the fix, the `npm ls` chain, then the marker line. */
+/**
+ * The new issue's body: why it matters, who repairs it, the advisories, the fix, the `npm ls` chain, then the marker
+ * line.
+ */
 export function issueBody(finding, chain) {
   return [
-    `\`npm audit --omit=dev\` on \`next\` reports \`${finding.pkg}\` at ${finding.severity}, at or above the CI level, so PR checks will fail on it.`,
+    `\`npm audit --omit=dev\` on \`next\` reports \`${finding.pkg}\` at ${finding.severity}, at or above the CI level, so the audit check of pull requests into \`next\` fails on it (a release and the sync pull request after it skip that check).`,
+    "",
+    "Held because the repair needs a new package-lock.json, which Forge cannot make; Flow repairs it by hand.",
     "",
     "Advisories:",
     ...advisoryLines(finding),

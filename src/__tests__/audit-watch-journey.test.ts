@@ -37,10 +37,16 @@ describe("audit watch: the first night", () => {
     expect(writes().map((r) => `${r.method} ${r.path}`)).toEqual([`POST ${ISSUES}`]);
     const [created] = writes();
     expect(created?.body.title).toBe("npm audit: effect (high)");
-    expect(created?.body.labels).toEqual(["security"]);
+    expect(created?.body.labels).toEqual(["security", "hold"]);
     expect(created?.body.assignees).toEqual(["dzontak"]);
     const body = String(created?.body.body);
     expect(body).toContain("`npm audit --omit=dev` on `next`");
+    expect(body).toContain(
+      "so the audit check of pull requests into `next` fails on it (a release and the sync pull request after it skip that check).",
+    );
+    expect(body.split("\n")).toContain(
+      "Held because the repair needs a new package-lock.json, which Forge cannot make; Flow repairs it by hand.",
+    );
     expect(body).toContain("<=3.22.0");
     expect(body).toContain("Fix: @prisma/config@7.9.0");
     expect(body).toContain(chainFor("effect"));
@@ -77,13 +83,25 @@ describe("audit watch: the first night", () => {
     expect(String(writes()[1]?.body.body)).toContain("Fix: no fix published yet");
   });
 
-  it("creates the security label first when the repo lacks it", async () => {
-    const { apiUrl, world, writes } = await fakeGithub({ hasLabel: false });
+  it("creates both labels before the issue when the repo lacks them", async () => {
+    const { apiUrl, writes } = await fakeGithub({ labels: [] });
     await runNight(apiUrl, auditReport(EFFECT));
 
-    expect(world.seen.map((r) => `${r.method} ${r.path}`)).toContain("GET /labels/security");
-    expect(writes().map((r) => `${r.method} ${r.path}`)).toEqual(["POST /labels", `POST ${ISSUES}`]);
-    expect(writes()[0]?.body.name).toBe("security");
+    expect(writes().map((r) => `${r.method} ${r.path} ${r.body.name ?? r.body.title}`)).toEqual([
+      "POST /labels security",
+      "POST /labels hold",
+      `POST ${ISSUES} npm audit: effect (high)`,
+    ]);
+  });
+
+  it("creates only the hold label when the security label exists", async () => {
+    const { apiUrl, writes } = await fakeGithub({ labels: ["security"] });
+    await runNight(apiUrl, auditReport(EFFECT));
+
+    expect(writes().map((r) => `${r.method} ${r.path} ${r.body.name ?? r.body.title}`)).toEqual([
+      "POST /labels hold",
+      `POST ${ISSUES} npm audit: effect (high)`,
+    ]);
   });
 });
 
@@ -151,6 +169,15 @@ describe("audit watch: later nights", () => {
       "npm audit: effect (high) closed",
       "npm audit: next (high) open",
     ]);
+  });
+
+  it("updates an open issue that has only the security label when its advisories change", async () => {
+    const older = openSecurityIssue(7, "effect.\n\n<!-- audit-watch pkg=effect ids=1101 -->");
+    const { apiUrl, world, writes } = await fakeGithub({ issues: [older] });
+    await runNight(apiUrl, auditReport(EFFECT_WITH_SECOND_ADVISORY));
+
+    expect(writes().map((r) => `${r.method} ${r.path}`)).toEqual(["POST /issues/7/comments", "PATCH /issues/7"]);
+    expect(world.issues[0]?.labels).toEqual([{ name: "security" }]);
   });
 
   it("matches an issue by its marker, never by title", async () => {

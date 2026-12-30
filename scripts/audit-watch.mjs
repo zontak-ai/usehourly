@@ -1,5 +1,6 @@
 // The nightly audit watch (.github/workflows/audit-watch.yml): runs the production audit on `next` and keeps one
-// GitHub issue (label `security`) per high or critical package, opening, updating and closing it.
+// GitHub issue (a new one has the labels `security` and `hold`) per high or critical package, opening, updating and
+// closing it.
 //
 //   GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/name node scripts/audit-watch.mjs
 //
@@ -20,7 +21,13 @@ import {
 import { execFile } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const LABEL = "security";
+/** The open issues are listed by this label only, so an issue without `hold` is still updated and closed. */
+const LISTED_LABEL = "security";
+/** The labels of a new issue, in this order. */
+const NEW_ISSUE_LABELS = [
+  { name: LISTED_LABEL, color: "d73a4a", description: "Security finding" },
+  { name: "hold", color: "fbca04", description: "Not built by Forge" },
+];
 const ASSIGNEE = "dzontak";
 const PAGE_SIZE = 100;
 const HTTP_NOT_FOUND = 404;
@@ -86,7 +93,7 @@ function githubClient({ apiUrl, token, repo }) {
 async function listSecurityIssues(request) {
   const issues = [];
   for (let page = 1; ; page++) {
-    const query = `state=open&labels=${LABEL}&per_page=${PAGE_SIZE}&page=${page}`;
+    const query = `state=open&labels=${LISTED_LABEL}&per_page=${PAGE_SIZE}&page=${page}`;
     const response = await request("GET", `/issues?${query}`, { step: `list issues (page ${page})` });
     const batch = await response.json();
     issues.push(...batch);
@@ -103,12 +110,12 @@ async function listWatchedIssues(request) {
     .map(({ number, body, marker }) => ({ number, body, pkg: marker.pkg, ids: marker.ids }));
 }
 
-/** Creates the `security` label when the repo does not have it yet. */
-async function ensureLabel(request) {
-  const response = await request("GET", `/labels/${LABEL}`, { step: "read label", allow: [HTTP_NOT_FOUND] });
-  if (response.status !== HTTP_NOT_FOUND) return;
-  const body = { name: LABEL, color: "d73a4a", description: "Security finding" };
-  await request("POST", "/labels", { body, step: "create label" });
+/** Creates each label of a new issue that the repo does not have yet. */
+async function ensureLabels(request) {
+  for (const label of NEW_ISSUE_LABELS) {
+    const response = await request("GET", `/labels/${label.name}`, { step: "read label", allow: [HTTP_NOT_FOUND] });
+    if (response.status === HTTP_NOT_FOUND) await request("POST", "/labels", { body: label, step: "create label" });
+  }
 }
 
 async function openIssue({ request, readChain: chainOf, action }) {
@@ -116,7 +123,7 @@ async function openIssue({ request, readChain: chainOf, action }) {
   const body = {
     title: issueTitle(finding),
     body: issueBody(finding, await chainOf(pkg)),
-    labels: [LABEL],
+    labels: NEW_ISSUE_LABELS.map((label) => label.name),
     assignees: [ASSIGNEE],
   };
   await request("POST", "/issues", { body, step: "create issue", pkg });
@@ -145,7 +152,7 @@ export async function runAuditWatch({ readAudit: auditText, readChain: chainOf, 
   const request = githubClient({ apiUrl, token, repo });
   const openIssues = await listWatchedIssues(request);
   const actions = planIssueActions({ findings, openIssues });
-  if (actions.some((action) => action.kind === "open")) await ensureLabel(request);
+  if (actions.some((action) => action.kind === "open")) await ensureLabels(request);
   for (const action of actions) {
     if (action.kind === "open") await openIssue({ request, readChain: chainOf, action });
     const oldBody = openIssues.find((issue) => issue.number === action.number)?.body;
