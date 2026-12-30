@@ -14,6 +14,9 @@ export type InvoicePageQuery = {
   status?: "paid" | "waiting" | "overdue";
   today?: string;
   clientId?: string;
+  /** Issue date range, both ends included (YYYY-MM-DD). */
+  from?: string;
+  to?: string;
 };
 
 /** Every loaded page's invoices, in order: one list. No pages (nothing loaded yet) gives `[]`. */
@@ -35,22 +38,25 @@ export function partialMonth(
 
 /**
  * The `invoice.listPage` input for the screen's tab and search box: All asks for everything, Paid for paid ones, and
- * Waiting and Overdue for those with the browser's `today`. An empty search sends no `q`. Returns `undefined` while
- * Waiting or Overdue has no `today` yet (the first render), so nothing is asked too early.
+ * Waiting and Late for those with the browser's `today`. An empty search sends no `q`; an issue date `range` is added
+ * for every tab. Returns `undefined` while Waiting or Late has no `today` yet (the first render), so nothing is asked
+ * too early.
  */
 export function listPageInput({
   tab,
   search,
   today,
+  range,
 }: {
   tab: InvoiceTab;
   search: string;
   today: string | null;
+  range?: { from: string; to: string };
 }): InvoicePageQuery | undefined {
   const q = search.trim().slice(0, SEARCH_MAX);
-  const words = q ? { q } : {};
-  if (tab === "all") return words;
-  if (tab === "paid") return { ...words, status: "paid" };
+  const filters = { ...(q && { q }), ...range };
+  if (tab === "all") return filters;
+  if (tab === "paid") return { ...filters, status: "paid" };
   if (!today) return undefined;
-  return { ...words, status: tab, today };
+  return { ...filters, status: tab, today };
 }

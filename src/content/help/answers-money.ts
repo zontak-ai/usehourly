@@ -46,7 +46,7 @@ Every month means the whole calendar month before, due on the 1st. Nothing is se
     id: "overdue-reminder",
     question: "How do I remind a client about a late invoice?",
     keywords: ["overdue", "late", "unpaid", "remind", "reminder", "chase", "follow up", "nudge"],
-    answer: `Open **Invoices** and choose **Overdue**. On the late invoice, press the bell (**Write a reminder**). A polite email opens under the invoice, with the amount, how many days late it is and a private link to the invoice. Change the words if you like, then press **Open in my email app** and send it from there.
+    answer: `Open **Invoices** and choose **Late**. On the late invoice, press the bell (**Write a reminder**). A polite email opens under the invoice, with the amount, how many days late it is and a private link to the invoice. Change the words if you like, then press **Open in my email app** and send it from there.
 
 UseHourly never sends the reminder itself. To send the invoice email again instead, use the **···** menu on the invoice.`,
   },
@@ -83,7 +83,7 @@ The link opens a page with the invoice, a **Download PDF** button and how to pay
     keywords: ["paid", "payment", "received", "money arrived", "unpaid", "overdue", "waiting"],
     answer: `On the Invoices list, press **Mark paid** and pick the **date the money arrived**. The date matters for cash-basis taxes, so use the real one.
 
-To change or clear it later, open **···** on the invoice and choose **Edit payment**. The tabs at the top (Waiting, Overdue, Paid) sort your invoices by what still needs doing.`,
+To change or clear it later, open **···** on the invoice and choose **Edit payment**. The tabs at the top (Waiting, Late, Paid) sort your invoices by what still needs doing.`,
   },
   {
     id: "year-summary",

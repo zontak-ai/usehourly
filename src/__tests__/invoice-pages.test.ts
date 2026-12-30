@@ -47,6 +47,18 @@ describe("the server input for a tab and a search", () => {
     expect(listPageInput({ tab: "paid", search: "   ", today })).toEqual({ status: "paid" });
   });
 
+  it("an issue date range goes with every tab", () => {
+    const range = { from: "2026-11-01", to: "2026-11-30" };
+    expect(listPageInput({ tab: "all", search: "", today, range })).toEqual(range);
+    expect(listPageInput({ tab: "paid", search: "", today, range })).toEqual({ ...range, status: "paid" });
+    expect(listPageInput({ tab: "overdue", search: "acme", today, range })).toEqual({
+      ...range,
+      q: "acme",
+      status: "overdue",
+      today,
+    });
+  });
+
   it("cuts a search to the server's 100 characters instead of being refused", () => {
     expect(listPageInput({ tab: "all", search: "x".repeat(150), today })).toEqual({ q: "x".repeat(100) });
   });

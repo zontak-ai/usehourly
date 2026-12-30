@@ -4,6 +4,7 @@ import type { InvoiceSnapshot } from "@/lib/invoice";
 import {
   byMonth,
   filterInvoices,
+  INVOICE_TABS,
   invoiceFromSnapshot,
   invoiceIdFromPath,
   invoicePath,
@@ -83,6 +84,18 @@ describe("the tabs, the search and the month groups", () => {
     expect(filterInvoices(list, "paid", "northwind", TODAY)).toEqual([]); // the tab still applies
   });
 
+  it("the tabs read All, Waiting, Late, Paid", () => {
+    expect(INVOICE_TABS.map((t) => t.label)).toEqual(["All", "Waiting", "Late", "Paid"]);
+  });
+
+  it("an issue date range, both ends included, narrows every tab", () => {
+    const range = { from: "2026-09-02", to: "2026-09-30" };
+    expect(filterInvoices(list, "all", "", TODAY, range).map((i) => i.id)).toEqual(["p"]);
+    expect(filterInvoices(list, "overdue", "", TODAY, range)).toEqual([]);
+    const october = { from: "2026-10-01", to: "2026-10-01" };
+    expect(filterInvoices(list, "all", "", TODAY, october).map((i) => i.id)).toEqual(["w", "l", "e"]);
+  });
+
   it("groups by the month issued, keeping the list's order", () => {
     expect(byMonth(list).map((m) => [m.key, m.items.map((i) => i.id)])).toEqual([
       ["2026-10", ["w", "l"]],
@@ -103,6 +116,10 @@ describe("every invoice has its own address", () => {
   it("reads the invoice an address names, never the builder or a deeper page", () => {
     expect(invoicePath("a b")).toBe("/dashboard/invoices/a%20b");
     expect(invoiceIdFromPath(invoicePath("a b"))).toBe("a b");
+    expect(invoicePath("a b", "2026-12")).toBe("/dashboard/invoices/a%20b?month=2026-12");
+    expect(invoicePath(null)).toBe("/dashboard/invoices");
+    expect(invoicePath(null, "2026-12")).toBe("/dashboard/invoices?month=2026-12");
+    expect(invoicePath(null, null)).toBe("/dashboard/invoices");
     expect(invoiceIdFromPath("/dashboard/invoices/abc/")).toBe("abc");
     expect(invoiceIdFromPath("/dashboard/invoices")).toBeNull();
     expect(invoiceIdFromPath("/dashboard/invoices/new")).toBeNull();

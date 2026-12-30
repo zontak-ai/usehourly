@@ -49,7 +49,7 @@ export const invoiceFilters = z.object({
 });
 
 /**
- * One page of the history (`invoice.listPage`): the same filters, plus Invoices' Waiting and Overdue tabs, which need
+ * One page of the history (`invoice.listPage`): the same filters, plus Invoices' Waiting and Late tabs, which need
  * the browser's `today` (the Worker runs in UTC), and the previous page's cursor.
  */
 export const invoicePageInput = invoiceFilters
@@ -68,9 +68,9 @@ type Sort = NonNullable<Filters["sort"]>;
 
 /**
  * Late = unpaid with a due date before `today`: the same rule as `daysLate` in lib/invoice-mail.ts. Shared by the
- * totals, the Overdue list and the Overdue tab's pages.
+ * totals, the Late list and the Late tab's pages.
  */
-export const lateWhere = (today: string) => ({ paid_date: null, due_date: { not: null, lt: today } });
+const lateWhere = (today: string) => ({ paid_date: null, due_date: { not: null, lt: today } });
 
 function statusWhere(status: Filters["status"], today: string | undefined): Prisma.InvoiceWhereInput {
   if (status === "paid") return { paid_date: { not: null } };
@@ -143,7 +143,7 @@ export const INVOICE_LIST_ALL_PAGE = 500;
 
 /**
  * What `invoice.listAll` takes: the previous page's cursor, and how much of each invoice to send. `"summary"` (the
- * default, for Totals, the Overdue tab and Invoices) is the list row; `"full"` adds the frozen snapshot, for the zip.
+ * default, for Totals, the Late tab and Invoices) is the list row; `"full"` adds the frozen snapshot, for the zip.
  */
 export const invoiceListAllInput = z.object({
   cursor: cursorInput,

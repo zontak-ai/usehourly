@@ -261,10 +261,10 @@ test.describe("overdue uses the viewer's own date, not the UTC date (issue 452)"
     const note = page.getByText("This invoice was due on");
     const row = (number: string) => invoiceRows(page).and(page.locator(`[data-number="${number}"]`));
     const tabs = page.getByRole("tablist", { name: "Show invoices" });
-    const showOverdue = async () => {
+    const showLate = async () => {
       await page.goto("/dashboard/invoices");
-      await tabs.getByRole("tab", { name: /^Overdue/ }).click();
-      await expect(tabs.getByRole("tab", { name: /^Overdue/ })).toHaveAttribute("aria-selected", "true");
+      await tabs.getByRole("tab", { name: /^Late/ }).click();
+      await expect(tabs.getByRole("tab", { name: /^Late/ })).toHaveAttribute("aria-selected", "true");
     };
     const openFromList = async (number: string) => {
       await page.goto("/dashboard/invoices");
@@ -279,7 +279,7 @@ test.describe("overdue uses the viewer's own date, not the UTC date (issue 452)"
       await page.goto(unpaidPage);
       await expect(page.getByRole("heading", { level: 2, name: unpaid, exact: true })).toBeVisible();
       await expect(note).toHaveCount(0);
-      await showOverdue();
+      await showLate();
       await expect(row(unpaid)).toHaveCount(0);
       await page.goto(`/invoice/${unpaidToken}`);
       await expect(page.getByRole("heading", { level: 1, name: `Invoice ${unpaid}` })).toBeVisible();
@@ -302,7 +302,7 @@ test.describe("overdue uses the viewer's own date, not the UTC date (issue 452)"
       await expect(note).toContainText(dueText);
       await page.goto(`/invoice/${unpaidToken}`);
       await expect(note).toBeVisible();
-      await showOverdue();
+      await showLate();
       await expect(row(unpaid)).toHaveCount(1);
     });
 
