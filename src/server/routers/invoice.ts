@@ -20,7 +20,6 @@ import {
   invoicePageInput,
   invoiceSummarySelect,
   invoiceWhere,
-  lateWhere,
   readAllInvoicesPage,
   readInvoicePage,
   withSummaries,
@@ -55,12 +54,12 @@ export const invoiceRouter = router({
 
   /**
    * The history a page of `INVOICE_PAGE` at a time (Invoices' "Load more"), with `list`'s filters and the Waiting and
-   * Overdue tabs. Pass the previous page's `nextCursor` until it comes back null.
+   * Late tabs. Pass the previous page's `nextCursor` until it comes back null.
    */
   listPage: protectedProcedure.input(invoicePageInput).query(({ ctx, input }) => readInvoicePage(ctx, input)),
 
   /**
-   * Every invoice, a page at a time like `entry.listAll` (Totals, Overdue, "Download everything"; `list` stops at the
+   * Every invoice, a page at a time like `entry.listAll` (Totals, Late, "Download everything"; `list` stops at the
    * newest 200). `detail: "full"` adds each invoice's frozen snapshot; only the zip asks for it.
    */
   listAll: protectedProcedure.input(invoiceListAllInput).query(({ ctx, input }) => readAllInvoicesPage(ctx, input)),
@@ -75,26 +74,24 @@ export const invoiceRouter = router({
 
   /**
    * The money line and the tab counts over EVERY invoice (issue 451: worked out in the browser they stopped at the
-   * newest 200). Amounts per currency, never added across currencies; unpaid includes late, as `moneyLines` does.
-   * `today` is the browser's date (the Worker runs in UTC).
+   * newest 200), or over every one issued from `from` to `to`. Amounts per currency, never added across currencies;
+   * unpaid includes late, as `moneyLines` does. `today` is the browser's date (the Worker runs in UTC).
    */
-  totals: protectedProcedure.input(z.object({ today: dateSchema })).query(async ({ ctx, input }) => {
-    const sums = (where: object) =>
-      ctx.prisma.invoice.groupBy({
-        by: ["currency"],
-        where: { user_id: ctx.userId, ...where },
-        _sum: { total_cents: true },
-        _count: { _all: true },
-      });
-    const [paid, unpaid, late] = await Promise.all([
-      sums({ paid_date: { not: null } }),
-      sums({ paid_date: null }),
-      sums(lateWhere(input.today)),
-    ]);
-    return invoiceTotals({ paid, unpaid, late });
-  }),
+  totals: protectedProcedure
+    .input(invoiceFilters.pick({ from: true, to: true }).extend({ today: dateSchema }))
+    .query(async ({ ctx, input: { from, to, today } }) => {
+      const sums = (status: "paid" | "unpaid" | "overdue") =>
+        ctx.prisma.invoice.groupBy({
+          by: ["currency"],
+          where: invoiceWhere(ctx, { from, to, status, today }),
+          _sum: { total_cents: true },
+          _count: { _all: true },
+        });
+      const [paid, unpaid, late] = await Promise.all([sums("paid"), sums("unpaid"), sums("overdue")]);
+      return invoiceTotals({ paid, unpaid, late });
+    }),
 
-  /** Every late, unpaid invoice, newest first (the Overdue tab). No cap: the invoice quota (2,000) bounds it. */
+  /** Every late, unpaid invoice, newest first (the Late tab). No cap: the invoice quota (2,000) bounds it. */
   overdue: protectedProcedure.input(z.object({ today: dateSchema })).query(async ({ ctx, input }) => {
     const rows = await ctx.prisma.invoice.findMany({
       where: invoiceWhere(ctx, { status: "overdue", today: input.today }),

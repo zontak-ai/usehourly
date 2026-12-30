@@ -33,7 +33,7 @@ export type InvoiceTab = "all" | "waiting" | "overdue" | "paid";
 export const INVOICE_TABS: { id: InvoiceTab; label: string }[] = [
   { id: "all", label: "All" },
   { id: "waiting", label: "Waiting" },
-  { id: "overdue", label: "Overdue" },
+  { id: "overdue", label: "Late" },
   { id: "paid", label: "Paid" },
 ];
 
@@ -65,10 +65,20 @@ export function tabCounts(invoices: ListInvoice[], today: string | null): Record
   return c;
 }
 
-/** The invoices a tab and a search show: every typed word must be in the number, the client or what it was for. */
-export function filterInvoices<T extends ListInvoice>(invoices: T[], tab: InvoiceTab, q: string, today: string | null) {
+/**
+ * The invoices a tab and a search show: every typed word must be in the number, the client or what it was for. With
+ * `issued` (both ends included), only those issued in that range.
+ */
+export function filterInvoices<T extends ListInvoice>(
+  invoices: T[],
+  tab: InvoiceTab,
+  q: string,
+  today: string | null,
+  issued?: { from: string; to: string },
+) {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return invoices.filter((i) => {
+    if (issued && (i.issue_date < issued.from || i.issue_date > issued.to)) return false;
     if (tab !== "all" && invoiceState(i, today).tab !== tab) return false;
     const text = `${i.number} ${i.client_name} ${i.summary ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
@@ -161,6 +171,10 @@ export function invoiceFromSnapshot(id: string, s: InvoiceSnapshot, paidDate: st
   };
 }
 
-/** The address of one invoice, and the invoice an address names (null for the list and the builder). */
-export const invoicePath = (id: string) => `/dashboard/invoices/${encodeURIComponent(id)}`;
+/**
+ * The address of one invoice, or of the list when `id` is null; `month` (`YYYY-MM`) narrows the list to the invoices
+ * issued in it. `invoiceIdFromPath` reads the invoice an address names (null for the list and the builder).
+ */
+export const invoicePath = (id: string | null, month?: string | null) =>
+  `/dashboard/invoices${id === null ? "" : `/${encodeURIComponent(id)}`}${month ? `?month=${month}` : ""}`;
 export const invoiceIdFromPath = (pathname: string) => splitIdFromPath(pathname, "/dashboard/invoices", ["new"]);

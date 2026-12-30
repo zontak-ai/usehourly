@@ -7,6 +7,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { LoadFailed } from "@/components/load-failed";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDuration } from "@/lib/duration";
+import { invoicePath } from "@/lib/invoice-list";
 import { formatMoney } from "@/lib/money";
 import { trpc } from "@/lib/trpc";
 
@@ -45,8 +46,9 @@ function Separator() {
 }
 
 /**
- * The thin strip at the top of the Time page: the shown month's hours, money ready to invoice and money waiting for
- * payment, over every project. Without a rate, or before the first entry (`firstRun`), only the hours show.
+ * The thin strip at the top of the Time page: the shown month's hours, money ready to invoice and money unpaid on the
+ * invoices issued in it, over every project. Unpaid opens those invoices. Without a rate, or before the first entry
+ * (`firstRun`), only the hours show.
  */
 export function MonthTotals({ first, firstRun }: { first: string; firstRun: boolean }) {
   const totals = trpc.timeStrip.month.useQuery({ month: first.slice(0, 7) }, { placeholderData: keepPreviousData });
@@ -73,7 +75,7 @@ export function MonthTotals({ first, firstRun }: { first: string; firstRun: bool
           <Separator />
           <Figure label="Ready to invoice" value={money(shown?.readyCents)} href={TOTALS_PAGE} />
           <Separator />
-          <Figure label="Waiting for payment" value={money(shown?.waitingCents)} href={TOTALS_PAGE} />
+          <Figure label="Unpaid" value={money(shown?.waitingCents)} href={invoicePath(null, first.slice(0, 7))} />
         </>
       )}
     </section>

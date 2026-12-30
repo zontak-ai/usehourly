@@ -1,9 +1,9 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { FileText, Plus } from "lucide-react";
 
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoicePages } from "@/components/use-invoice-pages";
 import { useListPage, usePageSize } from "@/components/use-page-size";
 import { useUnbilled } from "@/components/use-unbilled";
+import { monthBounds } from "@/lib/dates";
 import {
   filterInvoices,
   type InvoiceTab,
@@ -25,6 +26,7 @@ import {
   tabCounts,
 } from "@/lib/invoice-list";
 import { listPageInput, partialMonth } from "@/lib/invoice-pages";
+import { readMonth } from "@/lib/month-address";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
 
@@ -37,11 +39,14 @@ import { InvoicesDue } from "./invoices-due";
  * the chosen invoice on the right (its header, actions, the panel an action opens, and a copy of what the client sees).
  * Each invoice has its own address (`/dashboard/invoices/<id>`); choosing one changes the address in place
  * (history.pushState, which Next follows), so the tab, the search and the scroll stay. A wide screen with no invoice
- * in the address shows the first one of the tab; a phone shows the list and the invoice as two screens.
+ * in the address shows the first one of the tab; a phone shows the list and the invoice as two screens. `?month=YYYY-MM`
+ * (Time's "Unpaid") narrows the rows, the money line and the tab counts to the invoices issued in that month.
  */
 export function InvoicesView() {
   const pathname = usePathname();
   const routeId = invoiceIdFromPath(pathname);
+  const month = readMonth(useSearchParams());
+  const issued = month ? monthBounds(`${month}-01`) : undefined;
   // "Today" is the browser's date (the Worker runs in UTC); used to say what is due and what is late.
   const today = useToday();
 
@@ -49,25 +54,34 @@ export function InvoicesView() {
   const [search, setSearch] = useState("");
   // The server does the search: it is asked once typing settles, not on every key.
   const deferredSearch = useDeferredValue(search);
-  const [pageNo, setPageNo] = useState(1);
+  // The page number belongs to one month: another one (also through the menu or Back) starts at page 1.
+  const [paging, setPaging] = useState({ month, page: 1 });
+  const pageNo = paging.month === month ? paging.page : 1;
+  const setPageNo = (page: number) => setPaging({ month, page });
+  useEffect(() => {
+    setPaging((before) => (before.month === month ? before : { month, page: 1 }));
+  }, [month]);
 
   // Every query the page needs starts in this render, so they go out as ONE batched request.
   const clients = trpc.clients.list.useQuery();
   // The tab's invoices, 200 at a time, filtered and searched on the server. The money line and the tab counts come
-  // from the server over EVERY invoice (issue 451); they wait for the browser's today.
-  const invoices = useInvoicePages(listPageInput({ tab, search: deferredSearch, today }));
-  const totals = trpc.invoice.totals.useQuery({ today: today ?? "" }, { enabled: today !== null });
+  // from the server over EVERY invoice (issue 451), of the month when one is set; they wait for the browser's today.
+  const invoices = useInvoicePages(listPageInput({ tab, search: deferredSearch, today, range: issued }));
+  const totals = trpc.invoice.totals.useQuery({ today: today ?? "", ...issued }, { enabled: today !== null });
   const unbilled = useUnbilled();
   const pageSize = usePageSize();
 
-  // While a new tab or search is asked, the previous rows stay on screen narrowed to it, never another tab's rows.
-  const loaded = invoices.isStandIn ? filterInvoices(invoices.data ?? [], tab, search, today) : (invoices.data ?? []);
+  // While a new tab, search or month is asked, the previous rows stay on screen narrowed to it, never others.
+  const loaded = invoices.isStandIn
+    ? filterInvoices(invoices.data ?? [], tab, search, today, issued)
+    : (invoices.data ?? []);
   const isSearching = deferredSearch.trim() !== "";
   const isUnfiltered = tab === "all" && !isSearching;
-  // Until the server answers, the newest invoices stand in, so the line and the counts never flash empty.
-  const standIn = isUnfiltered ? loaded : [];
-  const money = totals.data?.money ?? moneyLines(standIn, today);
-  const counts = totals.data?.counts ?? tabCounts(standIn, today);
+  // Until the server's totals answer, the rows' own sums stand in, but only when the rows are its answer for the
+  // unfiltered All tab: rows of another month would give wrong sums, and no rows would give zeros.
+  const standIn = isUnfiltered && !invoices.isStandIn ? loaded : undefined;
+  const money = totals.data?.money ?? (standIn && moneyLines(standIn, today));
+  const counts = totals.data?.counts ?? (standIn && tabCounts(standIn, today));
   const selectedId = routeId ?? loaded[0]?.id ?? null;
   const shown = useShownInvoice(routeId, selectedId);
   // A page at a time on a wide screen; on a phone the first 3 and "Show more" below.
@@ -80,11 +94,13 @@ export function InvoicesView() {
   }
 
   function openInvoice(id: string | null) {
-    const path = id ? invoicePath(id) : "/dashboard/invoices";
-    if (path !== pathname) window.history.pushState(null, "", path);
+    const path = invoicePath(id, month);
+    // Compared with the page's own address written the same way: `pathname` has no `?month=`.
+    if (path !== invoicePath(routeId, month)) window.history.pushState(null, "", path);
   }
   const colourOf = (id: string) => clients.data?.find((c) => c.id === id)?.color ?? undefined;
-  const empty = isUnfiltered && loaded.length === 0 && !routeId;
+  // Only the server's answer for all months says the account has no invoice; stand-in rows may be an empty month's.
+  const empty = isUnfiltered && !month && !invoices.isStandIn && loaded.length === 0 && !routeId;
 
   return (
     <PageShell
@@ -115,14 +131,17 @@ export function InvoicesView() {
           view={routeId ? "detail" : "list"}
           wideList
           headerless="the split view: the invoice list and the chosen invoice, each with its own header"
-          back={{ href: "/dashboard/invoices", label: "Invoices", onBack: () => openInvoice(null) }}
+          back={{ href: invoicePath(null, month), label: "Invoices", onBack: () => openInvoice(null) }}
           list={
             <InvoiceListPane
               page={page}
               phone={phone}
               pageSize={pageSize}
+              month={month}
+              isStandIn={invoices.isStandIn}
               money={money}
               counts={counts}
+              onRetrySums={totals.error && !money ? () => void totals.refetch() : undefined}
               tab={tab}
               onTab={(t) => {
                 setTab(t);
@@ -142,7 +161,7 @@ export function InvoicesView() {
                 invoices.hasMore && !invoices.isStandIn
                   ? {
                       loaded: loaded.length,
-                      total: isSearching ? undefined : counts[tab],
+                      total: isSearching ? undefined : counts?.[tab],
                       isLoading: invoices.isLoadingMore,
                       onLoad: () => void loadMore(),
                     }

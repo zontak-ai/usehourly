@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { dayPanel, expect, firstClient, holdRoute, startFreshAccount, test, trpc } from "./helpers";
+import { dayPanel, expect, firstClient, holdRoute, invoiceRows, startFreshAccount, test, trpc } from "./helpers";
 
 /**
  * The totals strip at the top of the Time page (issue 823), on a desktop (1440 wide) and a phone (390 wide). The figures
@@ -16,15 +16,16 @@ async function fitScreen(page: Page, isPhone: boolean) {
   await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
 }
 
-async function expectFigures(page: Page, [hours, ready, waiting]: [string, string, string]) {
+async function expectFigures(page: Page, [hours, ready, unpaid]: [string, string, string]) {
   await expect(strip(page)).toContainText(`This month ${hours}`);
   await expect(strip(page)).toContainText(`Ready to invoice ${ready}`);
-  await expect(strip(page)).toContainText(`Waiting for payment ${waiting}`);
+  await expect(strip(page)).toContainText(`Unpaid ${unpaid}`);
 }
 
 /**
  * A $75 project and a non-billable one. December: 60:00 logged, $2,831.25 ready, $4,961.25 on unpaid invoices issued
- * in it. November: 2:00 logged, $150.00 ready, $100.00 on an unpaid invoice. Ends on Time, on today.
+ * in it ($3,000.00 of it late), and one paid invoice. November: 2:00 logged, $150.00 ready, $100.00 on an unpaid
+ * invoice. The invoices bill time of earlier months. Ends on Time, on today.
  */
 async function openDecember(page: Page) {
   await startFreshAccount(page, "Acme");
@@ -40,17 +41,21 @@ async function openDecember(page: Page) {
   const log = (projectId: string, date: string, minutes: number) =>
     trpc(page, "entry.create", { projectId, date, minutes, note: "" });
 
-  // The unpaid invoices are made first, from time in earlier months: only the issue date puts them in a month.
+  // The invoices are made first, from time in earlier months: only the issue date puts them in a month.
   const invoices = [
-    { from: "2026-08-01", to: "2026-08-31", issueDate: "2026-12-01", days: [1200, 1200] }, // $3,000.00
+    // $3,000.00, late on today
+    { from: "2026-08-01", to: "2026-08-31", issueDate: "2026-12-01", dueDate: "2026-12-10", days: [1200, 1200] },
     { from: "2026-09-01", to: "2026-09-30", issueDate: "2026-12-14", days: [1200, 369] }, // $1,961.25
     { from: "2026-10-01", to: "2026-10-31", issueDate: "2026-11-30", days: [80] }, // $100.00
+    { from: "2026-07-01", to: "2026-07-31", issueDate: "2026-12-05", isPaid: true, days: [60] }, // $75.00
   ];
-  for (const [invoiceIndex, { from, to, issueDate, days }] of invoices.entries()) {
+  for (const [invoiceIndex, { days, isPaid, ...invoice }] of invoices.entries()) {
     for (const [dayIndex, minutes] of days.entries()) {
-      await log(website, `${from.slice(0, 7)}-0${dayIndex + 1}`, minutes);
+      await log(website, `${invoice.from.slice(0, 7)}-0${dayIndex + 1}`, minutes);
     }
-    await trpc(page, "invoice.create", { clientId, from, to, issueDate, number: `E2E-${invoiceIndex + 1}` });
+    const number = `E2E-${invoiceIndex + 1}`;
+    const { id } = await trpc<{ id: string }>(page, "invoice.create", { clientId, number, ...invoice });
+    if (isPaid) await trpc(page, "invoice.markPaid", { id, paidDate: "2026-12-12" });
   }
   await log(website, "2026-11-30", 120);
   await log(website, "2026-12-01", 1200);
@@ -64,7 +69,66 @@ async function openDecember(page: Page) {
   return { website };
 }
 
-test("the strip shows the month once, leads to Totals and follows what is logged", async ({ page, isPhone }) => {
+const invoiceRow = (page: Page, number: string) => invoiceRows(page).and(page.locator(`[data-number="${number}"]`));
+
+/** The sum, in cents, of the amounts on the listed invoices that are not paid. */
+async function listedUnpaidCents(page: Page) {
+  const rows = await invoiceRows(page).and(page.locator(':not([data-state="paid"])')).allInnerTexts();
+  return rows.reduce((sum, text) => sum + Number(/\$([\d,]+\.\d\d)/.exec(text)?.[1].replace(/[,.]/g, "")), 0);
+}
+
+/** From Time on December: Unpaid opens December's invoices, then all months. */
+async function followUnpaid(page: Page, isPhone: boolean) {
+  const list = page.getByRole("region", { name: "Your invoices" });
+  const allTab = list.getByRole("tab", { name: /^All/ });
+
+  await strip(page)
+    .getByRole("link", { name: /^Unpaid/ })
+    .click();
+  await expect(page).toHaveURL(/\/dashboard\/invoices\?month=2026-12$/);
+  await expect(list).toContainText("Issued in December 2026");
+  await expect(invoiceRows(page)).toHaveCount(3);
+  await expect(invoiceRow(page, "E2E-3")).toHaveCount(0); // issued in November
+  expect(await listedUnpaidCents(page)).toBe(496_125);
+  await expect(page.getByTestId("invoice-money")).toContainText("$4,961.25 unpaid, $3,000.00 of it late");
+
+  await invoiceRow(page, "E2E-2").getByRole("link").click();
+  await expect(page).toHaveURL(/\/dashboard\/invoices\/[^/?]+\?month=2026-12$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard\/invoices\?month=2026-12$/);
+
+  await expect(allTab).toHaveText(/All\s*3$/);
+  await list.getByRole("button", { name: "Show all months" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/invoices$/);
+  await expect(allTab).toHaveText(/All\s*4$/);
+  await expect(list).not.toContainText("Issued in");
+  if (isPhone) await list.getByRole("button", { name: /^Show 1 more/ }).click();
+  await expect(invoiceRow(page, "E2E-3")).toBeVisible();
+}
+
+/** From Time on November, which has no late invoice while December has one. */
+async function followUnpaidWithNothingLate(page: Page) {
+  const list = page.getByRole("region", { name: "Your invoices" });
+  const lateTab = list.getByRole("tab", { name: /^Late/ });
+
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await expect(strip(page)).toContainText("Unpaid $100.00");
+  await strip(page)
+    .getByRole("link", { name: /^Unpaid/ })
+    .click();
+  await expect(page).toHaveURL(/\/dashboard\/invoices\?month=2026-11$/);
+  await expect(invoiceRows(page)).toHaveCount(1);
+  await expect(invoiceRow(page, "E2E-3")).toContainText("$100.00");
+
+  await lateTab.click();
+  await expect(list).toContainText("No invoices match that.");
+  await expect(list).not.toContainText("Nothing is late. Nice.");
+  await list.getByRole("button", { name: "Show all months" }).click();
+  await expect(lateTab).toHaveAttribute("aria-selected", "true");
+  await expect(invoiceRow(page, "E2E-1")).toBeVisible();
+}
+
+test("the strip shows the month once, leads to its figures and follows what is logged", async ({ page, isPhone }) => {
   await fitScreen(page, isPhone);
   const { website } = await openDecember(page);
   const today = dayPanel(page);
@@ -92,13 +156,23 @@ test("the strip shows the month once, leads to Totals and follows what is logged
     await expect(tile).toContainText("3 days worked");
   });
 
-  await test.step("both money figures open Totals", async () => {
-    for (const name of [/^Ready to invoice/, /^Waiting for payment/]) {
-      await strip(page).getByRole("link", { name }).click();
-      await expect(page).toHaveURL(/\/dashboard\/report/);
-      await expect(page.getByRole("heading", { name: "Totals", level: 1 })).toBeVisible();
-      await page.goto("/dashboard/month");
-    }
+  await test.step("Ready to invoice opens Totals", async () => {
+    await strip(page)
+      .getByRole("link", { name: /^Ready to invoice/ })
+      .click();
+    await expect(page).toHaveURL(/\/dashboard\/report/);
+    await expect(page.getByRole("heading", { name: "Totals", level: 1 })).toBeVisible();
+    await page.goto("/dashboard/month");
+  });
+
+  await test.step("Unpaid opens the month's invoices, which add up to it", async () => {
+    await followUnpaid(page, isPhone);
+    await page.goto("/dashboard/month");
+  });
+
+  await test.step("a month with nothing late does not say that nothing is late", async () => {
+    await followUnpaidWithNothingLate(page);
+    await page.goto("/dashboard/month");
   });
 
   await test.step("with a project filter the strip keeps every project; the header has the project's hours", async () => {

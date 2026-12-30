@@ -2,9 +2,12 @@
 
 import { ClientInitial } from "@/components/client-initial";
 import { ListSearch } from "@/components/list-search";
+import { LoadFailed } from "@/components/load-failed";
 import { Pagination } from "@/components/pagination";
 import { ShowMore } from "@/components/show-more";
 import { SplitGroup, SplitRow } from "@/components/split-view";
+import { Skeleton } from "@/components/ui/skeleton";
+import { writeAddress } from "@/components/write-address";
 import { fromISODate } from "@/lib/dates";
 import {
   byMonth,
@@ -26,14 +29,18 @@ const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numer
 /**
  * The left side of Invoices (2026-10-24): one quiet money line, the tabs, the search, then the invoices under the
  * month they were issued in, one compact row each (number, client, amount, its state in words), a page at a time
- * (on a phone: the first page, and "Show more" adds the next one below).
+ * (on a phone: the first page, and "Show more" adds the next one below). With a `month`, a line above says so and
+ * leads back to all months.
  */
 export function InvoiceListPane({
   page,
   phone,
   pageSize,
+  month,
+  isStandIn,
   money,
   counts,
+  onRetrySums,
   tab,
   onTab,
   search,
@@ -51,8 +58,15 @@ export function InvoiceListPane({
   /** A phone: "Show more" under the rows instead of the page buttons. */
   phone: boolean;
   pageSize: number;
-  money: MoneyLine[];
-  counts: Record<InvoiceTab, number>;
+  /** The month (`YYYY-MM`) of issue the page is narrowed to, or null for all months. */
+  month: string | null;
+  /** The rows are the previous choice's, kept until the server answers for the new one. */
+  isStandIn: boolean;
+  /** Undefined while the sums are loading, and when they failed to load. */
+  money: MoneyLine[] | undefined;
+  counts: Record<InvoiceTab, number> | undefined;
+  /** Set when the sums failed to load and there is nothing to show. */
+  onRetrySums?: () => void;
   tab: InvoiceTab;
   onTab: (tab: InvoiceTab) => void;
   search: string;
@@ -69,7 +83,12 @@ export function InvoiceListPane({
 }) {
   return (
     <section aria-label="Your invoices" className="flex flex-col gap-2 p-2">
-      <MoneyLines lines={money} />
+      {month && <IssuedIn month={month} />}
+      {onRetrySums ? (
+        <LoadFailed onRetry={onRetrySums}>Couldn't load the invoice sums.</LoadFailed>
+      ) : (
+        <MoneyLines lines={money} />
+      )}
       {/* Four equal cells, the count under each word: one row on a 320px phone and in the list column. */}
       <div role="tablist" aria-label="Show invoices" className="bg-muted grid grid-cols-4 gap-0.5 rounded-xl p-1">
         {INVOICE_TABS.map((t) => (
@@ -86,16 +105,17 @@ export function InvoiceListPane({
             }`}
           >
             {t.label}
-            <span className="font-mono text-[11px] tabular-nums opacity-70">{counts[t.id]}</span>
+            {counts && <span className="font-mono text-[11px] tabular-nums opacity-70">{counts[t.id]}</span>}
+            {/* The height of the count's line, so the tabs do not jump. */}
+            {!counts && !onRetrySums && <Skeleton className="h-[13.75px] w-4" />}
           </button>
         ))}
       </div>
       <ListSearch label="Search invoices" value={search} onChange={onSearch} />
 
       {page.total === 0 ? (
-        <p className="text-muted-foreground px-2 py-8 text-center text-sm">
-          {tab === "overdue" && !search ? "Nothing is late. Nice." : "No invoices match that."}
-        </p>
+        // A month with nothing late does not say so: another month may hold a late invoice.
+        <NoRows isStandIn={isStandIn} isNothingLate={tab === "overdue" && !search && !month} />
       ) : (
         <div className="flex flex-col">
           {byMonth(page.items).map((m) => {
@@ -116,6 +136,7 @@ export function InvoiceListPane({
                   <li key={i.id}>
                     <InvoiceRowLink
                       invoice={i}
+                      month={month}
                       selected={i.id === selectedId}
                       onOpen={() => onOpen(i.id)}
                       today={today}
@@ -145,8 +166,38 @@ export function InvoiceListPane({
   );
 }
 
-/** "$95,591.25 paid · $9,143.75 unpaid · $1,312.50 late", one line per currency, never added across currencies. */
-function MoneyLines({ lines }: { lines: MoneyLine[] }) {
+/** "Issued in December 2026" and the way back to every month. */
+function IssuedIn({ month }: { month: string }) {
+  return (
+    <div className="text-foreground/75 flex flex-wrap items-center justify-between gap-x-2 px-2 text-xs">
+      <p>Issued in {monthName.format(fromISODate(`${month}-01`))}</p>
+      <button
+        type="button"
+        onClick={() => writeAddress({ month: null }, "push")}
+        className="text-foreground min-h-11 font-medium underline underline-offset-4 sm:min-h-8"
+      >
+        Show all months
+      </button>
+    </div>
+  );
+}
+
+/** A list without rows. Nothing is known about it while the rows are still the previous choice's. */
+function NoRows({ isStandIn, isNothingLate }: { isStandIn: boolean; isNothingLate: boolean }) {
+  if (isStandIn) return <Skeleton className="mx-auto my-8 h-5 w-40" />;
+  return (
+    <p className="text-muted-foreground px-2 py-8 text-center text-sm">
+      {isNothingLate ? "Nothing is late. Nice." : "No invoices match that."}
+    </p>
+  );
+}
+
+/**
+ * "$95,591.25 paid · $9,143.75 unpaid, $1,312.50 of it late" (late is a part of unpaid), one line per currency, never
+ * added across currencies. Without `lines` (still loading) a skeleton of one line's height.
+ */
+function MoneyLines({ lines }: { lines: MoneyLine[] | undefined }) {
+  if (!lines) return <Skeleton className="mx-2 mt-1 h-4" />;
   return (
     <div
       className="text-foreground/75 flex flex-col gap-0.5 px-2 pt-1 text-xs tabular-nums"
@@ -159,11 +210,13 @@ function MoneyLines({ lines }: { lines: MoneyLine[] }) {
           </span>
           <span className="whitespace-nowrap">
             <b className="text-foreground font-semibold">{formatMoney(l.unpaid, l.currency)}</b> unpaid
-            {l.late > 0 && " ·"}
+            {l.late > 0 && ","}
           </span>
+          {/* The space after the comma, for the text as copied or read; the gap draws it. */}
+          {l.late > 0 && " "}
           {l.late > 0 && (
             <span className="whitespace-nowrap">
-              <b className="text-foreground font-semibold">{formatMoney(l.late, l.currency)}</b> late
+              <b className="text-foreground font-semibold">{formatMoney(l.late, l.currency)}</b> of it late
             </span>
           )}
         </p>
@@ -174,12 +227,14 @@ function MoneyLines({ lines }: { lines: MoneyLine[] }) {
 
 function InvoiceRowLink({
   invoice: i,
+  month,
   selected,
   onOpen,
   today,
   colour,
 }: {
   invoice: ListInvoice;
+  month: string | null;
   selected: boolean;
   onOpen: () => void;
   today: string | null;
@@ -189,7 +244,7 @@ function InvoiceRowLink({
   return (
     <div data-testid="invoice-row" data-number={i.number} data-state={state.tab}>
       <SplitRow
-        href={invoicePath(i.id)}
+        href={invoicePath(i.id, month)}
         selected={selected}
         onOpen={onOpen}
         leading={<ClientInitial name={i.client_name} colour={colour} />}

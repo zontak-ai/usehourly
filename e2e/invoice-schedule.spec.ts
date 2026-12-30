@@ -78,7 +78,7 @@ test("a monthly client: the due prompt, the invoice from it, and a reminder once
   await test.step("an overdue invoice: Write a reminder opens the email for my mail app", async () => {
     sql(`UPDATE invoices SET due_date = date('now', 'localtime', '-9 days') WHERE user_id = ${owner}`);
     await page.reload();
-    await page.getByRole("tab", { name: /Overdue/ }).click();
+    await page.getByRole("tab", { name: /^Late/ }).click();
     const { detail } = await openInvoice(page, 0);
     const reminder = detail.getByRole("button", { name: /^Write a reminder for INV-/ });
     await expect(reminder).toBeVisible();
