@@ -98,7 +98,12 @@ export function InvoicePane({
 
   async function setPaid(id: string, number: string, paidDate: string | null) {
     try {
-      await markPaid.mutateAsync({ id, paidDate });
+      const saved = await markPaid.mutateAsync({ id, paidDate });
+      // An invoice opened from the list is still read from `invoice.latest`, which is switched off once the address
+      // names an invoice, and an invalidation does not refetch a switched-off query.
+      utils.invoice.latest.setData(undefined, (cached) =>
+        cached?.id === id ? { ...cached, paidDate: saved.paidDate } : cached,
+      );
       await Promise.all([
         utils.invoice.list.invalidate(),
         utils.invoice.listPage.invalidate(),

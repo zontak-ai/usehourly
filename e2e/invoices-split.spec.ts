@@ -1,4 +1,4 @@
-import { expect, invoiceRows, openInvoice, setTheme, startDemo, test, today } from "./helpers";
+import { expect, invoiceRows, menuAction, openInvoice, setTheme, startDemo, test, today } from "./helpers";
 
 /**
  * Invoices as a split view, like Clients (2026-10-24): the list on the left, the chosen invoice on the right with its
@@ -87,6 +87,40 @@ test("pick an invoice: its address, reload, Back, actions on the shown invoice, 
       await expect(page).toHaveURL(/\/dashboard\/invoices$/);
       await expect(page.getByRole("region", { name: "Your invoices" })).toBeVisible();
     });
+});
+
+test("the newest invoice, opened from a tab, shows its new payment state without a reload", async ({ page }, info) => {
+  const phone = info.project.name === "phone";
+  await startDemo(page);
+  await page.goto("/dashboard/invoices");
+  const rows = invoiceRows(page);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).not.toHaveAttribute("data-state", "paid"); // the newest, which this test pays
+  const number = (await rows.first().getAttribute("data-number")) ?? "";
+  const row = rows.and(page.locator(`[data-number="${number}"]`));
+  const chooseTab = (name: string) =>
+    page
+      .getByRole("tablist", { name: "Show invoices" })
+      .getByRole("tab", { name: new RegExp(`^${name}`) })
+      .click();
+
+  await chooseTab("Waiting");
+  const { detail } = await openInvoice(page, row);
+  await detail.getByRole("button", { name: "Mark paid" }).click();
+  await detail.getByLabel("Date the money arrived").fill(today());
+  await detail.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(detail.getByTestId("invoice-state")).toHaveText(/^Paid \w{3} \d+$/);
+  await expect(detail.getByRole("button", { name: "Mark paid" })).toHaveCount(0);
+  await expect(detail.getByTestId("invoice-preview")).toContainText("Paid on");
+
+  if (phone) await page.locator("[data-view=detail]").getByRole("link", { name: "Invoices", exact: true }).click();
+  await chooseTab("Paid");
+  await openInvoice(page, row);
+  await menuAction(page, `More actions for ${number}`, "Edit payment");
+  await detail.getByRole("button", { name: "Mark unpaid" }).click();
+  await expect(detail.getByTestId("invoice-state")).not.toContainText("Paid");
+  await expect(detail.getByRole("button", { name: "Mark paid" })).toBeVisible();
+  await expect(detail.getByTestId("invoice-preview")).not.toContainText("Paid on");
 });
 
 test("an unknown invoice address says so calmly and points back to the list", async ({ page }) => {
