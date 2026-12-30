@@ -1,6 +1,6 @@
 import { createElement } from "react";
 
-import { QueryClient, type QueryKey, type QueryObserverOptions } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InvoiceDetail } from "@/app/(main)/dashboard/invoices/_components/invoice-detail";
@@ -11,17 +11,13 @@ import type { InvoiceTab } from "@/lib/invoice-list";
 import { sqliteWorld } from "./billed-world";
 import { screen } from "./helpers/drawn-screen";
 import { mount } from "./helpers/hook-runtime";
+import { api } from "./helpers/trpc-over-queries";
 
 /**
  * The open invoice after its payment changes (issue 1374): the header and "What your client sees" show the new state
  * without a reload. The real page and pane run over a real QueryClient and the real procedures, because the fault is in
  * what the QueryClient refetches: a switched-off query is not.
  */
-const api = vi.hoisted(() => ({
-  queries: undefined as unknown as QueryClient,
-  call: (() => Promise.reject(new Error("no server"))) as (name: string, input: unknown) => Promise<unknown>,
-  asked: [] as string[],
-}));
 /** What `useSearchParams` returns: the same object until the address changes, as with Next's router. */
 const router = vi.hoisted(() => ({ params: new URLSearchParams() }));
 
@@ -38,72 +34,7 @@ vi.mock("@/components/currency-provider", () => ({ useAccountCurrency: () => "US
 // Radix menus and tooltips cannot run on the hook stand-in, and these tests press neither.
 vi.mock("@/components/more-menu", () => ({ MoreMenu: () => null }));
 vi.mock("@/components/icon-action", () => ({ IconAction: () => null }));
-vi.mock("@/lib/trpc", async () => {
-  const { InfiniteQueryObserver, notifyManager, QueryObserver, skipToken } = await import("@tanstack/react-query");
-  const { hookRuntime } = await import("./helpers/hook-runtime");
-  type Watched<Options> = {
-    setOptions: (options: Options) => void;
-    subscribe: (listener: () => void) => () => void;
-  };
-
-  /** One observer for the life of the component, which draws again when the observer reports a change. */
-  function useObserver<Options, Observer extends Watched<Options>>(options: Options, create: () => Observer) {
-    const [, setDraws] = hookRuntime.useState(0);
-    const held = hookRuntime.useRef<Observer | null>(null);
-    held.current ??= create();
-    const observer = held.current;
-    observer.setOptions(options);
-    // Deferred as React Query's own hooks do it: a report during `setOptions` must not draw in the middle of a draw.
-    hookRuntime.useEffect(
-      () => observer.subscribe(notifyManager.batchCalls(() => setDraws((draws) => draws + 1))),
-      [observer],
-    );
-    return observer;
-  }
-
-  // `staleTime` as in the app's provider.
-  const optionsFor = (name: string, input: unknown) => ({
-    queryKey: [name, input ?? null] as QueryKey,
-    queryFn: () => api.call(name, input),
-    staleTime: 60_000,
-  });
-
-  const procedure = (name: string) => ({
-    useQuery(input?: unknown, extra?: { enabled?: boolean }) {
-      const options: QueryObserverOptions = { ...optionsFor(name, input), ...extra };
-      return useObserver(options, () => new QueryObserver(api.queries, options)).getCurrentResult();
-    },
-    useInfiniteQuery(input: unknown, extra: object) {
-      const options = {
-        ...optionsFor(name, input),
-        ...extra,
-        enabled: input !== skipToken,
-        initialPageParam: undefined as unknown,
-        getNextPageParam: (page: { nextCursor: unknown }) => page.nextCursor ?? undefined,
-        queryFn: ({ pageParam }: { pageParam: unknown }) =>
-          api.call(name, { ...(input as object), cursor: pageParam }) as Promise<{ nextCursor: unknown }>,
-      };
-      return useObserver(options, () => new InfiniteQueryObserver(api.queries, options)).getCurrentResult();
-    },
-    useMutation: () => ({ isPending: false, mutateAsync: (input: unknown) => api.call(name, input) }),
-    invalidate: (input?: unknown) =>
-      api.queries.invalidateQueries({ queryKey: input === undefined ? [name] : [name, input] }),
-    setData: (input: unknown, update: (cached: unknown) => unknown) =>
-      api.queries.setQueryData([name, input ?? null], update),
-    fetch: (input: unknown) => api.queries.fetchQuery(optionsFor(name, input)),
-  });
-  const routers = (path: string[]): object =>
-    new Proxy(
-      {},
-      {
-        get: (_, key) => (path.length ? procedure(`${path[0]}.${String(key)}`) : routers([String(key)])),
-      },
-    );
-  const utils = routers([]);
-  return {
-    trpc: new Proxy({}, { get: (_, key) => (key === "useUtils" ? () => utils : routers([String(key)])) }),
-  };
-});
+vi.mock("@/lib/trpc", () => import("./helpers/trpc-over-queries"));
 
 const TODAY = "2026-12-15";
 const EARLIER = "2026-12-10";
