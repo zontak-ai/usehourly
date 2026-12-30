@@ -114,8 +114,8 @@ The calendar is read **in your browser**. Only the title, start and end of meeti
     answer: `When your last working day has no time, **Time** says so in one line above the open day: **Nothing logged on Thursday**.
 
 - **Add it now** opens that day, so you can log what you did.
-- **Not now** hides the line for that day, on this device.
-- Older weekdays of the last week with no time show as small buttons after **No time:**. Each opens its day.
+- **Not now** in that line hides it for that day, on this device. The day stays as a button after **No time:**.
+- Older weekdays of the last week with no time show as small buttons after **No time:**. Each opens its day. **Not now** after those days hides them for good on this device; a day you miss later shows again.
 
 Days before you started logging are never counted, and neither are weekends. UseHourly only says this in the app: it never emails you about it.`,
   },
