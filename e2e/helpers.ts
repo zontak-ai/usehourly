@@ -508,6 +508,39 @@ export async function anonymous(browser: Browser, info: TestInfo): Promise<Brows
   });
 }
 
+/** The two phone screens a layout is checked on. */
+export const PHONE_SIZES = [
+  { width: 390, height: 844 },
+  { width: 360, height: 780 },
+] as const;
+
+/** The box of an element that must be on the page. */
+export async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element is not on the page");
+  return box;
+}
+
+/**
+ * Every visible link and button in `header` is inside a screen `width` pixels wide, and the page does not scroll
+ * sideways. Each control is measured because a frame that clips sideways overflow (Help's) hides a cut one from the
+ * page's width. Compare with the width the test set: a phone browser can widen `window.innerWidth` to fit overflow.
+ */
+export async function expectHeaderFits(header: Locator, width: number) {
+  const cut = await header
+    .locator("a, button")
+    .locator("visible=true")
+    .evaluateAll(
+      (controls, screenWidth) =>
+        controls
+          .filter((el) => el.getBoundingClientRect().left < 0 || el.getBoundingClientRect().right > screenWidth)
+          .map((el) => el.getAttribute("aria-label") ?? el.textContent),
+      width,
+    );
+  expect(cut, `header controls cut by a ${width} px screen`).toEqual([]);
+  expect(await header.page().evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
 /**
  * Checks every page should pass, whatever it is for. These are the things found by eye in a first-day walkthrough:
  * a button with no name (an icon a screen reader cannot read), a form that would put its fields in the address bar,

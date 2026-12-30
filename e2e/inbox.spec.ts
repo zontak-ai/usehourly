@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { addDays } from "../src/lib/dates";
 import { QUERY_CACHE_KEY } from "../src/lib/offline-cache";
 import {
+  boxOf,
   callToolWithToken,
   dayEntries,
   expect,
@@ -53,12 +54,6 @@ async function seedDrafts(page: Page) {
 const lines = (page: Page) => page.locator("li[data-draft-id]");
 const agentLog = (page: Page) => page.getByRole("region", { name: "What the agents did" });
 const logLines = (page: Page) => agentLog(page).getByRole("listitem");
-/** The box of an element that must be on the page. */
-async function boxOf(locator: Locator) {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("the element is not on the page");
-  return box;
-}
 const approve = (page: Page, time: string) =>
   page.getByRole("button", { name: `Approve ${PROJECT} ${time}`, exact: true });
 const edit = (page: Page, time: string) => page.getByRole("button", { name: `Edit ${PROJECT} ${time}`, exact: true });

@@ -31,7 +31,8 @@ function mayDo({ access, draftsOnly }: Token): string {
 /**
  * One agent (an access token) as a row: a key icon, its name and fingerprint, what it may do and its last activity.
  * An active one has Turn off, which asks once in the row; one that is turned off or expired has Delete, which goes at
- * once. With onDraftsOnly given, an active row that may write also shows the "Drafts only" box.
+ * once. With onDraftsOnly given, an active row that may write also shows the "Drafts only" box. On a phone the text
+ * takes the row's width and Turn off or Delete stands under it.
  */
 export function TokenRow({
   token: t,
@@ -63,7 +64,8 @@ export function TokenRow({
       >
         <KeyRound className="size-5" />
       </span>
-      <div className="grid min-w-0 flex-1 gap-0.5">
+      {/* 4rem is more than the icon and its gap (3.25rem): the text fits beside them, the button does not. */}
+      <div className="grid min-w-0 flex-1 gap-0.5 max-sm:basis-[calc(100%-4rem)]">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-display text-base font-bold">{t.name}</span>
           <span className="bg-muted rounded-full px-2 py-0.5 font-mono text-xs">{t.prefix}…</span>
@@ -93,12 +95,26 @@ export function TokenRow({
         </div>
       )}
       {live && !confirming && (
-        <Button size="sm" variant="outline" disabled={busy} aria-label={`Turn off ${t.name}`} onClick={onAsk}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="max-sm:ml-13"
+          disabled={busy}
+          aria-label={`Turn off ${t.name}`}
+          onClick={onAsk}
+        >
           <Power aria-hidden /> Turn off
         </Button>
       )}
       {!live && (
-        <Button size="sm" variant="outline" disabled={busy} aria-label={`Delete ${t.name}`} onClick={onDelete}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="max-sm:ml-13"
+          disabled={busy}
+          aria-label={`Delete ${t.name}`}
+          onClick={onDelete}
+        >
           <Trash2 aria-hidden /> Delete
         </Button>
       )}
