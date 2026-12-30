@@ -343,6 +343,15 @@ textarea,
   touch-action: manipulation;
 }
 
+/* A short message (toast) stands above the bottom menu, so it never covers a tab. 40rem is Tailwind's `sm`, where
+   MobileNav stops being a bottom bar; 6rem plus the safe area is the room the dashboard and Help layouts keep free
+   under the page for it. More specific than sonner's own rule, so it wins without !important. */
+@media (width < 40rem) {
+  html:has([data-bottom-menu]) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* The drop-down arrow for NativeSelect: a rounded chevron in a quiet grey (works on light and dark fields). */
 .field-chevron {
   /* A plain chevron in the text colour (ink in light mode, white in dark mode), no chip behind it. */
