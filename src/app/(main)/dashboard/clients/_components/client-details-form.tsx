@@ -170,7 +170,6 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
         utils.clients.list.invalidate(),
         utils.clients.get.invalidate({ id }),
         utils.clients.logos.invalidate(),
-        utils.invoice.unbilled.invalidate(), // the "invoice due" prompt follows the schedule
       ]);
       toast.success("Client updated.");
       onDone();

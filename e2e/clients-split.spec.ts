@@ -1,7 +1,21 @@
 import type { Page } from "@playwright/test";
 
 import { addDays, toISODate } from "../src/lib/dates";
-import { expect, gotoClient, signUpByApi, startFreshAccount, test, trpc } from "./helpers";
+import { FEATURES } from "../src/lib/features";
+import {
+  clientRow,
+  dayPanel,
+  dayTotal,
+  expect,
+  gotoClient,
+  openEntryEdit,
+  pickClient,
+  seedFirstDay,
+  signUpByApi,
+  startFreshAccount,
+  test,
+  trpc,
+} from "./helpers";
 
 // Clients as a split view with a bill bar (issue 238, design 3 variation B): the list groups the clients with time to
 // bill first, each with its amount; the chosen client's profile has three calm figures, tabs, and a bill bar pinned to
@@ -188,6 +202,95 @@ test("a new client opens its own profile, which says how to start", async ({ pag
   await expect(empty.getByText("New project for Empty Co")).toBeVisible();
   await empty.getByRole("button", { name: "Cancel" }).first().click();
   await expect(add).toHaveAttribute("aria-expanded", "false");
+});
+
+/** A link of the app's own navigation: following it keeps the page and its cached figures. */
+const mainLink = (page: Page, name: "Time" | "Invoices" | "Clients") =>
+  page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name, exact: true });
+
+/** A mark on the window, which a reload would lose. */
+const markDocument = (page: Page) => page.evaluate(() => Object.assign(window, { sameDocument: true }));
+const isSameDocument = (page: Page) => page.evaluate(() => "sameDocument" in window);
+
+test("a saved rate and then a changed entry show on Clients without a reload", async ({ page, isPhone }) => {
+  await seedFirstDay(page, { rate: 0, minutes: [120] });
+  await gotoClient(page, "Acme Studio");
+  await markDocument(page);
+  const profile = page.getByRole("region", { name: "Acme Studio", exact: true });
+  const figures = profile.getByTestId("client-figures");
+  await expect(figures).toContainText("Not invoiced$0.00");
+  await expect(figures).toContainText("This month2:00");
+
+  await test.step("a saved rate: the card and the list show the money", async () => {
+    await profile.getByRole("button", { name: "Edit General" }).click();
+    await page.getByLabel("Rate per hour").fill("60");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(figures).toContainText("Not invoiced$120.00");
+    if (isPhone) await page.getByRole("link", { name: "All clients" }).click();
+    await expect(clientRow(page, "Acme Studio")).toContainText("$120.00");
+  });
+
+  await test.step("a changed entry: the list and the card follow", async () => {
+    await mainLink(page, "Time").click();
+    const card = await openEntryEdit(dayPanel(page));
+    await card.getByLabel("Time", { exact: true }).fill("2:30");
+    await card.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dayTotal(page)).toContainText("2:30");
+
+    await mainLink(page, "Clients").click();
+    await expect(clientRow(page, "Acme Studio")).toContainText("$150.00");
+    await expect(clientRow(page, "Acme Studio")).toContainText("2:30 this month");
+    await pickClient(page, "Acme Studio");
+    await expect(figures).toContainText("Not invoiced$150.00");
+    await expect(figures).toContainText("This month2:30");
+  });
+
+  expect(await isSameDocument(page)).toBe(true);
+});
+
+test("a lower rate reorders the list and the card stays on the same client", async ({ page, isPhone }) => {
+  test.skip(isPhone, "a phone shows no client until one is picked");
+  await seed(page);
+  await page.clock.install({ time: MID_MONTH });
+  await page.goto("/dashboard/clients");
+  const fable = page.getByRole("region", { name: "Fable Labs" });
+  await expect(fable.getByTestId("client-figures")).toContainText("Not invoiced$522.50");
+
+  await fable.getByRole("button", { name: "Edit Mobile app" }).click();
+  await page.getByLabel("Rate per hour").fill("10");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  const first = listGroup(page, "To bill").getByRole("link").first();
+  await expect(first).toContainText("Northwind Studio");
+  await expect(first).toContainText("$100.00");
+  await expect(fable.getByTestId("client-figures")).toContainText("Not invoiced$55.00");
+});
+
+test("a rate saved under the New invoice warning shows on Clients without a reload", async ({ page }) => {
+  test.skip(!FEATURES.budgets, "Project budgets are hidden in this release (src/lib/features.ts)");
+  const { projectId } = await seedFirstDay(page, { rate: 0, minutes: [120] });
+  await trpc(page, "project.update", {
+    id: projectId,
+    budgetAmount: 100_000,
+    budgetUnit: "dollars",
+    budgetPeriod: "month",
+  });
+  await gotoClient(page, "Acme Studio");
+  await expect(page.getByText("Budget: $0 of $1,000 this month · 0%")).toBeVisible();
+  await markDocument(page);
+
+  await mainLink(page, "Invoices").click();
+  await page.getByRole("link", { name: "New invoice" }).first().click();
+  const rate = page.getByLabel("Rate per hour for General");
+  await rate.fill("60");
+  await page.getByRole("button", { name: "Save the rate for General" }).click();
+  await expect(rate).toHaveCount(0); // the row goes once the rate is saved
+
+  await mainLink(page, "Clients").click(); // the warnings link to Clients too
+  await pickClient(page, "Acme Studio");
+  await expect(page.getByText("Budget: $120 of $1,000 this month · 12%")).toBeVisible();
+  await expect(page.getByTestId("client-figures")).toContainText("Not invoiced$120.00");
+  expect(await isSameDocument(page)).toBe(true);
 });
 
 // Nightly phone failures (issue 481): specs that opened /dashboard/clients and clicked "Edit General" straight away waited

@@ -1,6 +1,18 @@
 import type { Page } from "@playwright/test";
 
-import { expect, savedInvoices, saveReviewedInvoice, seedFirstDay, seen, test, today, trpc } from "./helpers";
+import { formatDate } from "../src/lib/dates";
+import { formatMoney } from "../src/lib/money";
+import {
+  expect,
+  firstClient,
+  savedInvoices,
+  saveReviewedInvoice,
+  seedFirstDay,
+  seen,
+  test,
+  today,
+  trpc,
+} from "./helpers";
 
 /**
  * New invoice while a timer runs (issue 431, snag 3). A first-day tester's only time was a running timer, so Create
@@ -34,6 +46,34 @@ async function hourAndTimer(page: Page) {
   await startTimer(page, projectId);
   await openNewInvoice(page);
   await expect(seen(page, "$60.00")).toBeVisible();
+}
+
+/**
+ * Cases 7 and 8, on a page whose day is fixed at March 18, 2026: an hour of March 10 is already invoiced, a timer dated
+ * yesterday runs, and "Stop it and include it" is pressed with that hour billed again. Stopping reloads the unbilled
+ * figures, which then start at yesterday. Returns once those figures are in and the review shows.
+ */
+async function stopYesterdaysTimerFromTheDialog(page: Page) {
+  await page.clock.install({ time: new Date(2026, 2, 18, 12, 0) });
+  const { projectId } = await seedFirstDay(page, { rate: 6000, minutes: [] });
+  await trpc(page, "entry.create", { projectId, date: "2026-03-10", minutes: 60, note: "" });
+  await trpc(page, "invoice.create", {
+    clientId: (await firstClient(page)).id,
+    from: "2026-03-10",
+    to: "2026-03-10",
+    number: "INV-2026-001",
+    issueDate: "2026-03-10",
+  });
+  await trpc(page, "entry.start", { projectId, date: "2026-03-17", note: "" });
+  await openNewInvoice(page);
+  await page.getByRole("checkbox", { name: "Bill it again anyway" }).check();
+  await createButton(page).click();
+  const reloaded = page.waitForResponse(
+    (res) => res.request().method() === "GET" && res.url().includes("invoice.unbilled"),
+  );
+  await stopAndInclude(page).click();
+  await reloaded;
+  await expect(page.getByRole("heading", { name: "Check your invoice" })).toBeVisible();
 }
 
 test("case 1: the timer is the only time, so Stop it and include it makes the invoice", async ({
@@ -157,4 +197,34 @@ test("case 6: no time and no timer, the button is off and the preview says where
   await expect(empty).toBeVisible();
   await empty.getByRole("link", { name: "Time" }).click();
   await expect(page).toHaveURL(/\/dashboard\/month/);
+});
+
+test("case 7: Save stores the period and the total the review shows, after yesterday's timer is stopped", async ({
+  page,
+}) => {
+  await stopYesterdaysTimerFromTheDialog(page);
+  const paper = page.locator(".paper");
+  await expect(paper).toContainText(`For ${formatDate("2026-03-01", "day")} – ${formatDate("2026-03-18", "day")}`);
+  const reviewed = await paper.innerText();
+
+  await saveReviewedInvoice(page);
+  await expect(page).toHaveURL(/\/dashboard\/invoices$/);
+  const res = await page.request.get("/api/trpc/invoice.latest");
+  expect(res.ok(), `invoice.latest answered ${res.status()}`).toBe(true);
+  type Latest = { snapshot: { periodFrom: string; periodTo: string; totalCents: number } };
+  const { snapshot } = ((await res.json()) as { result: { data: Latest } }).result.data;
+  expect(snapshot.periodFrom).toBe("2026-03-01");
+  expect(snapshot.periodTo).toBe("2026-03-18");
+  expect(snapshot.totalCents).toBeGreaterThan(6000); // the stopped timer adds at least a minute
+  expect(reviewed).toContain(formatMoney(snapshot.totalCents));
+});
+
+test("case 8: Back to edit keeps the reviewed period after yesterday's timer is stopped", async ({ page }) => {
+  await stopYesterdaysTimerFromTheDialog(page);
+  await page.getByRole("button", { name: "Back to edit" }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByLabel("From", { exact: true })).toHaveValue("2026-03-01");
+  await expect(page.getByLabel("To", { exact: true })).toHaveValue("2026-03-18");
+  await expect(page.getByRole("checkbox", { name: "Bill it again anyway" })).toBeChecked();
+  expect((await savedInvoices(page)).map((invoice) => invoice.number)).toEqual(["INV-2026-001"]);
 });

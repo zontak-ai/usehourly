@@ -167,12 +167,8 @@ function SetRate({ project }: { project: { id: string; name: string } }) {
     if (hourlyRate === 0) return toast.error("Type the hourly rate, like 60.");
     try {
       await update.mutateAsync({ id: project.id, hourlyRate });
-      // Clients and the unbilled figures use the rate too; the invoice preview needs the entries again.
-      await Promise.all([
-        utils.entry.list.invalidate(),
-        utils.clients.list.invalidate(),
-        utils.invoice.unbilled.invalidate(),
-      ]);
+      // Clients shows the rate too; the invoice preview needs the entries again.
+      await Promise.all([utils.entry.list.invalidate(), utils.clients.list.invalidate()]);
       toast.success(`${project.name} is now ${money(hourlyRate)}/h.`);
     } catch (err) {
       toastError(err, "Couldn't save that rate.");

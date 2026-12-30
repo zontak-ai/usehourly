@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -114,7 +114,16 @@ export function ClientsView() {
     (c) => unbilledOf(c.id)?.cents ?? 0,
     (c) => (totals.data ? clientMinutes(c, totals.data, "range") : undefined),
   );
-  const selectedId = routeId ?? (orderReady ? defaultClientId(fullGroups) : null);
+  // The default client is held for the visit: a saved change can reorder the list, and the card on screen must not
+  // switch to another client. It is picked only from figures that are not being reloaded.
+  const [heldClientId, setHeldClientId] = useState<string | null>(null);
+  const heldIsListed = all.some((c) => c.id === heldClientId);
+  const currentDefaultId = orderReady ? defaultClientId(fullGroups) : null;
+  const figuresSettled = !unbilled.isFetching && !totals.isFetching;
+  useEffect(() => {
+    if (!heldIsListed && figuresSettled && currentDefaultId) setHeldClientId(currentDefaultId);
+  }, [heldIsListed, figuresSettled, currentDefaultId]);
+  const selectedId = routeId ?? (heldIsListed ? heldClientId : currentDefaultId);
   const selected = all.find((c) => c.id === selectedId);
 
   function openClient(id: string | null) {
@@ -150,7 +159,6 @@ export function ClientsView() {
         utils.clients.list.invalidate(),
         utils.clients.listArchived.invalidate(),
         utils.project.listArchived.invalidate(),
-        utils.invoice.unbilled.invalidate(),
       ]);
     try {
       await (kind === "client" ? archiveClient : archiveProject).mutateAsync({ id });

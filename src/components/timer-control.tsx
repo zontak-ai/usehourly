@@ -160,8 +160,7 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
     };
   }, [entry, text]);
 
-  const refresh = () =>
-    Promise.all([utils.entry.running.invalidate(), utils.entry.list.invalidate(), utils.project.budgets.invalidate()]);
+  const refresh = () => Promise.all([utils.entry.running.invalidate(), utils.entry.list.invalidate()]);
 
   async function onStart() {
     if (locked() || start.isPending) return;
@@ -226,7 +225,7 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
     setStopped({ ...stopped, minutes: next });
     nudges.current = nudges.current
       .then(() => utils.client.entry.update.mutate({ id, minutes: next }))
-      .then(() => Promise.all([utils.entry.list.invalidate(), utils.project.budgets.invalidate()]))
+      .then(() => utils.entry.list.invalidate())
       .catch((err) => {
         setStopped((s) => (s && s.id === id ? { ...s, minutes: before } : s));
         toastError(err, "Couldn't change the time.");

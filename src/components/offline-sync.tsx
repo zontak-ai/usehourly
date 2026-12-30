@@ -55,7 +55,7 @@ export function OfflineSync() {
         });
         notifyPending();
         if (res.sent > 0) {
-          await Promise.all([utils.entry.list.invalidate(), utils.project.budgets.invalidate()]);
+          await utils.entry.list.invalidate();
           toast.success(res.sent === 1 ? "1 saved entry synced." : `${res.sent} saved entries synced.`);
         }
         if (res.failed > 0) {
