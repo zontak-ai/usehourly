@@ -152,7 +152,7 @@ export function WorkToolbar({
       <div className="flex flex-wrap items-center gap-2">
         <WorkModeSwitch mode={mode} onMode={onMode} />
         <p className="text-muted-foreground text-xs">
-          {mode === "day" ? "Newest day first." : "The project with the most time first."}
+          {mode === "day" ? "Newest day first." : "The project with the most approved time first."}
         </p>
       </div>
       {projects && projects.length > 1 && onProjectId && (

@@ -4,8 +4,9 @@ import { PALETTE } from "@/lib/palette";
 import { splitByState } from "@/lib/timesheet";
 
 /**
- * The month's approved hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin progress bar. A faint tick marks
- * where today's pace would put the bar (only in the month that is under way). The words always say what the bar shows.
+ * The month's approved hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin progress bar. A faint
+ * tick marks where today's pace would put the bar (only in the month that is under way). The words always say what the
+ * bar shows.
  */
 export function MonthProgress(props: {
   month: { first: string; last: string };

@@ -88,7 +88,8 @@ describe("Clients split view: the list", () => {
     expect(clientListLine(60, "2026-10-22", "2026-10-23", 195)).toBe("1:00 this month");
   });
 
-  it("shows the confirmed hours with the waiting link in the list, and a client with only a draft is not quiet", async () => {
+  // What the list shows of these figures, and who it calls quiet: month-one-number-journey.test.ts.
+  it("gets this month's hours without drafts, their time beside them, and only the caller's own", async () => {
     const w = sqliteWorld();
     const monthRange = { from: "2026-12-01", to: "2026-12-31" };
     const { id: draftsOnly } = await w.c.clients.create({ name: "Zed" });
@@ -102,33 +103,6 @@ describe("Clients split view: the list", () => {
     expect(totals[project.id]).toEqual({ total: 0, range: 0, waiting: 195, last: "2026-12-15" });
     expect(totals.p1).toEqual({ total: 180, range: 60, waiting: 0, last: "2026-12-15" });
     expect(await w.callerFor("u2").project.totals(monthRange)).toEqual({});
-
-    const listed = JSON.parse(JSON.stringify(await w.c.clients.list())) as ClientRow[];
-    const items = listed.map((client) => {
-      const sum = (key: "range" | "waiting") => client.projects.reduce((n, p) => n + (totals[p.id]?.[key] ?? 0), 0);
-      return { client, line: clientListLine(sum("range"), null, null, sum("waiting")), waitingMinutes: sum("waiting") };
-    });
-    const groups = groupClientList(
-      listed,
-      () => undefined,
-      (c) => (c.id === draftsOnly ? totals[project.id].range + totals[project.id].waiting : totals.p1.range),
-    );
-    expect(groups.billed.map((r) => r.quiet)).toEqual([false, false]);
-    const html = renderToStaticMarkup(
-      createElement(ClientListPane, {
-        toBill: [],
-        billed: items,
-        selectedId: null,
-        search: "",
-        onSearch: () => undefined,
-        showSearch: false,
-        onOpen: () => undefined,
-      }),
-    );
-    const words = html.split(/<[^>]*>/).join("");
-    expect(words).toContain("Acme1:00 this month");
-    expect(words).toContain("Zed0:00 this month+ 3:15 waiting");
-    expect(html.match(/href="\/dashboard\/inbox"/g)).toHaveLength(1);
   });
 });
 

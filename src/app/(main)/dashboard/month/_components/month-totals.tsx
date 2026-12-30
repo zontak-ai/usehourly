@@ -66,8 +66,8 @@ function Separator() {
 
 /**
  * The thin strip at the top of the Time page: the shown month's approved hours (with the time in drafts that waits beside
- * them), money ready to invoice and money unpaid on the invoices issued in it, over every project. Unpaid opens those invoices. Without a rate, or before the first entry
- * (`firstRun`), only the hours show.
+ * them), money ready to invoice and money unpaid on the invoices issued in it, over every project. Unpaid opens those
+ * invoices. Without a rate, or before the first entry (`firstRun`), only the hours show.
  */
 export function MonthTotals({ first, firstRun }: { first: string; firstRun: boolean }) {
   const totals = trpc.timeStrip.month.useQuery({ month: first.slice(0, 7) }, { placeholderData: keepPreviousData });

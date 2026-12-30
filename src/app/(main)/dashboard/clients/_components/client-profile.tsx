@@ -181,13 +181,13 @@ function Figures({
   const cents = unbilled?.cents ?? 0;
   const noRateMinutes = unbilled?.noRate.minutes ?? 0;
   const noRate = formatDuration(noRateMinutes);
-  let waiting: { value: string; note?: string } = { value: money(cents) };
+  let notInvoiced: { value: string; note?: string } = { value: money(cents) };
   if (noRateMinutes > 0) {
-    waiting =
+    notInvoiced =
       cents > 0 ? { value: money(cents), note: `+ ${noRate} with no rate` } : { value: noRate, note: "with no rate" };
   }
   const items: { label: string; value: string; note?: ReactNode }[] = [
-    { label: "Not invoiced", ...waiting },
+    { label: "Not invoiced", ...notInvoiced },
     {
       label: "This month",
       value: formatDuration(monthMinutes),
