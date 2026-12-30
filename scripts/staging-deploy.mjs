@@ -10,13 +10,26 @@
 // killed or the machine loses power mid-build, the next run (or `node scripts/staging-deploy.mjs --restore`) puts
 // them back first, so a secret file is never stranded somewhere that gets cleaned up.
 //
-// After the bundle check and before the deploy, the script applies the pending D1 migrations to the staging database.
-// A failed migration stops the deploy.
+// After the bundle check and before the deploy, the script asks Cloudflare whether the config's database id is that of
+// hourly-staging-db, then applies the pending D1 migrations to it. A failed check or migration stops the deploy.
 //
-//   npm run staging:deploy
+//   npm run staging:deploy                      build and publish
+//   npm run staging:deploy -- --build-only      build and check the bundle; needs no Cloudflare token (staging.yml)
+//   npm run staging:deploy -- --publish-only    check the built bundle and the database, migrate, deploy
+//   node scripts/staging-deploy.mjs --restore   only put parked env files back
+
+import { d1Entries, refusal, STAGING_DB, wrangler } from "./stress/recreate-staging.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+
+const MODES = ["--restore", "--build-only", "--publish-only"];
+const [mode, extra] = process.argv.slice(2);
+const unknown = extra ?? (mode === undefined || MODES.includes(mode) ? undefined : mode);
+if (unknown !== undefined) {
+  console.error(`Unknown argument ${unknown}. Use at most one of ${MODES.join(", ")}.`);
+  process.exit(1);
+}
 
 const root = process.cwd();
 const PARK = join(root, ".staging-parked");
@@ -42,9 +55,9 @@ const restore = () => {
 if (existsSync(PARK) && readdirSync(PARK).length > 0) {
   restore();
   console.error("Restored env files left over from an interrupted staging deploy. Run the command again.");
-  process.exit(process.argv.includes("--restore") ? 0 : 1);
+  process.exit(mode === "--restore" ? 0 : 1);
 }
-if (process.argv.includes("--restore")) {
+if (mode === "--restore") {
   console.log("Nothing to restore.");
   process.exit(0);
 }
@@ -91,6 +104,35 @@ const walk = (dir) =>
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
 
+/** The answer of `wrangler d1 list --json`: every D1 database of the account. */
+const parseDatabases = (output) => {
+  const problem = "wrangler d1 list did not answer with a JSON list of databases (uuid and name).";
+  let list;
+  try {
+    list = JSON.parse(output);
+  } catch (cause) {
+    throw new Error(problem, { cause });
+  }
+  const isDatabase = (entry) => typeof entry?.uuid === "string" && typeof entry?.name === "string";
+  if (!Array.isArray(list) || !list.every(isDatabase)) throw new Error(problem);
+  return list;
+};
+
+/** Throws unless the config's database id is that of hourly-staging-db in this Cloudflare account. */
+const checkDatabase = () => {
+  const text = readFileSync(join(root, CONFIG), "utf8");
+  const why = refusal(text, "");
+  if (why) throw new Error(why);
+  const [{ database_id: id }] = d1Entries(text);
+  const databases = parseDatabases(wrangler(["d1", "list", "--json", "--config", CONFIG]));
+  const found = databases.find((database) => database.uuid === id);
+  if (found?.name === STAGING_DB) return;
+  const owner = found
+    ? `it belongs to the database ${found.name}`
+    : "the Cloudflare account has no database with this id";
+  throw new Error(`The database id in ${CONFIG} is not that of ${STAGING_DB}: ${owner}. Nothing was changed.`);
+};
+
 // Killed from outside: put the files back, then go.
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
@@ -105,9 +147,11 @@ try {
     if (existsSync(join(root, f))) renameSync(join(root, f), join(PARK, f));
   }
   const env = { NEXT_PUBLIC_APP_URL: APP_URL, NEXT_PUBLIC_APP_ENV: "staging" };
-  await run("npx", ["opennextjs-cloudflare", "build", "--config", CONFIG], env);
-  // The landing page as a static file, from this same build and with the same env (its origin check needs the URL).
-  await run("npm", ["run", "landing:static"], env);
+  if (mode !== "--publish-only") {
+    await run("npx", ["opennextjs-cloudflare", "build", "--config", CONFIG], env);
+    // The landing page as a static file, from this same build and with the same env (its origin check needs the URL).
+    await run("npm", ["run", "landing:static"], env);
+  }
 
   // The static assets are public files; secrets can only be inside the server bundle, so that is what is searched.
   const assets = join(root, ".open-next", "assets");
@@ -125,10 +169,13 @@ try {
     process.exitCode = 1;
   } else {
     console.log(`Bundle checked: none of the ${values.size} local secret values are in it.`);
-    // Migrations are additive and run before the new code, so the old build keeps working if the deploy then fails.
-    // CI=1 makes wrangler skip its yes/no question: a "no" exits with 0, and the deploy would go on without them.
-    await run("npm", ["run", "staging:migrate"], { CI: "1" });
-    await run("npx", ["opennextjs-cloudflare", "deploy", "--config", CONFIG], env);
+    if (mode !== "--build-only") {
+      checkDatabase();
+      // Migrations are additive and run before the new code, so the old build keeps working if the deploy then fails.
+      // CI=1 makes wrangler skip its yes/no question: a "no" exits with 0, and the deploy would go on without them.
+      await run("npm", ["run", "staging:migrate"], { CI: "1" });
+      await run("npx", ["opennextjs-cloudflare", "deploy", "--config", CONFIG], env);
+    }
   }
 } catch (err) {
   console.error(err instanceof Error ? err.message : err);
