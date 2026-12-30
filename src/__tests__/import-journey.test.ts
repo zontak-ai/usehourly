@@ -208,6 +208,25 @@ describe("safety of the import", () => {
     expect(db.prisma.client.create).not.toHaveBeenCalled();
   });
 
+  it("#1323: a row more than a year ahead is skipped by the file reader and refused by the server", async () => {
+    const csv = ["Date,Duration", "2026-10-01,1:00", "2062-12-21,1:00", "2026-10-02,1:00"].join("\n");
+    const read = readTimeCsv(csv);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.preview.rows.map((r) => r.date)).toEqual(["2026-10-01", "2026-10-02"]);
+    expect(read.preview.skipped).toEqual([{ line: 3, reason: "The date is more than a year ahead" }]);
+
+    const db = fakeDb();
+    const c = as(db.prisma);
+    const rows = [{ ...read.preview.rows[0], date: "2062-12-21" }];
+    for (const call of [c.timeImport.check({ rows }), c.timeImport.importRows({ rows })]) {
+      await expect(call).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining("That day is more than a year ahead. Check the year."),
+      });
+    }
+    expectNoWrites(db);
+  });
+
   it("stops at the account's entry limit instead of filling the database", async () => {
     const db = fakeDb();
     db.prisma.timeEntry.count.mockResolvedValue((QUOTAS.entries - 2) as never);

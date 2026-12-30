@@ -10,7 +10,7 @@ import { NOTE_MAX, REASON_MAX } from "@/lib/notes";
 import { billedLockMessage } from "../billed-entry";
 import { type EntryOriginCtx, proofLines } from "../entry-origin";
 import { MAX_ENTRY_MINUTES } from "../entry-time";
-import { dateSchema } from "../schemas/dates";
+import { dateSchema, entryDaySchema } from "../schemas/dates";
 import { personProcedure, protectedProcedure } from "../trpc";
 import { CONFIRMED_ONLY } from "../unbilled";
 
@@ -551,7 +551,7 @@ export const draftProcedures = {
     .input(
       shownDraftSchema.extend({
         projectId: idSchema.optional(),
-        date: dateSchema.optional(),
+        date: entryDaySchema.optional(),
         minutes: minutesSchema.optional(),
         note: z.string().trim().max(NOTE_MAX).optional(),
         reason: reasonSchema,

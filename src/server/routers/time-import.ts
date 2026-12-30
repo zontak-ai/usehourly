@@ -1,13 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { DATE_RE } from "@/lib/dates";
 import { isDemoSession } from "@/lib/demo";
 import { CHECK_CHUNK, IMPORT_CHUNK } from "@/lib/import-csv";
 import { NOTE_MAX } from "@/lib/notes";
 import { DEFAULT_CLIENT_COLOR } from "@/lib/palette";
 import { assertWithinQuota } from "@/lib/quotas";
 
+import { entryDaySchema } from "../schemas/dates";
 import { type Context, protectedProcedure, router } from "../trpc";
 
 // D1 allows about 100 bound values per statement, and an entry row binds about nine, so insert in small groups.
@@ -16,7 +16,7 @@ const INSERT_GROUP = 8;
 const rowSchema = z.object({
   client: z.string().trim().min(1).max(80),
   project: z.string().trim().min(1).max(80),
-  date: z.string().regex(DATE_RE, "Use YYYY-MM-DD"),
+  date: entryDaySchema,
   minutes: z
     .number()
     .int()

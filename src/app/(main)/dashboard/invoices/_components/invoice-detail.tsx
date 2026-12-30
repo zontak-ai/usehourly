@@ -55,7 +55,7 @@ export function InvoiceDetail({
   pdfBusy: boolean;
   paidBusy: boolean;
   onDownload: () => void;
-  onSavePaid: (date: string | null) => Promise<void>;
+  onSavePaid: (date: string | null) => Promise<boolean>;
   onDeleted: () => void;
 }) {
   const [panel, setPanel] = useState<Panel>(null);

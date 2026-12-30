@@ -3,7 +3,7 @@
  * month groups, the quiet money line, and the addresses. Shared by the page and its tests.
  */
 
-import { fromISODate } from "@/lib/dates";
+import { shortDay } from "@/lib/client-list";
 import type { InvoiceSnapshot } from "@/lib/invoice";
 import { daysBetween, daysLate } from "@/lib/invoice-mail";
 import { currencyOrDefault } from "@/lib/money";
@@ -37,14 +37,15 @@ export const INVOICE_TABS: { id: InvoiceTab; label: string }[] = [
   { id: "paid", label: "Paid" },
 ];
 
-const short = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-
 export type InvoiceState = { tab: Exclude<InvoiceTab, "all">; words: string; colour: string; late?: number };
 
-/** "Paid Oct 20", "12 days late", "Due in 5 days", "Due today" or "Waiting" (no due date, or no "today" yet). */
+/**
+ * "Paid Oct 20" (or "Paid Oct 20, 2025" for another year), "12 days late", "Due in 5 days", "Due today" or "Waiting"
+ * (no due date, or no "today" yet).
+ */
 export function invoiceState(i: Pick<ListInvoice, "due_date" | "paid_date">, today: string | null): InvoiceState {
   if (i.paid_date)
-    return { tab: "paid", words: `Paid ${short.format(fromISODate(i.paid_date))}`, colour: PALETTE.money.paid };
+    return { tab: "paid", words: `Paid ${shortDay(i.paid_date, today, "en-US")}`, colour: PALETTE.money.paid };
   const late = today ? daysLate(i, today) : null;
   if (late !== null) return { tab: "overdue", words: `${count(late, "day")} late`, colour: PALETTE.money.late, late };
   if (today && i.due_date) {

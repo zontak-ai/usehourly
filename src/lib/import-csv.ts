@@ -1,3 +1,4 @@
+import { latestEntryDay } from "@/lib/dates";
 import { parseDuration } from "@/lib/duration";
 import { formatCount } from "@/lib/money";
 import { NOTE_MAX } from "@/lib/notes";
@@ -269,11 +270,17 @@ export function readTimeCsv(text: string, opts: { dateOrder?: DateOrder } = {}):
   const rows: ImportRow[] = [];
   const skipped: ImportPreview["skipped"] = [];
   let truncatedNotes = 0;
+  // The server refuses a whole request for one such day, so the line is left out here.
+  const latestDay = latestEntryDay(new Date());
   body.forEach((r, i) => {
     const line = i + 2;
     const date = parseDateCell(r[dateCol] ?? "", dateOrder);
     if (!date) {
       skipped.push({ line, reason: clean(r[dateCol]) ? `Couldn't read the date "${clean(r[dateCol])}"` : "No date" });
+      return;
+    }
+    if (date > latestDay) {
+      skipped.push({ line, reason: "The date is more than a year ahead" });
       return;
     }
     let minutes: number | null = null;

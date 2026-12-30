@@ -27,6 +27,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Main pages"
+      data-bottom-menu
       className="max-sm:bg-card z-40 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:rounded-2xl max-sm:border max-sm:p-1 max-sm:shadow-[var(--shadow-sheet)] sm:order-last sm:w-full lg:order-none lg:w-auto lg:[html[data-nav-position=left]_&]:hidden"
     >
       <div className="flex gap-1 sm:mx-auto sm:w-fit sm:max-w-full sm:[scrollbar-width:none] sm:gap-0.5 sm:overflow-x-auto">

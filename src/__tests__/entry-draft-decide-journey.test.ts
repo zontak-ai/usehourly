@@ -176,6 +176,19 @@ describe("the person decides on drafts", () => {
     expect(w.decisions()).toEqual([]);
   });
 
+  it("#1323: edit then approve onto a day more than a year ahead is refused and changes nothing", async () => {
+    const w = world();
+    w.draft({ id: "d1", date: "2026-10-09", minutes: 90 });
+
+    await expect(w.c.entry.editAndApprove({ ...seeded("d1"), date: "2062-12-21" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: expect.stringContaining("That day is more than a year ahead. Check the year."),
+    });
+
+    expect(await w.row("d1")).toMatchObject({ state: "draft", date: "2026-10-09" });
+    expect(w.decisions()).toEqual([]);
+  });
+
   it("rejecting a draft removes it everywhere and records 'rejected' with a copy of it", async () => {
     const w = world();
     w.draft({ id: "d1", date: "2026-10-09", minutes: 90, note: "not mine" });

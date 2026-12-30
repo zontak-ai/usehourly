@@ -147,6 +147,23 @@ describe("bad input is refused in a preview in the save's own words", () => {
   });
 });
 
+describe("#1323: a day more than a year ahead", () => {
+  const far: [string, Record<string, unknown>][] = [
+    ["log_time", { project: "p1", date: "2062-12-21", minutes: 30 }],
+    ["log_time_on_days", { project: "p1", dates: ["2026-10-12", "2062-12-21"], minutes: 30 }],
+  ];
+
+  it.each(far)("%s is refused with the same words with and without preview", async (tool, input) => {
+    const s = withMemory();
+    for (const args of [{ ...input, preview: true }, input]) {
+      const answer = await s.call(tool, args);
+      expect(answer.isError).toBe(true);
+      expect(answer.text).toContain("That day is more than a year ahead. Check the year.");
+    }
+    expect(s.stored).toHaveLength(0);
+  });
+});
+
 describe("telling the assistant to confirm first", () => {
   it("says so in the tool descriptions and the log_session_time prompt", async () => {
     const s = setup();

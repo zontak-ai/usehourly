@@ -17,6 +17,28 @@ export function spanDays(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
+/** Tomorrow in UTC: the latest date it can be in any time zone at `now`. */
+export function latestLocalDay(now: Date): string {
+  return new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * The latest day a time entry may be put on: a year after `latestLocalDay`. A bound for comparing YYYY-MM-DD strings,
+ * not a date to show: after a Feb 29 it names a day that year does not have.
+ */
+export function latestEntryDay(now: Date): string {
+  const day = latestLocalDay(now);
+  return `${Number(day.slice(0, 4)) + 1}${day.slice(4)}`;
+}
+
+/** Why a day past `latestEntryDay` is refused; the server and the edit form say the same words. */
+export const TOO_FAR_AHEAD = "That day is more than a year ahead. Check the year.";
+
+/** The year option for writing `date`: none for a day of `today`'s year, else (or with no `today` yet) the number. */
+export function yearIfOther(date: string, today: string | null): Intl.DateTimeFormatOptions {
+  return today !== null && date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" };
+}
+
 /** The longest span one list or invoice request may cover; wider asks are paged or refused. */
 export const MAX_QUERY_DAYS = 366;
 

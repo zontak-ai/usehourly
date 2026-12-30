@@ -1,3 +1,13 @@
+import { TRPCError } from "@trpc/server";
+
+import { entryDaySchema } from "./schemas/dates";
+
+/** Throws BAD_REQUEST with the save's own words when `date` is not a day a time entry may be put on. */
+export function assertEntryDay(date: string): void {
+  const checked = entryDaySchema.safeParse(date);
+  if (!checked.success) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error.issues[0].message });
+}
+
 /** The local calendar date of a moment, for a browser `getTimezoneOffset()` value (minutes behind UTC). */
 export function localDate(at: Date, tzOffset: number): string {
   return new Date(at.getTime() - tzOffset * 60_000).toISOString().slice(0, 10);

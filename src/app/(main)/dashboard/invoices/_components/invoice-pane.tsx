@@ -110,8 +110,10 @@ export function InvoicePane({
         utils.report.annual.invalidate(),
       ]);
       toast.success(paidDate ? `Invoice ${number} marked paid.` : `Invoice ${number} marked unpaid.`);
+      return true;
     } catch (err) {
       toastError(err, "Couldn't update that invoice.");
+      return false;
     }
   }
 

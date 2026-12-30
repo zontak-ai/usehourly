@@ -21,15 +21,16 @@ export function PaidPanel({
 }: {
   invoice: { number: string; paid_date: string | null };
   today: string;
-  onSave: (date: string | null) => Promise<void>;
+  /** False when the change was refused or failed (the caller has already said why). */
+  onSave: (date: string | null) => Promise<boolean>;
   onClose: () => void;
   busy: boolean;
 }) {
   const [date, setDate] = useState(invoice.paid_date ?? today);
 
   async function save(next: string | null) {
-    await onSave(next);
-    onClose();
+    // A refused date stays in the box, to be corrected.
+    if (await onSave(next)) onClose();
   }
 
   return (

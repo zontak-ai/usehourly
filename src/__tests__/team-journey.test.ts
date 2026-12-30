@@ -79,6 +79,17 @@ describe("a studio owner invites a person who logs time on chosen clients", () =
     ).rejects.toThrow(/Project not found/);
   });
 
+  it("#1323: a member cannot log a day more than a year ahead", async () => {
+    const w = world();
+    const { id, token } = await w.as("ada").team.invite({ email: "sam@example.com", name: "Sam", clientIds: ["acme"] });
+    await w.as("sam").member.accept({ token });
+    await expect(w.as("sam").member.log({ ...log({ teamId: id }), date: "2062-12-21" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: expect.stringContaining("That day is more than a year ahead. Check the year."),
+    });
+    expect(w.prisma.timeEntry.create).not.toHaveBeenCalled();
+  });
+
   it("a member cannot log on a client they were not granted, an archived project, another owner's project, or a bad duration", async () => {
     const w = world();
     const { id, token } = await w.as("ada").team.invite({ email: "sam@example.com", name: "Sam", clientIds: ["acme"] });

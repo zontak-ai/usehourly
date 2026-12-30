@@ -27,7 +27,7 @@ import {
 import { logoHashesOf, releaseUnusedInvoiceLogos, storeInvoiceLogo } from "../invoice-logos";
 import { openInvoice } from "../invoice-open";
 import { assertNumberFree, buildInvoiceSnapshot, invoiceClient, numberUsedError } from "../invoice-snapshot";
-import { dateSchema } from "../schemas/dates";
+import { dateSchema, paidDaySchema } from "../schemas/dates";
 import { invoiceInput } from "../schemas/invoice-input";
 import { protectedProcedure, router } from "../trpc";
 import { countMarked, countOnAnyInvoice, markInvoiced, unbilledByClient, undoInvoice } from "../unbilled";
@@ -263,7 +263,7 @@ export const invoiceRouter = router({
 
   /** Record when an invoice was paid, or pass `paidDate: null` to mark it unpaid again. */
   markPaid: protectedProcedure
-    .input(z.object({ id: z.string(), paidDate: dateSchema.nullable() }))
+    .input(z.object({ id: z.string(), paidDate: paidDaySchema.nullable() }))
     .mutation(async ({ ctx, input }) => {
       const { count } = await ctx.prisma.invoice.updateMany({
         where: { id: input.id, user_id: ctx.userId },
