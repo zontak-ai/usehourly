@@ -3,7 +3,7 @@
 Time tracking for freelancers. Logging a day's time should take seconds: UX is the product. Free, no payment code anywhere; donations only (`DONATE_URL` in `src/lib/donate.ts`).
 Renamed from "Hourly" on 2026-10-14. Internal ids keep the old name on purpose: Worker `hourly`, D1 `hourly-db`, `hourly:*` browser keys, `hourly_rate` fields. Repo `zontak-ai/usehourly`. Live at https://usehourly.app.
 
-Past decisions, by date: docs/decisions/ — search there (rg) before changing a feature.
+Past decisions, by date: docs/decisions/ — search there (rg) before changing a feature. A new decision gets a file of its own: `docs/decisions/<YYYY-MM>/<issue number>-<short-slug>.md`, first line `# <title> (issue <number>, <date>)`. The monthly files `2026-10.md`, `2026-11.md` and `2026-12.md` are closed: search them, never add to them.
 
 ## Stack
 Next.js 16, React 19, Tailwind v4, shadcn/ui (no Material UI) · NextAuth v5 (Credentials, JWT; GitHub and Google) · tRPC v11 · Prisma 7 + Cloudflare D1 · Vitest + Playwright · Biome · OpenNext on Cloudflare Workers. Dev port **3028** (e2e app 3029).

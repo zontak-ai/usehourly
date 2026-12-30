@@ -525,6 +525,15 @@ export async function boxOf(locator: Locator) {
   return box;
 }
 
+/** The app's own menu: the bar at the bottom of a phone, the tabs along the top of a wide screen. */
+export const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main pages" });
+
+/** How far the message's bottom edge is above the menu's top edge, in px; below 0 the two overlap. */
+export async function gapAboveMenu(page: Page, message: Locator) {
+  const [box, menu] = await Promise.all([message.boundingBox(), mainMenu(page).boundingBox()]);
+  return box && menu ? menu.y - (box.y + box.height) : Number.NaN;
+}
+
 /**
  * Every visible link and button in `header` is inside a screen `width` pixels wide, and the page does not scroll
  * sideways. Each control is measured because a frame that clips sideways overflow (Help's) hides a cut one from the

@@ -1,26 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildWeeklyReminder,
-  isDue,
-  isValidTimeZone,
-  localParts,
-  mondayOf,
-  reminderTimePassed,
-  weekKey,
-  workDays,
-} from "@/lib/reminder";
+import { buildWeeklyReminder, isDue, mondayOf, reminderTimePassed, weekKey, workDays } from "@/lib/reminder";
 import { cronToken, unsubscribeToken, verifyCronToken, verifyUnsubscribeToken } from "@/lib/reminder-token";
+import { isValidTimeZone, localParts } from "@/lib/time-zone";
 
 describe("what time is it for each person", () => {
   // Saturday 2026-10-17 01:30 UTC
   const now = new Date("2026-10-17T01:30:00Z");
 
   it("reads the date, weekday and hour in their own time zone", () => {
-    expect(localParts(now, "America/Los_Angeles")).toEqual({ date: "2026-10-16", weekday: 5, hour: 18 });
-    expect(localParts(now, "America/New_York")).toEqual({ date: "2026-10-16", weekday: 5, hour: 21 });
-    expect(localParts(now, "Asia/Tokyo")).toEqual({ date: "2026-10-17", weekday: 6, hour: 10 });
-    expect(localParts(new Date("2026-10-17T00:30:00Z"), "UTC")).toEqual({ date: "2026-10-17", weekday: 6, hour: 0 });
+    expect(localParts(now, "America/Los_Angeles")).toEqual({ date: "2026-10-16", weekday: 5, hour: 18, minute: 30 });
+    expect(localParts(now, "America/New_York")).toEqual({ date: "2026-10-16", weekday: 5, hour: 21, minute: 30 });
+    expect(localParts(now, "Asia/Tokyo")).toEqual({ date: "2026-10-17", weekday: 6, hour: 10, minute: 30 });
+    expect(localParts(new Date("2026-10-17T00:30:00Z"), "UTC")).toEqual({
+      date: "2026-10-17",
+      weekday: 6,
+      hour: 0,
+      minute: 30,
+    });
   });
 
   it("knows which time zones are real", () => {

@@ -4,7 +4,7 @@ import { addDays } from "@/lib/dates";
 import { dueReminder, REMINDER_LINK_DAYS } from "@/lib/invoice-mail";
 import { logError } from "@/lib/log";
 import type { Mailer } from "@/lib/mailer";
-import { isValidTimeZone, localParts } from "@/lib/reminder";
+import { isValidTimeZone, localParts } from "@/lib/time-zone";
 
 import { deliverInvoiceEmail, InvoiceMailError } from "./invoice-mail";
 

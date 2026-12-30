@@ -5,20 +5,50 @@
  * - `/` is the public landing page: allowed for everyone. It is a static file the proxy never sees
  *   on a normal visit (see the matcher in `src/proxy.ts`), so the page's own `SignedInRedirect`
  *   sends a signed-in visitor on to their day, in the browser.
- * - `/auth/*` are the log-in and create-account pages: public, but pointless once signed in.
+ * - the log-in, create-account and forgot-password pages under `/auth/v2/` are public, but pointless once signed in.
  * - `/privacy`, `/terms`, `/reset-password`, `/verify-email`, `/reminders/off`, `/agent-digest/off`, the app manifest and the offline worker (`/sw.js`, `/offline.html`) are public for everyone, signed in or not.
  * - `/timesheet/<token>` is a private link a freelancer sends a client for sign-off: public for everyone, protected by the unguessable token.
  * - `/invoice/<token>` is a private link a freelancer sends a client to view an invoice: public for everyone, protected by the unguessable token.
  * - `/team/join/<token>` is the page a team invitation opens: public so it can send a signed-out visitor to log in and bring them back; the link is claimed only by the signed-in person's button.
  * - `/help` is the Help page and `/help/*` the old guide addresses that redirect to it: public for everyone, so a support reply can link to them and they can be read with no account.
  * - `/.well-known/*` is public (the MCP registry reads its domain-verification file there).
- * - everything else needs a signed-in user.
+ * - the pages in `SIGNED_IN_ROUTES` need a signed-in user.
+ * - every other address is refused with 404 when signed out, so a mistyped link does not look like a locked page and a
+ *   route that nobody listed is closed, not public. Signed in, Next.js answers 404 for an unknown address itself.
  */
-export type AccessDecision = "allow" | "to-login" | "to-dashboard";
+export type AccessDecision = "allow" | "to-login" | "to-dashboard" | "not-found";
 
 export const LOGIN_PATH = "/auth/v2/login";
 /** Where a signed-in person starts. The page there sends each account to its own home (server/home-path.ts). */
 export const DASHBOARD_PATH = "/dashboard";
+/**
+ * The address the proxy rewrites to for a 404. No route may ever be made at this address: Next.js draws its 404 there
+ * only while nothing serves it.
+ */
+export const NOT_FOUND_PATH = "/page-not-found";
+
+const LOGIN_PAGES = new Set([LOGIN_PATH, "/auth/v2/register", "/auth/v2/forgot-password"]);
+
+/** The pages that need a sign-in, by route pattern. A new one gets a line here: proxy-matcher.test.ts fails without it. */
+const SIGNED_IN_ROUTES = [
+  "/dashboard",
+  "/dashboard/account",
+  "/dashboard/agents",
+  "/dashboard/clients",
+  "/dashboard/clients/archived",
+  "/dashboard/clients/[id]",
+  "/dashboard/inbox",
+  "/dashboard/insights",
+  "/dashboard/invoices",
+  "/dashboard/invoices/new",
+  "/dashboard/invoices/[id]",
+  "/dashboard/month",
+  "/dashboard/report",
+  "/dashboard/team",
+  "/dashboard/today",
+  "/dashboard/week",
+  "/team",
+];
 
 /** Pages anyone may open, signed in or not: legal pages and the emailed-link pages. */
 const PUBLIC_FOR_EVERYONE = new Set([
@@ -32,6 +62,7 @@ const PUBLIC_FOR_EVERYONE = new Set([
   // Where deleting an account lands: the visitor is signed out by then.
   "/account-deleted",
   "/oauth/authorize",
+  "/tools",
   "/tools/hours-calculator",
   "/tools/minutes-to-decimal",
   "/tools/minutes-to-decimal/table.csv",
@@ -42,6 +73,17 @@ const PUBLIC_FOR_EVERYONE = new Set([
   "/sw.js",
   "/offline.html",
 ]);
+
+const pathParts = (path: string) => path.split("/").filter(Boolean);
+
+/** Whether a route of `SIGNED_IN_ROUTES` serves this path: a `[name]` part of a pattern matches any one part. */
+function isSignedInRoute(pathname: string): boolean {
+  const parts = pathParts(pathname);
+  return SIGNED_IN_ROUTES.some((route) => {
+    const pattern = pathParts(route);
+    return pattern.length === parts.length && pattern.every((part, i) => part.startsWith("[") || part === parts[i]);
+  });
+}
 
 export function accessDecision(pathname: string, signedIn: boolean): AccessDecision {
   if (
@@ -56,11 +98,9 @@ export function accessDecision(pathname: string, signedIn: boolean): AccessDecis
   ) {
     return "allow";
   }
-  const isAuthPage = pathname === "/auth" || pathname.startsWith("/auth/");
-  if (signedIn) {
-    return isAuthPage ? "to-dashboard" : "allow";
-  }
-  return isAuthPage ? "allow" : "to-login";
+  if (LOGIN_PAGES.has(pathname)) return signedIn ? "to-dashboard" : "allow";
+  if (signedIn) return "allow";
+  return isSignedInRoute(pathname) ? "to-login" : "not-found";
 }
 
 /**

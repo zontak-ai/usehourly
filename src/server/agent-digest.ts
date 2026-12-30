@@ -3,8 +3,8 @@ import type { PrismaClient } from "@prisma/client";
 import { buildAgentDigest } from "@/lib/agent-digest-email";
 import { logError } from "@/lib/log";
 import type { Mailer } from "@/lib/mailer";
-import { isValidTimeZone, localParts } from "@/lib/reminder";
 import { agentDigestOffToken } from "@/lib/reminder-token";
+import { isValidTimeZone, localParts } from "@/lib/time-zone";
 
 export type AgentDigestRun = { considered: number; due: number; sent: number; failed: number };
 

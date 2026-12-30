@@ -3,8 +3,9 @@
  * results are grouped and ordered. The component fetches clients, entries and invoices and feeds them in here.
  */
 import { type Feature, feature } from "@/lib/features";
+import { FREE_TOOLS } from "@/lib/free-tools";
 
-export type SearchGroup = "Pages" | "Settings" | "Clients and projects" | "Time entries" | "Invoices";
+export type SearchGroup = "Pages" | "Settings" | "Free tools" | "Clients and projects" | "Time entries" | "Invoices";
 
 export type SearchResult = {
   /** Unique, stable: used as the list key and for the keyboard cursor. */
@@ -22,6 +23,7 @@ export type SearchResult = {
 export const GROUP_ORDER: readonly SearchGroup[] = [
   "Pages",
   "Settings",
+  "Free tools",
   "Clients and projects",
   "Time entries",
   "Invoices",
@@ -135,6 +137,12 @@ const SETTINGS: Target[] = shown([
   },
 ]);
 
+/** The free tools and their list. They are not pages of the app, so the box does not list them before anything is typed. */
+const TOOLS: Target[] = [
+  ...FREE_TOOLS.map(({ name, href, summary, keywords }) => ({ title: name, href, detail: summary, keywords })),
+  { title: "Free tools", href: "/tools" },
+];
+
 const find = (group: SearchGroup, targets: Target[], query: string, max: number, demo: boolean): SearchResult[] =>
   targets
     .filter((t) => !(demo && t.notForDemo) && matchesAll(query, `${t.title} ${t.keywords ?? ""}`))
@@ -153,9 +161,16 @@ export function allPages(): SearchResult[] {
   return PAGES.map((t) => ({ id: `Pages:${t.title}`, group: "Pages", title: t.title, href: t.href }));
 }
 
-/** Pages and settings that match, from fixed lists (no network). A sample-data account is not offered what it cannot use. */
+/**
+ * Pages, settings and free tools that match, from fixed lists (no network). A sample-data account is not offered what it
+ * cannot use.
+ */
 export function matchPagesAndSettings(query: string, { demo = false }: { demo?: boolean } = {}): SearchResult[] {
-  return [...find("Pages", PAGES, query, 4, demo), ...find("Settings", SETTINGS, query, 5, demo)];
+  return [
+    ...find("Pages", PAGES, query, 4, demo),
+    ...find("Settings", SETTINGS, query, 5, demo),
+    ...find("Free tools", TOOLS, query, 5, demo),
+  ];
 }
 
 /** The account's clients and projects that match by name. */

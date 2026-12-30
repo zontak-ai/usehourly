@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { LogoMark } from "@/components/logo";
+import { PublicFooter } from "@/components/public-footer";
 
 /** Plain page frame for the privacy and terms pages. `width` is the widest the text column may be. */
 export function LegalPage({
@@ -31,6 +32,7 @@ export function LegalPage({
           {children}
         </div>
       </main>
+      <PublicFooter width={width} />
     </div>
   );
 }

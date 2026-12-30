@@ -1,4 +1,17 @@
-import { dayEntries, entryAction, expect, monthCell, openAllEntries, startFreshAccount, test, today } from "./helpers";
+import {
+  boxOf,
+  dayEntries,
+  entryAction,
+  expect,
+  gapAboveMenu,
+  monthCell,
+  openAllEntries,
+  PHONE_SIZES,
+  setTheme,
+  startFreshAccount,
+  test,
+  today,
+} from "./helpers";
 
 /** Deleting time always asks first and says which entry it is, from the Whole month list and from an entry of the open day. */
 test("an entry is deleted only after confirming, from the list and from the day", async ({ page }) => {
@@ -65,6 +78,51 @@ test("an entry is deleted only after confirming, from the list and from the day"
     await ask.getByRole("button", { name: "Delete entry" }).click();
     await expect(page.getByText("delete me on Today")).toHaveCount(0);
   });
+});
+
+test("#1409: on a phone the message's Undo button is at least 44px high and wide", async ({ page }) => {
+  await startFreshAccount(page);
+  const note = "undo on a phone";
+  await page.getByLabel("Time to add").fill("1");
+  await page.getByLabel("Description").fill(note);
+  await page.getByRole("button", { name: /Log time/ }).click();
+  await expect(page.getByLabel("Time to add")).toHaveValue(""); // the form clears itself just after saving
+  const row = dayEntries(page).filter({ hasText: note });
+
+  // Below 768px the button is a touch target; 768px is the first width that keeps sonner's own size.
+  for (const size of [...PHONE_SIZES, { width: 767, height: 900 }, { width: 768, height: 900 }]) {
+    await test.step(`at ${size.width} px`, async () => {
+      await page.setViewportSize(size);
+      await page.goto("/dashboard/month"); // a fresh page: no earlier message is left over a button
+      await entryAction(row, "Delete");
+      await row.getByRole("button", { name: "Delete entry" }).click();
+      const message = page.locator("[data-sonner-toast]").filter({ hasText: "Entry deleted." });
+      await message.hover(); // the message's timer stops while the pointer is on it
+      const undo = message.getByRole("button", { name: "Undo" });
+      const button = await boxOf(undo);
+      if (size.width < 768) {
+        expect(button.width).toBeGreaterThanOrEqual(44);
+        expect(button.height).toBeGreaterThanOrEqual(44);
+      } else {
+        expect(Math.round(button.height)).toBe(24);
+      }
+      // The bottom menu is there on the two phone screens only.
+      if (PHONE_SIZES.some((phone) => phone.width === size.width)) {
+        await expect.poll(() => gapAboveMenu(page, message)).toBeGreaterThanOrEqual(0);
+      }
+      if (size.width === 390) {
+        for (const theme of ["light", "dark"] as const) {
+          await setTheme(page, theme);
+          await test
+            .info()
+            .attach(`undo-390-${theme}.png`, { body: await page.screenshot(), contentType: "image/png" });
+        }
+      }
+      await undo.click();
+      await expect(row).toBeVisible();
+      await expect(message).toHaveCount(0);
+    });
+  }
 });
 
 test("Month's day cell shows the time of a day with time, and no time on an empty day", async ({ page }) => {

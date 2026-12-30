@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { auditReport, closeFakeGithubs, EFFECT, fakeGithub, openSecurityIssue, runNight } from "./helpers/fake-github";
+import {
+  auditReport,
+  closeFakeGithubs,
+  EFFECT,
+  fakeGithub,
+  openSecurityIssue,
+  REPO,
+  runNight,
+} from "./helpers/fake-github";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
 /**
  * The audit watch's safety: it sees every open audit-watch issue (paging, pull requests and hand-written issues
  * skipped), never closes anything after an incomplete audit, fails loudly on a GitHub error, and its workflow keeps
- * the narrow triggers and permissions. Nothing leaves 127.0.0.1.
+ * the narrow triggers and permissions. Also which events run each job of security.yml: the audit must not hold a
+ * release or its sync pull request. Nothing leaves 127.0.0.1.
  */
 afterEach(closeFakeGithubs);
 
@@ -63,6 +73,58 @@ describe("audit watch: failures stop the run", () => {
       "create issue failed for effect: HTTP status 500",
     );
     expect(world.issues).toEqual([]);
+  });
+});
+
+/** The fields of GitHub's `github` context that the job conditions of security.yml read. */
+type Run = {
+  event_name: string;
+  base_ref: string;
+  head_ref: string;
+  event: { pull_request?: { head: { repo: { full_name: string } | null } } };
+};
+
+/** A pull request event; `headRepo` is null when the fork it came from was deleted. */
+const pullRequestRun = (head: string, base: string, headRepo: string | null = REPO): Run => ({
+  event_name: "pull_request",
+  base_ref: base,
+  head_ref: head,
+  event: { pull_request: { head: { repo: headRepo === null ? null : { full_name: headRepo } } } },
+});
+
+/** Whether the one-line `if:` of this job in security.yml lets the job run. */
+function jobRuns(job: string, run: Run): boolean {
+  const workflow = readFileSync(".github/workflows/security.yml", "utf8");
+  const block = workflow.split(new RegExp(`^ {2}${job}:\\n`, "m"))[1]?.split(/^ {2}\S/m)[0];
+  const condition = block?.match(/^ {4}if: (.+)$/m)?.[1];
+  if (!condition) throw new Error(`security.yml: job ${job} has no one-line if:`);
+  // GitHub reads a missing property as empty, but JavaScript throws: so every `.` becomes `?.`.
+  return vm.runInNewContext(condition.replaceAll(".", "?."), {
+    github: { repository: REPO, ...run },
+    startsWith: (text: string, prefix: string) => text.startsWith(prefix),
+  });
+}
+
+describe("the security workflow", () => {
+  it.each([
+    ["the release, next into main", pullRequestRun("next", "main"), false],
+    ["this repository's sync into next", pullRequestRun("release-sync/9", "next"), false],
+    ["a fork's release-sync/9 into next", pullRequestRun("release-sync/9", "next", "someone/usehourly"), true],
+    ["release-sync/9 of a deleted fork into next", pullRequestRun("release-sync/9", "next", null), true],
+    ["an ordinary branch into next", pullRequestRun("forge/J-1", "next"), true],
+    ["release-sync/9 into another branch", pullRequestRun("release-sync/9", "feature"), true],
+  ])("on %s: decides on the audit and reviews the new dependencies", (_name, run, audits) => {
+    expect(jobRuns("audit", run)).toBe(audits);
+    expect(jobRuns("dependency-review", run)).toBe(true);
+  });
+
+  it.each(["schedule", "workflow_dispatch"])("runs the audit on %s, which has no pull request", (event_name) => {
+    expect(jobRuns("audit", { event_name, base_ref: "", head_ref: "", event: {} })).toBe(true);
+  });
+
+  it("starts on every pull request: the trigger has no filter", () => {
+    const security = readFileSync(".github/workflows/security.yml", "utf8");
+    expect(security).toMatch(/^ {2}pull_request:\n(?! {4})/m);
   });
 });
 

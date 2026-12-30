@@ -3,10 +3,12 @@ import { NextRequest } from "next/server";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { accessDecision } from "@/lib/route-access";
+import { accessDecision, LOGIN_PATH, NOT_FOUND_PATH } from "@/lib/route-access";
 import proxy, { config } from "@/proxy";
 
-import { readdirSync } from "node:fs";
+import { routeFiles } from "../../e2e/odd-addresses";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 // next-auth does not load under vitest (it imports "next/server" without an extension). This stand-in returns the
@@ -94,6 +96,86 @@ describe("a page address with broken percent-encoding", () => {
     for (const path of ["/help/faq", "/help/100%25", "/help/caf%C3%A9"]) {
       expect(visit(path).status, path).toBe(200);
     }
+  });
+});
+
+/** The path a header of the proxy's answer points to, or null without that header. */
+const pathIn = (res: Response, header: "location" | "x-middleware-rewrite") => {
+  const target = res.headers.get(header);
+  return target && new URL(target, "http://localhost").pathname;
+};
+const isPassedOn = (res: Response) => res.headers.get("x-middleware-next") === "1";
+/** next-auth puts the session on the request as `auth`. */
+const visitSignedIn = (path: string) =>
+  answer(Object.assign(new NextRequest(`http://localhost${path}`), { auth: { user: { id: "u1" } } }));
+
+/** The route patterns of an app folder, each with an address it serves. */
+const routesIn = (root?: string) =>
+  [...routeFiles(root).keys()].map((pattern) => ({ pattern, path: pattern.replace(/\[[^\]]+\]/g, "abc") }));
+
+/** The routes the proxy runs on that a signed-out visitor gets as not found: those no rule of route-access names. */
+const unlistedRoutes = (root?: string) =>
+  routesIn(root)
+    .filter(({ path }) => runsOn(path) && pathIn(visit(path), "x-middleware-rewrite") === NOT_FOUND_PATH)
+    .map(({ path }) => path);
+
+describe("an unknown address (issue 1342)", () => {
+  it("#1342: answers a signed-out visitor with the 404 page under the nonce CSP, not with the log-in page", () => {
+    const res = visit("/no-such-page");
+    expect(pathIn(res, "location")).toBeNull();
+    expect(pathIn(res, "x-middleware-rewrite")).toBe(NOT_FOUND_PATH);
+    const csp = res.headers.get("content-security-policy");
+    expect(csp).toContain("'nonce-");
+    expect(res.headers.get("x-middleware-request-content-security-policy")).toBe(csp);
+    expect(csp).toContain(`'nonce-${res.headers.get("x-middleware-request-x-nonce")}'`);
+  });
+
+  it("is rewritten to an address that no route serves and the proxy runs on", () => {
+    const serving = [...routeFiles().keys()].filter((pattern) =>
+      new RegExp(`^${pattern.replace(/\[\.\.\.[^\]]+\]/g, ".+").replace(/\[[^\]]+\]/g, "[^/]+")}$`).test(
+        NOT_FOUND_PATH,
+      ),
+    );
+    expect(serving).toEqual([]);
+    expect(runsOn(NOT_FOUND_PATH)).toBe(true);
+  });
+
+  it("leaves every page of the app behind the sign-in check", () => {
+    const signedInPages = routesIn().filter(({ pattern }) => pattern === "/team" || pattern.startsWith("/dashboard"));
+    expect(signedInPages.map(({ pattern }) => pattern)).toContain("/dashboard/invoices/[id]");
+    for (const { path } of signedInPages) {
+      expect(pathIn(visit(path), "location"), path).toBe(LOGIN_PATH);
+    }
+  });
+
+  it("is no route of the app: a new page that route-access does not list fails here", () => {
+    expect(unlistedRoutes()).toEqual([]);
+
+    const appDir = mkdtempSync(join(tmpdir(), "unlisted-route-"));
+    try {
+      mkdirSync(join(appDir, "(main)", "prices"), { recursive: true });
+      writeFileSync(join(appDir, "(main)", "prices", "page.tsx"), "");
+      expect(unlistedRoutes(appDir)).toEqual(["/prices"]);
+    } finally {
+      rmSync(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it("is never passed on signed out, an escaped form of a real address included", () => {
+    for (const path of ["/prices", "/auth/no-such-page", "/dashboard/no-such-page", "/dash%62oard/today"]) {
+      const res = visit(path);
+      expect(pathIn(res, "x-middleware-rewrite"), path).toBe(NOT_FOUND_PATH);
+      expect(isPassedOn(res), path).toBe(false);
+    }
+  });
+
+  it("is left to Next.js when signed in, while the log-in page still leads to the dashboard", () => {
+    for (const path of ["/no-such-page", "/auth/no-such-page"]) {
+      const res = visitSignedIn(path);
+      expect(isPassedOn(res), path).toBe(true);
+      expect(pathIn(res, "location"), path).toBeNull();
+    }
+    expect(pathIn(visitSignedIn("/auth/v2/login"), "location")).toBe("/dashboard");
   });
 });
 

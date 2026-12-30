@@ -1,7 +1,9 @@
 import type { FormEvent, ReactElement, ReactNode } from "react";
 
+import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { InvoiceDetailsCard } from "@/app/(main)/dashboard/invoices/new/_components/invoice-details-card";
 import { InvoicePreviewCard } from "@/app/(main)/dashboard/invoices/new/_components/invoice-preview";
 import { InvoiceReview } from "@/app/(main)/dashboard/invoices/new/_components/invoice-review";
 import { NewInvoiceView } from "@/app/(main)/dashboard/invoices/new/_components/new-invoice-view";
@@ -13,20 +15,17 @@ import { sqliteWorld } from "./billed-world";
 import { screen } from "./helpers/drawn-screen";
 import { mount } from "./helpers/hook-runtime";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
+import { api } from "./helpers/trpc-over-queries";
 
 /**
  * New invoice with a draft waiting (issue 1339): the live card, "Preview invoice" and the saved invoice show the same
- * amount, and the page names what it leaves out. The page runs on the small stand-in for React's hooks, over a stand-in
- * for the tRPC client that answers from the real procedures on a migrated SQLite; the drafts come from the real MCP
- * endpoint.
+ * amount, and the page names what it leaves out. "Preview invoice" also waits for the suggested invoice number, so that
+ * no press is lost (issue 1368), and each visit asks for that number again (issue 1419). The page runs on the small
+ * stand-in for React's hooks, over a real QueryClient that asks the real procedures on a migrated SQLite; the drafts
+ * come from the real MCP endpoint.
  */
-const api = vi.hoisted(() => ({
-  /** Each query asked for, by procedure and input. */
-  asked: new Map<string, { name: string; input: unknown }>(),
-  /** Its answer as the browser receives it; the same object on each render. */
-  answers: new Map<string, unknown>(),
-  call: async (_name: string, _input: unknown): Promise<unknown> => undefined,
-}));
+/** Where the page sent the person. */
+const pushed = vi.hoisted(() => [] as string[]);
 
 vi.mock("react", async (real) => ({
   ...(await real<object>()),
@@ -36,7 +35,7 @@ vi.mock("react", async (real) => ({
 vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("next/navigation", () => {
   const params = new URLSearchParams("client=c1&from=2026-12-01&to=2026-12-31");
-  return { useSearchParams: () => params, useRouter: () => ({ push: () => undefined }) };
+  return { useSearchParams: () => params, useRouter: () => ({ push: (to: string) => pushed.push(to) }) };
 });
 vi.mock("sonner", () => ({ toast: { success: () => undefined, error: () => undefined } }));
 vi.mock("@/components/currency-provider", async () => {
@@ -52,25 +51,7 @@ vi.mock("@/components/ui/dialog", () => {
   return { Dialog: plain, DialogContent: plain, DialogDescription: plain, DialogHeader: plain, DialogTitle: plain };
 });
 vi.mock("@/lib/invoice-pdf", () => ({ downloadInvoicePdf: async () => undefined }));
-vi.mock("@/lib/trpc", () => {
-  const procedure = (name: string) => ({
-    useQuery: (input?: unknown, options?: { enabled?: boolean }) => {
-      if (options?.enabled === false) return { data: undefined, error: null, isLoading: false, isPending: true };
-      const key = `${name} ${JSON.stringify(input ?? null)}`;
-      api.asked.set(key, { name, input });
-      const waiting = !api.answers.has(key);
-      return { data: api.answers.get(key), error: null, isLoading: waiting, isPending: waiting };
-    },
-    useMutation: () => ({ isPending: false, mutateAsync: (input: unknown) => api.call(name, input) }),
-    query: (input: unknown) => api.call(name, input),
-    invalidate: async () => undefined,
-  });
-  const router = (name: string) => new Proxy({}, { get: (_, key) => procedure(`${name}.${String(key)}`) });
-  const root = (extra: Record<string, unknown>) =>
-    new Proxy(extra, { get: (own, key) => own[String(key)] ?? router(String(key)) });
-  const utils = root({ client: root({}) });
-  return { trpc: root({ useUtils: () => utils }) };
-});
+vi.mock("@/lib/trpc", () => import("./helpers/trpc-over-queries"));
 
 const DAY = "2026-12-15";
 const TIMER_NOTE = "⚠ A timer is running. Its time is not on this invoice until you stop it.";
@@ -80,16 +61,28 @@ const ZERO = "rate, so this invoice would be $0.00.";
 const NO_APPROVED = "No approved time to bill for Acme in this period.";
 const waitingNote = (time: string) => `${time} waiting for your approval is not included.`;
 
+/** The procedures whose query fails, each with its error. */
+const failures = new Map<string, Error>();
+/** The visits whose suggested invoice number is still held back. */
+const holding = new Set<object>();
+/** Unmounts each opened page after its test, so that a late answer draws nothing. */
+const opened: (() => void)[] = [];
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 15, 12));
   // The review step scrolls to its top when it opens, and its invoice watches the local date.
   vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollTo: () => undefined }));
   vi.stubGlobal("document", new EventTarget());
-  api.asked.clear();
-  api.answers.clear();
+  api.queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  api.asked = [];
+  failures.clear();
+  holding.clear();
+  pushed.length = 0;
 });
 afterEach(() => {
+  for (const unmount of opened.splice(0)) unmount();
+  api.queries.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -111,37 +104,52 @@ async function world({ rate = 6000, confirmed = 46 } = {}) {
   return { ...w, draft };
 }
 
-/** The New invoice page over `w`, once everything it asks for is answered. */
-async function open(w: Awaited<ReturnType<typeof world>>) {
+/**
+ * Resolves once no question is open, a held one aside. React Query reports in a later turn, and the page may ask again
+ * after an answer, so several turns in a row have to be idle.
+ */
+async function settle() {
+  const isAwaited = (query: { queryKey: readonly unknown[] }) =>
+    holding.size === 0 || query.queryKey[0] !== "invoice.nextNumber";
+  for (let idleTurns = 0; idleTurns < 3; ) {
+    await new Promise((resolve) => setTimeout(resolve));
+    idleTurns = api.queries.isFetching({ predicate: isAwaited }) ? 0 : idleTurns + 1;
+  }
+}
+
+/**
+ * The New invoice page over `w`, once everything it asks for is answered. With `isNumberHeld`, the suggested invoice
+ * number asked for on this visit is read at once and delivered only by `answerNumber`.
+ */
+async function open(w: Awaited<ReturnType<typeof world>>, { isNumberHeld = false } = {}) {
+  const visit = {};
+  let deliver: () => void = () => undefined;
+  const delivery = new Promise<void>((resolve) => {
+    deliver = resolve;
+  });
+  if (isNumberHeld) holding.add(visit);
   const overTheWire = <T>(data: T) => JSON.parse(JSON.stringify(data ?? null)) as T;
   const procedures = w.c as unknown as Record<string, Record<string, (input: unknown) => Promise<unknown>>>;
   api.call = async (name, input) => {
+    api.asked.push(name);
+    const failure = failures.get(name);
+    if (failure) throw failure;
     const [router = "", procedure = ""] = name.split(".");
-    return overTheWire(await procedures[router]?.[procedure]?.(input && overTheWire(input)));
+    const answer = overTheWire(await procedures[router]?.[procedure]?.(input && overTheWire(input)));
+    if (isNumberHeld && name === "invoice.nextNumber") await delivery;
+    return answer;
   };
   const view = mount(NewInvoiceView, {});
+  opened.push(view.unmount);
   const page = screen(view);
-  const answer = async (key: string) => {
-    const query = api.asked.get(key);
-    if (query) api.answers.set(key, await api.call(query.name, query.input));
-  };
-  /** Answers what is asked and not yet answered, until the page asks for nothing new. */
-  async function settle() {
-    for (;;) {
-      page.text();
-      const open = [...api.asked.keys()].filter((key) => !api.answers.has(key));
-      if (!open.length) return;
-      for (const key of open) await answer(key);
-      view.rerender({});
-    }
-  }
   await settle();
   return {
     page,
+    /** Leaves the page, as a press on another one does. */
+    leave: view.unmount,
     /** Reads `entry.list` again, as after a change made elsewhere. */
     async readAgain() {
-      for (const key of api.asked.keys()) if (key.startsWith("entry.list ")) await answer(key);
-      view.rerender({});
+      await api.queries.invalidateQueries({ queryKey: ["entry.list"] });
       await settle();
     },
     /** The card's total, or undefined when it has no lines. */
@@ -150,6 +158,14 @@ async function open(w: Awaited<ReturnType<typeof world>>) {
       return /Total[\d.]+ h(\$[\d,.]+)/.exec(card)?.[1];
     },
     previewDisabled: () => page.propsOf(DocButton).disabled,
+    /** The invoice number the form holds. */
+    number: () => page.propsOf(InvoiceDetailsCard).values.number,
+    typeNumber: (value: string) => page.propsOf(InvoiceDetailsCard).onNumber(value),
+    async answerNumber() {
+      holding.delete(visit);
+      deliver();
+      await settle();
+    },
     submit: () =>
       (view.value as ReactElement<{ onSubmit: (e: FormEvent) => void }>).props.onSubmit({
         preventDefault: () => undefined,
@@ -280,5 +296,191 @@ describe("New invoice with a draft waiting (issue 1339)", () => {
     const invoice = await open(await world({ rate: 0 }));
 
     expect(invoice.page.text()).toContain(`Every project in this period has a $0.00 ${ZERO}`);
+  });
+});
+
+describe("New invoice before the suggested number is there (issue 1368)", () => {
+  it("#1368: Preview invoice waits for the suggested number, and the review step carries it", async () => {
+    const invoice = await open(await world(), { isNumberHeld: true });
+
+    expect(invoice.total()).toBe("$46.00");
+    expect(invoice.previewDisabled()).toBe(true);
+
+    await invoice.answerNumber();
+
+    expect(invoice.previewDisabled()).toBe(false);
+    invoice.submit();
+    // The world already holds INV-2026-004 (billed-world.ts).
+    expect((await invoice.review()).snapshot.number).toBe("INV-2026-005");
+  });
+
+  it("#1368: when the suggestion fails, Preview invoice is on and a typed number is previewed", async () => {
+    failures.set("invoice.nextNumber", new Error("The server did not answer"));
+    const invoice = await open(await world());
+
+    expect(invoice.number()).toBe("");
+    expect(invoice.previewDisabled()).toBe(false);
+
+    invoice.typeNumber("INV-2026-042");
+    invoice.submit();
+
+    expect((await invoice.review()).snapshot.number).toBe("INV-2026-042");
+  });
+
+  it("#1368: a number typed while the suggestion is unanswered turns the button on and is kept", async () => {
+    const invoice = await open(await world(), { isNumberHeld: true });
+
+    invoice.typeNumber("A-7");
+    expect(invoice.previewDisabled()).toBe(false);
+
+    await invoice.answerNumber();
+
+    expect(invoice.number()).toBe("A-7");
+  });
+
+  it("#1368: a number cleared by hand leaves Preview invoice on, so the browser can point at the field", async () => {
+    const invoice = await open(await world());
+    expect(invoice.number()).toBe("INV-2026-005");
+
+    invoice.typeNumber("");
+
+    expect(invoice.number()).toBe("");
+    expect(invoice.previewDisabled()).toBe(false);
+  });
+});
+
+describe("New invoice opened again in the same session (issue 1419)", () => {
+  type World = Awaited<ReturnType<typeof world>>;
+
+  /** Logs new time and has the cache read it again, so that the next visit has something to bill. */
+  async function logMoreTime(w: World) {
+    await w.c.entry.create({ projectId: "p1", date: DAY, minutes: 30 });
+    await api.queries.invalidateQueries({ queryKey: ["entry.list"] });
+  }
+
+  /** Makes an invoice with the suggested number through Preview invoice and Save, leaves, and logs new time. */
+  async function makeInvoiceAndLeave(w: World) {
+    const visit = await open(w);
+    visit.submit();
+    const review = await visit.review();
+    expect(review.snapshot.number).toBe("INV-2026-005");
+    review.onSave();
+    await vi.waitFor(() => expect(pushed).toEqual(["/dashboard/invoices"]));
+    visit.leave();
+    await logMoreTime(w);
+  }
+
+  /** Makes INV-2026-005 without the page, as an agent or another tab does. */
+  async function makeInvoiceElsewhere(w: World) {
+    const invoice = { clientId: "c1", from: DAY, to: DAY, number: "INV-2026-005" };
+    await w.c.invoice.create({ ...invoice, issueDate: DAY, dueDate: "2027-01-14" });
+    await logMoreTime(w);
+  }
+
+  it("#1419: the second visit suggests the next free number, and the review step carries it", async () => {
+    const w = await world();
+    await makeInvoiceAndLeave(w);
+
+    const second = await open(w);
+
+    expect(second.number()).toBe("INV-2026-006");
+    second.submit();
+    expect((await second.review()).snapshot.number).toBe("INV-2026-006");
+  });
+
+  it("#1419: neither shows nor submits the used number while the second answer is on its way", async () => {
+    const w = await world();
+    await makeInvoiceAndLeave(w);
+
+    const second = await open(w, { isNumberHeld: true });
+
+    expect(second.total()).toBe("$30.00");
+    expect(second.page.text()).not.toContain("INV-2026-005");
+    expect(second.number()).toBe("");
+    expect(second.previewDisabled()).toBe(true);
+
+    await second.answerNumber();
+
+    expect(second.page.text()).toContain("INV-2026-006");
+    expect(second.number()).toBe("INV-2026-006");
+    expect(second.previewDisabled()).toBe(false);
+  });
+
+  it("#1419: counts an invoice made outside the page between two visits", async () => {
+    const w = await world();
+    const first = await open(w);
+    expect(first.number()).toBe("INV-2026-005");
+    first.leave();
+    await makeInvoiceElsewhere(w);
+
+    const second = await open(w);
+
+    expect(second.number()).toBe("INV-2026-006");
+  });
+
+  it("#1419: when the second question fails, the first number stays hidden and a typed one is previewed", async () => {
+    const w = await world();
+    await makeInvoiceAndLeave(w);
+    failures.set("invoice.nextNumber", new Error("The server did not answer"));
+
+    const second = await open(w);
+
+    expect(second.page.text()).not.toContain("INV-2026-005");
+    expect(second.number()).toBe("");
+    expect(second.previewDisabled()).toBe(false);
+    second.typeNumber("INV-2026-042");
+    second.submit();
+    expect((await second.review()).snapshot.number).toBe("INV-2026-042");
+  });
+
+  it("#1419: a failure kept from an earlier visit does not turn Preview invoice on", async () => {
+    const w = await world();
+    await makeInvoiceAndLeave(w);
+    failures.set("invoice.nextNumber", new Error("The server did not answer"));
+    (await open(w)).leave();
+    failures.clear();
+    expect(api.queries.getQueryState(["invoice.nextNumber", { year: 2026 }])).toMatchObject({
+      status: "error",
+      data: { number: "INV-2026-005" },
+    });
+
+    const third = await open(w, { isNumberHeld: true });
+
+    expect(third.number()).toBe("");
+    expect(third.previewDisabled()).toBe(true);
+    await third.answerNumber();
+    expect(third.number()).toBe("INV-2026-006");
+    expect(third.previewDisabled()).toBe(false);
+  });
+
+  it("#1419: a late answer to the question of an earlier visit is neither shown nor submitted", async () => {
+    const w = await world();
+    const first = await open(w, { isNumberHeld: true });
+    first.leave();
+    await makeInvoiceElsewhere(w);
+    const second = await open(w, { isNumberHeld: true });
+
+    await first.answerNumber();
+
+    expect(second.page.text()).not.toContain("INV-2026-005");
+    expect(second.number()).toBe("");
+    expect(second.previewDisabled()).toBe(true);
+
+    await second.answerNumber();
+
+    expect(second.number()).toBe("INV-2026-006");
+    expect(second.previewDisabled()).toBe(false);
+  });
+
+  it("#1419: a number typed before the second answer turns the button on and is kept", async () => {
+    const w = await world();
+    await makeInvoiceAndLeave(w);
+    const second = await open(w, { isNumberHeld: true });
+
+    second.typeNumber("A-7");
+    expect(second.previewDisabled()).toBe(false);
+    await second.answerNumber();
+
+    expect(second.number()).toBe("A-7");
   });
 });

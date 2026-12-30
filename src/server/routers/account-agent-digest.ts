@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { isValidTimeZone } from "@/lib/reminder";
+import { isValidTimeZone } from "@/lib/time-zone";
 
 import { featureProcedure } from "../trpc";
 

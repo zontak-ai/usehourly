@@ -61,9 +61,15 @@ export function screen(view: { readonly value: ReactNode }) {
         target: { checked: !box.props.checked },
       });
     },
+    /** Presses the link with this text without leaving the page: only what the link itself does here happens. */
+    follow(name: string) {
+      const link = nodes().find((n) => n.type === "a" && words(n.children) === name && n.props.onClick);
+      if (!link) throw new Error(`No link "${name}" that does anything here`);
+      (link.props.onClick as () => void)();
+    },
     /** Where the link with this text leads, or undefined when there is none. A test draws next/link as a plain "a". */
     link: (name: string) => nodes().find((n) => n.type === "a" && words(n.children) === name)?.props.href,
-    /** Replaces the text of the combobox, or with `field` of the text box with this label. */
+    /** Replaces the text of the combobox, or with `field` of the text box or drop-down with this label. */
     type(value: string, field?: string) {
       const drawn = nodes();
       const label = drawn.find((n) => n.type === "label" && words(n.children) === field);
@@ -71,7 +77,7 @@ export function screen(view: { readonly value: ReactNode }) {
         field === undefined
           ? box.props.role === "combobox"
           : label !== undefined && box.props.id === label.props.htmlFor;
-      const box = drawn.find((n) => n.type === "input" && isWanted(n));
+      const box = drawn.find((n) => (n.type === "input" || n.type === "select") && isWanted(n));
       if (!box) throw new Error(field === undefined ? "No combobox is shown" : `No text box "${field}"`);
       (box.props.onChange as (e: { target: { value: string } }) => void)({ target: { value } });
     },

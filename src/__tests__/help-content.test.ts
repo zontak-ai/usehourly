@@ -172,7 +172,7 @@ describe("links into Help from the app", () => {
   it("Help is public to everyone and in the menu", () => {
     expect(accessDecision("/help", false)).toBe("allow");
     expect(accessDecision("/help/rounding", false)).toBe("allow"); // the old addresses still answer, with a redirect
-    expect(accessDecision("/helper", false)).toBe("to-login");
+    expect(accessDecision("/helper", false)).toBe("not-found");
     expect(navLinks.find((l) => l.id === "help")).toMatchObject({ title: "Help", url: "/help" });
   });
 });

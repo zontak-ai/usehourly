@@ -64,6 +64,14 @@ describe("the time in another time zone", () => {
     }
   });
 
+  it("starts the fields at the present moment in UTC, with the zone from the address", async () => {
+    const html = await pageHtml({ zone: "Asia/Kolkata" });
+    expect(html).toMatch(/<input[^>]*type="time"[^>]*value="12:00"/);
+    expect(html).toMatch(/<input[^>]*type="date"[^>]*value="2026-01-15"/);
+    const chosen = [...html.matchAll(/<option value="([^"]*)" selected="">/g)].map((match) => match[1]);
+    expect(chosen).toEqual(["UTC", "Asia/Kolkata"]);
+  });
+
   it("is open to every visitor and listed in the sitemap", () => {
     expect(accessDecision("/tools/time-zone", false)).toBe("allow");
     expect(sitemap().map((entry) => entry.url)).toContain("https://usehourly.app/tools/time-zone");

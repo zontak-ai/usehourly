@@ -76,8 +76,13 @@ export function mount<P, R>(render: (props: P) => R, initialProps: P) {
   let value = undefined as R;
   let mounted = true;
   const instance: Instance = { slots: [], effects: [], queue: [], stateAt: 0, effectAt: 0, update };
+  // One at a time from the shared queue, so that a render started by an effect finds none left to queue a second time.
+  function runEffects() {
+    for (let run = instance.queue.shift(); run; run = instance.queue.shift()) run();
+  }
   function update() {
     if (!mounted) return;
+    runEffects(); // as React: the effects of one render all run before the next one
     const outer = rendering;
     rendering = instance;
     instance.stateAt = 0;
@@ -87,7 +92,7 @@ export function mount<P, R>(render: (props: P) => R, initialProps: P) {
     } finally {
       rendering = outer;
     }
-    for (const run of instance.queue.splice(0)) run();
+    runEffects();
   }
   update();
   return {

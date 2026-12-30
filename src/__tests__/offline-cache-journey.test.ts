@@ -213,9 +213,9 @@ describe("the offline worker files", () => {
       expect(accessDecision(path, false)).toBe("allow");
       expect(accessDecision(path, true)).toBe("allow");
     }
-    // look-alikes are still behind sign-in
-    expect(accessDecision("/sw.js.map", false)).toBe("to-login");
-    expect(accessDecision("/dashboard/sw.js", false)).toBe("to-login");
+    // look-alikes are not public
+    expect(accessDecision("/sw.js.map", false)).toBe("not-found");
+    expect(accessDecision("/dashboard/sw.js", false)).toBe("not-found");
   });
 });
 
