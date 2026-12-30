@@ -357,6 +357,16 @@ textarea,
   }
 }
 
+/* A button in a message (Undo) is a 44px touch target below 768px. In px, because a phone scales rem up.
+   `min-height` wins over sonner's fixed `height: 24px`, so no !important. */
+@media (max-width: 767px) {
+  [data-sonner-toast] [data-button] {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
 /* The drop-down arrow for NativeSelect: a rounded chevron in a quiet grey (works on light and dark fields). */
 .field-chevron {
   /* A plain chevron in the text colour (ink in light mode, white in dark mode), no chip behind it. */
