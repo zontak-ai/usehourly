@@ -51,6 +51,30 @@ test("a click on an entry opens Edit, and a move by the Day field can be undone"
   });
 });
 
+// Issue #1323: a day in a wrong year is refused with the form still open, so what was typed is not lost.
+test("a day more than a year ahead is refused in the form, and nothing is sent", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  await page.getByLabel("Time to add").fill("1");
+  await page.getByLabel("Description").fill("typed the wrong year");
+  await page.getByRole("button", { name: /Log time/ }).click();
+  const row = dayEntries(page).filter({ hasText: "typed the wrong year" });
+  await expect(row).toBeVisible();
+  await expect(row).not.toHaveAttribute("aria-busy", "true");
+  const updates: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("entry.update")) updates.push(request.url());
+  });
+
+  await row.getByText("typed the wrong year").click();
+  const day = row.getByLabel("Day", { exact: true });
+  await day.fill("2062-12-21");
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  const refusal = "That day is more than a year ahead. Check the year.";
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: refusal })).toBeVisible();
+  await expect(day).toHaveValue("2062-12-21");
+  expect(updates).toHaveLength(0);
+});
+
 // A bare 25 in the row's Time box is not guessed as minutes or hours: the line under the box says how to type minutes,
 // and Save sends nothing, so the entry keeps its time.
 test("an entry edited to a bare 25 shows the minutes hint, and Save leaves its old time", async ({ page }) => {

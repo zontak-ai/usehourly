@@ -1,6 +1,4 @@
-import { TRPCError } from "@trpc/server";
-
-import { dateSchema } from "@/server/schemas/dates";
+import { assertEntryDay } from "@/server/entry-time";
 
 import type { Caller } from "./core";
 import { type EntryRow, minutesFromArgs } from "./entry-shape";
@@ -22,12 +20,6 @@ export type EntryDraft = {
   client: { id: string; name: string };
 };
 
-/** Throws BAD_REQUEST with the save's own words when `date` is not a real YYYY-MM-DD day. */
-export function assertRealDate(date: string): void {
-  const checked = dateSchema.safeParse(date);
-  if (!checked.success) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error.issues[0].message });
-}
-
 function draftFor(p: FlatProject, entry: { date: string; minutes: number; note: string }): EntryDraft {
   return {
     date: entry.date,
@@ -41,7 +33,7 @@ function draftFor(p: FlatProject, entry: { date: string; minutes: number; note: 
 
 /** What `log_time` would save for one entry, without saving. Throws BAD_REQUEST for a bad date or duration. */
 export function previewEntry(p: FlatProject, a: Minutes & { date: string; note: string }) {
-  assertRealDate(a.date);
+  assertEntryDay(a.date);
   const minutes = minutesFromArgs(a) as number;
   return { preview: true as const, would_log: draftFor(p, { date: a.date, minutes, note: a.note }) };
 }
@@ -56,7 +48,7 @@ export async function previewDays(
   p: FlatProject,
   a: Minutes & { dates: string[]; note: string; skipExisting: boolean },
 ) {
-  a.dates.forEach(assertRealDate);
+  a.dates.forEach(assertEntryDay);
   const minutes = minutesFromArgs(a) as number;
   const dates = [...new Set(a.dates)].sort();
   const taken = a.skipExisting ? await daysWithTime(c, p.id, dates) : new Set<string>();

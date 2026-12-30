@@ -3,7 +3,7 @@
  * the client's usual rate, the bill bar's words and the profile address. Shared by the page and its tests.
  */
 
-import { fromISODate, spanDays } from "@/lib/dates";
+import { fromISODate, spanDays, yearIfOther } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { count } from "@/lib/plural";
 import { splitIdFromPath } from "@/lib/split-path";
@@ -99,10 +99,7 @@ export function usualRate(
 
 /** "Oct 9", with the year when it is not this year (or when today is not known yet). */
 export function shortDay(date: string, today: string | null, locale?: string): string {
-  const sameYear = today !== null && date.slice(0, 4) === today.slice(0, 4);
-  const opts: Intl.DateTimeFormatOptions = sameYear
-    ? { month: "short", day: "numeric" }
-    : { month: "short", day: "numeric", year: "numeric" };
+  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", ...yearIfOther(date, today) };
   return new Intl.DateTimeFormat(locale, opts).format(fromISODate(date));
 }
 
