@@ -23,6 +23,11 @@ export const QUOTA_TABLES = {
     "logged_by_token_id",
     "state",
     "proof",
+    "drafted_date",
+    "drafted_project_id",
+    "drafted_minutes",
+    "drafted_note",
+    "decision",
     "created_at",
     "updated_at",
   ],
@@ -44,10 +49,11 @@ export const QUOTA_TABLES = {
 
 export type QuotaTable = keyof typeof QUOTA_TABLES;
 type Value = string | number | boolean | Date | null;
-/** The values to write. `id` is made here when left out; `created_at` (and `updated_at`) are always set here. */
-type QuotaRow<T extends QuotaTable> = Partial<
-  Record<Exclude<(typeof QUOTA_TABLES)[T][number], "created_at" | "updated_at">, Value>
->;
+/**
+ * The values to write. `id` and `created_at` are made here when left out: only a restored entry (server/entry-undo.ts)
+ * carries its `created_at`. `updated_at` is always set here.
+ */
+type QuotaRow<T extends QuotaTable> = Partial<Record<Exclude<(typeof QUOTA_TABLES)[T][number], "updated_at">, Value>>;
 
 /** The rows that count toward a limit, and the limit. */
 type Quota = { used: Prisma.Sql; limit: number };
@@ -106,7 +112,7 @@ export async function insertIfRoom<T extends QuotaTable>(
   const values: Record<string, Value> = {
     ...row,
     id,
-    created_at: now,
+    created_at: (row as { created_at?: Value }).created_at ?? now,
     ...(table === "time_entries" ? { updated_at: now } : {}),
   };
   const allowed: readonly string[] = QUOTA_TABLES[table];

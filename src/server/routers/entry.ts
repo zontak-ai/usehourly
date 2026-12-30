@@ -18,12 +18,13 @@ import { drillError, faultActive } from "../drill";
 import { type EntryOriginCtx, entryOrigin } from "../entry-origin";
 import { addKeyedDays, createDay, findKeyedEntry, isKeyClash, retryKeySchema } from "../entry-retry-key";
 import { assertEntryDay, localDate, MAX_ENTRY_MINUTES, stoppedMinutes } from "../entry-time";
+import { deleteWithCopy, restoreEntry, restoreInput } from "../entry-undo";
 import { invoiceNumbersFor } from "../invoice-numbers";
 import { likePieces } from "../like-pieces";
 import { nonBillableDates } from "../non-billable";
 import { accountQuota, insertWithinQuota, QuotaInsertDuplicate } from "../quota-insert";
 import { dateSchema, entryDaySchema } from "../schemas/dates";
-import { featureProcedure, protectedProcedure, router } from "../trpc";
+import { featureProcedure, personProcedure, protectedProcedure, router } from "../trpc";
 import { changeEntry, draftProcedures, mergeEntries } from "./entry-drafts";
 
 /** Entries the global search shows. */
@@ -520,10 +521,19 @@ export const entryRouter = router({
       return { id: plan.keepId, minutes: plan.minutes, merged: plan.deleteIds.length + 1 };
     }),
 
-  delete: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
-    await deleteUnbilledEntry(ctx, input.id);
-    return { ok: true };
-  }),
+  /** `undoable` (the app's delete question) also answers with the signed copy that `restore` takes back. */
+  delete: protectedProcedure
+    .input(z.object({ id: z.string(), undoable: z.literal(true).optional() }))
+    .mutation(async ({ ctx, input }): Promise<{ ok: boolean; undo?: z.infer<typeof restoreInput> }> => {
+      if (input.undoable) return { ok: true, undo: await deleteWithCopy(ctx, input.id) };
+      await deleteUnbilledEntry(ctx, input.id);
+      return { ok: true };
+    }),
+
+  /** Undo of a delete: brings the entry back from the signed copy the delete answered with (server/entry-undo.ts). */
+  restore: personProcedure("Only you can bring a deleted entry back, in the app.")
+    .input(restoreInput)
+    .mutation(({ ctx, input }) => restoreEntry(ctx, input)),
 
   /** Whether the account has any entry at all (Month's first run ends with the first one; see use-first-run.ts). */
   hasAny: protectedProcedure.query(async ({ ctx }) => {
