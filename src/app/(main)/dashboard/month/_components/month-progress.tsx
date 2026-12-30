@@ -4,9 +4,9 @@ import { PALETTE } from "@/lib/palette";
 import { splitByState } from "@/lib/timesheet";
 
 /**
- * The month's approved hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin progress bar. A faint
- * tick marks where today's pace would put the bar (only in the month that is under way). The words always say what the
- * bar shows.
+ * The month's approved hours against its goal: the words ("37 h 30 of 184 h (your usual month) · 20%") and a thin
+ * progress bar. A faint tick marks where today's pace would put the bar (only in the month that is under way). The words
+ * always say what the bar shows.
  */
 export function MonthProgress(props: {
   month: { first: string; last: string };
@@ -25,7 +25,8 @@ export function MonthProgress(props: {
     entries.filter((e) => e.date >= month.first && e.date <= month.last),
   );
   const percent = Math.round((totalMinutes / goal.goalMinutes) * 100);
-  const words = `${formatHoursWords(totalMinutes)} of ${formatHoursWords(goal.goalMinutes)} · ${percent}%`;
+  const goalNameAndPercent = `(your usual month) · ${percent}%`;
+  const words = `${formatHoursWords(totalMinutes)} of ${formatHoursWords(goal.goalMinutes)} ${goalNameAndPercent}`;
   const pace = goal.paceFraction;
   const paceWords =
     pace === undefined ? "" : ` · today's pace: ${formatHoursWords(Math.round(goal.goalMinutes * pace))}`;
@@ -34,7 +35,8 @@ export function MonthProgress(props: {
       <div className="flex flex-wrap items-center gap-x-2">
         <p className="text-foreground/75 text-sm tabular-nums">
           <strong className="text-foreground font-semibold">{formatHoursWords(totalMinutes)}</strong> of{" "}
-          {formatHoursWords(goal.goalMinutes)} · {percent}%
+          {formatHoursWords(goal.goalMinutes)} {/* One piece, so a narrow tile never leaves the percentage alone. */}
+          <span className="whitespace-nowrap">{goalNameAndPercent}</span>
         </p>
         <WaitingLink minutes={waiting} />
       </div>

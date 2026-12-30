@@ -31,9 +31,9 @@ test("the words and the bar follow the logged time, and the goal is learned from
   await page.goto(MARCH);
 
   await test.step("a new account has 8 hour days; a past month has no pace tick", async () => {
-    await expect(page.getByText("4 h 30 of 176 h · 3%")).toBeVisible();
+    await expect(page.getByText("4 h 30 of 176 h (your usual month) · 3%")).toBeVisible();
     await expect(bar(page)).toHaveAttribute("aria-valuenow", "3");
-    await expect(bar(page)).toHaveAttribute("aria-valuetext", "4 h 30 of 176 h · 3%");
+    await expect(bar(page)).toHaveAttribute("aria-valuetext", "4 h 30 of 176 h (your usual month) · 3%");
     await expect(page.getByTestId("month-pace-tick")).toHaveCount(0);
   });
 
@@ -43,7 +43,7 @@ test("the words and the bar follow the logged time, and the goal is learned from
     await card.getByLabel("Time to add").fill("4");
     await card.getByLabel("Description").fill("Delta work");
     await card.getByRole("button", { name: /^Log time/ }).click();
-    await expect(page.getByText("8 h 30 of 176 h · 5%")).toBeVisible();
+    await expect(page.getByText("8 h 30 of 176 h (your usual month) · 5%")).toBeVisible();
     await expect(bar(page)).toHaveAttribute("aria-valuenow", "5");
   });
 
@@ -51,7 +51,7 @@ test("the words and the bar follow the logged time, and the goal is learned from
     await add("2026-03-03", 360);
     await add("2026-03-04", 360);
     await page.goto(MARCH);
-    await expect(page.getByText("20 h 30 of 88 h · 23%")).toBeVisible();
+    await expect(page.getByText("20 h 30 of 88 h (your usual month) · 23%")).toBeVisible();
     await expect(bar(page)).toHaveAttribute("aria-valuenow", "23");
   });
 

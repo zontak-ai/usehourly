@@ -236,28 +236,19 @@ export async function buildInvoicePdf(snapshot: InvoiceSnapshot) {
       .setFontSize(8)
       .setTextColor(...MUTED)
       .text("TIME DETAIL", MARGIN, y);
-    // Project and work note stay as separate columns. An entry logged without a note says so
-    // plainly instead of leaving the cell blank.
+    // Project and work note stay as separate columns. An entry logged without a note leaves the cell
+    // empty, as the web invoice shows no note.
     autoTable(doc, {
       startY: y + 8,
       margin: { left: MARGIN, right: MARGIN },
       head: [["Date", "Project", "Description", "Hours"]],
-      body: s.detail.map((d) => [
-        fmtDate(d.date),
-        d.project,
-        d.note.trim() || "No description",
-        formatDecimalHours(d.minutes),
-      ]),
+      body: s.detail.map((d) => [fmtDate(d.date), d.project, d.note.trim(), formatDecimalHours(d.minutes)]),
       theme: "plain",
       styles: { ...PDF_TABLE_STYLES, fontSize: 9, cellPadding: { top: 4, bottom: 4, left: 6, right: 6 } },
       headStyles: PDF_HEAD_STYLES,
       columnStyles: { 0: { cellWidth: 80 }, 1: { cellWidth: 120 }, 3: { halign: "right", cellWidth: 50 } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 3) d.cell.styles.halign = "right";
-        if (d.section === "body" && d.column.index === 2 && !s.detail[d.row.index]?.note.trim()) {
-          d.cell.styles.textColor = MUTED;
-          d.cell.styles.fontStyle = "italic";
-        }
       },
     });
   }

@@ -504,8 +504,8 @@ export function TimerStartLine({ timer, online }: { timer: TodayTimer; online: b
           title={title}
           onClick={timer.onStart}
           disabled={timer.busy || !online || !p || typedReason !== null}
-          // Secondary to Log time: a quiet ghost button, not an outlined one that looks like the main action.
-          className="text-foreground/85 hover:bg-muted hover:text-foreground inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 font-semibold transition-colors disabled:opacity-50"
+          // Secondary to Log time: an edge, so it reads as a button, and no fill.
+          className="text-foreground/85 hover:bg-muted hover:text-foreground inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--control-edge)] px-[7px] font-semibold transition-colors disabled:opacity-50"
         >
           <Play className="size-3.5" fill="currentColor" aria-hidden />
           Start timer
