@@ -179,16 +179,39 @@ test("on a phone the day and its Log time box come first, above a compact calend
   test.skip(!isPhone, "phone layout");
   await page.setViewportSize({ width: 390, height: 844 });
   await startFreshAccount(page, "Acme");
-  const { projects } = await firstClient(page);
+  const { id: clientId, projects } = await firstClient(page);
   await trpc(page, "entry.create", { projectId: projects[0].id, date: "2026-03-16", minutes: 90, note: "Kickoff" });
   await trpc(page, "entry.create", { projectId: projects[0].id, date: "2026-03-17", minutes: 120, note: "Build" });
+  // A day with two projects, in another week so the week of March 16 keeps its totals.
+  const second = await trpc<{ id: string }>(page, "project.create", { clientId, name: "Second", hourlyRate: 0 });
+  await trpc(page, "entry.create", { projectId: projects[0].id, date: "2026-03-24", minutes: 45, note: "Plan" });
+  await trpc(page, "entry.create", { projectId: second.id, date: "2026-03-24", minutes: 30, note: "Call" });
 
   for (const mode of ["light", "dark"] as const) {
     await test.step(`${mode}: cells, hours, week column and the day sheet`, async () => {
-      await setTheme(page, mode);
+      // The theme is set after the page load, which resets it.
       await page.goto(MARCH);
+      await setTheme(page, mode);
+      const expectLook = async () => {
+        const root = page.locator("html");
+        const dark = /(^|\s)dark(\s|$)/;
+        if (mode === "dark") await expect(root).toHaveClass(dark);
+        else await expect(root).not.toHaveClass(dark);
+      };
+      await expectLook();
       const monday = cell(page, "2026-03-16");
       await expect(monday).toHaveAccessibleName(/^2026-03-16: 1:30/);
+
+      // Each day shows one time: the total. The project lines show from 1024px.
+      await expect(monday.locator("[data-day-total]")).toBeVisible();
+      await expect(monday.locator("[data-day-total]")).toHaveText("1:30");
+      await expect(monday.locator("[data-day-project]")).toBeHidden();
+      const twoProjects = cell(page, "2026-03-24");
+      await expect(twoProjects).toHaveAccessibleName(/^2026-03-24: 1:15/);
+      await expect(twoProjects.locator("[data-day-total]")).toBeVisible();
+      await expect(twoProjects.locator("[data-day-total]")).toHaveText("1:15");
+      await expect(twoProjects.locator("[data-day-project]")).toHaveCount(2);
+      for (const line of await twoProjects.locator("[data-day-project]").all()) await expect(line).toBeHidden();
 
       const box = await monday.boundingBox();
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
@@ -225,6 +248,7 @@ test("on a phone the day and its Log time box come first, above a compact calend
       expect(weekCardBox?.width ?? 0).toBeGreaterThan(330);
       await expect(weekCard.locator("[data-week-total-card]")).toHaveText("3:30");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await expectLook();
       await page.screenshot({ path: `e2e/report/month-phone/month-390-${mode}.png`, fullPage: true });
     });
   }

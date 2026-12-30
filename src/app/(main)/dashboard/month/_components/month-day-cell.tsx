@@ -1,3 +1,5 @@
+import { cn } from "cn";
+
 import { NoDollar } from "@/components/no-dollar-icon";
 import { formatDuration } from "@/lib/duration";
 
@@ -5,7 +7,10 @@ import { type CellState, cellClass, cellLabel, type DayProject } from "./month-c
 
 const MAX_CELL_PROJECTS = 3;
 
-/** One day of the calendar: its number, from 1024px a line per project (dot and hours), and the day total. */
+/**
+ * One day of the calendar: its number, from 1024px a line per project (dot and hours), and the day total, which from
+ * 1024px shows from two projects up.
+ */
 export function DayCell({
   d,
   mins,
@@ -73,9 +78,13 @@ export function DayCell({
       )}
 
       {mins > 0 ? (
+        // With one project its line already shows this time. Below 1024px the lines are hidden, so the total stays.
         <span
           data-day-total
-          className="text-foreground/85 mt-auto text-right font-mono text-xs font-medium tracking-tight tabular-nums max-md:text-[12px] max-md:leading-4"
+          className={cn(
+            "text-foreground/85 mt-auto text-right font-mono text-xs font-medium tracking-tight tabular-nums max-md:text-[12px] max-md:leading-4",
+            projects.length === 1 && "lg:hidden",
+          )}
         >
           {formatDuration(mins)}
         </span>
