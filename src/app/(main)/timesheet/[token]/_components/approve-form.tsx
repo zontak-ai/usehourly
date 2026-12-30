@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useSendOnce } from "@/components/use-send-once";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
@@ -15,14 +16,19 @@ import { trpc } from "@/lib/trpc";
 export function ApproveForm({ token }: { token: string }) {
   const router = useRouter();
   const approve = trpc.timesheetShare.approve.useMutation();
+  const sendOnce = useSendOnce();
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
+  // The form stays on the screen after a success, until the refreshed page arrives.
+  const isSaving = approve.isPending || approve.isSuccess;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await approve.mutateAsync({ token, name, note });
-      router.refresh();
+      await sendOnce(async () => {
+        await approve.mutateAsync({ token, name, note });
+        router.refresh();
+      });
     } catch (err) {
       toastError(err, "Couldn't record your approval. Please try again.");
     }
@@ -52,8 +58,8 @@ export function ApproveForm({ token }: { token: string }) {
         <Label htmlFor="approver-note">A note for them (optional)</Label>
         <Textarea id="approver-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} />
       </div>
-      <Button type="submit" disabled={approve.isPending || name.trim() === ""} className="self-start">
-        {approve.isPending ? "Saving…" : "Approve these hours"}
+      <Button type="submit" disabled={isSaving || name.trim() === ""} className="self-start">
+        {isSaving ? "Saving…" : "Approve these hours"}
       </Button>
     </form>
   );

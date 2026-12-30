@@ -10,6 +10,7 @@ import { NewPasswordFields } from "@/components/new-password-fields";
 import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { useIsHydrated } from "@/components/use-is-hydrated";
+import { useSendOnce } from "@/components/use-send-once";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
@@ -76,6 +77,7 @@ export function ResetPasswordForm({ token, offersStartClean }: { token: string; 
   // Off until the page's script runs: a choice made before then would be lost.
   const isHydrated = useIsHydrated();
   const reset = trpc.account.resetPassword.useMutation();
+  const sendOnce = useSendOnce();
   const [isStartClean, setIsStartClean] = useState(false);
   const [done, setDone] = useState("");
   const isOff = !isHydrated || reset.isPending;
@@ -112,8 +114,10 @@ export function ResetPasswordForm({ token, offersStartClean }: { token: string; 
       return;
     }
     try {
-      const answer = await reset.mutateAsync({ token, newPassword, ...(isStartClean && { startClean: true }) });
-      setDone(doneText(answer, offersStartClean));
+      await sendOnce(async () => {
+        const answer = await reset.mutateAsync({ token, newPassword, ...(isStartClean && { startClean: true }) });
+        setDone(doneText(answer, offersStartClean));
+      });
     } catch (err) {
       toastError(err, "Couldn't change your password.");
     }

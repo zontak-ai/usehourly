@@ -9,6 +9,7 @@ import { NewPasswordFields } from "@/components/new-password-fields";
 import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { useIsHydrated } from "@/components/use-is-hydrated";
+import { useSendOnce } from "@/components/use-send-once";
 import { trpc } from "@/lib/trpc";
 
 /**
@@ -21,6 +22,7 @@ export function VerifyEmail({ token, needsPassword }: { token: string; needsPass
   const isHydrated = useIsHydrated();
   const router = useRouter();
   const verify = trpc.account.verifyEmail.useMutation();
+  const sendOnce = useSendOnce();
   const [isMismatch, setIsMismatch] = useState(false);
   const isDone = verify.isSuccess;
   const serverError = isMismatch ? null : verify.error;
@@ -30,7 +32,7 @@ export function VerifyEmail({ token, needsPassword }: { token: string; needsPass
   const notice = isMismatch ? "The two passwords are not the same." : (serverError?.message ?? ask);
   const action = needsPassword ? "Save password and confirm" : "Confirm my email";
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     let newPassword: string | undefined;
     if (needsPassword) {
@@ -40,8 +42,15 @@ export function VerifyEmail({ token, needsPassword }: { token: string; needsPass
       setIsMismatch(isDifferent);
       if (isDifferent) return;
     }
-    // The page is read again after an error: a session that ended since it was opened makes it ask for a password.
-    verify.mutate({ token, newPassword }, { onError: () => router.refresh() });
+    try {
+      await sendOnce(async () => {
+        await verify.mutateAsync({ token, newPassword });
+      });
+    } catch {
+      // The page is read again after an error: a session that ended since it was opened makes it ask for a password.
+      // `verify.error` shows the message on the page.
+      router.refresh();
+    }
   }
 
   return (

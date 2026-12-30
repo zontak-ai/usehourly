@@ -18,6 +18,7 @@ import { useUndoEntry } from "@/components/use-undo-entry";
 import type { InboxDraft, InboxQuestion } from "@/lib/inbox";
 
 import { screen } from "./helpers/drawn-screen";
+import { stubFormFields } from "./helpers/form-fields";
 import { mount } from "./helpers/hook-runtime";
 
 /**
@@ -157,17 +158,7 @@ describe("the menu's count after an action elsewhere (issue 1043)", () => {
   });
 
   it("a saved project edit refreshes the drafts, whose lines name the project", async () => {
-    const Real = FormData;
-    // A form's fields, given as pairs: node's own FormData reads no form.
-    vi.stubGlobal(
-      "FormData",
-      class extends Real {
-        constructor(fields: [string, string][]) {
-          super();
-          for (const [name, value] of fields) this.set(name, value);
-        }
-      },
-    );
+    stubFormFields();
     const fields = Object.entries({ name: "Renamed", clientId: "c1", rate: "100", website: "" });
     const submit = { preventDefault: () => undefined, currentTarget: fields } as unknown;
     await mount(useProjectEditing, undefined).value.saveProject(submit as React.FormEvent<HTMLFormElement>, "p1");
