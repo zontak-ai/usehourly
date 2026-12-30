@@ -112,6 +112,30 @@ test("the line under Business name leads to Your account, which stays open after
   await expect(name).toBeVisible();
 });
 
+test("the setup figure stands beside its bar, not on it, on a wide screen and on a phone", async ({ page }) => {
+  await startFreshAccount(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dashboard/account#account");
+    const setup = page.getByRole("region", { name: "Account setup" });
+    const figure = setup.getByText("1/2", { exact: true });
+    await expect(figure).toBeVisible();
+    const [words, bar] = await Promise.all([
+      figure.boundingBox(),
+      setup.getByRole("img", { name: "1 of 2 set up" }).boundingBox(),
+    ]);
+    if (!words || !bar) throw new Error(`the figure or its bar is not drawn at ${width} px`);
+    const overlaps =
+      words.x < bar.x + bar.width &&
+      bar.x < words.x + words.width &&
+      words.y < bar.y + bar.height &&
+      bar.y < words.y + words.height;
+    expect(overlaps, `"1/2" is drawn over its bar at ${width} px`).toBe(false);
+    const sideways = await page.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(sideways, `scrolls sideways at ${width} px`).toBeLessThanOrEqual(0);
+  }
+});
+
 /** How long the account request is held, so the page shows its loading state while it starts up after a reload. */
 const SLOW_ME_MS = 2_000;
 

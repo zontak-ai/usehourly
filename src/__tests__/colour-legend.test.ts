@@ -97,6 +97,13 @@ describe("colours that follow the theme", () => {
       expect(contrast(resolve(s.colour, "dark"), token("--card", "dark")), s.words).toBeGreaterThanOrEqual(3);
   });
 
+  it.each(["light", "dark"] as const)("in %s, a control's edge is at least 3:1 against the page and a card", (look) => {
+    for (const surface of ["--background", "--card"]) {
+      const ratio = contrast(token("--control-edge", look), token(surface, look));
+      expect(ratio, `--control-edge against ${surface}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("the month's progress bar is ocean blue in light and honey in dark", () => {
     expect(resolve(PALETTE.progress, "light")).toBe("#2563c9");
     expect(resolve(PALETTE.progress, "dark")).toBe("#ebc06a");
