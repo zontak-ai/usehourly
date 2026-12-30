@@ -439,6 +439,28 @@ describe("client invoice journey", () => {
     expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
   });
 
+  it("#1323: a paid date may be today or tomorrow (UTC), never later, and a refused one writes nothing", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+    try {
+      const prisma = mockPrisma();
+      const c = asCaller(prisma, "u1");
+      for (const paidDate of ["2062-12-29", "2026-12-31"]) {
+        await expect(c.invoice.markPaid({ id: "inv1", paidDate })).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: expect.stringContaining("That paid date is in the future. Enter the day the money arrived."),
+        });
+      }
+      expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
+
+      for (const paidDate of ["2026-12-29", "2026-12-30", null]) {
+        await expect(c.invoice.markPaid({ id: "inv1", paidDate })).resolves.toEqual({ ok: true, paidDate });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("filters the history by payment status without losing the owner scope", async () => {
     const prisma = mockPrisma();
     const c = asCaller(prisma, "u1");

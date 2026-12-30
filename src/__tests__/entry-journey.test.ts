@@ -345,6 +345,101 @@ describe("daily time entry journey", () => {
   });
 });
 
+describe("#1323: a day more than a year ahead is a typing mistake, and is refused", () => {
+  // A direct caller sees zod's whole issue list; over HTTP the person gets its first message (server/trpc.ts).
+  const REFUSED = {
+    code: "BAD_REQUEST",
+    message: expect.stringContaining("That day is more than a year ahead. Check the year."),
+  };
+  const FAR = "2062-12-21";
+  let prisma: P;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+    prisma = mockPrisma();
+    prisma.project.findFirst.mockResolvedValue({ id: "p1" });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const written = () => [...prisma.timeEntry.create.mock.calls, ...prisma.timeEntry.update.mock.calls];
+  const saved = (date: string, over: Record<string, unknown> = {}) => ({
+    id: "e1",
+    user_id: "u1",
+    project_id: "p1",
+    date,
+    minutes: 60,
+    note: "",
+    ...over,
+  });
+
+  it("create and update take a day up to a year ahead and no further", async () => {
+    const c = asCaller(prisma, "u1");
+    prisma.timeEntry.findFirst.mockResolvedValue(saved("2026-12-20"));
+    for (const date of ["2027-12-31", FAR]) {
+      await expect(c.entry.create({ projectId: "p1", date, minutes: 60 })).rejects.toMatchObject(REFUSED);
+      await expect(c.entry.update({ id: "e1", date })).rejects.toMatchObject(REFUSED);
+    }
+    expect(written()).toEqual([]);
+
+    await c.entry.create({ projectId: "p1", date: "2027-12-29", minutes: 60 });
+    await c.entry.update({ id: "e1", date: "2027-12-29" });
+    expect(written()).toHaveLength(2);
+  });
+
+  it("createMany refuses the whole call when one of its days is too far ahead", async () => {
+    await expect(
+      asCaller(prisma, "u1").entry.createMany({ projectId: "p1", dates: ["2026-12-28", FAR], minutes: 60 }),
+    ).rejects.toMatchObject(REFUSED);
+    expect(written()).toEqual([]);
+  });
+
+  it("a refused start, or resume of a billed entry saved far ahead, leaves the running timer running", async () => {
+    const c = asCaller(prisma, "u1");
+    const running = { id: "run", minutes: 0, started_at: new Date("2026-12-29T11:00:00Z") };
+    prisma.timeEntry.findFirst.mockResolvedValue(running);
+    await expect(c.entry.start({ projectId: "p1", date: FAR })).rejects.toMatchObject(REFUSED);
+    prisma.timeEntry.findFirst.mockResolvedValueOnce(saved(FAR, { invoice_id: "inv1", started_at: null }));
+    await expect(c.entry.resume({ id: "e1" })).rejects.toMatchObject(REFUSED);
+    expect(written()).toEqual([]);
+  });
+
+  it("bulkSet creates no time on a far day, and writes none of the other days of that call", async () => {
+    const c = asCaller(prisma, "u1");
+    await expect(
+      c.entry.bulkSet({
+        projectId: "p1",
+        cells: [
+          { date: "2026-12-28", minutes: 60 },
+          { date: FAR, minutes: 60 },
+        ],
+      }),
+    ).rejects.toMatchObject(REFUSED);
+    expect(written()).toEqual([]);
+  });
+
+  it("an entry already saved on a far day can still be listed, noted, changed and cleared", async () => {
+    const c = asCaller(prisma, "u1");
+    const old = saved(FAR);
+    prisma.timeEntry.findFirst.mockResolvedValue(old);
+    prisma.timeEntry.findMany.mockResolvedValue([old] as never);
+    prisma.project.findMany.mockResolvedValue([{ id: "p1", client_id: "c1" }] as never);
+    prisma.client.findMany.mockResolvedValue([{ id: "c1" }] as never);
+    prisma.timeEntry.deleteMany.mockResolvedValue({ count: 1 });
+
+    expect((await c.entry.list({ from: FAR, to: FAR })).map((e) => e.date)).toEqual([FAR]);
+    await c.entry.update({ id: "e1", note: "still editable" });
+    expect(prisma.timeEntry.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: { note: "still editable" } }),
+    );
+    await expect(c.entry.bulkSet({ projectId: "p1", cells: [{ date: FAR, minutes: 90 }] })).resolves.toMatchObject({
+      updated: 1,
+    });
+    await expect(c.entry.bulkSet({ projectId: "p1", cells: [{ date: FAR, minutes: 0 }] })).resolves.toMatchObject({
+      deleted: 1,
+    });
+  });
+});
+
 describe("resuming a stopped timer (Today's Resume button)", () => {
   it("runs the same entry again after stopping any other timer, and the next stop adds to what it held", async () => {
     vi.useFakeTimers();

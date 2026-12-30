@@ -66,6 +66,12 @@ describe("each invoice says its state in words", () => {
     // before the browser says what day it is nothing is called late
     expect(invoiceState(late, null)).toMatchObject({ tab: "waiting", words: "Waiting" });
   });
+
+  it("#1323: a paid date of another year shows its year", () => {
+    const words = (paid_date: string) => invoiceState(inv({ paid_date }), TODAY).words;
+    expect(words("2025-10-20")).toBe("Paid Oct 20, 2025");
+    expect(words("2062-12-29")).toBe("Paid Dec 29, 2062");
+  });
 });
 
 describe("the tabs, the search and the month groups", () => {

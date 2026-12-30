@@ -10,7 +10,7 @@ import { NoteTextarea } from "@/components/note-textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { DATE_RE } from "@/lib/dates";
+import { DATE_RE, latestEntryDay, TOO_FAR_AHEAD } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { feature } from "@/lib/features";
 import { trpc } from "@/lib/trpc";
@@ -77,6 +77,9 @@ export function EntryEditForm({
     const { minutes } = durationRead;
     if (minutes === undefined || busy) return;
     if (!DATE_RE.test(date)) return void toast.error("Pick a day for this entry.");
+    // A moved entry leaves the page before the server answers, so a day it would refuse is stopped here, with the form
+    // still open. A day that was not changed is not checked: an entry already saved far ahead can still be edited.
+    if (date !== initial.date && date > latestEntryDay(new Date())) return void toast.error(TOO_FAR_AHEAD);
     // Save is disabled while the request runs, and a disabled button loses the focus: Cancel, beside it, takes it.
     if (saveButton.current?.matches(":focus")) cancelButton.current?.focus();
     onSave({ projectId, date, note, duration, minutes });

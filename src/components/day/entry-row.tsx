@@ -13,7 +13,7 @@ import { useJustLogged } from "@/components/time-reward";
 import { Button } from "@/components/ui/button";
 import { useOptimisticEntries } from "@/components/use-optimistic-entries";
 import { useRunningMinutes } from "@/components/use-running-minutes";
-import { fromISODate } from "@/lib/dates";
+import { fromISODate, toISODate, yearIfOther } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { QUIET_BELOW_MINUTES, ROW_FIGURE, ROW_FIGURE_QUIET } from "@/lib/figures";
 import { needsNote } from "@/lib/note-later";
@@ -43,12 +43,18 @@ export type EntryData = {
   project: { name: string; client: { name: string; color: string } };
 };
 
-const leadDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
-const movedDate = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
+const LEAD_DATE: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" };
+const MOVED_DATE: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric" };
+
+/** The entry's day in one of the row's two styles, with the year when it is not the current one. */
+function writeDay(date: string, style: Intl.DateTimeFormatOptions) {
+  const options = { ...style, ...yearIfOther(date, toISODate(new Date())) };
+  return new Intl.DateTimeFormat(undefined, options).format(fromISODate(date));
+}
 
 /** The words that start a row: the project and its client, or (in a list already grouped by project) the day. */
 function RowLabel({ entry, lead }: { entry: EntryData; lead: "project" | "date" }) {
-  if (lead === "date") return <span className="font-medium">{leadDate.format(fromISODate(entry.date))}</span>;
+  if (lead === "date") return <span className="font-medium">{writeDay(entry.date, LEAD_DATE)}</span>;
   return (
     <>
       <span className="font-medium max-sm:truncate">{entry.project.name}</span>
@@ -130,7 +136,7 @@ export function EntryRow({
       // A move by the Day field gets the same Undo as dragging on Month (issue 218): the entry leaves the page it was on.
       if (moved) {
         const from = entry.date;
-        toast.success(`Moved to ${movedDate.format(fromISODate(date))}.`, {
+        toast.success(`Moved to ${writeDay(date, MOVED_DATE)}.`, {
           action: { label: "Undo", onClick: () => void moveBack(from) },
         });
       }
@@ -151,7 +157,7 @@ export function EntryRow({
       // The plain client, not the row's mutation hook: the row has usually left the page by the time Undo is pressed.
       await utils.client.entry.update.mutate({ id: entry.id, date: from });
       await refresh();
-      toast.success(`Moved back to ${movedDate.format(fromISODate(from))}.`);
+      toast.success(`Moved back to ${writeDay(from, MOVED_DATE)}.`);
     } catch (err) {
       toastError(err, "Couldn't move that entry back.");
       if (isNotFound(err)) return void (await refresh());

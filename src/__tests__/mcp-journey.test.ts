@@ -733,6 +733,18 @@ describe("an assistant tracks a day of work", () => {
       where: { id: row.id, user_id: "u1" },
       data: { paid_date: "2026-11-20" },
     });
+    // #1323: a paid date in a wrong year is refused in the app's own words, and nothing is written.
+    s.prisma.invoice.updateMany.mockClear();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+    try {
+      const wrongYear = await s.call("mark_invoice_paid", { invoice: "INV-2026-001", paid_date: "2062-12-29" });
+      expect(wrongYear.isError).toBe(true);
+      expect(wrongYear.text).toContain("That paid date is in the future. Enter the day the money arrived.");
+      expect(s.prisma.invoice.updateMany).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
     s.prisma.invoice.findMany.mockResolvedValue([]);
     expect((await s.call("get_invoice", { invoice: "INV-2099-999" })).text).toMatch(/No invoice numbered/);
   });

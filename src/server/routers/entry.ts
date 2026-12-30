@@ -17,12 +17,12 @@ import { cursorArgs, cursorInput, toPage } from "../cursor-page";
 import { drillError, faultActive } from "../drill";
 import { type EntryOriginCtx, entryOrigin } from "../entry-origin";
 import { addKeyedDays, createDay, findKeyedEntry, isKeyClash, retryKeySchema } from "../entry-retry-key";
-import { localDate, MAX_ENTRY_MINUTES, stoppedMinutes } from "../entry-time";
+import { assertEntryDay, localDate, MAX_ENTRY_MINUTES, stoppedMinutes } from "../entry-time";
 import { invoiceNumbersFor } from "../invoice-numbers";
 import { likePieces } from "../like-pieces";
 import { nonBillableDates } from "../non-billable";
 import { accountQuota, insertWithinQuota, QuotaInsertDuplicate } from "../quota-insert";
-import { dateSchema } from "../schemas/dates";
+import { dateSchema, entryDaySchema } from "../schemas/dates";
 import { featureProcedure, protectedProcedure, router } from "../trpc";
 import { changeEntry, draftProcedures, mergeEntries } from "./entry-drafts";
 
@@ -73,10 +73,21 @@ async function changeDay(ctx: EntryCtx, id: string, change: { minutes: number; n
 }
 
 /**
+ * Refuses a `bulkSet` that would create time on a day too far ahead. Only new time is held to the limit: an entry
+ * already saved on such a day can still be changed or cleared.
+ */
+function assertNewDays(wanted: ReadonlyMap<string, number>, saved: ReadonlyMap<string, unknown>) {
+  for (const [date, minutes] of wanted) {
+    if (minutes > 0 && !saved.has(date)) assertEntryDay(date);
+  }
+}
+
+/**
  * Starts a new running entry. Any already-running timer is stopped first, so only one runs at a time. The quota check
  * refuses early without stopping anything; the one-statement guarded insert decides a race.
  */
 async function startTimerEntry(ctx: EntryCtx, input: { projectId: string; date: string; note: string }) {
+  assertEntryDay(input.date); // before the running timer is stopped
   await assertEntryQuota(ctx, 1);
   const now = new Date();
   const running = await ctx.prisma.timeEntry.findFirst({
@@ -266,7 +277,7 @@ export const entryRouter = router({
       z
         .object({
           projectId: z.string(),
-          date: dateSchema,
+          date: entryDaySchema,
           minutes: minutesSchema.optional(),
           duration: z.string().optional(),
           note: noteSchema,
@@ -334,7 +345,7 @@ export const entryRouter = router({
       z.object({
         id: z.string(),
         projectId: z.string().optional(),
-        date: dateSchema.optional(),
+        date: entryDaySchema.optional(),
         minutes: minutesSchema.optional(),
         note: z.string().trim().max(NOTE_MAX).optional(),
       }),
@@ -403,6 +414,7 @@ export const entryRouter = router({
       });
       const byDate = new Map<string, typeof existing>();
       for (const e of existing) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
+      assertNewDays(wanted, byDate); // before the first write, so a refused day leaves the others unwritten
 
       const result = { created: 0, updated: 0, deleted: 0, skipped: [] as string[] };
       for (const [date, minutes] of wanted) {
@@ -441,7 +453,7 @@ export const entryRouter = router({
     .input(
       z.object({
         projectId: z.string(),
-        dates: z.array(dateSchema).min(1).max(31),
+        dates: z.array(entryDaySchema).min(1).max(31),
         minutes: minutesSchema,
         note: noteSchema,
         skipExisting: z.boolean().default(true),

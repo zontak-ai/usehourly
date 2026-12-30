@@ -10,7 +10,7 @@ import { describeWait, hitRateLimit } from "@/lib/rate-limit";
 import { MAX_TEAMS_JOINED } from "@/lib/team";
 
 import { accountQuota, insertWithinQuota } from "../quota-insert";
-import { dateSchema } from "../schemas/dates";
+import { dateSchema, entryDaySchema } from "../schemas/dates";
 import { activeMembership } from "../team";
 import { featureProcedure, router } from "../trpc";
 
@@ -100,7 +100,7 @@ export const memberRouter = router({
         .object({
           teamId,
           projectId: z.string().max(100),
-          date: dateSchema,
+          date: entryDaySchema,
           minutes: z.number().int().min(1).max(1440).optional(),
           duration: z.string().max(40).optional(),
           note: z.string().trim().max(NOTE_MAX).default(""),
