@@ -7,7 +7,9 @@ import {
   dayPanel,
   dayTotal,
   expect,
+  gapAboveMenu,
   gotoClient,
+  mainMenu,
   newUser,
   openEntryEdit,
   pickClient,
@@ -254,14 +256,6 @@ async function addClient(page: Page, name: string) {
   await page.getByLabel("New client name").fill(name);
   await page.getByRole("button", { name: "Add client" }).click();
   return page.locator("[data-sonner-toast]").filter({ hasText: "Client added. Add its projects next." });
-}
-
-const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main pages" });
-
-/** How far the message's bottom edge is above the menu's top edge, in px; below 0 the two overlap. */
-async function gapAboveMenu(page: Page, message: Locator) {
-  const [box, menu] = await Promise.all([message.boundingBox(), mainMenu(page).boundingBox()]);
-  return box && menu ? menu.y - (box.y + box.height) : Number.NaN;
 }
 
 /** How far the message's bottom edge is from `expected` px above the bottom of the window. */
