@@ -395,6 +395,7 @@ export function QuickAdd({
               <ProjectPicker
                 labelledBy={projectLabel}
                 projects={pickableProjects(clients.data ?? [])}
+                showClient={(clients.data?.length ?? 0) > 1}
                 value={projectId}
                 onChange={remember}
                 onPicked={() => durationRef.current?.focus({ preventScroll: true })}

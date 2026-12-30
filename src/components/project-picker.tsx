@@ -48,16 +48,20 @@ function useIsPhone() {
  * is filled in its client's colour and gives a halo when picked. Up to five projects are all pills; from six, your
  * pinned and recent ones are pills in an order that stays put while the page is open, and "More…" opens the search
  * (type two letters, or press / from anywhere, use the arrow keys, press Enter): it drops down on a computer and opens
- * at the top of the screen on a phone. A star on any row of the search pins it as a pill.
+ * at the top of the screen on a phone. A star on any row of the search pins it as a pill. With more than one client,
+ * each pill names its client under the project's name (issue 1320).
  */
 export function ProjectPicker({
   projects,
+  showClient,
   value,
   onChange,
   onPicked,
   labelledBy,
 }: {
   projects: PickerProject[];
+  /** The account has more than one active client, so each pill names its client. */
+  showClient: boolean;
   /** The id of the words that name the row ("on"). */
   labelledBy?: string;
   value: string;
@@ -167,8 +171,9 @@ export function ProjectPicker({
     />
   );
 
-  const pillClass =
-    "h-9 max-w-full gap-2 rounded-full px-3.5 transition-[background-color,box-shadow] aria-checked:font-semibold";
+  // Two lines need 44px on a phone too, where the button's own `max-md:h-10` would otherwise win.
+  const pillHeight = showClient ? "h-11 max-md:h-11" : "h-9";
+  const pillClass = `${pillHeight} max-w-full gap-2 rounded-full px-3.5 transition-[background-color,box-shadow] aria-checked:font-semibold`;
   const more = (
     <Button
       type="button"
@@ -248,7 +253,14 @@ export function ProjectPicker({
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: colour }}
                 />
-                <span className="truncate font-medium">{p.name}</span>
+                {showClient ? (
+                  <span className="min-w-0 text-left leading-tight">
+                    <span className="block truncate font-medium">{p.name}</span>{" "}
+                    <span className="text-foreground/75 block truncate text-xs font-normal">{p.clientName}</span>
+                  </span>
+                ) : (
+                  <span className="truncate font-medium">{p.name}</span>
+                )}
                 {on && <Check className="size-3.5 shrink-0" strokeWidth={3} aria-hidden />}
               </Button>
             );
