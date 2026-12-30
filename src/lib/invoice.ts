@@ -12,6 +12,8 @@ export type InvoiceEntry = {
   started_at: Date | string | null;
   project_id: string;
   project: { name: string; hourly_rate: number; billable: boolean; client_id?: string };
+  /** "draft" is an assistant's time that waits for the person's approval; absent means confirmed. */
+  state?: string;
 };
 
 export type InvoiceLine = {
@@ -36,6 +38,10 @@ export type InvoiceTotals = {
   /** Minutes on non-billable projects, left off the invoice. */
   skippedMinutes: number;
   runningTimers: number;
+  /** Stored minutes of drafts on billable projects, left off until the person approves them. */
+  waitingMinutes: number;
+  /** Drafts on billable projects whose timer still runs; their minutes are not stored until it is stopped. */
+  waitingTimers: number;
 };
 
 /** Amount for `minutes` at `rateCents`/hour, rounded once per line to the nearest cent. */
@@ -44,11 +50,12 @@ export function amountCents(minutes: number, rateCents: number): number {
 }
 
 /**
- * Whether an invoice bills this entry: a billable project, minutes logged and no running timer. The one rule behind
- * the invoice lines, the entries `invoice.create` marks as billed and the MCP unbilled-time preview.
+ * Whether an invoice bills this entry: approved time only (no draft), a billable project, minutes logged and no running
+ * timer. The one rule behind the invoice lines, the entries `invoice.create` marks as billed and the MCP unbilled-time
+ * preview.
  */
-export function isBilledEntry(e: Pick<InvoiceEntry, "minutes" | "started_at" | "project">): boolean {
-  return e.project.billable && e.minutes > 0 && !e.started_at;
+export function isBilledEntry(e: Pick<InvoiceEntry, "minutes" | "started_at" | "project" | "state">): boolean {
+  return e.state !== "draft" && e.project.billable && e.minutes > 0 && !e.started_at;
 }
 
 export function buildInvoice(entries: InvoiceEntry[], rounding: Rounding = NO_ROUNDING): InvoiceTotals {
@@ -57,8 +64,18 @@ export function buildInvoice(entries: InvoiceEntry[], rounding: Rounding = NO_RO
   let skippedMinutes = 0;
   let runningTimers = 0;
   let loggedMinutes = 0;
+  let waitingMinutes = 0;
+  let waitingTimers = 0;
 
   for (const e of entries) {
+    // A draft is only reported as waiting, and only where approving it would add to the invoice.
+    if (e.state === "draft") {
+      if (e.project.billable) {
+        waitingMinutes += e.minutes;
+        if (e.started_at) waitingTimers += 1;
+      }
+      continue;
+    }
     if (!e.project.billable) {
       skippedMinutes += e.minutes;
       continue;
@@ -98,6 +115,8 @@ export function buildInvoice(entries: InvoiceEntry[], rounding: Rounding = NO_RO
     zeroRateProjects: lines.filter((l) => l.rateCents === 0).map((l) => ({ id: l.projectId, name: l.project })),
     skippedMinutes,
     runningTimers,
+    waitingMinutes,
+    waitingTimers,
   };
 }
 
