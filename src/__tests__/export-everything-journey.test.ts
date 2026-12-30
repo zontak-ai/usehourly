@@ -420,7 +420,7 @@ describe("time on days marked non-billable is in all-entries.csv, flagged, and o
     const plan = await planExport({ entries: ENTRIES, invoices: [], today: TODAY });
     const lines = text(plan.files, "all-entries.csv").replace(BOM, "").split("\r\n");
     expect(lines[0]).toBe(
-      "Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency,Billable day",
+      "Date,Client,Project,Note,Hours (decimal),Total minutes,Billable,Rate (per hour),Amount,Currency,Billable day",
     );
     expect(lines.slice(1, -1)).toEqual([
       "2026-11-02,Acme,Website,hero,1,60,Yes,95,95,USD,Yes",

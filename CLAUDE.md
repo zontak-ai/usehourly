@@ -77,7 +77,7 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 - Do not modify `src/components/ui/`; style where it is used.
 
 ## Testing
-- Scenario tests (journeys), not unit tests. Every bug fix ships with a test that fails without it (put the bug back to prove it). Every new control ships with a test that clicks it and checks the result.
+- Scenario tests (journeys), not unit tests. Every bug fix ships with a test that fails without it (put the bug back to prove it). Every new control ships with a test that clicks it and checks the result. Every new or changed procedure has a test that another user's id is refused, and a test that invalid input is refused with no database call; `procedure-contract.test.ts` already checks that a missing session is refused, for every procedure not on its public list.
 - `npm run ci` is the one gate (CI, `pre-push`, and `pre-commit` runs rules, Biome and `tsc`). Thresholds only ever tighten. Exempt a line only with `check-rules-ok: <reason>`.
 - e2e uses its own D1 folder (`.wrangler/state-e2e`). Never run two servers on the same local D1 files; after a production-build test, kill the preview and its `wrangler`/`workerd` children.
 - Every e2e account starts with `e2e-` and is deleted afterwards. A spec joins `withSharedAccount()` only when every test makes and reads only its own `stamp()` data.

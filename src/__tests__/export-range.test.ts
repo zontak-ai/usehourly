@@ -274,7 +274,7 @@ describe("Export everything as a zip", () => {
     const lines = csv.slice(1).split("\r\n");
     // the zip's file has one more column at the end: whether the entry's day is billable
     expect(lines[0]).toBe(
-      "Date,Client,Project,Note,Hours,Minutes,Billable,Rate (per hour),Amount,Currency,Billable day",
+      "Date,Client,Project,Note,Hours (decimal),Total minutes,Billable,Rate (per hour),Amount,Currency,Billable day",
     );
     // commas, quotes and line breaks inside a note stay inside one field
     expect(csv).toContain('"Homepage, hero & nav"');
@@ -288,7 +288,7 @@ describe("Export everything as a zip", () => {
   it("writes the invoice history with a plain Paid / Unpaid status", async () => {
     const { zip } = await build();
     const csv = await fileIn(zip, "invoices.csv").async("string");
-    expect(csv).toContain("Number,Client,Issued,Due,Paid,Period from,Period to,Hours,Total,Currency,Status");
+    expect(csv).toContain("Number,Client,Issued,Due,Paid,Period from,Period to,Hours (decimal),Total,Currency,Status");
     expect(csv).toContain("INV-2026-001,Acme,2026-04-01,2026-04-15,2026-04-10,2026-03-01,2026-03-31,2.5,250,USD,Paid");
     expect(csv).toContain("INV-2026-002,Fernhill Café,2026-04-30,,,2026-04-01,2026-04-30,2.5,175,USD,Unpaid");
   });

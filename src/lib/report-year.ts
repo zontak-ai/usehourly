@@ -7,5 +7,8 @@ export function reportYear(search: string, thisYear: number): number {
   return Number.isInteger(asked) && asked >= 2000 && asked <= thisYear ? asked : thisYear;
 }
 
-/** The year's range for `expense.list`: the view and the page wrapper ask with this, so they share one cache entry. */
+/**
+ * The year's range for `expense.list`: the view and the page wrapper ask with this, so they share one cache entry.
+ * Totals' export of This year uses it too.
+ */
 export const yearRange = (year: number) => ({ from: `${year}-01-01`, to: `${year}-12-31` });
