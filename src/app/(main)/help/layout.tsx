@@ -15,6 +15,7 @@ import { AppearanceControl } from "../dashboard/_components/header/appearance-co
 import { MobileNav } from "../dashboard/_components/header/mobile-nav";
 import { SideNav } from "../dashboard/_components/header/side-nav";
 import { ThemeSwitcher } from "../dashboard/_components/header/theme-switcher";
+import { TopbarTimer } from "../dashboard/_components/header/topbar-timer";
 
 /**
  * The frame for the Help page: public (linked from anywhere, readable with no account) and kept by the service worker
@@ -22,7 +23,9 @@ import { ThemeSwitcher } from "../dashboard/_components/header/theme-switcher";
  * left menu, search, the light/dark switch, and a plain Account button in place of the named account menu) built without
  * a name or address. A visitor with no account is not shown the app's pages (they would
  * only lead to sign-in): they get a plain header with the logo, Log in, the light/dark switch and, from `sm` up, Create
- * account (on a phone it does not fit, as on the first page).
+ * account (on a phone it does not fit, as on the first page). A signed-in person also gets the clock of a running timer
+ * (issue 1333): it asks for its data in the browser, so the page that the service worker keeps still holds nothing
+ * personal.
  */
 export default async function HelpLayout({ children }: { children: ReactNode }) {
   const signedIn = Boolean((await auth())?.user);
@@ -32,17 +35,20 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
       <SidebarInset className={cn("min-w-0 overflow-x-clip", "[--dashboard-header-height:--spacing(12)]")}>
         <header className="bg-background/50 sticky top-0 z-50 flex h-12 shrink-0 items-center gap-2 backdrop-blur-md">
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
-            <Link
-              href={signedIn ? DASHBOARD_PATH : "/"}
-              className={cn(
-                "flex items-center gap-2 text-base font-semibold",
-                signedIn && "lg:[html[data-nav-position=left]_&]:hidden",
-              )}
-            >
-              <LogoMark className="size-6 shrink-0" aria-hidden />
-              UseHourly
-            </Link>
-            <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-1">
+              <Link
+                href={signedIn ? DASHBOARD_PATH : "/"}
+                className={cn(
+                  "flex shrink-0 items-center gap-2 text-base font-semibold",
+                  signedIn && "lg:[html[data-nav-position=left]_&]:hidden",
+                )}
+              >
+                <LogoMark className="size-6 shrink-0" aria-hidden />
+                <span className="max-sm:topbar-timer:sr-only">UseHourly</span>
+              </Link>
+              {signedIn && <TopbarTimer />}
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               {signedIn ? (
                 <>
                   <GlobalSearch />

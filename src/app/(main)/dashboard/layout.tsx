@@ -36,6 +36,7 @@ import { readSupportNotice } from "@/server/support-notice";
 import { AppearanceControl } from "./_components/header/appearance-control";
 import { MobileNav } from "./_components/header/mobile-nav";
 import { SideNav } from "./_components/header/side-nav";
+import { TopbarTimer } from "./_components/header/topbar-timer";
 import { UserMenu } from "./_components/header/user-menu";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
@@ -119,7 +120,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               {/* No backdrop-filter on a phone: it would make the fixed bottom tab bar (inside this header) position itself against the header instead of the screen. */}
               {/* Stuck to the top on a phone (a slim bar) and on a wide screen (one row); in between, the menu pills take a second row, so it scrolls away instead of covering the page. */}
               <header className="max-sm:bg-background sm:bg-background/85 top-0 z-40 shrink-0 border-b max-sm:sticky sm:backdrop-blur-md lg:sticky print:hidden">
-                <div className="flex w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 lg:px-6">
+                {/* While the clock of a running timer is shown, a phone keeps one row: the word beside the logo gives way. */}
+                <div className="max-sm:topbar-timer:flex-nowrap max-sm:topbar-timer:gap-x-2 flex w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 lg:px-6">
                   <div className="flex min-w-0 items-center gap-1 lg:flex-1 lg:gap-2">
                     <Link
                       href={home}
@@ -127,8 +129,9 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                     >
                       <LogoMark className="size-6 shrink-0" aria-hidden />
                       {/* From 1024 to 1280px the six tabs need the room: the clock alone shows there (the word was cut to "Usel"). */}
-                      <span className="lg:max-xl:sr-only">UseHourly</span>
+                      <span className="max-sm:topbar-timer:sr-only lg:max-xl:sr-only">UseHourly</span>
                     </Link>
+                    <TopbarTimer />
                   </div>
                   <MobileNav />
                   <div className="flex shrink-0 items-center justify-end gap-2 lg:flex-1">

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useProjectShade } from "@/components/project-logo";
 import { lessMotion } from "@/components/time-reward";
 import { TimeTicket } from "@/components/time-ticket";
-import { STOPPED_EVENT, type Stopped, TIMER_LOCK_MS, timerParts, useStopTimer } from "@/components/timer-panel";
+import { STOPPED_EVENT, type Stopped, TIMER_LOCK_MS, useRunningTimer, useStopTimer } from "@/components/timer-panel";
 import { UNDONE_TEXT, useUndoEntry } from "@/components/use-undo-entry";
 import { playClick } from "@/lib/click-sound";
 import { formatDuration } from "@/lib/duration";
@@ -105,13 +105,12 @@ function useRunningNote(entry: { id: string; note: string } | null) {
 export function useTodayTimer({ projectId, projectName, date, note, typedMinutes }: TimerContext & { date: string }) {
   const utils = trpc.useUtils();
   const clients = trpc.clients.list.useQuery();
-  const running = trpc.entry.running.useQuery();
+  const { entry, now, startedAt, runSeconds, seconds, text } = useRunningTimer();
   const start = trpc.entry.start.useMutation();
   const { undo, undoing } = useUndoEntry();
   const resume = trpc.entry.resume.useMutation();
   const shift = trpc.entry.shiftStart.useMutation();
   const { stopTimer, stopping } = useStopTimer();
-  const [now, setNow] = useState(() => Date.now());
   const [stopped, setStopped] = useState<Stopped | null>(null);
   const [shiftedId, setShiftedId] = useState<string | null>(null);
   const lockedUntil = useRef(0);
@@ -124,7 +123,6 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
     lockedUntil.current = Date.now() + TIMER_LOCK_MS;
   }, []);
 
-  const entry = running.data?.started_at ? running.data : null;
   const runningNote = useRunningNote(entry);
 
   const projects: TimerProject[] = pickableProjects(clients.data ?? []);
@@ -150,17 +148,6 @@ export function useTodayTimer({ projectId, projectName, date, note, typedMinutes
     startedHere.current = false;
     runningRow.current?.scrollIntoView({ block: "nearest", behavior: lessMotion() ? "auto" : "smooth" });
   }, [entry]);
-  useEffect(() => {
-    if (!entry) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [entry]);
-
-  const startedAt = entry?.started_at ? new Date(entry.started_at).getTime() : 0;
-  // This run alone (a resumed entry also holds the minutes it had before).
-  const runSeconds = entry ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-  const seconds = (entry?.minutes ?? 0) * 60 + runSeconds;
-  const text = timerParts(seconds).text;
 
   useEffect(() => {
     if (!entry) return;
@@ -444,7 +431,12 @@ function timerIsActive(timer: TodayTimer): boolean {
 export function TimerControls({ timer }: { timer: TodayTimer }) {
   if (!timerIsActive(timer)) return null;
   return (
-    <section aria-label="Timer" className="ring-foreground/10 flex flex-col gap-3 rounded-xl p-3 ring-1">
+    // `data-timer-strip` hides the clock in the top bar while this one is on the page (globals.css).
+    <section
+      aria-label="Timer"
+      data-timer-strip
+      className="ring-foreground/10 flex flex-col gap-3 rounded-xl p-3 ring-1"
+    >
       {timer.stopped ? (
         <TimeTicket timer={timer} />
       ) : timer.entry ? (
