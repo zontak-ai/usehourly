@@ -385,6 +385,10 @@ export const clientEmail = () => `e2e-client-${stamp()}@example.test`;
 /** The first VISIBLE element showing exactly this text (the same time often also appears in hidden menus). */
 export const seen = (scope: Page, text: string) =>
   scope.getByText(text, { exact: true }).locator("visible=true").first();
+/** The top bar of a signed-in page: the header that holds the menu's tabs. */
+export const topBar = (page: Page) =>
+  page.locator("header").filter({ has: page.getByRole("navigation", { name: "Main pages" }) });
+
 /** The month Month's calendar shows: the name between its ‹ › arrows (the page title says "Monthly calendar"). */
 export const shownMonth = (page: Page) =>
   page.getByRole("button", { name: "Previous month" }).locator("xpath=following-sibling::*[1]");

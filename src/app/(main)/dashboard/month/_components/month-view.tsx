@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
@@ -10,6 +10,7 @@ import { PageShell } from "@/components/page-shell";
 import { useProjectFilter } from "@/components/project-filter";
 import { useProjectLogos } from "@/components/project-logo";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePhone } from "@/components/use-page-size";
 import { WaitingLink } from "@/components/waiting-link";
 import { WorkItems } from "@/components/work-items";
 import { writeAddress } from "@/components/write-address";
@@ -47,11 +48,9 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   const today = useToday();
   const [projectId, setProjectId] = useProjectFilter(initialProject);
   const dayRef = useRef<HTMLDivElement>(null);
-  // Bumped when a day is picked, so the right side is brought into view (on a phone it sits above the calendar).
-  const [picks, setPicks] = useState(0);
-  useEffect(() => {
-    if (picks) dayRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [picks]);
+  // Asked here, not in the day card: `usePhone` is false on its first render, and MonthView is mounted before any day is
+  // drawn and stays mounted, so opening a day or a month never draws the wide order first.
+  const phone = usePhone();
   // Quick-add mode: clicking day cells selects them instead of opening the day.
   const [selectMode, setSelectMode] = useState(false);
   const exportChoice = useExportChoice();
@@ -123,7 +122,13 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
   const dayAddress = (d: string) => (d === today ? { month: null, date: null } : { month: d.slice(0, 7), date: d });
   const pickDay = (d: string) => {
     writeAddress({ ...dayAddress(d), view: null }, "push");
-    setPicks((n) => n + 1);
+    // Brings the day panel into view (on a phone it sits above the calendar). There it is often taller than the window,
+    // and "nearest" would show its end, the entries: the start holds the day's name and the form. Instant on a phone,
+    // because the new day is drawn just after the tap with another height, which could move the end of a smooth scroll.
+    // In this handler and not in an effect on `phone`, so rotating the phone never scrolls the page.
+    dayRef.current?.scrollIntoView(
+      phone ? { block: "start", behavior: "instant" } : { block: "nearest", behavior: "smooth" },
+    );
   };
   // ‹ › on the day: the day before or after; past the month's edge that month opens.
   const stepDay = (delta: number) => writeAddress(dayAddress(addDays(day, delta)), "replace");
@@ -251,6 +256,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                     drag={drag}
                     onStep={stepDay}
                     onPick={pickDay}
+                    formFirst={phone}
                   />
                 ) : shown.length === 0 ? (
                   // Export stays reachable on an empty month: "Export a date range…" covers other months too.
