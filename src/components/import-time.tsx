@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { DataPanelHead } from "@/components/data-panel-head";
 import { Notice } from "@/components/notice";
-import { segmentClass } from "@/components/segmented-switch";
+import { SEGMENT_FILL, segmentClass } from "@/components/segmented-switch";
 import { Button } from "@/components/ui/button";
 import { shortDay } from "@/lib/client-list";
 import { formatDuration } from "@/lib/duration";
@@ -152,7 +152,7 @@ function SourceChoice({
     <>
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-semibold">Where is your time now?</legend>
-        <div className="bg-muted flex flex-wrap gap-1 justify-self-start rounded-3xl p-1 sm:rounded-full">
+        <div className={`${SEGMENT_FILL} flex flex-wrap gap-1 justify-self-start rounded-3xl p-1 sm:rounded-full`}>
           {SOURCES.map((s) => (
             <label
               key={s.id}

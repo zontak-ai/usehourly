@@ -1,21 +1,52 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { dayPanel, expect, openEntryEdit, setTheme, startDemo, test } from "./helpers";
+import { dayPanel, expect, openEntryEdit, setTheme, signUpByApi, startDemo, test } from "./helpers";
 
-// Today on a phone, in dark and in light: the page, the cards and the controls are told apart by contrast, measured the
-// WCAG way. A control's edge is measured against the surface it sits on (its parent's background), never its own fill.
+// Today, the search field, the hours calculator and the segmented switches on a phone, and the empty Clients page on a
+// phone and a wide screen, in dark and in light: the page, the cards and the controls are told apart by contrast,
+// measured the WCAG way. A control's edge or fill is measured against the surface it sits on (its parent's background),
+// never its own fill.
 test.use({ viewport: { width: 390, height: 844 } });
 
 type Rgba = { r: number; g: number; b: number; a: number };
-type Colours = { fill: string; edge: string; text: string; surfaces: string[]; opacity: number; height: number };
+type Colours = {
+  fill: string;
+  edge: string;
+  /** The colour of a 1px box-shadow ring, or "" when there is none. */
+  ring: string;
+  text: string;
+  surfaces: string[];
+  opacity: number;
+  height: number;
+};
 
 const EDGE_MIN = 3;
 const TEXT_MIN = 4.5;
+const TRACK_MIN = 1.3; // a segmented track is a fill, not a control's edge: it only has to show; the chosen pill's ring carries the 3:1
 const PHONE_BUTTON_MIN_HEIGHT = 40; // the least a phone button may be; a default-size Button measures 45 px in CI, unchanged by this restyle
 const CANCEL_APART = 1.2; // Cancel has no edge: its grey fill alone must step away from the card
 
-/** Reads a computed colour. Only the sRGB forms are accepted, so a class that yields oklab or oklch fails by name. */
+/** An oklab() colour as sRGB (the matrices of the CSS Color 4 specification), each channel clipped to 0..1. */
+function fromOklab(L: number, a: number, b: number, alpha: number): Rgba {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const gamma = (c: number) => Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
+  return {
+    r: gamma(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    g: gamma(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    b: gamma(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    a: alpha,
+  };
+}
+
+/**
+ * Reads a computed colour. The sRGB forms and oklab() (what a class like bg-foreground/15 computes to) are accepted; a
+ * class that yields another form, such as oklch, fails by name.
+ */
 function parseColour(raw: string, what: string): Rgba {
+  const oklab = raw.match(/^oklab\(\s*([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+  if (oklab) return fromOklab(Number(oklab[1]), Number(oklab[2]), Number(oklab[3]), alphaOf(oklab[4]));
   const legacy = raw.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
   if (legacy) {
     const [r, g, b] = [legacy[1], legacy[2], legacy[3]].map((n) => Number(n) / 255);
@@ -23,7 +54,7 @@ function parseColour(raw: string, what: string): Rgba {
   }
   const srgb = raw.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
   if (srgb) return { r: Number(srgb[1]), g: Number(srgb[2]), b: Number(srgb[3]), a: alphaOf(srgb[4]) };
-  throw new Error(`${what}: unsupported colour format "${raw}" (expected rgb(), rgba() or color(srgb ...))`);
+  throw new Error(`${what}: unsupported colour format "${raw}" (expected rgb(), rgba(), color(srgb ...) or oklab())`);
 }
 
 function alphaOf(raw: string | undefined): number {
@@ -71,9 +102,9 @@ function fillOf(c: Colours, what: string): Rgba {
 async function read(page: Page, control: Locator): Promise<Colours> {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  // A colour mid-fade is neither state, and Chrome reports it as oklab(): a focus edge after the blur, the theme switch,
-  // and the glow a just-logged entry row plays on its background (glowEntry). Wait until every animation that ends has
-  // ended (a cancelled one counts as ended); a looping one (a spinner) never ends, so it is left out.
+  // A colour mid-fade is neither state: a focus edge after the blur, the theme switch, and the glow a just-logged entry
+  // row plays on its background (glowEntry). Wait until every animation that ends has ended (a cancelled one counts as
+  // ended); a looping one (a spinner) never ends, so it is left out.
   await page.evaluate(() =>
     Promise.all(
       document
@@ -87,9 +118,12 @@ async function read(page: Page, control: Locator): Promise<Colours> {
     const s = getComputedStyle(el);
     const surfaces: string[] = [];
     for (let p = el.parentElement; p; p = p.parentElement) surfaces.push(getComputedStyle(p).backgroundColor);
+    // Computed box-shadow lists each shadow as "colour x y blur spread"; the ring is the one that only spreads 1px.
+    const ring = s.boxShadow.match(/((?:rgba?|color|oklab|oklch)\([^()]*\)) 0px 0px 0px 1px/)?.[1] ?? "";
     return {
       fill: s.backgroundColor,
       edge: s.borderTopColor,
+      ring,
       text: s.color,
       surfaces,
       opacity: Number(s.opacity),
@@ -108,6 +142,76 @@ function textOnFill(c: Colours, what: string): number {
 
 function textOnSurface(c: Colours, what: string): number {
   return contrast(blend(parseColour(c.text, `${what} text`), surfaceOf(c, what)), surfaceOf(c, what));
+}
+
+/** Fails under `min`; prints the measured ratio first, so the numbers of both themes stand in the CI log. */
+function atLeast(ratio: number, min: number, what: string) {
+  console.log(`[contrast] ${what}: ${ratio.toFixed(2)}:1 (at least ${min}:1)`);
+  expect(ratio, what).toBeGreaterThanOrEqual(min);
+}
+
+/** A segmented switch: its track shows on the page, the chosen pill's ring reads on the track, and every word reads. */
+async function expectSegments(
+  page: Page,
+  { track, pills, chosen }: { track: Locator; pills: Locator; chosen: Locator },
+  what: string,
+) {
+  const trackColours = await read(page, track);
+  const shows = contrast(fillOf(trackColours, what), surfaceOf(trackColours, what));
+  atLeast(shows, TRACK_MIN, `${what} track`);
+  const on = await read(page, chosen);
+  const ring = blend(parseColour(on.ring, `${what} chosen ring`), surfaceOf(on, what));
+  atLeast(contrast(ring, surfaceOf(on, what)), EDGE_MIN, `${what} chosen pill's ring`);
+  for (const pill of await pills.all()) {
+    const words = (await pill.innerText()).replace(/\s+/g, " ");
+    atLeast(textOnFill(await read(page, pill), what), TEXT_MIN, `${what} words "${words}"`);
+  }
+}
+
+for (const theme of ["dark", "light"] as const) {
+  test(`at 390 px in ${theme}: the search field, the calculator fields and the segmented switches can be seen`, async ({
+    page,
+  }) => {
+    await startDemo(page);
+    const open = async (path: string, shown: Locator) => {
+      await page.goto(path);
+      await expect(shown).toBeVisible();
+      await setTheme(page, theme);
+    };
+
+    await test.step("Account's search field has an edge on the page", async () => {
+      const search = page.getByRole("button", { name: "Search", exact: true }).filter({ hasText: /Search settings/ });
+      await open("/dashboard/account", search);
+      atLeast(edgeRatio(await read(page, search), "Search settings"), EDGE_MIN, `Search settings edge ${theme}`);
+    });
+
+    await test.step("both fields of the hours calculator have an edge on their card", async () => {
+      const times = page.getByLabel("One time per line");
+      await open("/tools/hours-calculator", times);
+      for (const [name, field] of [
+        ["times", times],
+        ["rate", page.getByLabel(/^Hourly rate/)],
+      ] as const) {
+        atLeast(edgeRatio(await read(page, field), name), EDGE_MIN, `calculator ${name} field edge ${theme}`);
+      }
+    });
+
+    await test.step("Totals' period switch", async () => {
+      const period = page.getByRole("group", { name: "Period" });
+      await open("/dashboard/report", period);
+      const pills = period.getByRole("button");
+      const chosen = period.getByRole("button", { pressed: true });
+      await expectSegments(page, { track: period, pills, chosen }, `Totals period ${theme}`);
+    });
+
+    await test.step("the Invoices tabs", async () => {
+      const tabs = page.getByRole("tablist", { name: "Show invoices" });
+      await open("/dashboard/invoices", tabs);
+      const pills = tabs.getByRole("tab");
+      const chosen = tabs.getByRole("tab", { selected: true });
+      await expectSegments(page, { track: tabs, pills, chosen }, `Invoices tabs ${theme}`);
+    });
+  });
 }
 
 for (const theme of ["dark", "light"] as const) {
@@ -190,5 +294,24 @@ for (const theme of ["dark", "light"] as const) {
       await expect(ask).toBeHidden();
       await expect(edits).toHaveCount(entries); // the entry is still listed
     });
+  });
+
+  test(`Clients with no client in ${theme}: the New client button stands out on its card at 390 and 1440 px`, async ({
+    page,
+  }) => {
+    await signUpByApi(page);
+    await page.goto("/dashboard/clients");
+    const add = page.getByRole("button", { name: "New client" });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(add).toBeVisible();
+      await setTheme(page, theme);
+      const button = await read(page, add);
+      const where = `New client at ${width} px ${theme}`;
+      expect(contrast(fillOf(button, where), surfaceOf(button, where)), `${where}: fill`).toBeGreaterThanOrEqual(
+        EDGE_MIN,
+      );
+      expect(textOnFill(button, where), `${where}: words`).toBeGreaterThanOrEqual(TEXT_MIN);
+    }
   });
 }

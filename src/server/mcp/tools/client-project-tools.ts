@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { NAME_MAX } from "@/lib/names";
+
 import { defineTool, type McpTool } from "./core";
 import { round2, toCents } from "./format";
 import { clientRef, dollars, projectRef } from "./inputs";
@@ -13,7 +15,12 @@ export const CLIENT_PROJECT_TOOLS: McpTool[] = [
     description: "Add a client. Names are unique per account.",
     access: "write",
     input: z.object({
-      name: z.string().trim().min(1).max(80).describe("The client's name (unique per account, max 80 characters)"),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(NAME_MAX)
+        .describe("The client's name (unique per account, max 80 characters)"),
       color: z
         .string()
         .regex(/^#[0-9a-fA-F]{6}$/)
@@ -36,7 +43,7 @@ export const CLIENT_PROJECT_TOOLS: McpTool[] = [
     input: z
       .object({
         client: clientRef,
-        name: z.string().trim().min(1).max(80).optional().describe("New display name"),
+        name: z.string().trim().min(1).max(NAME_MAX).optional().describe("New display name"),
         legal_name: z.string().trim().max(150).optional().describe("Empty string clears it"),
         address: z.string().trim().max(300).optional().describe("Empty string clears it"),
       })
@@ -79,7 +86,7 @@ export const CLIENT_PROJECT_TOOLS: McpTool[] = [
     access: "write",
     input: z.object({
       client: clientRef,
-      name: z.string().trim().min(1).max(80).describe("The project's name (max 80 characters)"),
+      name: z.string().trim().min(1).max(NAME_MAX).describe("The project's name (max 80 characters)"),
       hourly_rate: dollars
         .default(0)
         .describe(
@@ -116,7 +123,7 @@ export const CLIENT_PROJECT_TOOLS: McpTool[] = [
     input: z
       .object({
         project: projectRef,
-        name: z.string().trim().min(1).max(80).optional().describe("New project name"),
+        name: z.string().trim().min(1).max(NAME_MAX).optional().describe("New project name"),
         client: clientRef.optional().describe("Move the project to this client"),
         hourly_rate: dollars
           .optional()

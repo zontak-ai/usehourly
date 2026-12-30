@@ -81,6 +81,12 @@ describe("the homepage", () => {
     expect(picture.getAttribute("aria-label")).toMatch(/^The Inbox in UseHourly: 3 drafts from an agent, 3:45 in all/);
   });
 
+  it("#1332: counts the screens it shows", () => {
+    const [section] = page.querySelectorAll("#see-it");
+    expect(section.text).toContain("Three real screens");
+    expect(texts('[role="tab"]', section)).toEqual(["Time", "Inbox", "Invoices"]);
+  });
+
   it("promises proof only when there is some, and approval only by the person", () => {
     expect(page.text).toContain("with proof of what it did when it has any");
     expect(page.text).toContain("with proof of the work when it has any");

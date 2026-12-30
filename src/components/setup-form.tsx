@@ -4,11 +4,13 @@ import { useId, useState } from "react";
 
 import { toast } from "sonner";
 
+import { CharactersLeft } from "@/components/characters-left";
 import { useCurrency } from "@/components/currency-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { currencySymbol, RATE_HINT, rateCents } from "@/lib/money";
+import { NAME_MAX } from "@/lib/names";
 import { browserStorage, rememberNewProject } from "@/lib/picked-project";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
@@ -36,6 +38,9 @@ export function SetupForm({
   const createClient = trpc.clients.create.useMutation();
   const createProject = trpc.project.create.useMutation();
   const [pending, setPending] = useState(false);
+  // Held so the count of characters left follows the typing. A said name can be longer than the box takes.
+  const [client, setClient] = useState((clientName ?? "").slice(0, NAME_MAX));
+  const [project, setProject] = useState("");
   // Work you do not bill (admin, your own business): no rate, and it never shows "No hourly rate yet".
   const [unbilled, setUnbilled] = useState(false);
   const rateId = useId();
@@ -55,7 +60,7 @@ export function SetupForm({
     setPending(true);
     try {
       const id = clientId ?? (await createClient.mutateAsync({ name: String(fd.get("client")) })).id;
-      const project = await createProject.mutateAsync({
+      const made = await createProject.mutateAsync({
         clientId: id,
         name: String(fd.get("project")),
         hourlyRate: unbilled ? 0 : rateCents(fd.get("rate")),
@@ -63,12 +68,15 @@ export function SetupForm({
         ...(bar && { website: website.url }),
       });
       // The project just made is the one Log time starts on (issue 431: testers logged to "General" without noticing).
-      rememberNewProject(browserStorage(), project.id);
+      rememberNewProject(browserStorage(), made.id);
       await utils.clients.list.invalidate();
       form.reset();
+      // reset() does not clear React state.
+      setClient("");
+      setProject("");
       setUnbilled(false);
       toast.success("Project added.");
-      onDone?.(project.id);
+      onDone?.(made.id);
     } catch (err) {
       toastError(err, "Couldn't save that. Please try again.");
     } finally {
@@ -87,25 +95,34 @@ export function SetupForm({
       className={`flex flex-wrap items-end gap-2 ${bar ? "w-full max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]" : ""}`}
     >
       {!clientId && (
-        <Input
-          name="client"
-          aria-label="Client name"
-          placeholder="Client (e.g. Acme)"
-          required
-          className="w-44"
-          defaultValue={clientName}
-          autoFocus={!clientName}
-        />
+        <div className="grid w-44 gap-1">
+          <CharactersLeft length={client.length} max={NAME_MAX} />
+          <Input
+            name="client"
+            aria-label="Client name"
+            placeholder="Client (e.g. Acme)"
+            required
+            maxLength={NAME_MAX}
+            value={client}
+            onChange={(e) => setClient(e.target.value)}
+            autoFocus={!clientName}
+          />
+        </div>
       )}
-      <Input
-        name="project"
-        aria-label="Project name"
-        placeholder="Project (e.g. Website)"
-        required
-        autoFocus={bar || Boolean(clientName)}
-        onKeyDown={escapeToCancel}
-        className={bar ? "max-sm:col-span-2 sm:min-w-0 sm:flex-1" : "w-44"}
-      />
+      <div className={`grid gap-1 ${bar ? "max-sm:col-span-2 sm:min-w-0 sm:flex-1" : "w-44"}`}>
+        <CharactersLeft length={project.length} max={NAME_MAX} />
+        <Input
+          name="project"
+          aria-label="Project name"
+          placeholder="Project (e.g. Website)"
+          required
+          maxLength={NAME_MAX}
+          value={project}
+          onChange={(e) => setProject(e.target.value)}
+          autoFocus={bar || Boolean(clientName)}
+          onKeyDown={escapeToCancel}
+        />
+      </div>
       {/* A real label, the same words as the edit form (issue 431: a placeholder alone left the rate unnoticed). */}
       <div className={`grid gap-1 ${bar ? "shrink-0 max-sm:w-full sm:w-32" : "w-32 shrink-0"}`}>
         <Label htmlFor={rateId} className="text-xs">
@@ -129,13 +146,13 @@ export function SetupForm({
           <Label htmlFor={websiteId} className="text-xs">
             Website (optional)
           </Label>
-          {/* Not type="url": the browser would refuse a bare magsmith.com, which parseWebsite completes. */}
+          {/* Not type="url": the browser would refuse a bare example.com, which parseWebsite completes. */}
           <Input
             id={websiteId}
             name="website"
             inputMode="url"
             autoComplete="url"
-            placeholder="magsmith.com"
+            placeholder="example.com"
             onKeyDown={escapeToCancel}
           />
         </div>

@@ -14,6 +14,7 @@ import { AgentsView } from "@/app/(main)/dashboard/agents/_components/agents-vie
 
 import { sqliteWorld } from "./billed-world";
 import { screen } from "./helpers/drawn-screen";
+import { stubFormFields } from "./helpers/form-fields";
 import { mount } from "./helpers/hook-runtime";
 import { callToolOverHttp, rpcOverHttp } from "./helpers/mcp-http-call";
 
@@ -240,17 +241,7 @@ describe("the ways to the Agents page", () => {
 
   /** Fills in the sign-up form at this address and sends it; returns where the person goes. */
   async function signUpAt(search: string) {
-    const Real = FormData;
-    // A form's fields, given as pairs: node's own FormData reads no form.
-    vi.stubGlobal(
-      "FormData",
-      class extends Real {
-        constructor(fields: [string, string][]) {
-          super();
-          for (const [name, value] of fields) this.set(name, value);
-        }
-      },
-    );
+    stubFormFields();
     vi.stubGlobal("window", { location: { search } });
     const form = mount(RegisterForm, undefined).value as ReactElement<{ onSubmit: (e: unknown) => Promise<void> }>;
     const fields = Object.entries({ name: "Sam", email: "sam@x.invalid", password: "long enough" });

@@ -4,10 +4,12 @@ import { useState } from "react";
 
 import { toast } from "sonner";
 
+import { CharactersLeft } from "@/components/characters-left";
 import { useCurrency } from "@/components/currency-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { currencySymbol, RATE_HINT, rateCents } from "@/lib/money";
+import { NAME_MAX } from "@/lib/names";
 import { firstRunNames, saveFirstRun } from "@/lib/quick-start";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
@@ -67,9 +69,12 @@ export function FirstRun({ onSaved }: { onSaved: (made: FirstClient) => void }) 
         <p className="text-muted-foreground mt-1 text-base">Add your first client, then log time for them.</p>
       </div>
       <div className="flex flex-col gap-2">
-        <label htmlFor="first-run-client" className="text-base font-medium">
-          Your first client
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <label htmlFor="first-run-client" className="text-base font-medium">
+            Your first client
+          </label>
+          <CharactersLeft length={answer.length} max={NAME_MAX} />
+        </div>
         <Input
           id="first-run-client"
           value={answer}
@@ -77,7 +82,7 @@ export function FirstRun({ onSaved }: { onSaved: (made: FirstClient) => void }) 
           placeholder="Like Northwind Bakery"
           aria-describedby="first-run-client-hint"
           className="h-12 text-base"
-          maxLength={80}
+          maxLength={NAME_MAX}
           autoFocus
         />
         <p id="first-run-client-hint" className="text-muted-foreground text-sm">
@@ -85,16 +90,19 @@ export function FirstRun({ onSaved }: { onSaved: (made: FirstClient) => void }) 
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <label htmlFor="first-run-project" className="text-base font-medium">
-          First project (optional)
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <label htmlFor="first-run-project" className="text-base font-medium">
+            First project (optional)
+          </label>
+          <CharactersLeft length={project.length} max={NAME_MAX} />
+        </div>
         <Input
           id="first-run-project"
           value={project}
           onChange={(e) => setProject(e.target.value)}
           placeholder="Like Website"
           className="h-12 text-base"
-          maxLength={80}
+          maxLength={NAME_MAX}
         />
       </div>
       <div className="flex flex-col gap-2">

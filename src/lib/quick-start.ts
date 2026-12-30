@@ -1,3 +1,5 @@
+import { NAME_MAX } from "@/lib/names";
+
 /** Quick picks under "How long?" on Today: tapping one fills the time field. `short` is the phone's shorter wording. */
 export const DURATION_CHIPS = [
   { label: "30 min", short: "30m", minutes: 30 },
@@ -8,8 +10,8 @@ export const DURATION_CHIPS = [
 /** Name given to the first project when the first-run card's "First project (optional)" box is left empty. */
 export const DEFAULT_PROJECT_NAME = "General";
 
-/** Client and project names: trimmed, runs of spaces made one, at most 80 characters (the server's limit). */
-const foldName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 80);
+/** Client and project names: trimmed, runs of spaces made one, cut at the server's limit (`NAME_MAX`). */
+const foldName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
 
 /**
  * First run asks for "Your first client" and an optional "First project" (2026-11-06: testers read the old "Who do you

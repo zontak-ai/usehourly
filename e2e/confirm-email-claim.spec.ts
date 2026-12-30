@@ -361,7 +361,20 @@ test("a reset link of an account without data asks nothing", async ({ page, brow
   await expect(owner.getByText(QUESTION)).toHaveCount(0);
   await expect(owner.getByRole("radio")).toHaveCount(0);
 
-  await choosePassword(owner, SAVE);
+  // Calls, not HTTP requests: two calls of the same moment share one batched request, whose path names both.
+  const calls: string[] = [];
+  owner.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/trpc/")) calls.push(...pathname.slice("/api/trpc/".length).split(","));
+  });
+  await owner.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
+  await owner.getByLabel("New password again").fill(NEW_PASSWORD);
+  await owner.getByRole("button", { name: SAVE }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
   await expect(owner.getByText(RESET, { exact: true })).toBeVisible();
+  expect(calls.filter((name) => name === "account.resetPassword")).toHaveLength(1);
+  await expect(owner.getByText(/This link has expired/)).toHaveCount(0);
   await context.close();
 });

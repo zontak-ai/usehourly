@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 
+import { CharactersLeft } from "@/components/characters-left";
 import { useAccountCurrency } from "@/components/currency-provider";
 import { ExampleInvoice } from "@/components/example-invoice";
 import { LogoPicker } from "@/components/logo-picker";
@@ -19,11 +20,16 @@ import { feature } from "@/lib/features";
 import { type InvoiceEvery, isInvoiceEvery, scheduleHint, scheduleOf } from "@/lib/invoice-schedule";
 import { fileToLogo } from "@/lib/logo";
 import { CURRENCIES, type CurrencyCode, currencySymbol, isCurrency, rateCents } from "@/lib/money";
+import { NAME_MAX } from "@/lib/names";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
 import { ListRateField } from "./list-rate-field";
 import { RoundingFields } from "./rounding-fields";
+
+// The longest "Name on invoices" and "Address on invoices"; each box stops there.
+const LEGAL_NAME_MAX = 150;
+const ADDRESS_MAX = 300;
 
 /**
  * How often this client is invoiced (issue 100): when I choose, every month, or every 2 weeks from a start date. With a
@@ -208,37 +214,46 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="flex flex-col gap-4">
           <div className="grid gap-1.5">
-            <Label htmlFor={`cn-${id}`}>Name in UseHourly</Label>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <Label htmlFor={`cn-${id}`}>Name in UseHourly</Label>
+              <CharactersLeft length={name.length} max={NAME_MAX} />
+            </div>
             <Input
               id={`cn-${id}`}
               name="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              maxLength={80}
+              maxLength={NAME_MAX}
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor={`cf-${id}`}>Name on invoices</Label>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <Label htmlFor={`cf-${id}`}>Name on invoices</Label>
+              <CharactersLeft length={legalName.length} max={LEGAL_NAME_MAX} />
+            </div>
             <Input
               id={`cf-${id}`}
               name="legalName"
               value={legalName}
               onChange={(e) => setLegalName(e.target.value)}
               placeholder={name || c.name}
-              maxLength={150}
+              maxLength={LEGAL_NAME_MAX}
             />
             <p className="text-foreground/60 text-xs">Their full or company name. Leave empty to use the name above.</p>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor={`ca-${id}`}>Address on invoices</Label>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <Label htmlFor={`ca-${id}`}>Address on invoices</Label>
+              <CharactersLeft length={address.length} max={ADDRESS_MAX} />
+            </div>
             <Textarea
               id={`ca-${id}`}
               name="address"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               rows={3}
-              maxLength={300}
+              maxLength={ADDRESS_MAX}
               placeholder={"500 Market St\nSan Francisco, CA 94105"}
             />
           </div>

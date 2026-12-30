@@ -21,7 +21,8 @@ import { ThemeSwitcher } from "../dashboard/_components/header/theme-switcher";
  * once opened, so it holds NOTHING personal. A signed-in person gets the app's own navigation (the tab bar, the optional
  * left menu, search, the light/dark switch, and a plain Account button in place of the named account menu) built without
  * a name or address. A visitor with no account is not shown the app's pages (they would
- * only lead to sign-in): they get a plain header with the logo, Log in and Create account.
+ * only lead to sign-in): they get a plain header with the logo, Log in, the light/dark switch and, from `sm` up, Create
+ * account (on a phone it does not fit, as on the first page).
  */
 export default async function HelpLayout({ children }: { children: ReactNode }) {
   const signedIn = Boolean((await auth())?.user);
@@ -65,7 +66,7 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
                   </Link>
                   <Link
                     href="/auth/v2/register"
-                    className="border-tint-edge bg-tint text-foreground hover:bg-tint-hover rounded-lg border px-2.5 py-2 text-sm font-medium whitespace-nowrap sm:px-3"
+                    className="border-tint-edge bg-tint text-foreground hover:bg-tint-hover rounded-lg border px-3 py-2 text-sm font-medium whitespace-nowrap max-sm:hidden"
                   >
                     Create account
                   </Link>

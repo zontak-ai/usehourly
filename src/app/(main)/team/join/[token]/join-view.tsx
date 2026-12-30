@@ -8,6 +8,7 @@ import { TRPCClientError } from "@trpc/client";
 
 import { LogoMark } from "@/components/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useSendOnce } from "@/components/use-send-once";
 import { signOutOfDevice } from "@/lib/sign-out";
 import { trpc } from "@/lib/trpc";
 
@@ -21,6 +22,7 @@ export function JoinView({ token }: { token: string }) {
   // A protected query doubles as the "are you signed in?" check, as on the app-connect screen; it also tells us who.
   const me = trpc.account.me.useQuery(undefined, { retry: false });
   const accept = trpc.member.accept.useMutation();
+  const sendOnce = useSendOnce();
   const [joined, setJoined] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -36,10 +38,12 @@ export function JoinView({ token }: { token: string }) {
     signOutOfDevice({ callbackUrl: `/auth/v2/login?next=${encodeURIComponent(`/team/join/${token}`)}` });
 
   async function join() {
-    setProblem(null);
     try {
-      const res = await accept.mutateAsync({ token });
-      setJoined(res.ownerName);
+      await sendOnce(async () => {
+        setProblem(null);
+        const res = await accept.mutateAsync({ token });
+        setJoined(res.ownerName);
+      });
     } catch (err) {
       setProblem(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     }

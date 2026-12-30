@@ -2,12 +2,12 @@
  * A project's website (2026-11-06, migration 0041). The browser checks it before a save and the server checks it again
  * (the browser check can be skipped), so only an address that passed here is ever stored and drawn as a link.
  */
-export const WEBSITE_ERROR = "That doesn't look like a web address. Try magsmith.com.";
+export const WEBSITE_ERROR = "That doesn't look like a web address. Try example.com.";
 const MAX_WEBSITE_CHARS = 300;
 
 export type WebsiteCheck = { ok: true; url: string | null } | { ok: false; message: string };
 
-// A scheme such as "javascript:" or "ftp:". "magsmith.com:8080" is a host and a port, not a scheme (a digit follows).
+// A scheme such as "javascript:" or "ftp:". "example.com:8080" is a host and a port, not a scheme (a digit follows).
 const OTHER_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
 // At least two labels, no empty label, no space.
 const DOTTED_HOST = /^[^.\s]+(\.[^.\s]+)+$/;

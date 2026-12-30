@@ -1,9 +1,55 @@
-import { clientRow, expect, gotoClient, startDemo, startFreshAccount, test } from "./helpers";
+import { clientRow, expect, gotoClient, signUpByApi, startDemo, startFreshAccount, test } from "./helpers";
 
 /**
  * Clients: "New client" is a button in the page header that opens the form as a card at the top of the list; an empty page has
- * the big dashed card instead. The numbers that used to sit in three tiles are one line under the title.
+ * a card with a New client button instead. The numbers that used to sit in three tiles are one line under the title.
  */
+test("with no clients the page has one New client button, and name boxes say what is left near their limit", async ({
+  page,
+  audit,
+}) => {
+  await signUpByApi(page);
+  await page.goto("/dashboard/clients");
+  const add = page.getByRole("button", { name: "New client" });
+  const counts = page.getByText(/characters? left/);
+
+  await test.step("the empty page has exactly one New client button", async () => {
+    await expect(page.getByText("No clients yet")).toBeVisible();
+    await expect(add).toHaveCount(1);
+    await audit("Clients with no client");
+  });
+
+  await test.step("the button opens the form, and a long name counts down while typing", async () => {
+    await add.click();
+    const name = page.getByLabel("New client name");
+    await expect(name).toBeFocused();
+    await name.pressSequentially("a".repeat(75));
+    await expect(page.getByText("5 characters left")).toBeVisible();
+    await name.pressSequentially("a".repeat(6)); // 81 typed characters: the box keeps 80
+    await expect(name).toHaveValue("a".repeat(80));
+    await expect(page.getByText("0 characters left")).toBeVisible();
+    await name.fill("Fernhill");
+    await expect(counts).toHaveCount(0);
+    await page.getByRole("button", { name: "Add client" }).click();
+  });
+
+  const profile = page.getByRole("region", { name: "Fernhill" });
+
+  await test.step("Billing details says what the usual rate does, and counts the client's name", async () => {
+    await profile.getByRole("tab", { name: "Billing" }).click();
+    await expect(page.getByText(/The rate you bill is set on each project/)).toBeVisible();
+    await page.getByLabel("Name in UseHourly").fill("a".repeat(75));
+    await expect(page.getByText("5 characters left")).toBeVisible();
+  });
+
+  await test.step("Add a project counts the project's name", async () => {
+    await profile.getByRole("tab", { name: /^Projects/ }).click();
+    await page.getByRole("button", { name: "Add a project for Fernhill" }).first().click();
+    await page.getByLabel("Project name").fill("a".repeat(75));
+    await expect(page.getByText("5 characters left")).toBeVisible();
+  });
+});
+
 test("a new client is added from the card in place, and the title line counts clients, projects and the month", async ({
   page,
 }) => {

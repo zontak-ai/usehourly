@@ -1,6 +1,7 @@
 import { latestEntryDay } from "@/lib/dates";
 import { parseDuration } from "@/lib/duration";
 import { formatCount } from "@/lib/money";
+import { NAME_MAX } from "@/lib/names";
 import { NOTE_MAX } from "@/lib/notes";
 
 /**
@@ -17,7 +18,6 @@ export const IMPORT_CHUNK = 300;
 export const CHECK_CHUNK = 1_000;
 export const DEFAULT_CLIENT = "No client";
 export const DEFAULT_PROJECT = "General";
-const NAME_MAX = 80;
 
 export type ImportRow = {
   client: string;

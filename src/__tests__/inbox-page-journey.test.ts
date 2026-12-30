@@ -18,6 +18,7 @@ import { useUndoEntry } from "@/components/use-undo-entry";
 import type { InboxDraft, InboxQuestion } from "@/lib/inbox";
 
 import { screen } from "./helpers/drawn-screen";
+import { stubFormFields } from "./helpers/form-fields";
 import { mount } from "./helpers/hook-runtime";
 
 /**
@@ -46,6 +47,7 @@ vi.mock("react", async (real) => ({
   ...(await real<object>()),
   ...(await import("./helpers/hook-runtime")).hookRuntime,
 }));
+vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/trpc", () => {
   const query = (name: string) => ({
@@ -157,17 +159,7 @@ describe("the menu's count after an action elsewhere (issue 1043)", () => {
   });
 
   it("a saved project edit refreshes the drafts, whose lines name the project", async () => {
-    const Real = FormData;
-    // A form's fields, given as pairs: node's own FormData reads no form.
-    vi.stubGlobal(
-      "FormData",
-      class extends Real {
-        constructor(fields: [string, string][]) {
-          super();
-          for (const [name, value] of fields) this.set(name, value);
-        }
-      },
-    );
+    stubFormFields();
     const fields = Object.entries({ name: "Renamed", clientId: "c1", rate: "100", website: "" });
     const submit = { preventDefault: () => undefined, currentTarget: fields } as unknown;
     await mount(useProjectEditing, undefined).value.saveProject(submit as React.FormEvent<HTMLFormElement>, "p1");
@@ -629,5 +621,9 @@ describe("open questions in the count, while loading and in the empty state (iss
     expect(page.skeletons()).toBe(0);
     expect(page.text()).toContain("Nothing is waiting");
     expect(page.text()).toContain("Questions it asks you show here too.");
+    // Issue 1332: a person without an agent learns that the page can be left alone.
+    expect(page.text()).toContain("Without an agent, there is nothing to do here.");
+    expect(page.link("Agents")).toBe("/dashboard/agents");
+    expect(page.text()).not.toMatch(/assistant/i);
   });
 });

@@ -2,6 +2,8 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+import Link from "next/link";
+
 import { TRPCClientError } from "@trpc/client";
 import { CheckCheck, Inbox } from "lucide-react";
 
@@ -340,7 +342,7 @@ function AgentLog() {
 }
 
 /**
- * What waits for the person: the assistant's open questions, then the drafts it logged, by day with their proof, to
+ * What waits for the person: the agent's open questions, then the drafts it logged, by day with their proof, to
  * approve or reject one by one or all at once.
  */
 export function InboxView() {
@@ -403,7 +405,16 @@ export function InboxView() {
             )}
             {isNothingWaiting && (
               <EmptyState icon={Inbox} title="Nothing is waiting" className="py-14">
-                Time your assistant logs shows here, for you to check and approve. Questions it asks you show here too.
+                <p>
+                  Time your agent logs shows here, for you to check and approve. Questions it asks you show here too.
+                </p>
+                <p>
+                  Without an agent, there is nothing to do here. You can connect one on{" "}
+                  <Link href="/dashboard/agents" className="text-foreground inline-block py-1 font-medium underline">
+                    Agents
+                  </Link>
+                  .
+                </p>
               </EmptyState>
             )}
             {days.map((day) => (

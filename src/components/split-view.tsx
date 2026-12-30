@@ -31,7 +31,10 @@ export function SplitView({
   /** Why the card has no header band of its own (the page check asks for a reason). */
   headerless: string;
   detailClassName?: string;
-  /** A 20rem list instead of 17rem, for rows that carry an amount and a state beside the name (Invoices). */
+  /**
+   * A 20rem list already from 768px, for rows that carry an amount and a state beside the name (Invoices). Without it
+   * the list is 17rem, and 20rem from 1280px.
+   */
   wideList?: boolean;
   children: ReactNode;
 }) {
@@ -40,7 +43,9 @@ export function SplitView({
       data-headerless={headerless}
       data-view={view}
       className={`group/split bg-card grid overflow-clip rounded-xl border print:block print:border-0 ${
-        wideList ? "md:grid-cols-[20rem_minmax(0,1fr)]" : "md:grid-cols-[17rem_minmax(0,1fr)]"
+        wideList
+          ? "md:grid-cols-[20rem_minmax(0,1fr)]"
+          : "md:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)]"
       }`}
     >
       {/* Printing shows the chosen item only (also from a phone's list screen). */}
@@ -111,7 +116,9 @@ export function SplitRow({
     >
       {leading}
       <span className="min-w-0">
-        <span className={`block truncate text-sm ${quiet ? "text-foreground/80 font-medium" : "font-semibold"}`}>
+        <span
+          className={`line-clamp-2 text-sm break-words ${quiet ? "text-foreground/80 font-medium" : "font-semibold"}`}
+        >
           {title}
         </span>
         <span className="text-foreground/70 block truncate text-xs">{line}</span>

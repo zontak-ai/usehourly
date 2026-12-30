@@ -6,8 +6,8 @@ import { feature } from "@/lib/features";
 import type { AccountMe } from "./account-section";
 
 /**
- * What is left to set up on the account: a few small steps, with a ring that says how many are done. Nothing here moves.
- * Once every step is done there is nothing to say, so it shows nothing.
+ * What is left to set up on the account: a few small steps, with a bar and a figure that say how many are done. Nothing
+ * here moves. Once every step is done there is nothing to say, so it shows nothing.
  */
 export function AccountChecklist({ me }: { me: AccountMe }) {
   const all: [string, boolean, string, boolean][] = [
@@ -29,11 +29,11 @@ export function AccountChecklist({ me }: { me: AccountMe }) {
   return (
     <section
       aria-label="Account setup"
-      className="bg-card ring-foreground/10 flex items-center gap-5 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1"
+      className="bg-card ring-foreground/10 flex flex-col gap-3 rounded-3xl p-5 shadow-[var(--shadow-sheet)] ring-1 lg:flex-row lg:items-center lg:gap-5"
     >
-      <div className="relative shrink-0">
+      <div className="flex shrink-0 items-center gap-3">
         <ShareBar fraction={done / steps.length} label={`${done} of ${steps.length} set up`} />
-        <span className="font-display absolute inset-0 grid place-content-center text-lg font-extrabold">
+        <span className="font-display text-lg font-extrabold tabular-nums">
           {done}/{steps.length}
         </span>
       </div>

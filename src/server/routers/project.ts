@@ -6,6 +6,7 @@ import { type BudgetPeriod, type BudgetUnit, budgetStatus, usedAmount } from "@/
 import { DATE_RE, isRealDate } from "@/lib/dates";
 import { isDemoSession } from "@/lib/demo";
 import { inGroups } from "@/lib/entry-sync";
+import { NAME_MAX } from "@/lib/names";
 import { parseWebsite } from "@/lib/web-address";
 
 import { projectLogoSchema } from "../logo-schema";
@@ -54,7 +55,7 @@ export const projectRouter = router({
     .input(
       z.object({
         clientId: z.string(),
-        name: z.string().trim().min(1).max(80),
+        name: z.string().trim().min(1).max(NAME_MAX),
         hourlyRate: z.number().int().min(0).max(10_000_00).default(0),
         billable: z.boolean().default(true),
         website: websiteInput,
@@ -104,7 +105,7 @@ export const projectRouter = router({
       z
         .object({
           id: z.string(),
-          name: z.string().trim().min(1).max(80).optional(),
+          name: z.string().trim().min(1).max(NAME_MAX).optional(),
           clientId: z.string().optional(),
           hourlyRate: z.number().int().min(0).max(10_000_00).optional(),
           billable: z.boolean().optional(),

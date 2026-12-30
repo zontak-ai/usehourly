@@ -97,10 +97,11 @@
   --blend-1: #7cc4ec;
   --blend-2: #5aa8e6;
   --blend-3: #2563c9;
-  /* Layers: page < card < control, so each step reads apart. A control edge keeps 3:1 against the card it sits on.
-     Colours carry a meaning: pale blue = quick add (the minute buttons), neutral grey = Cancel. */
+  /* Layers: page < card < control, so each step reads apart. A control edge keeps 3:1 against the card and the bare
+     page (Account's search field stands on it). Colours carry a meaning: pale blue = quick add (the minute buttons),
+     neutral grey = Cancel. */
   --control: #ffffff;
-  --control-edge: #8b8f97;
+  --control-edge: #7f838b;
   --field: #f3f2ee;
   --chip-bg: #e4ecfa;
   --chip-edge: #6a8cd2;
@@ -374,7 +375,7 @@ textarea,
   --success-soft: oklch(0.955 0.05 141);
   --shadow-sheet: 0 1px 2px rgb(27 31 39 / 0.04);
   --control: #ffffff;
-  --control-edge: #8b8f97;
+  --control-edge: #7f838b;
   --field: #f3f2ee;
   --chip-bg: #e4ecfa;
   --chip-edge: #6a8cd2;
