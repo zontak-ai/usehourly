@@ -215,7 +215,8 @@ describe("Clients split view: hours without a rate", () => {
     const clientRows = JSON.parse(JSON.stringify(listed)) as ClientRow[];
     const unbilledOf = (c: { id: string }) => unbilled.find((u) => u.clientId === c.id);
     const groups = groupClientList(clientRows, unbilledOf, () => undefined);
-    const words = (html: string) => html.replace(/<[^>]+>/g, "");
+    // The text between the tags of React's own output, to read what a person sees. It does not sanitize anything.
+    const words = (html: string) => html.split(/<[^>]*>/).join("");
 
     const acme = () => {
       const client = clientRows.find((c) => c.id === "c1");
