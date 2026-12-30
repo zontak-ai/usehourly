@@ -9,6 +9,7 @@ import { ReportView } from "@/app/(main)/dashboard/report/_components/report-vie
 import { TotalsView } from "@/app/(main)/dashboard/report/_components/totals-view";
 import { PeriodStepper } from "@/components/period-stepper";
 import { SegmentedSwitch } from "@/components/segmented-switch";
+import { SharePanel } from "@/components/share-export-menu";
 import { formatDuration } from "@/lib/duration";
 import { formatMoney } from "@/lib/money";
 import type { TotalsTab } from "@/lib/totals-address";
@@ -19,9 +20,10 @@ import { totalsWorld } from "./helpers/totals-world";
 
 /**
  * The Totals page (issues 828 and 829): which view an address opens, what each period shows, what it says without
- * figures, and the client lines with their projects. The page runs on the small stand-in for React's hooks, over a
- * stand-in for the browser's address and for the tRPC client; `totals.summary` and `totals.clientProjects` themselves
- * are the real procedures on a migrated SQLite, asked with the input the page asked for.
+ * figures, the client lines with their projects, and the Export link (issue 1343). The page runs on the small stand-in
+ * for React's hooks, over a stand-in for the browser's address and for the tRPC client; `totals.summary` and
+ * `totals.clientProjects` themselves are the real procedures on a migrated SQLite, asked with the input the page asked
+ * for.
  */
 
 type Input = { period: "month" | "year" | "all"; today: string; currency?: "EUR" | "USD" };
@@ -53,6 +55,8 @@ vi.mock("react", async (real) => {
   };
 });
 vi.mock("next/link", () => ({ default: "a" }));
+// The export form is not drawn: these tests read what it is handed. e2e/totals-periods.spec.ts proves it and its file.
+vi.mock("@/components/range-export", () => ({ RangeExport: () => null }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => router.params }));
 vi.mock("@/components/currency-provider", async () => {
   const { formatMoney } = await import("@/lib/money");
@@ -404,6 +408,84 @@ describe("clients billed in more than one currency", () => {
     expect(month.page.propsOf(CurrencySelect).currencies).toEqual(["USD", "EUR"]);
 
     expect(await pickEuro(month)).toContain("Hours0:30");
+  });
+});
+
+describe("the Export link (issue 1343)", () => {
+  /** One period's view on its own, so that it keeps whether the form is open. */
+  function totalsOf(period: "month" | "year" | "all") {
+    browser("/dashboard/report");
+    const view = mount(PeriodTotals, { period });
+    return { page: screen(view), render: () => view.rerender({ period }) };
+  }
+
+  /** What the open export form is handed. */
+  const form = (page: ReturnType<typeof screen>) => page.propsOf(SharePanel);
+  const NO_FORM = "No SharePanel is shown";
+
+  it("This month hands the form the whole month, also a short one", () => {
+    vi.setSystemTime(new Date(2026, 1, 10, 12));
+    const { page } = totalsOf("month");
+    expect(() => form(page)).toThrow(NO_FORM);
+
+    page.press("Export");
+
+    expect(form(page)).toMatchObject({
+      panel: "range",
+      projectId: "",
+      defaultFrom: "2026-02-01",
+      defaultTo: "2026-02-28",
+    });
+  });
+
+  it("This year hands the form January 1 to December 31, and a second press closes it", () => {
+    const { page } = totalsOf("year");
+
+    page.press("Export");
+    expect(form(page)).toMatchObject({ defaultFrom: "2026-01-01", defaultTo: "2026-12-31" });
+
+    page.press("Export");
+    expect(() => form(page)).toThrow(NO_FORM);
+  });
+
+  it("the form closes itself", () => {
+    const { page } = totalsOf("month");
+    page.press("Export");
+
+    form(page).onClose();
+
+    expect(() => form(page)).toThrow(NO_FORM);
+  });
+
+  it("is there beside the empty card", async () => {
+    const { page, render } = totalsOf("month");
+    expect(await answered(totalsWorld(), "u3", page, render)).toContain(EMPTY);
+
+    page.press("Export");
+
+    expect(form(page)).toMatchObject({ defaultFrom: "2026-10-01", defaultTo: "2026-10-31" });
+  });
+
+  it("is there after a failed load of the totals", () => {
+    api.error = new Error("down");
+    const { page } = totalsOf("month");
+    expect(page.alerts()).toHaveLength(1);
+
+    page.press("Export");
+
+    expect(form(page)).toMatchObject({ defaultFrom: "2026-10-01", defaultTo: "2026-10-31" });
+  });
+
+  it("on All time leads to Account's Download everything", () => {
+    const { page } = totalsOf("all");
+    expect(page.link("Export")).toBe("/dashboard/account#data");
+  });
+
+  it("is not on Tax year, which keeps its Export Excel", () => {
+    const { page } = open("/dashboard/report?period=tax");
+    expect(page.text()).toContain("Export Excel");
+    expect(page.link("Export")).toBeUndefined();
+    expect(() => page.press("Export")).toThrow('No enabled button "Export"');
   });
 });
 
