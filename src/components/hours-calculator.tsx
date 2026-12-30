@@ -4,6 +4,19 @@ import { useState } from "react";
 
 import { readLines, summarize } from "@/lib/hours-calc";
 import { formatMoney } from "@/lib/money";
+import { count, word } from "@/lib/plural";
+
+/** The unread lines the message quotes; the rest are only counted ("and 2 more"). */
+const MAX_QUOTED_LINES = 3;
+
+/** Says which lines were left out of the total, as typed. */
+function leftOutMessage(unread: string[]) {
+  const quoted = unread.slice(0, MAX_QUOTED_LINES).map((line) => `"${line}"`);
+  const unquotedCount = unread.length - quoted.length;
+  if (unquotedCount > 0) quoted.push(`and ${unquotedCount} more`);
+  const subject = count(unread.length, "line");
+  return `${subject} couldn't be read and ${word(unread.length, "was", "were")} left out: ${quoted.join(", ")}.`;
+}
 
 export function HoursCalculator({ initialText = "1:30\n2h\n45m\n1.25" }: { initialText?: string }) {
   const [text, setText] = useState(initialText);
@@ -45,11 +58,8 @@ export function HoursCalculator({ initialText = "1:30\n2h\n45m\n1.25" }: { initi
         {total.amountCents !== null && (
           <p className="text-lg tabular-nums">Amount: {formatMoney(total.amountCents, "USD")}</p>
         )}
-        {total.unreadable > 0 && (
-          <p className="text-destructive text-sm">
-            {total.unreadable} line{total.unreadable === 1 ? "" : "s"} couldn't be read and{" "}
-            {total.unreadable === 1 ? "was" : "were"} left out.
-          </p>
+        {total.unreadable.length > 0 && (
+          <p className="text-destructive text-sm [overflow-wrap:anywhere]">{leftOutMessage(total.unreadable)}</p>
         )}
       </div>
     </div>

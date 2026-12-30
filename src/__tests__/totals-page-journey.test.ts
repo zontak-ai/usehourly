@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientLines } from "@/app/(main)/dashboard/report/_components/client-lines";
 import { CurrencySelect } from "@/app/(main)/dashboard/report/_components/currency-choice";
 import { PeriodTotals } from "@/app/(main)/dashboard/report/_components/period-totals";
+import { ReportView } from "@/app/(main)/dashboard/report/_components/report-view";
 import { TotalsView } from "@/app/(main)/dashboard/report/_components/totals-view";
+import { PeriodStepper } from "@/components/period-stepper";
 import { SegmentedSwitch } from "@/components/segmented-switch";
 import { formatDuration } from "@/lib/duration";
 import { formatMoney } from "@/lib/money";
@@ -241,6 +243,45 @@ describe("the page's address", () => {
     expect(pressed()).toBe("month");
     expect(await answered(totalsWorld(), "u1", page)).toContain("Hours5:40");
     expect(written).toEqual([]);
+  });
+});
+
+describe("the Tax year stepper (issue 1332)", () => {
+  const BACK = "Back to 2026";
+
+  /** The Tax year view on its own, so that it keeps the year it was stepped to. */
+  function taxYear() {
+    browser("/dashboard/report?period=tax");
+    const page = screen(mount(ReportView, {}));
+    return { page, shownYear: () => page.propsOf(PeriodStepper).label };
+  }
+
+  it('shows the year, and "This year" names only the period', () => {
+    const { page } = open("/dashboard/report?period=tax");
+    expect(page.text().split("This year")).toHaveLength(2);
+    expect(taxYear().shownYear()).toBe(2026);
+  });
+
+  it("steps back and returns to the current year", () => {
+    const { page, shownYear } = taxYear();
+    expect(page.text()).not.toContain("Back to");
+
+    page.press("Previous year");
+    expect(page.text()).toContain("Year summary · 2025");
+    expect(shownYear()).toBe(2025);
+
+    page.press(BACK);
+    expect(page.text()).toContain("Year summary · 2026");
+    expect(shownYear()).toBe(2026);
+    expect(page.text()).not.toContain("Back to");
+  });
+
+  it("offers the way back after a step forward too", () => {
+    const { page, shownYear } = taxYear();
+    page.press("Next year");
+    expect(shownYear()).toBe(2027);
+    page.press(BACK);
+    expect(shownYear()).toBe(2026);
   });
 });
 

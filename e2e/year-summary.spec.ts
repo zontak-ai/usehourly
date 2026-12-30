@@ -1,4 +1,4 @@
-import { expect, logTimeWithToken, signUpReady, startDemo, test, today, trpc } from "./helpers";
+import { expect, logTimeWithToken, setTheme, signUpReady, startDemo, test, today, trpc } from "./helpers";
 
 test("the year summary hides empty months until asked, writes empties as dashes, and is compact on a phone", async ({
   page,
@@ -45,6 +45,44 @@ test("?year= opens that year (the emailed summary's button), and a year in the f
   await expect(page.getByRole("heading", { name: `Year summary · ${thisYear - 1}` })).toBeVisible();
   await page.goto(`/dashboard/report?year=${thisYear + 5}`);
   await expect(page.getByRole("heading", { name: `Year summary · ${thisYear}` })).toBeVisible();
+});
+
+test('the stepper shows the year, "This year" names the period only, and "Back to" returns', async ({
+  page,
+  audit,
+  isPhone,
+}) => {
+  const screenWidth = isPhone ? 390 : 1440;
+  await page.setViewportSize({ width: screenWidth, height: isPhone ? 844 : 900 });
+  await startDemo(page);
+  await page.goto("/dashboard/report?period=tax");
+  const thisYear = new Date().getFullYear();
+  const heading = (year: number) => page.getByRole("heading", { level: 1, name: `Year summary · ${year}` });
+  const previous = page.getByRole("button", { name: "Previous year" });
+  const stepperLabel = previous.locator("xpath=following-sibling::span");
+  const back = page.getByRole("button", { name: `Back to ${thisYear}` });
+
+  await expect(heading(thisYear)).toBeVisible();
+  await expect(page.getByRole("button", { name: "This year", exact: true })).toHaveCount(1);
+  await expect(stepperLabel).toHaveText(String(thisYear));
+  await expect(back).toHaveCount(0);
+
+  await previous.click();
+  await expect(heading(thisYear - 1)).toBeVisible();
+  await expect(stepperLabel).toHaveText(String(thisYear - 1));
+  // Both arrows and the way back are whole: none is cut off by its box or by the screen.
+  for (const control of [previous, page.getByRole("button", { name: "Next year" }), back]) {
+    await expect(control).toBeInViewport({ ratio: 0.99 });
+  }
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    await audit(`year-summary-last-year-${theme}`);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(screenWidth);
+
+  await back.click();
+  await expect(heading(thisYear)).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test("rendered in the browser only, the page keeps its tab title and passes the page checks", async ({

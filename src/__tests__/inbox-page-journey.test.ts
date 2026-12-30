@@ -47,6 +47,7 @@ vi.mock("react", async (real) => ({
   ...(await real<object>()),
   ...(await import("./helpers/hook-runtime")).hookRuntime,
 }));
+vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/trpc", () => {
   const query = (name: string) => ({
@@ -620,5 +621,9 @@ describe("open questions in the count, while loading and in the empty state (iss
     expect(page.skeletons()).toBe(0);
     expect(page.text()).toContain("Nothing is waiting");
     expect(page.text()).toContain("Questions it asks you show here too.");
+    // Issue 1332: a person without an agent learns that the page can be left alone.
+    expect(page.text()).toContain("Without an agent, there is nothing to do here.");
+    expect(page.link("Agents")).toBe("/dashboard/agents");
+    expect(page.text()).not.toMatch(/assistant/i);
   });
 });
