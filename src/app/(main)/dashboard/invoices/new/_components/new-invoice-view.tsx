@@ -37,6 +37,25 @@ import { useInvoiceCredits } from "./use-invoice-credits";
 
 type InvoiceRequest = NonNullable<ReturnType<typeof buildInvoiceRequest>>;
 
+/** The invoice number in the form: the server's suggestion for `year` until the person types their own. */
+function useSuggestedNumber(year: number) {
+  const [number, setNumber] = useState("");
+  const [numberTouched, setNumberTouched] = useState(false);
+  const next = trpc.invoice.nextNumber.useQuery({ year }, { enabled: year > 0 });
+  useEffect(() => {
+    if (!numberTouched && next.data) setNumber(next.data.number);
+  }, [next.data, numberTouched]);
+  // The number field is `required`: a press before the suggestion arrives is stopped by the browser's own form check
+  // and is lost, although the total already shows (issue 1368). After a failed suggestion, or once the person has
+  // cleared the number, the button stays on, so that a press opens the fields.
+  const isNumberPending = !numberTouched && !number && !next.error;
+  function typeNumber(value: string) {
+    setNumber(value);
+    setNumberTouched(true);
+  }
+  return { number, typeNumber, isNumberPending };
+}
+
 export function NewInvoiceView() {
   const router = useRouter();
   const params = useSearchParams();
@@ -52,8 +71,6 @@ export function NewInvoiceView() {
   const [clientId, setClientId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [number, setNumber] = useState("");
-  const [numberTouched, setNumberTouched] = useState(false);
   const [netDays, setNetDays] = useState("30");
   const [notes, setNotes] = useState("");
   const [includeDetail, setIncludeDetail] = useState(true);
@@ -73,10 +90,7 @@ export function NewInvoiceView() {
   }, [wantedRange]);
 
   const year = today ? Number(today.slice(0, 4)) : 0;
-  const next = trpc.invoice.nextNumber.useQuery({ year }, { enabled: year > 0 });
-  useEffect(() => {
-    if (!numberTouched && next.data) setNumber(next.data.number);
-  }, [next.data, numberTouched]);
+  const { number, typeNumber, isNumberPending } = useSuggestedNumber(year);
 
   const client = clients.data?.find((c) => c.id === clientId);
   const validRange = !!from && !!to && from <= to;
@@ -245,10 +259,7 @@ export function NewInvoiceView() {
                     today={today}
                     values={details}
                     onClientId={setClientId}
-                    onNumber={(v) => {
-                      setNumber(v);
-                      setNumberTouched(true);
-                    }}
+                    onNumber={typeNumber}
                     onFrom={(v) => {
                       setFrom(v);
                       setRangeTouched(true);
@@ -304,6 +315,7 @@ export function NewInvoiceView() {
                       previewing ||
                       create.isPending ||
                       !validRange ||
+                      isNumberPending ||
                       nothingToBill ||
                       credits.blocked ||
                       (totals.lines.length === 0 && !runningEntry)
