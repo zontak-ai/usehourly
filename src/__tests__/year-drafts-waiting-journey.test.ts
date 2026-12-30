@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ReportView } from "@/app/(main)/dashboard/report/_components/report-view";
+import { YearChart } from "@/app/(main)/dashboard/report/_components/year-visuals";
 
 import { sqliteWorld } from "./billed-world";
 import { screen } from "./helpers/drawn-screen";
@@ -10,9 +11,10 @@ import { mount } from "./helpers/hook-runtime";
 import { callToolOverHttp } from "./helpers/mcp-http-call";
 
 /**
- * Totals for a year in which time is logged but none of it is approved (issue 1288). The real procedures, the real MCP
- * endpoint and the real Prisma client run over a migrated SQLite standing in for D1; the real page draws the answer of
- * `report.annual` on the small stand-in for React's hooks, over a stand-in for the tRPC client.
+ * Totals for a year in which time is logged but none of it is approved (issue 1288), and the month bars of Tax year
+ * (issue 1421). The real procedures, the real MCP endpoint and the real Prisma client run over a migrated SQLite
+ * standing in for D1; the real page draws the answer of `report.annual` on the small stand-in for React's hooks, over a
+ * stand-in for the tRPC client.
  */
 
 const api = vi.hoisted(() => ({ report: undefined as unknown }));
@@ -67,6 +69,46 @@ async function world() {
   };
   return { ...w, call, draftId, totals };
 }
+
+/** April has 2:00 billable ($200.00), May 1:00 non-billable, March only the draft, the other months nothing. */
+async function yearOfBars() {
+  const w = await world();
+  w.db.exec(
+    `INSERT INTO projects (id, user_id, client_id, name, hourly_rate, billable) VALUES ('p3', 'u1', 'c1', 'Admin', 0, 0);
+     INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, created_at, updated_at) VALUES
+       ('april', 'u1', 'p1', '${YEAR}-04-07', 120, '', '${YEAR}-04-07T10:00:00.000Z', '${YEAR}-04-07T10:00:00.000Z'),
+       ('may', 'u1', 'p3', '${YEAR}-05-12', 60, '', '${YEAR}-05-12T10:00:00.000Z', '${YEAR}-05-12T10:00:00.000Z');`,
+  );
+  return w.totals();
+}
+
+describe("The month bars of Tax year", () => {
+  const timeOn = (month: string) => `/dashboard/month?date=${YEAR}-${month}-01&view=month`;
+
+  it("#1421: a month with time is a link that opens that month on Time", async () => {
+    const page = await yearOfBars();
+    expect(page.link(`April: $200.00. Open April ${YEAR} on Time`)).toBe(timeOn("04"));
+    expect(page.link(`May: $0.00. Open May ${YEAR} on Time`)).toBe(timeOn("05"));
+  });
+
+  it("keeps the link of a month with only non-billable time in Hours", async () => {
+    const page = await yearOfBars();
+    const chart = screen(mount(YearChart, page.propsOf(YearChart)));
+    chart.press("hours");
+    expect(chart.link(`April: 2:00. Open April ${YEAR} on Time`)).toBe(timeOn("04"));
+    expect(chart.link(`May: 1:00. Open May ${YEAR} on Time`)).toBe(timeOn("05"));
+  });
+
+  it("makes a month without time, or with only a draft, no control", async () => {
+    const page = await yearOfBars();
+    for (const month of ["January", "March"]) {
+      const amount = `${month}: $0.00`;
+      expect(page.text()).toContain(amount);
+      expect(page.text()).not.toContain(`Open ${month} ${YEAR} on Time`);
+      expect(() => page.press(amount)).toThrow("No enabled button");
+    }
+  });
+});
 
 describe("Totals for a year with only drafts", () => {
   it("shows how much time waits and leads to the Inbox", async () => {

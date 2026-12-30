@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { YEAR_SECTIONS } from "../src/lib/year-sections";
-import { startDemo } from "./helpers";
+import { MONTHS } from "../src/lib/year-summary-rows";
+import { shownMonth, startDemo } from "./helpers";
 
 /**
  * The Year summary as a split view, like Account: the sections as rows on the left (each a link to its #address), the
@@ -103,6 +104,38 @@ test("the list's lines and figures come from the year's own numbers", async ({ p
   await expect(list(page).getByRole("link", { name: /^Clients and projects/ })).toContainText(
     /\d+ clients? · \d+ projects?/,
   );
+});
+
+test("#1421: a month's bar opens that month on Time, and By month shows its earned amount", async ({ page }, info) => {
+  await startDemo(page);
+  await page.goto("/dashboard/report?period=tax#year");
+  const chart = page.getByRole("region", { name: "Monthly bars" });
+  // The only buttons are the Earned/Hours switch: a month is a link, or no control at all.
+  await expect(chart.getByRole("button")).toHaveText(["earned", "hours"]);
+  const bars = chart.getByRole("link");
+  await expect(bars.first()).toBeVisible();
+  for (const month of await chart.getByRole("listitem").all()) {
+    expect(await month.getByRole("link").count()).toBeLessThanOrEqual(1);
+    await expect(month.getByRole("button")).toHaveCount(0);
+  }
+
+  const name = await bars.last().innerText();
+  const read = /^(\w+): (.+)\. Open \1 (\d{4}) on Time$/.exec(name.trim());
+  if (!read) throw new Error(`The bar's name is not as expected: "${name}"`);
+  const [, month, earned, year] = read;
+  const monthNumber = String(MONTHS.indexOf(month) + 1).padStart(2, "0");
+
+  await bars.last().click();
+  await expect(page).toHaveURL(new RegExp(`/dashboard/month\\?date=${year}-${monthNumber}-01&view=month$`));
+  await expect(shownMonth(page)).toHaveText(`${month} ${year}`);
+
+  // Time shows the month's hours; on a phone the earned amount is read in By month.
+  await page.goto("/dashboard/report?period=tax#months");
+  const byMonth = page.getByRole("region", { name: "By month" });
+  const rows = byMonth.locator(info.project.name === "phone" ? "ul.sm\\:hidden > li" : "tbody tr");
+  const row = rows.filter({ hasText: month });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText(earned);
 });
 
 test("printing prints the whole year: every section, no list", async ({ page }) => {
