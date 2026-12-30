@@ -23,7 +23,8 @@ export function ListRateField({ value, currency }: { value: number | null; curre
         />
       </div>
       <p className="text-foreground/60 text-xs">
-        What you normally charge. Leave empty if this client pays your usual rate.
+        Shown struck through on invoices when it is higher than the project's rate. The rate you bill is set on each
+        project.
       </p>
     </div>
   );

@@ -1,9 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { dayPanel, expect, openEntryEdit, setTheme, startDemo, test } from "./helpers";
+import { dayPanel, expect, openEntryEdit, setTheme, signUpByApi, startDemo, test } from "./helpers";
 
-// Today on a phone, in dark and in light: the page, the cards and the controls are told apart by contrast, measured the
-// WCAG way. A control's edge is measured against the surface it sits on (its parent's background), never its own fill.
+// Today on a phone, and the empty Clients page on a phone and a wide screen, in dark and in light: the page, the cards
+// and the controls are told apart by contrast, measured the WCAG way. A control's edge or fill is measured against the
+// surface it sits on (its parent's background), never its own fill.
 test.use({ viewport: { width: 390, height: 844 } });
 
 type Rgba = { r: number; g: number; b: number; a: number };
@@ -190,5 +191,24 @@ for (const theme of ["dark", "light"] as const) {
       await expect(ask).toBeHidden();
       await expect(edits).toHaveCount(entries); // the entry is still listed
     });
+  });
+
+  test(`Clients with no client in ${theme}: the New client button stands out on its card at 390 and 1440 px`, async ({
+    page,
+  }) => {
+    await signUpByApi(page);
+    await page.goto("/dashboard/clients");
+    const add = page.getByRole("button", { name: "New client" });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(add).toBeVisible();
+      await setTheme(page, theme);
+      const button = await read(page, add);
+      const where = `New client at ${width} px ${theme}`;
+      expect(contrast(fillOf(button, where), surfaceOf(button, where)), `${where}: fill`).toBeGreaterThanOrEqual(
+        EDGE_MIN,
+      );
+      expect(textOnFill(button, where), `${where}: words`).toBeGreaterThanOrEqual(TEXT_MIN);
+    }
   });
 }

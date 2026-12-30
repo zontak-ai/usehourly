@@ -6,6 +6,7 @@ import { isDemoSession } from "@/lib/demo";
 import { emailField } from "@/lib/email";
 import { feature } from "@/lib/features";
 import { CURRENCY_CODES, effectiveCurrency } from "@/lib/money";
+import { NAME_MAX } from "@/lib/names";
 import { DEFAULT_CLIENT_COLOR } from "@/lib/palette";
 
 import { addClientCredit, pendingCredits, removeClientCredit } from "../client-credits";
@@ -109,7 +110,7 @@ export const clientRouter = router({
     .input(
       z.object({
         id: z.string(),
-        name: z.string().trim().min(1).max(80),
+        name: z.string().trim().min(1).max(NAME_MAX),
         legalName: z.string().trim().max(150),
         address: z.string().trim().max(300),
         // Where this client's invoices are sent. Left out = unchanged; empty = removed.
@@ -165,7 +166,7 @@ export const clientRouter = router({
     }),
 
   create: protectedProcedure
-    .input(z.object({ name: z.string().trim().min(1).max(80), color: colorSchema.optional() }))
+    .input(z.object({ name: z.string().trim().min(1).max(NAME_MAX), color: colorSchema.optional() }))
     .mutation(async ({ ctx, input }) => {
       const taken = () =>
         new TRPCError({ code: "CONFLICT", message: `You already have a client named "${input.name}".` });

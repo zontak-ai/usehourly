@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { isDemoSession } from "@/lib/demo";
 import { CHECK_CHUNK, IMPORT_CHUNK } from "@/lib/import-csv";
+import { NAME_MAX } from "@/lib/names";
 import { NOTE_MAX } from "@/lib/notes";
 import { DEFAULT_CLIENT_COLOR } from "@/lib/palette";
 import { assertWithinQuota } from "@/lib/quotas";
@@ -14,8 +15,8 @@ import { type Context, protectedProcedure, router } from "../trpc";
 const INSERT_GROUP = 8;
 
 const rowSchema = z.object({
-  client: z.string().trim().min(1).max(80),
-  project: z.string().trim().min(1).max(80),
+  client: z.string().trim().min(1).max(NAME_MAX),
+  project: z.string().trim().min(1).max(NAME_MAX),
   date: entryDaySchema,
   minutes: z
     .number()

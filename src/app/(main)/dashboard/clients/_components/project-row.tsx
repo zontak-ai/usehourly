@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Archive, ExternalLink, Pencil } from "lucide-react";
 
 import { BudgetBar } from "@/components/budget-bar";
+import { CharactersLeft } from "@/components/characters-left";
 import { useCurrency, useMoney } from "@/components/currency-provider";
 import { FormStep } from "@/components/form-step";
 import { GuideLink } from "@/components/guide-link";
@@ -21,6 +22,7 @@ import { budgetStopsFor } from "@/lib/budget-scale";
 import { formatDuration } from "@/lib/duration";
 import { feature } from "@/lib/features";
 import { currencySymbol } from "@/lib/money";
+import { NAME_MAX } from "@/lib/names";
 
 import type { ClientRow, ProjectRow as ProjectData, ProjectTotals } from "./client-types";
 import type { ProjectEditing } from "./use-project-editing";
@@ -127,6 +129,8 @@ export function ProjectEditCard({
   onArchive: () => void;
 }) {
   const currency = useCurrency();
+  // Held so the count of characters left follows the typing; it still posts by name.
+  const [name, setName] = useState(p.name);
   // The rate and the budget are held here so a slider and its number box move together; both still post by name.
   const [rate, setRate] = useState(p.hourly_rate > 0 ? (p.hourly_rate / 100).toFixed(2) : "");
   const [budget, setBudget] = useState(
@@ -164,8 +168,19 @@ export function ProjectEditCard({
         <FormStep n={1} title="What is it?">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto] sm:items-end">
             <div className="grid gap-1.5">
-              <Label htmlFor={`pn-${p.id}`}>Project name</Label>
-              <Input id={`pn-${p.id}`} name="name" defaultValue={p.name} required autoFocus />
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
+                <Label htmlFor={`pn-${p.id}`}>Project name</Label>
+                <CharactersLeft length={name.length} max={NAME_MAX} />
+              </div>
+              <Input
+                id={`pn-${p.id}`}
+                name="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={NAME_MAX}
+                required
+                autoFocus
+              />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={`pc-${p.id}`}>Client</Label>
@@ -191,13 +206,13 @@ export function ProjectEditCard({
             </label>
             <div className="grid gap-1.5 sm:col-start-1">
               <Label htmlFor={`pw-${p.id}`}>Website (optional)</Label>
-              {/* Not type="url": the browser would refuse a bare magsmith.com, which parseWebsite completes. */}
+              {/* Not type="url": the browser would refuse a bare example.com, which parseWebsite completes. */}
               <Input
                 id={`pw-${p.id}`}
                 name="website"
                 inputMode="url"
                 autoComplete="url"
-                placeholder="magsmith.com"
+                placeholder="example.com"
                 defaultValue={p.website ?? ""}
               />
             </div>

@@ -9,7 +9,7 @@ import { migratedDb } from "./helpers/fake-d1";
 import { withGuardedInsert } from "./helpers/guarded-insert-mock";
 
 /**
- * A project's website (2026-11-06, migration 0041): the owner saves "magsmith.com" on a project and the Clients page
+ * A project's website (2026-11-06, migration 0041): the owner saves "example.com" on a project and the Clients page
  * (clients.list) hands back the full address the row links to. The server checks the address itself (the browser's
  * check can be skipped), and only the project's owner can change it.
  */
@@ -41,10 +41,10 @@ function world() {
   ];
   const stored: Project[] = [
     {
-      id: "mag",
+      id: "site",
       user_id: "u1",
       client_id: "acme",
-      name: "MAGSMITH",
+      name: "Portfolio",
       hourly_rate: 0,
       billable: true,
       archived: false,
@@ -90,33 +90,33 @@ function world() {
 describe("a project's website", () => {
   it("is saved from a bare address and comes back full on the Clients page", async () => {
     const { as, listed } = world();
-    await as("u1").project.update({ id: "mag", website: "magsmith.com" });
-    expect((await listed("mag"))?.website).toBe("https://magsmith.com/");
+    await as("u1").project.update({ id: "site", website: "example.com" });
+    expect((await listed("site"))?.website).toBe("https://example.com/");
   });
 
   it("refuses something that is not a web address and keeps what was stored", async () => {
     const { as, stored, prisma } = world();
-    await as("u1").project.update({ id: "mag", website: "magsmith.com" });
+    await as("u1").project.update({ id: "site", website: "example.com" });
     prisma.project.update.mockClear();
     for (const bad of ["not a site", "javascript:alert(1)"]) {
-      await expect(as("u1").project.update({ id: "mag", website: bad })).rejects.toMatchObject({
+      await expect(as("u1").project.update({ id: "site", website: bad })).rejects.toMatchObject({
         code: "BAD_REQUEST",
         message: WEBSITE_ERROR,
       });
     }
     expect(prisma.project.update).not.toHaveBeenCalled();
-    expect(stored[0].website).toBe("https://magsmith.com/");
+    expect(stored[0].website).toBe("https://example.com/");
   });
 
   it("is removed by an empty box, and left alone when the update does not name it", async () => {
     const { as, stored } = world();
-    await as("u1").project.update({ id: "mag", website: "magsmith.com" });
-    await as("u1").project.update({ id: "mag", hourlyRate: 9000 });
-    expect(stored[0]).toMatchObject({ hourly_rate: 9000, website: "https://magsmith.com/" });
-    await as("u1").project.update({ id: "mag", website: "" });
+    await as("u1").project.update({ id: "site", website: "example.com" });
+    await as("u1").project.update({ id: "site", hourlyRate: 9000 });
+    expect(stored[0]).toMatchObject({ hourly_rate: 9000, website: "https://example.com/" });
+    await as("u1").project.update({ id: "site", website: "" });
     expect(stored[0].website).toBeNull();
-    await as("u1").project.update({ id: "mag", website: "https://magsmith.com" });
-    await as("u1").project.update({ id: "mag", website: null });
+    await as("u1").project.update({ id: "site", website: "https://example.com" });
+    await as("u1").project.update({ id: "site", website: null });
     expect(stored[0].website).toBeNull();
   });
 
@@ -127,19 +127,19 @@ describe("a project's website", () => {
     await expect(
       as("u1").project.create({ clientId: "acme", name: "Bad", website: "ftp://x.com" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: WEBSITE_ERROR });
-    expect(stored.map((p) => p.name)).toEqual(["MAGSMITH", "Shop"]);
+    expect(stored.map((p) => p.name)).toEqual(["Portfolio", "Shop"]);
     const plain = await as("u1").project.create({ clientId: "acme", name: "Plain" });
     expect((await listed(plain.id))?.website).toBeNull();
   });
 
   it("cannot be changed by another account", async () => {
     const { as, stored } = world();
-    await as("u1").project.update({ id: "mag", website: "magsmith.com" });
-    await expect(as("u2").project.update({ id: "mag", website: "evil.example.com" })).rejects.toMatchObject({
+    await as("u1").project.update({ id: "site", website: "example.com" });
+    await expect(as("u2").project.update({ id: "site", website: "evil.example.com" })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
-    await expect(as("u2").project.update({ id: "mag", website: "" })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(stored[0].website).toBe("https://magsmith.com/");
+    await expect(as("u2").project.update({ id: "site", website: "" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(stored[0].website).toBe("https://example.com/");
   });
 });
 

@@ -38,11 +38,11 @@ test("the project name links to its website once one is saved, and is plain agai
   await expect(heading(page, "General")).toHaveText("General");
   await expect(heading(page, "General").getByRole("link")).toHaveCount(0);
 
-  await editWebsite(page, "General", "magsmith.com");
+  await editWebsite(page, "General", "example.com");
   const link = heading(page, "General").getByRole("link", { name: /General/ });
   await expect(link).toBeVisible();
   await expect(link).toHaveAccessibleName(/General \(opens in a new tab\)/);
-  await expect(link).toHaveAttribute("href", "https://magsmith.com/");
+  await expect(link).toHaveAttribute("href", "https://example.com/");
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", /noopener/);
   await expect(link).toHaveAttribute("rel", /noreferrer/);
@@ -56,12 +56,12 @@ test("the project name links to its website once one is saved, and is plain agai
       .trim(),
   );
   expect(shownText).toBe("General");
-  await expect(row(page, "General").getByRole("link", { name: "magsmith.com" })).toHaveCount(0);
+  await expect(row(page, "General").getByRole("link", { name: "example.com" })).toHaveCount(0);
   await expect(row(page, "General").getByRole("link")).toHaveCount(1);
 
   // The saved address fills the box; clearing it and saving makes the name plain again.
   await page.getByRole("button", { name: "Edit General", exact: true }).click();
-  await expect(websiteBox(page)).toHaveValue("https://magsmith.com/");
+  await expect(websiteBox(page)).toHaveValue("https://example.com/");
   await websiteBox(page).fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit General", exact: true })).toBeVisible();
@@ -91,9 +91,9 @@ test("a long linked name truncates on a phone and the pencil stays in the row", 
   test.skip(!isPhone, "the 390 px layout");
   const long = "Website redesign and the new online shop for the spring collection 2027";
   expect(long.length).toBeGreaterThanOrEqual(60);
-  await accountWithProject(page, long, "magsmith.com");
+  await accountWithProject(page, long, "example.com");
   const h3 = heading(page, long);
-  await expect(h3.getByRole("link")).toHaveAttribute("href", "https://magsmith.com/");
+  await expect(h3.getByRole("link")).toHaveAttribute("href", "https://example.com/");
   await expect.poll(() => h3.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   const line = row(page, long);
   const pencil = line.getByRole("button", { name: `Edit ${long}`, exact: true });
@@ -105,7 +105,7 @@ test("a long linked name truncates on a phone and the pencil stays in the row", 
 });
 
 test("a bad website in the edit form shows the error, sends nothing and keeps the old link", async ({ page }) => {
-  await accountWithProject(page, "Shop", "magsmith.com");
+  await accountWithProject(page, "Shop", "example.com");
   const updates: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("project.update")) updates.push(r.url());
@@ -114,7 +114,7 @@ test("a bad website in the edit form shows the error, sends nothing and keeps th
   await expect(page.getByText(WEBSITE_ERROR)).toBeVisible();
   await expect(websiteBox(page)).toHaveValue("not a site"); // the form stays open with what was typed
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(heading(page, "Shop").getByRole("link")).toHaveAttribute("href", "https://magsmith.com/");
+  await expect(heading(page, "Shop").getByRole("link")).toHaveAttribute("href", "https://example.com/");
   expect(updates).toEqual([]);
 });
 

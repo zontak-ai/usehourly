@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 
-import { UsersRound, X } from "lucide-react";
+import { Plus, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { CharactersLeft } from "@/components/characters-left";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 import { toastError } from "@/lib/toast-error";
 import { trpc } from "@/lib/trpc";
 
@@ -15,8 +18,8 @@ const PALETTE = ["#2563c9", "#10b981", "#f59e0b", "#ef4444", "#06b6d4", "#64748b
 
 /**
  * "New client". The way in is the + in the page header; it opens this form as a card at the TOP of the list, and Cancel
- * (or adding the client) closes it. With no clients yet the page shows the big dashed empty-state card instead, which
- * opens the same form. `open` is held by the page, because the header button and the card share it.
+ * (or adding the client) closes it. With no clients yet the page shows an empty-state card with a New client button,
+ * which opens the same form. `open` is held by the page, because the header button and the card share it.
  */
 export function NewClientCard({
   clientCount,
@@ -74,17 +77,20 @@ export function NewClientCard({
             <X />
           </Button>
         </div>
-        <form method="post" onSubmit={addClient} className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="New client name"
-            placeholder="Client name"
-            required
-            maxLength={80}
-            autoFocus
-            className="h-11 flex-1"
-          />
+        <form method="post" onSubmit={addClient} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="grid flex-1 gap-1">
+            <CharactersLeft length={name.length} max={NAME_MAX} />
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-label="New client name"
+              placeholder="Client name"
+              required
+              maxLength={NAME_MAX}
+              autoFocus
+              className="h-11"
+            />
+          </div>
           <Button type="submit" className="h-11" disabled={createClient.isPending}>
             Add client
           </Button>
@@ -96,19 +102,11 @@ export function NewClientCard({
   // Once there are clients the + in the header is the way in: no card waits at the foot of the list.
   if (!empty) return null;
   return (
-    <button
-      type="button"
-      onClick={() => setOpen(true)}
-      className="border-foreground/30 text-muted-foreground hover:border-foreground/50 hover:bg-card hover:text-foreground flex min-h-52 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-center text-sm transition-colors"
-    >
-      <span className="bg-muted flex size-12 items-center justify-center rounded-full">
-        <UsersRound className="size-6" aria-hidden />
-      </span>
-      <span className="text-foreground font-medium">No clients yet</span>
-      <span className="text-foreground font-medium">New client</span>
-      <span className="max-w-md">
-        The people or companies you do the work for. Each one gets its own projects and rates.
-      </span>
-    </button>
+    <EmptyState icon={UsersRound} title="No clients yet" className="py-14">
+      <p>The people or companies you do the work for. Each one gets its own projects and rates.</p>
+      <Button type="button" variant="primary" onClick={() => setOpen(true)}>
+        <Plus /> New client
+      </Button>
+    </EmptyState>
   );
 }
