@@ -132,6 +132,13 @@ test("the full journey: an agent drafts, Time marks it, the person approves, the
   await expect(mark("Still waiting")).toBeVisible();
 
   await page.goto("/dashboard/invoices/new");
+  // The live card counts approved time only, and the draft that still waits is named under it (issue 1339).
+  await expect(page.getByRole("row").filter({ hasText: "Total" })).toContainText("$300.00");
+  await expect(page.getByText("0:30 waiting for your approval is not included.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "0:30 waiting for your approval" })).toHaveAttribute(
+    "href",
+    "/dashboard/inbox",
+  );
   await makeInvoice(page);
   await expect
     .poll(async () => (await savedInvoices(page)).map((i) => [i.total_minutes, i.total_cents]))

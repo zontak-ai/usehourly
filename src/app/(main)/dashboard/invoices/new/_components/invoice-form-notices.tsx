@@ -67,7 +67,12 @@ export function AlreadyInvoiced({
   );
 }
 
-/** The notes under the invoice preview: rounding, missing rates, a running timer, skipped time, and a $0 invoice. */
+const INBOX_LINK = "text-foreground inline-block py-1 font-medium underline";
+
+/**
+ * The notes under the invoice preview: rounding, missing rates, a running timer, time of drafts that waits for approval,
+ * a draft whose timer runs, skipped time, and a $0 invoice.
+ */
 export function InvoiceNotices({
   totals,
   rounding,
@@ -81,6 +86,7 @@ export function InvoiceNotices({
   leftover?: { cents: number; clientName?: string };
 }) {
   const money = useMoney();
+  const draftsWait = totals.waitingMinutes > 0 || totals.waitingTimers > 0;
   return (
     <>
       {isRounding(rounding) && totals.lines.length > 0 && (
@@ -101,7 +107,7 @@ export function InvoiceNotices({
         </p>
       )}
 
-      {(totals.zeroRateProjects.length > 0 || totals.runningTimers > 0 || totals.skippedMinutes > 0) && (
+      {(totals.zeroRateProjects.length > 0 || totals.runningTimers > 0 || draftsWait || totals.skippedMinutes > 0) && (
         <ul className="text-muted-foreground flex flex-col gap-1 text-sm">
           {totals.zeroRateProjects.length > 0 && (
             <li className="flex flex-col gap-2">
@@ -121,6 +127,23 @@ export function InvoiceNotices({
           {totals.runningTimers > 0 && (
             <li>⚠ A timer is running. Its time is not on this invoice until you stop it.</li>
           )}
+          {totals.waitingMinutes > 0 && (
+            <li>
+              <Link href="/dashboard/inbox" className={INBOX_LINK}>
+                {formatDuration(totals.waitingMinutes)} waiting for your approval
+              </Link>{" "}
+              is not included.
+            </li>
+          )}
+          {totals.waitingTimers > 0 && (
+            <li>
+              ⚠ A timer is running on a draft. Its time is not included until you stop the timer and{" "}
+              <Link href="/dashboard/inbox" className={INBOX_LINK}>
+                approve the draft in your Inbox
+              </Link>
+              .
+            </li>
+          )}
           {totals.skippedMinutes > 0 && (
             <li>{formatDecimalHours(totals.skippedMinutes)} h on non-billable projects is left off.</li>
           )}
@@ -136,8 +159,8 @@ export function InvoiceNotices({
 
       {nothingToBill && (
         <p className="border-destructive/40 text-destructive rounded-lg border p-3 text-sm">
-          Every project in this period has a {money(0)} rate, so this invoice would be {money(0)}. Set the hourly rates
-          under{" "}
+          Every project {draftsWait ? "with approved time to bill " : ""}in this period has a {money(0)} rate, so this
+          invoice would be {money(0)}. Set the hourly rates under{" "}
           <Link href="/dashboard/clients" className="font-medium underline">
             Clients
           </Link>{" "}

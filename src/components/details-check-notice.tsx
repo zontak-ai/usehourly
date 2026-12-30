@@ -43,8 +43,8 @@ export function DetailsCheckNotice({ isDue }: { isDue: boolean }) {
       className="mx-auto mb-3 flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center print:hidden"
     >
       <p className="flex-1">
-        This account was in use before you confirmed your email. Check that the name, business details and payment
-        instructions are yours: they print on your invoices.
+        You had not confirmed your email before. Please check these details. Check that the name, business details and
+        payment instructions are yours: they print on your invoices.
       </p>
       <div className="flex gap-2">
         <Button asChild variant="outline" className="h-11 sm:h-10">
