@@ -24,9 +24,21 @@ describe("Who can see which page", () => {
 
     it("does not treat look-alike paths as public", () => {
       // "/authors" or "/auth-secret" start with "/auth" but are not the auth pages
-      expect(accessDecision("/authors", false)).toBe("to-login");
-      expect(accessDecision("/auth-secret", false)).toBe("to-login");
-      expect(accessDecision("/home", false)).toBe("to-login");
+      expect(accessDecision("/authors", false)).toBe("not-found");
+      expect(accessDecision("/auth-secret", false)).toBe("not-found");
+      expect(accessDecision("/home", false)).toBe("not-found");
+    });
+
+    it("is told that an unknown address does not exist, under /auth and /dashboard too", () => {
+      for (const path of ["/auth", "/auth/v1/login"]) {
+        expect(accessDecision(path, false), path).toBe("not-found");
+        expect(accessDecision(path, true), path).toBe("allow");
+      }
+      expect(accessDecision("/dashboard/no-such-page", false)).toBe("not-found");
+    });
+
+    it("is still sent to log in from an app address with a closing slash", () => {
+      expect(accessDecision("/dashboard/today/", false)).toBe("to-login");
     });
   });
 
@@ -61,7 +73,7 @@ describe("Who can see which page", () => {
       expect(accessDecision(path, false)).toBe("allow");
       expect(accessDecision(path, true)).toBe("allow");
     }
-    expect(accessDecision("/privacy/extra", false)).toBe("to-login");
+    expect(accessDecision("/privacy/extra", false)).toBe("not-found");
   });
 
   it("keeps the evening email turn-off page public, signed in or not", () => {

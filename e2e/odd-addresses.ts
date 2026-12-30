@@ -76,7 +76,7 @@ const DYNAMIC_PART = /^\[.+\]$/;
 const ROUTE_GROUP = /^\(.+\)$/;
 
 /** The route patterns under `root`, such as `/help/[slug]`, each with the file that serves it. */
-function routeFiles(root: string): Map<string, string> {
+export function routeFiles(root: string = APP_ROOT): Map<string, string> {
   const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) =>
     /(^|\/)(page\.tsx|route\.ts)$/.test(f),
   );
