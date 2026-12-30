@@ -3,10 +3,11 @@ import { z } from "zod";
 
 import { isDemoSession } from "@/lib/demo";
 import { CURRENCY_CODES } from "@/lib/money";
-import { isValidTimeZone, localParts, reminderTimePassed, weekKey } from "@/lib/reminder";
+import { reminderTimePassed, weekKey } from "@/lib/reminder";
 import { NO_PASSWORD_HASH } from "@/lib/social-login";
 import { MAX_TAX_NAME, MAX_TAX_NUMBER, MAX_TAX_RATE } from "@/lib/tax";
 import { isThemeMode } from "@/lib/theme-sync";
+import { isValidTimeZone, localParts } from "@/lib/time-zone";
 
 import { avatarSchema, logoSchema } from "../logo-schema";
 import { featureProcedure, protectedProcedure } from "../trpc";

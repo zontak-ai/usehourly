@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+import { FREE_TOOLS } from "@/lib/free-tools";
+
 const SITE_URL = "https://usehourly.app";
 
 // The public pages only: everything else needs a signed-in user.
@@ -10,10 +12,8 @@ const PUBLIC_ROUTES = [
   "/help",
   "/privacy",
   "/terms",
-  "/tools/hours-calculator",
-  "/tools/minutes-to-decimal",
-  "/tools/time-between",
-  "/tools/time-zone",
+  "/tools",
+  ...FREE_TOOLS.map((tool) => tool.href),
 ] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {

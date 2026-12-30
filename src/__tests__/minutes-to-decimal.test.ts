@@ -70,6 +70,12 @@ describe("the minutes to decimal hours table", () => {
     }
   });
 
+  it("has a box for any number of minutes, starting at 50", async () => {
+    const { html } = await render({});
+    expect(html).toMatch(/<input[^>]*value="50"/);
+    expect(html).toContain("0.83 hours");
+  });
+
   it("is open to every visitor and listed in the sitemap", () => {
     expect(accessDecision("/tools/minutes-to-decimal", false)).toBe("allow");
     expect(sitemap().map((entry) => entry.url)).toContain("https://usehourly.app/tools/minutes-to-decimal");

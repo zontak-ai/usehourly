@@ -121,6 +121,26 @@ describe("global search", () => {
     expect(matchPagesAndSettings("dark", { demo: true }).map((r) => r.title)).toContain("Dark mode");
   });
 
+  it("finds each free tool and their list by name, also in a sample-data account", () => {
+    for (const [q, title, href] of [
+      ["calculator", "Hours calculator", "/tools/hours-calculator"],
+      ["hours calculator", "Hours calculator", "/tools/hours-calculator"],
+      ["time between", "Time between two times", "/tools/time-between"],
+      ["minutes to decimal", "Minutes to decimal hours", "/tools/minutes-to-decimal"],
+      ["time zone", "Time in another time zone", "/tools/time-zone"],
+      ["free tools", "Free tools", "/tools"],
+    ]) {
+      for (const demo of [false, true]) {
+        expect(matchPagesAndSettings(q, { demo }), q).toContainEqual(
+          expect.objectContaining({ group: "Free tools", title, href }),
+        );
+      }
+    }
+    expect(allPages().filter((p) => p.href.startsWith("/tools"))).toEqual([]);
+    const mixed = [...matchClientsAndProjects("acme", clients), ...matchPagesAndSettings("time zone")];
+    expect(groupResults(mixed).map((g) => g.group)).toEqual(["Free tools", "Clients and projects"]);
+  });
+
   it("finds clients and projects by name, a project with its client under it", () => {
     expect(matchClientsAndProjects("acme", clients).map((r) => r.title)).toEqual(["Acme Studio"]);
     const hit = matchClientsAndProjects("brand", clients);

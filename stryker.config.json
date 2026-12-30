@@ -22,6 +22,7 @@
     "src/lib/session-version.ts",
     "src/lib/login-throttle.ts",
     "src/lib/reminder.ts",
+    "src/lib/time-zone.ts",
     "src/lib/merge-entries.ts",
     "src/lib/notes.ts"
   ],

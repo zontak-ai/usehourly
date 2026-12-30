@@ -32,6 +32,7 @@ const PUBLIC_FOR_EVERYONE = new Set([
   // Where deleting an account lands: the visitor is signed out by then.
   "/account-deleted",
   "/oauth/authorize",
+  "/tools",
   "/tools/hours-calculator",
   "/tools/minutes-to-decimal",
   "/tools/minutes-to-decimal/table.csv",

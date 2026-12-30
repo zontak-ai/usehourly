@@ -10,6 +10,7 @@ import { InboxPicture } from "@/components/inbox-picture";
 import { LandingDoors, LandingSteps, OUTLINE_BUTTON } from "@/components/landing-agent-first";
 import { LandingShowcase } from "@/components/landing-showcase";
 import { LogoMark } from "@/components/logo";
+import { PublicFooter } from "@/components/public-footer";
 import { Reveal } from "@/components/reveal";
 import { SignedInRedirect } from "@/components/signed-in-redirect";
 import { Supporters } from "@/components/supporters";
@@ -251,41 +252,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-foreground/10 text-muted-foreground mx-auto flex max-w-6xl flex-col gap-3 border-t px-6 py-8 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <span>{APP_CONFIG.copyright} · Proudly created with AI</span>
-        <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          {donateUrl() && (
-            <a
-              href={donateUrl() ?? "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-foreground inline-block py-2 whitespace-nowrap"
-            >
-              Support UseHourly
-            </a>
-          )}
-          <a
-            href="https://github.com/zontak-ai/usehourly/issues/new"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-foreground inline-block py-2 whitespace-nowrap"
-          >
-            Report a bug
-          </a>
-          <Link href="/help" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
-            Help
-          </Link>
-          <Link href="/privacy" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
-            Privacy
-          </Link>
-          <Link href="/terms" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
-            Terms
-          </Link>
-          <Link href="/auth/v2/login" className="hover:text-foreground inline-block py-2 whitespace-nowrap">
-            Log in
-          </Link>
-        </span>
-      </footer>
+      <PublicFooter width="max-w-6xl" />
     </div>
   );
 }
