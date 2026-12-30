@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InboxCount } from "@/app/(main)/dashboard/_components/header/inbox-count";
+import { TopbarTimer } from "@/app/(main)/dashboard/_components/header/topbar-timer";
 import { useProjectEditing } from "@/app/(main)/dashboard/clients/_components/use-project-editing";
 import { InboxDraftRow } from "@/app/(main)/dashboard/inbox/_components/inbox-draft-row";
 import { InboxQuestions } from "@/app/(main)/dashboard/inbox/_components/inbox-questions";
@@ -136,6 +137,98 @@ describe("Stop on the timer bar after the timer was stopped elsewhere (issue 132
     screen(view).press("Stop");
     await vi.waitFor(() => expect(toast.error).toHaveBeenLastCalledWith(message));
     expect(api.invalidated).toEqual(refreshed);
+    view.unmount();
+  });
+});
+
+describe("the running timer's clock in the top bar (issue 1333)", () => {
+  /** A resumed timer: started 30 minutes before the test's time, with 15 minutes from before. */
+  const resumed = {
+    id: "t1",
+    started_at: "2026-10-20T10:00:00.000Z",
+    minutes: 15,
+    note: "",
+    project: { name: "Website", client: { name: "Acme" } },
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-10-20T10:30:00.000Z") });
+    vi.mocked(toast.success).mockClear();
+    api.queries["entry.running"] = { data: resumed };
+  });
+  /** Records what is sent; a stop answers with the saved entry. */
+  function recordCalls() {
+    const sent: unknown[] = [];
+    api.answer = async (name, input) => {
+      sent.push([name, input]);
+      return { ...resumed, minutes: 45, project_id: "p1" };
+    };
+    return sent;
+  }
+
+  it("draws nothing without a running timer", () => {
+    api.queries["entry.running"] = { data: null };
+    const view = mount(TopbarTimer, undefined);
+    expect(view.value).toBeNull();
+    view.unmount();
+  });
+
+  it("counts the minutes a resumed entry already had, each second, and names the client and project", async () => {
+    const view = mount(TopbarTimer, undefined);
+    const clock = screen(view);
+    expect(clock.byRole("timer")).toEqual(["0:45:00"]);
+    expect(clock.text()).toContain("Acme / Website");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(clock.byRole("timer")).toEqual(["0:45:01"]);
+    view.unmount();
+  });
+
+  it("shows the right time at once when a timer appears long after the page opened", async () => {
+    api.queries["entry.running"] = { data: null };
+    const view = mount(TopbarTimer, undefined);
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60_000);
+    const startedAMinuteAgo = new Date(Date.now() - 60_000).toISOString();
+    api.queries["entry.running"] = { data: { ...resumed, minutes: 0, started_at: startedAMinuteAgo } };
+    view.rerender(undefined);
+    expect(screen(view).byRole("timer")).toEqual(["0:01:00"]);
+    view.unmount();
+  });
+
+  it("Stop saves the time and says what was saved; Undo deletes that entry", async () => {
+    const sent = recordCalls();
+    const view = mount(TopbarTimer, undefined);
+    screen(view).press("Stop timer");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual([["entry.stop", undefined]]);
+    expect(api.invalidated).toEqual(["entry.running", "entry.list"]);
+    expect(toast.success).toHaveBeenLastCalledWith("Saved 0:45 · Website · Acme", {
+      action: { label: "Undo", onClick: expect.any(Function) },
+    });
+
+    const action = vi.mocked(toast.success).mock.lastCall?.[1]?.action as unknown as { onClick: () => void };
+    action.onClick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent.at(-1)).toEqual(["entry.delete", { id: "t1" }]);
+    expect(toast.success).toHaveBeenLastCalledWith("Undone. Nothing was saved.");
+    view.unmount();
+  });
+
+  it.each([
+    { code: "NOT_FOUND", message: "No timer is running.", refreshed: ["entry.running", "entry.list"] },
+    { code: "INTERNAL_SERVER_ERROR", message: "Something went wrong.", refreshed: [] },
+  ])("Stop refused with $code shows the message and refreshes $refreshed", async ({ code, message, refreshed }) => {
+    api.answer = () => Promise.reject(refusal(code, message));
+    const view = mount(TopbarTimer, undefined);
+    screen(view).press("Stop timer");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toast.error).toHaveBeenLastCalledWith(message);
+    expect(api.invalidated).toEqual(refreshed);
+    expect(toast.success).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("the Time page's bar on another day counts the same time", () => {
+    const view = mount(TimerPanel, undefined);
+    expect(screen(view).byRole("timer")).toEqual(["0:45:00"]);
     view.unmount();
   });
 });
