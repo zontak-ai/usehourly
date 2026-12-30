@@ -12,6 +12,7 @@ const PUBLIC_PAGES: [string, string][] = [
   ["/auth/v2/register", "sign up"],
   ["/privacy", "privacy"],
   ["/terms", "terms"],
+  ["/tools", "free tools"],
   ["/tools/hours-calculator", "hours calculator"],
   ["/tools/minutes-to-decimal", "minutes to decimal"],
   ["/tools/time-between", "time between"],

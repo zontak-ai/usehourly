@@ -20,7 +20,7 @@ https://github.com/zontak-ai/usehourly/raw/main/public/landing/assistant-demo.mp
 - **Try it first.** "Try it with sample data" on the home page opens a throwaway account filled with a month of work. No sign-up; keep it with one click if you like it.
 - **Switching from Toggl or Clockify?** Import their CSV export from the Account page. Clients and projects are created for you, and importing the same file twice adds nothing.
 - **AI first: works with your assistant (MCP).** Any MCP client (Claude, Cursor, VS Code, ChatGPT, your own agent) can log time, start timers, build a client's timesheet, create a private sign-off link and prepare invoices. See below.
-- **Free calculator.** [Hours calculator](https://usehourly.app/tools/hours-calculator): add up times and get decimal hours, no account needed.
+- **Free tools.** [No account needed](https://usehourly.app/tools): an hours calculator, the time between two times, minutes to decimal hours and the time in another time zone.
 - **Your data is yours.** Per-user isolation; everything you log can be exported at any time.
 
 ## Use it from any AI assistant (MCP server)

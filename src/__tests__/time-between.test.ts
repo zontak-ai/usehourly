@@ -92,6 +92,21 @@ describe("the time between two times", () => {
     expect(await current({ from: "10:00", to: "11:00" })).toEqual([]);
   });
 
+  it("puts the times in the fields, two digits to the hour", async () => {
+    const values = async (search: Search) =>
+      [...(await page(search)).matchAll(/<input[^>]*type="time"[^>]*value="([^"]*)"/g)].map((match) => match[1]);
+    expect(await values({})).toEqual(["09:00", "17:30"]);
+    expect(await values({ from: "8:15", to: "12:00" })).toEqual(["08:15", "12:00"]);
+    expect(await values({ from: "24:00", to: "17" })).toEqual(["", ""]);
+  });
+
+  it("says when the end is on the next day", async () => {
+    expect(await page({ from: "22:30", to: "1:15" })).toContain("The end is on the next day.");
+    for (const search of [{}, { from: "9:00", to: "9:00" }]) {
+      expect(await page(search)).not.toContain("next day");
+    }
+  });
+
   it("is open to every visitor and listed in the sitemap", () => {
     expect(accessDecision("/tools/time-between", false)).toBe("allow");
     expect(sitemap().map((entry) => entry.url)).toContain("https://usehourly.app/tools/time-between");

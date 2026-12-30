@@ -3,6 +3,7 @@ import type { MailMessage } from "@/lib/mailer";
 import { formatDate } from "./dates";
 import { renderEmail } from "./email-template";
 import { oneClickUnsubscribeHeaders } from "./one-click-off";
+import { localParts } from "./time-zone";
 
 /**
  * The weekly "log your hours" email: sent once a week, on Friday afternoon in the person's own time
@@ -11,39 +12,7 @@ import { oneClickUnsubscribeHeaders } from "./one-click-off";
 export const REMINDER_WEEKDAY = 5; // Friday
 export const REMINDER_HOUR = 16; // 4 pm local; any later hour that day still counts, so a missed run catches up
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY = 86_400_000;
-
-export function isValidTimeZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-    return tz.length > 0 && tz.length <= 64;
-  } catch {
-    return false;
-  }
-}
-
-/** The calendar date, weekday (0 = Sunday) and hour (0 to 23) it is right now in `timeZone`. */
-export function localParts(now: Date, timeZone: string): { date: string; weekday: number; hour: number } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      hourCycle: "h23",
-      weekday: "short",
-    })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value]),
-  );
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    weekday: WEEKDAYS.indexOf(String(parts.weekday)),
-    hour: Number(parts.hour),
-  };
-}
 
 const utc = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`);
 const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
