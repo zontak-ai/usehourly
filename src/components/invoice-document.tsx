@@ -1,9 +1,11 @@
 import { InvoiceCreditRows } from "@/components/invoice-credit-rows";
 import { InvoiceDocActions } from "@/components/invoice-doc-actions";
+import { InvoiceLineCells, NARROW_LINE, WIDE_CELL, WIDE_TEXT } from "@/components/invoice-line-cells";
 import { InvoiceOverdueNote } from "@/components/invoice-overdue-note";
 import { formatDate } from "@/lib/dates";
 import { formatDecimalHours, formatDuration } from "@/lib/duration";
 import { formatMoney, type InvoiceSnapshot } from "@/lib/invoice";
+import { count } from "@/lib/plural";
 import { describeRounding } from "@/lib/rounding";
 import { taxNumberLine, taxRowLabel } from "@/lib/tax";
 
@@ -92,18 +94,22 @@ export function InvoiceDocument({
           <thead>
             <tr className="text-muted-foreground border-b text-left">
               <th className="px-3 py-2 font-medium">Project</th>
-              <th className="px-3 py-2 text-right font-medium">Hours</th>
-              <th className="px-3 py-2 text-right font-medium">Rate</th>
+              <th className={`px-3 py-2 text-right font-medium ${WIDE_CELL}`}>
+                <span className={WIDE_TEXT}>Hours</span>
+              </th>
+              <th className={`px-3 py-2 text-right font-medium ${WIDE_CELL}`}>
+                <span className={WIDE_TEXT}>Rate</span>
+              </th>
               <th className="px-3 py-2 text-right font-medium">Amount</th>
             </tr>
           </thead>
           <tbody>
             {s.lines.map((l) => (
               <tr key={l.projectId} className="border-b last:border-0">
-                <td className="px-3 py-2 font-medium">{l.project}</td>
-                <td className="px-3 py-2 text-right">{formatDecimalHours(l.minutes)}</td>
-                <td className="px-3 py-2 text-right">{formatMoney(l.rateCents, s.currency)}/h</td>
-                <td className="px-3 py-2 text-right">{formatMoney(l.amountCents, s.currency)}</td>
+                <InvoiceLineCells label={l.project} minutes={l.minutes} rateCents={l.rateCents} currency={s.currency} />
+                <td className="px-3 py-2 text-right max-sm:whitespace-nowrap">
+                  {formatMoney(l.amountCents, s.currency)}
+                </td>
               </tr>
             ))}
             <InvoiceCreditRows credits={s.credits} currency={s.currency} />
@@ -115,23 +121,34 @@ export function InvoiceDocument({
                   <td className="px-3 pt-3" colSpan={3}>
                     Subtotal
                   </td>
-                  <td className="px-3 pt-3 text-right">{formatMoney(s.subtotalCents ?? 0, s.currency)}</td>
+                  <td className="px-3 pt-3 text-right max-sm:whitespace-nowrap">
+                    {formatMoney(s.subtotalCents ?? 0, s.currency)}
+                  </td>
                 </tr>
                 {s.tax && (
                   <tr>
-                    <td className="px-3 pt-1" colSpan={3}>
+                    <td className="px-3 pt-1 max-sm:[overflow-wrap:anywhere]" colSpan={3}>
                       {taxRowLabel(s.tax)}
                     </td>
-                    <td className="px-3 pt-1 text-right">{formatMoney(s.tax.cents, s.currency)}</td>
+                    <td className="px-3 pt-1 text-right max-sm:whitespace-nowrap">
+                      {formatMoney(s.tax.cents, s.currency)}
+                    </td>
                   </tr>
                 )}
               </>
             )}
             <tr className="font-semibold">
-              <td className="px-3 py-3">Total</td>
-              <td className="px-3 py-3 text-right">{formatDecimalHours(s.totalMinutes)}</td>
+              <td className="px-3 py-3">
+                Total
+                <span className={NARROW_LINE}>{`${formatDecimalHours(s.totalMinutes)} h`}</span>
+              </td>
+              <td className={`px-3 py-3 text-right ${WIDE_CELL}`}>
+                <span className={WIDE_TEXT}>{formatDecimalHours(s.totalMinutes)}</span>
+              </td>
               <td />
-              <td className="px-3 py-3 text-right text-base">{formatMoney(s.totalCents, s.currency)}</td>
+              <td className="px-3 py-3 text-right text-base max-sm:whitespace-nowrap">
+                {formatMoney(s.totalCents, s.currency)}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -155,7 +172,9 @@ export function InvoiceDocument({
 
       {s.includeDetail && s.detail.length > 0 && (
         <details className="bg-card rounded-xl border p-4">
-          <summary className="cursor-pointer text-base font-semibold">Time detail ({s.detail.length} entries)</summary>
+          <summary className="cursor-pointer text-base font-semibold">
+            Time detail ({count(s.detail.length, "entry", "entries")})
+          </summary>
           <ul className="mt-3 flex flex-col gap-2 text-sm">
             {s.detail.map((d) => (
               <li key={`${d.date}|${d.project}|${d.note}|${d.minutes}`} className="grid gap-0.5">
