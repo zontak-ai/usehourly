@@ -1,4 +1,17 @@
-import { dayEntries, dayTotal, expect, pastTimerLock, startFreshAccount, test } from "./helpers";
+import type { Page } from "@playwright/test";
+
+import {
+  addEntries,
+  dayEntries,
+  dayTotal,
+  expect,
+  firstClient,
+  pastTimerLock,
+  startFreshAccount,
+  test,
+  today,
+  trpc,
+} from "./helpers";
 
 test("the timer strip: Start runs it, Stop saves at once with Undo and Resume (#218)", async ({ page, shot }) => {
   await startFreshAccount(page, "Acme");
@@ -82,4 +95,188 @@ test("a double click on Start starts the timer and does not stop it again (found
   await page.waitForTimeout(500); // nothing to wait for: a wrong restart by the second click would show by now
   await expect(watch.getByRole("button", { name: /Resume\s+timer/ })).toBeVisible();
   await expect(watch.getByRole("button", { name: /Stop\s+timer/ })).toHaveCount(0);
+});
+
+// Issue 1324: the timer after a stop elsewhere, on a phone, on the next page, and its two correction buttons.
+
+const timerRegion = (page: Page) => page.getByRole("region", { name: "Timer", exact: true });
+const startButton = (page: Page) => timerRegion(page).getByRole("button", { name: "Start timer" });
+const stopButton = (page: Page) => timerRegion(page).getByRole("button", { name: "Stop timer" });
+const RUNNING_TITLE = /^⏱ \d+:\d\d:\d\d · General · UseHourly$/;
+
+/**
+ * Starts a timer in this tab, then stops it in a second tab of the same person. This tab still shows the clock: it
+ * loaded less than a minute ago, so it does not ask the server again by itself.
+ */
+async function startHereStopInAnotherTab(page: Page) {
+  await startFreshAccount(page, "Acme");
+  await startButton(page).click();
+  await expect(stopButton(page)).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/dashboard/month");
+  await stopButton(other).click();
+  await expect(timerRegion(other).getByRole("group", { name: /Saved time/ })).toBeVisible();
+  await other.close();
+  await expect(stopButton(page)).toBeVisible();
+  await pastTimerLock(page); // the Start above locked this tab's buttons for a moment
+}
+
+async function expectTimerEndedHere(page: Page) {
+  await expect(page.getByText("No timer is running.")).toBeVisible();
+  await expect(timerRegion(page).getByRole("timer")).toHaveCount(0);
+  await expect(stopButton(page)).toHaveCount(0);
+  await expect(startButton(page)).toBeVisible();
+}
+
+test("Stop after a stop in another tab ends the clock here too (#1324)", async ({ page }) => {
+  await startHereStopInAnotherTab(page);
+  await stopButton(page).click();
+  await expectTimerEndedHere(page);
+  await expect(dayEntries(page)).toHaveCount(1);
+  await expect(dayTotal(page)).toContainText("0:01");
+});
+
+test("Started earlier after a stop in another tab ends the clock here too (#1324)", async ({ page }) => {
+  // The choice is offered only while the earlier start is still today.
+  const minutesIntoDay = await page.evaluate(() => new Date().getHours() * 60 + new Date().getMinutes());
+  test.skip(minutesIntoDay < 16, "15 minutes earlier is yesterday this soon after midnight");
+  await startHereStopInAnotherTab(page);
+  await timerRegion(page).getByRole("button", { name: "Started 15 min earlier" }).click();
+  await expectTimerEndedHere(page);
+});
+
+const topBar = (page: Page) =>
+  page.locator("header").filter({ has: page.getByRole("navigation", { name: "Main pages" }) });
+
+/**
+ * A phone with five entries today, scrolled so that Start timer is just below the header and the time box of the form is
+ * above the window. From the top of the page the whole form can fit in the window, and the clock would be in view anyway.
+ */
+async function phoneScrolledToStart(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startFreshAccount(page, "Acme");
+  await addEntries(page, today(), 5);
+  await page.goto("/dashboard/month");
+  await expect(dayEntries(page)).toHaveCount(5);
+  await expect(startButton(page)).toBeEnabled();
+  // Retried: a late part of the page above the form can still move it down after a scroll.
+  await expect(async () => {
+    const header = await topBar(page).boundingBox();
+    const headerBottom = (header?.y ?? 0) + (header?.height ?? 0);
+    await startButton(page).evaluate((button, top) => {
+      window.scrollBy({ top: button.getBoundingClientRect().top - top, behavior: "instant" });
+    }, headerBottom + 8);
+    await expect(startButton(page)).toBeInViewport({ ratio: 1, timeout: 1000 });
+    const timeBox = await page.getByLabel("Time to add").boundingBox();
+    expect(timeBox && timeBox.y + timeBox.height).toBeLessThanOrEqual(0);
+  }).toPass();
+}
+
+test("on a phone, Start timer brings the clock and Stop timer into view (#1324)", async ({ page }) => {
+  await phoneScrolledToStart(page);
+  await startButton(page).click();
+  const menu = page.getByRole("navigation", { name: "Main pages" });
+  for (const part of [timerRegion(page).getByRole("timer"), stopButton(page)]) {
+    await expect(part).toBeInViewport({ ratio: 1 });
+    // In the window is not enough: the header and the bottom menu cover its edges.
+    await expect
+      .poll(async () => {
+        const [box, header, bottom] = await Promise.all([
+          part.boundingBox(),
+          topBar(page).boundingBox(),
+          menu.boundingBox(),
+        ]);
+        return !!box && !!header && !!bottom && box.y >= header.y + header.height && box.y + box.height <= bottom.y;
+      })
+      .toBe(true);
+  }
+});
+
+for (const { motion, behavior } of [
+  { motion: "reduce", behavior: "auto" },
+  { motion: "no-preference", behavior: "smooth" },
+] as const) {
+  test(`with reduced motion "${motion}", the scroll after Start is "${behavior}" (#1324)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.addInitScript(() => {
+      const scrolls: unknown[] = [];
+      (window as unknown as { e2eTimerScrolls: unknown[] }).e2eTimerScrolls = scrolls;
+      const real = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (options) {
+        if (this.querySelector('[role="timer"]')) scrolls.push(options);
+        real.call(this, options);
+      };
+    });
+    await phoneScrolledToStart(page);
+    await startButton(page).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { e2eTimerScrolls: unknown[] }).e2eTimerScrolls))
+      .toEqual([{ block: "nearest", behavior }]);
+  });
+}
+
+test("Start timer does not move a page that already shows the whole form (#1324)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await startFreshAccount(page, "Acme");
+  await expect(startButton(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await startButton(page).click();
+  await expect(stopButton(page)).toBeVisible();
+  await page.waitForTimeout(500); // nothing to wait for: a wrong scroll fires no event and would show by now
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("the next page keeps its own title while a timer runs (#1324)", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  await startButton(page).click();
+  await expect(page).toHaveTitle(RUNNING_TITLE);
+  await page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: "Clients" }).click();
+  await expect(page.getByRole("heading", { name: "Clients", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle("Clients · UseHourly");
+  await page.waitForTimeout(1200); // a wrong title written by the old page fires no event
+  expect(await page.title()).toBe("Clients · UseHourly");
+});
+
+test("Stop gives the title back also for a project name with two spaces (#1324)", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  const [project] = (await firstClient(page)).projects;
+  await trpc(page, "project.update", { id: project.id, name: "Web  design" });
+  await page.goto("/dashboard/month");
+  await expect(timerRegion(page)).toContainText("design");
+  await startButton(page).click();
+  await expect(page).toHaveTitle(/^⏱ \d+:\d\d:\d\d · Web design · UseHourly$/);
+  await pastTimerLock(page);
+  await stopButton(page).click();
+  await expect(page).toHaveTitle("Time · UseHourly");
+});
+
+test("Stop on another day gives the title back (#1324)", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  const [project] = (await firstClient(page)).projects;
+  await trpc(page, "entry.start", { projectId: project.id, date: today(), note: "" });
+  await page.goto("/dashboard/month?date=2026-01-15");
+  const bar = page.getByRole("region", { name: "Timer running" });
+  await expect(bar).toBeVisible();
+  await expect(page).toHaveTitle(RUNNING_TITLE);
+  await bar.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByRole("region", { name: "Timer stopped" })).toBeVisible();
+  await expect(page).toHaveTitle("Time · UseHourly");
+});
+
+test("after Stop, the buttons −5 min and +5 min say what they do (#1324)", async ({ page }) => {
+  await startFreshAccount(page, "Acme");
+  await startButton(page).click();
+  await pastTimerLock(page);
+  await stopButton(page).click();
+  const watch = timerRegion(page);
+  const minus = watch.getByRole("button", { name: "−5 min", exact: true });
+  const plus = watch.getByRole("button", { name: "+5 min", exact: true });
+  await expect(minus).toHaveText("−5 min");
+  await expect(plus).toHaveText("+5 min");
+  await expect(watch).toContainText("Saved 0:01");
+  await plus.click();
+  await expect(watch).toContainText("Saved 0:06");
+  await minus.click();
+  await expect(watch).toContainText("Saved 0:01");
+  await expect(minus).toBeDisabled();
 });
