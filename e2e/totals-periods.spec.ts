@@ -1,4 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Download, Locator, Page } from "@playwright/test";
+import ExcelJS from "exceljs";
 
 import { expect, setTheme, signUpByApi, sql, startDemo, test, trpc } from "./helpers";
 
@@ -171,6 +172,68 @@ test("each period shows its figures, the address keeps the choice, and every vie
       if (isPhone) expect((await segment.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
   }
+});
+
+/** The seeded days of October 2026, one entry each. */
+const OCTOBER_DAYS = ["2026-10-03", "2026-10-05", "2026-10-10", "2026-10-12", "2026-10-14"];
+
+/** The period views whose Export opens the form: the days it starts on and the days its file then holds. */
+const EXPORTS = [
+  { id: "month", label: "This month", from: "2026-10-01", to: "2026-10-31", days: OCTOBER_DAYS },
+  { id: "year", label: "This year", from: "2026-01-01", to: "2026-12-31", days: ["2026-03-02", ...OCTOBER_DAYS] },
+];
+
+/** The date of each entry row in the downloaded file's "Entries" sheet (its header and total rows hold text). */
+async function entryDays(download: Download) {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile(await download.path());
+  const days: string[] = [];
+  book
+    .getWorksheet("Entries")
+    ?.getColumn(1)
+    .eachCell((cell) => {
+      if (cell.value instanceof Date) days.push(cell.value.toISOString().slice(0, 10));
+    });
+  return days;
+}
+
+test.describe("#1343: Export on Totals", () => {
+  // The file stores a date as the browser's local midnight, read here as UTC: only a UTC browser gives the same day.
+  test.use({ timezoneId: "UTC" });
+
+  test("each period leads to an export of exactly that period", async ({ page, isPhone, audit, shot }) => {
+    await setWidth(page, isPhone);
+    await seed(page);
+    await page.goto("/dashboard/report");
+    const exportButton = page.getByRole("button", { name: "Export", exact: true });
+    const form = page.getByRole("region", { name: "Export a date range" });
+
+    for (const view of EXPORTS) {
+      await test.step(view.label, async () => {
+        await choice(page, view.label).click();
+        await exportButton.click();
+        await expect(form.getByLabel("From", { exact: true })).toHaveValue(view.from);
+        await expect(form.getByLabel("To", { exact: true })).toHaveValue(view.to);
+        await audit(`totals-export-${view.id}`);
+        await shot(`totals-export-${view.id}`);
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          form.getByRole("button", { name: "Export Excel" }).click(),
+        ]);
+        expect(download.suggestedFilename()).toBe(`usehourly-${view.from}_to_${view.to}.xlsx`);
+        expect(await entryDays(download)).toEqual(view.days);
+        await expect(form).toHaveCount(0);
+      });
+    }
+
+    await test.step("All time", async () => {
+      await choice(page, "All time").click();
+      await page.getByRole("link", { name: "Export", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard\/account#data$/);
+      const card = page.getByRole("region", { name: "Download everything" });
+      await expect(card.getByRole("button", { name: "Download everything" })).toBeVisible();
+    });
+  });
 });
 
 test("each period shows one line per client, with a bar split by status", async ({ page, isPhone }) => {

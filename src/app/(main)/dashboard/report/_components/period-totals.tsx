@@ -10,10 +10,14 @@ import { ClientCurrency, useMoney } from "@/components/currency-provider";
 import { EmptyState } from "@/components/empty-state";
 import { LoadFailed } from "@/components/load-failed";
 import { PageShell } from "@/components/page-shell";
+import { SharePanel } from "@/components/share-export-menu";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WaitingLink } from "@/components/waiting-link";
 import { formatDuration } from "@/lib/duration";
+import { presetRange } from "@/lib/export-range";
 import { isCurrency } from "@/lib/money";
+import { yearRange } from "@/lib/report-year";
 import { summaryInput, type TotalsTab } from "@/lib/totals-address";
 import { trpc } from "@/lib/trpc";
 import { useToday } from "@/lib/use-today";
@@ -40,11 +44,40 @@ const PERIOD_WORDS: Record<Period, { name: string; empty: string; workScope: str
   all: { name: "Totals for all time", empty: "No hours to show yet.", workScope: "" },
 };
 
+/**
+ * The days a period's export starts on: the whole month or the whole year. Not the dates of `totals.summary`, whose
+ * month always ends on day 31. All time has none: it is longer than the range form takes.
+ */
+function exportDays(period: Period, today: string): { from: string; to: string } | null {
+  if (period === "month") return presetRange("this-month", today);
+  if (period === "year") return yearRange(Number(today.slice(0, 4)));
+  return null;
+}
+
+/** "Export" beside the title. All time leads to Account's "Download everything"; the other periods open the form here. */
+function ExportControl({ period, isOpen, onToggle }: { period: Period; isOpen: boolean; onToggle: () => void }) {
+  const look = "text-foreground h-10 underline";
+  if (period === "all") {
+    return (
+      <Button asChild variant="link" className={look}>
+        <Link href="/dashboard/account#data">Export</Link>
+      </Button>
+    );
+  }
+  return (
+    <Button type="button" variant="link" className={look} aria-expanded={isOpen} onClick={onToggle}>
+      Export
+    </Button>
+  );
+}
+
 /** Hours, Earned, Paid and Unpaid for the time logged in one period, in one currency. */
 export function PeriodTotals({ period }: { period: Period }) {
   // "This month" comes from the browser clock (the Worker runs in UTC).
   const today = useToday();
   const [picked, setPicked] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const days = today === null ? null : exportDays(period, today);
   const periodInput = summaryInput(period, today ?? "2000-01-01");
   const summary = trpc.totals.summary.useQuery(
     { ...periodInput, ...(isCurrency(picked) ? { currency: picked } : {}) },
@@ -56,12 +89,29 @@ export function PeriodTotals({ period }: { period: Period }) {
       nav="report"
       title="Totals"
       actions={
-        data &&
-        data.currencies.length > 1 && (
-          <CurrencySelect value={data.currency} currencies={data.currencies} onChange={setPicked} />
+        today !== null && (
+          <div className="flex items-center gap-2">
+            {data && data.currencies.length > 1 && (
+              <CurrencySelect value={data.currency} currencies={data.currencies} onChange={setPicked} />
+            )}
+            <ExportControl period={period} isOpen={exporting} onToggle={() => setExporting((open) => !open)} />
+          </div>
         )
       }
     >
+      {/* Outside the choice below, so that the form keeps its dates while the figures of another currency load. */}
+      {exporting && days && (
+        <div className="w-full sm:max-w-xl">
+          <SharePanel
+            key={`${days.from}:${days.to}`}
+            panel="range"
+            projectId=""
+            onClose={() => setExporting(false)}
+            defaultFrom={days.from}
+            defaultTo={days.to}
+          />
+        </div>
+      )}
       {data ? (
         <ClientCurrency currency={data.currency}>
           {data.currencies.length > 1 && <OneCurrencyNote currency={data.currency} />}

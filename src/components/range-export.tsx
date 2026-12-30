@@ -19,8 +19,8 @@ import { dateRange, exportableEntries, splitByState } from "@/lib/timesheet";
 import { trpc } from "@/lib/trpc";
 
 /**
- * Export any date range ("March 3 to April 20") to Excel, from the Week and Month screens.
- * It starts on the range you are looking at and the project you filtered to.
+ * Export any date range ("March 3 to April 20") to Excel, from Month and from Totals.
+ * It starts on the range shown there and, on Month, on the project you filtered to.
  */
 export function RangeExport({
   onClose,
