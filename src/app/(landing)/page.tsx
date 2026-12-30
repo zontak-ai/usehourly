@@ -179,7 +179,7 @@ export default function LandingPage() {
             See it working.
           </h2>
           <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-center text-lg">
-            Two real screens, with sample data: the day you log, and the invoice it becomes.
+            Three real screens, with sample data: the day you log, the drafts you approve, and the invoice they become.
           </p>
           <div className="mt-8">
             <LandingShowcase />

@@ -3,7 +3,7 @@ import { test as plainTest } from "@playwright/test";
 import { joinFlightScripts, landingHeaders, landingPolicy } from "../scripts/landing-static-headers.mjs";
 import { isSpeculativePrefetch } from "./browser-problems";
 import { watchCspViolations } from "./csp-violations";
-import { expect, holdRoute, signUpByApi, startDemo, test } from "./helpers";
+import { expect, holdRoute, setTheme, signUpByApi, startDemo, test } from "./helpers";
 
 /** What a stranger can reach without signing in: it must load cleanly, read well on a phone, and not leak or break. */
 const PUBLIC_PAGES: [string, string][] = [
@@ -41,6 +41,27 @@ test.describe("public pages", () => {
     await expect(page.getByText("8:30, or 8.50 hours")).toBeVisible();
     await expect(page.getByText("From 22:00 to 6:30")).toBeVisible();
     await expect(example).toHaveAttribute("aria-current", "page");
+  });
+
+  test("hours calculator: the lines left out are quoted as typed, at most three", async ({ page, audit, isPhone }) => {
+    const screenWidth = isPhone ? 390 : 1440;
+    await page.setViewportSize({ width: screenWidth, height: isPhone ? 844 : 900 });
+    await page.goto("/tools/hours-calculator");
+    await page.waitForLoadState("networkidle"); // typed before the page's script runs, the text would be lost
+    const longWord = "unbroken".repeat(15);
+    const lines = ["1h", "<b>2h</b>", longWord, "aaa", "bbb", "ccc"];
+    await page.getByLabel("One time per line").fill(lines.join("\n"));
+
+    const message = page.getByText("couldn't be read");
+    await expect(message).toHaveText(
+      `5 lines couldn't be read and were left out: "<b>2h</b>", "${longWord}", "aaa", and 2 more.`,
+    );
+    await expect(message.locator("b")).toHaveCount(0);
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await audit(`hours calculator, lines left out, ${theme}`);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(screenWidth);
   });
 
   test("the privacy page says how voice entry handles your speech", async ({ page }) => {

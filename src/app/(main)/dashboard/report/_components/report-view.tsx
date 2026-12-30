@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-import { ChevronLeft, ChevronRight, Download, Mail } from "lucide-react";
+import { Download, Mail } from "lucide-react";
 import { toast } from "sonner";
 
 import { ClientCurrency } from "@/components/currency-provider";
 import { EmptyState } from "@/components/empty-state";
 import { PageShell } from "@/components/page-shell";
+import { PeriodStepper } from "@/components/period-stepper";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocationHash } from "@/components/use-location-hash";
@@ -25,8 +26,38 @@ import { ExpensesSection, expensesIn } from "./expenses-section";
 import { YearSplit } from "./report-body";
 import { ReportLoading } from "./report-client";
 
+/** "‹ 2025 ›", and "Back to 2026" while another year than the current one is shown. */
+function YearStepper({
+  year,
+  today,
+  onChange,
+}: {
+  year: number;
+  today: number | null;
+  onChange: (year: number) => void;
+}) {
+  return (
+    <div className="flex gap-2 sm:gap-1">
+      {/* On a phone the label gives up its minimum width, so the arrows and "Back to …" fit on one line. */}
+      <PeriodStepper
+        className="flex-1 sm:flex-none max-sm:[&>span]:min-w-0"
+        label={year}
+        prev="Previous year"
+        next="Next year"
+        onPrev={() => onChange(year - 1)}
+        onNext={() => onChange(year + 1)}
+      />
+      {today !== null && year !== today && (
+        <Button variant="outline" className="h-10" onClick={() => onChange(today)}>
+          Back to {today}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function ReportView() {
-  // "This year" comes from the browser clock (the Worker runs in UTC).
+  // The current year comes from the browser clock (the Worker runs in UTC).
   const [year, setYear] = useState<number | null>(null);
   const [today, setToday] = useState<number | null>(null);
   useEffect(() => {
@@ -92,35 +123,8 @@ export function ReportView() {
       title={<>Year summary · {year}</>}
       description="Your year at a glance, ready for your accountant or tax software."
       actions={
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-1">
-          <div className="grid grid-cols-[auto_1fr_auto] gap-2 sm:flex sm:gap-1">
-            <Button
-              size="icon"
-              variant="outline"
-              className="size-10"
-              onClick={() => setYear(year - 1)}
-              aria-label="Previous year"
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              variant="outline"
-              className="h-10"
-              onClick={() => today && setYear(today)}
-              disabled={year === today}
-            >
-              This year
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              className="size-10"
-              onClick={() => setYear(year + 1)}
-              aria-label="Next year"
-            >
-              <ChevronRight />
-            </Button>
-          </div>
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1 lg:w-auto">
+          <YearStepper year={year} today={today} onChange={setYear} />
           {data && data.currencies.length > 1 && (
             <CurrencySelect value={data.currency} currencies={data.currencies} onChange={setPicked} />
           )}
