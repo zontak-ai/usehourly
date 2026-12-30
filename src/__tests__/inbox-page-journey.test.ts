@@ -12,6 +12,7 @@ import { InboxQuestions } from "@/app/(main)/dashboard/inbox/_components/inbox-q
 import { RejectConfirm, RejectSeveral } from "@/app/(main)/dashboard/inbox/_components/inbox-reason";
 import { InboxView } from "@/app/(main)/dashboard/inbox/_components/inbox-view";
 import { entryFormText } from "@/components/day/entry-edit-form";
+import { DeleteEntryConfirm } from "@/components/delete-entry-dialog";
 import { MergeDaysPanel } from "@/components/merge-days-panel";
 import { MergeEntriesBar } from "@/components/merge-entries-bar";
 import { STOPPED_EVENT, type Stopped, TIMER_LOCK_MS, TimerPanel } from "@/components/timer-panel";
@@ -49,6 +50,11 @@ vi.mock("react", async (real) => ({
   ...(await import("./helpers/hook-runtime")).hookRuntime,
 }));
 vi.mock("next/link", () => ({ default: "a" }));
+/** Puts the row back that the screen took away before the server answered. */
+const putRowBack = vi.hoisted(() => vi.fn());
+vi.mock("@/components/use-optimistic-entries", () => ({
+  useOptimisticEntries: () => ({ remove: async () => putRowBack }),
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/trpc", () => {
   const query = (name: string) => ({
@@ -68,7 +74,11 @@ vi.mock("@/lib/trpc", () => {
     getData: () => api.queries[name]?.data,
   });
   const router = (name: string) => new Proxy({}, { get: (_, key) => procedure(`${name}.${String(key)}`) });
-  const routers = new Proxy({}, { get: (_, key) => router(String(key)) });
+  /** The plain client (`utils.client`): the same answers, called without a hook. */
+  const plainRouter = (name: string) =>
+    new Proxy({}, { get: (_, key) => ({ mutate: (input: unknown) => api.answer(`${name}.${String(key)}`, input) }) });
+  const client = new Proxy({}, { get: (_, key) => plainRouter(String(key)) });
+  const routers = new Proxy({}, { get: (_, key) => (key === "client" ? client : router(String(key))) });
   return {
     trpc: new Proxy({}, { get: (_, key) => (key === "useUtils" ? () => routers : router(String(key))) }),
   };
@@ -230,6 +240,59 @@ describe("the running timer's clock in the top bar (issue 1333)", () => {
     const view = mount(TimerPanel, undefined);
     expect(screen(view).byRole("timer")).toEqual(["0:45:00"]);
     view.unmount();
+  });
+});
+
+describe("the delete question and its Undo (issue 1335)", () => {
+  const doomed = {
+    id: "e1",
+    date: "2026-10-20",
+    minutes: 45,
+    note: "login fix",
+    project: { name: "Website", client: { name: "Acme" } },
+  };
+  const copy = { copy: "the deleted row", signature: "signed" };
+
+  /** Confirms the question and presses Undo in the toast; `restore` answers the Undo. */
+  async function deleteThenUndo(restore: () => Promise<unknown>) {
+    vi.mocked(toast.success).mockClear();
+    const sent: unknown[] = [];
+    api.answer = async (name, input) => {
+      sent.push([name, input]);
+      return name === "entry.restore" ? restore() : { ok: true, undo: copy };
+    };
+    const onClose = vi.fn();
+    const question = screen(mount(DeleteEntryConfirm, { entry: doomed, onClose }));
+    expect(question.text()).toContain("login fix");
+    expect(question.text()).not.toContain("undone");
+    question.press("Delete entry");
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(sent).toEqual([["entry.delete", { id: "e1", undoable: true }]]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    // Exactly these options: no `duration`, so it stays as long as the other Undo toasts.
+    expect(toast.success).toHaveBeenLastCalledWith("Entry deleted.", {
+      action: { label: "Undo", onClick: expect.any(Function) },
+    });
+
+    api.invalidated = [];
+    const action = vi.mocked(toast.success).mock.lastCall?.[1]?.action as unknown as { onClick: () => void };
+    action.onClick();
+    return sent;
+  }
+
+  it("Undo sends the copy back, refreshes the lists and says that the entry is back", async () => {
+    const sent = await deleteThenUndo(async () => ({ id: "e1" }));
+    await vi.waitFor(() => expect(toast.success).toHaveBeenLastCalledWith("The entry is back."));
+    expect(sent.at(-1)).toEqual(["entry.restore", copy]);
+    expect(listsRefreshed()).toEqual(LISTS);
+    expect(putRowBack).not.toHaveBeenCalled();
+  });
+
+  it("a refused Undo shows the server's message", async () => {
+    const message = "This entry's project was deleted, so the entry can't be brought back.";
+    await deleteThenUndo(() => Promise.reject(refusal("NOT_FOUND", message)));
+    await vi.waitFor(() => expect(toast.error).toHaveBeenLastCalledWith(message));
+    expect(toast.success).not.toHaveBeenCalledWith("The entry is back.");
   });
 });
 

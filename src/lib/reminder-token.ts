@@ -1,8 +1,11 @@
 /**
- * Signed tokens for the weekly reminder, made with HMAC-SHA256 from the app's own secret, so there is
- * nothing extra to store or to configure:
- *  - an unsubscribe token for one person (in the email footer and the List-Unsubscribe header);
- *  - the key the hourly cron job uses to call the app's internal reminder route.
+ * The app's signed tokens, made with HMAC-SHA256 from its own secret, so there is nothing extra to store or to
+ * configure. Each kind signs a message with its own prefix, so one kind never passes for another:
+ *  - turning the weekly reminder off for one person (in the email footer and the List-Unsubscribe header);
+ *  - turning the evening email of AI-logged time off for one person;
+ *  - the key the hourly cron job uses to call the app's internal reminder route;
+ *  - stopping the app's emails to one recipient address;
+ *  - the copy of a deleted entry, which only its owner can bring back.
  */
 const encoder = new TextEncoder();
 
@@ -55,4 +58,18 @@ export const stopEmailToken = (secret: string, email: string) =>
 export async function verifyStopEmailToken(secret: string, email: string, token: string): Promise<boolean> {
   if (!secret || !email || !token) return false;
   return sameString(await stopEmailToken(secret, email), token);
+}
+
+/** A signature over the copy of a deleted entry, for the account that deleted it. */
+export const deletedEntryToken = (secret: string, userId: string, copy: string) =>
+  hmac(secret, `deleted-entry:${userId}:${copy}`);
+
+export async function verifyDeletedEntryToken(
+  secret: string,
+  userId: string,
+  copy: string,
+  token: string,
+): Promise<boolean> {
+  if (!secret || !userId || !copy || !token) return false;
+  return sameString(await deletedEntryToken(secret, userId, copy), token);
 }

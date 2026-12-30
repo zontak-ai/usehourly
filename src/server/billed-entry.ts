@@ -31,12 +31,10 @@ export async function deleteUnbilledDay(ctx: BilledCtx, entry: { id: string; inv
 }
 
 /**
- * Deletes one of the user's entries unless it is on an invoice (one statement, so a race cannot slip past).
- * Throws NOT_FOUND when the entry is gone and BAD_REQUEST naming the invoice when it is billed.
+ * Why a delete of unbilled time hit no row: throws NOT_FOUND when the entry is gone and BAD_REQUEST naming the invoice
+ * when it is billed.
  */
-export async function deleteUnbilledEntry(ctx: BilledCtx, id: string): Promise<void> {
-  const { count } = await ctx.prisma.timeEntry.deleteMany({ where: { id, user_id: ctx.userId, invoice_id: null } });
-  if (count > 0) return;
+export async function refuseDelete(ctx: BilledCtx, id: string): Promise<never> {
   const entry = await ctx.prisma.timeEntry.findFirst({
     where: { id, user_id: ctx.userId },
     select: { invoice_id: true },
@@ -47,4 +45,13 @@ export async function deleteUnbilledEntry(ctx: BilledCtx, id: string): Promise<v
     code: "BAD_REQUEST",
     message: `This entry is on invoice ${number}, so it can't be deleted. Delete the invoice first to free its time.`,
   });
+}
+
+/**
+ * Deletes one of the user's entries unless it is on an invoice (one statement, so a race cannot slip past).
+ * Refuses as `refuseDelete` says when nothing was deleted.
+ */
+export async function deleteUnbilledEntry(ctx: BilledCtx, id: string): Promise<void> {
+  const { count } = await ctx.prisma.timeEntry.deleteMany({ where: { id, user_id: ctx.userId, invoice_id: null } });
+  if (count === 0) await refuseDelete(ctx, id);
 }
