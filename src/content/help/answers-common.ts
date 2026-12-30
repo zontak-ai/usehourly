@@ -74,7 +74,7 @@ For an app that wants a token instead, choose **Make a token** on the same page.
 - **Your agent learns from it:** it reads your corrections with \`list_corrections\` before it drafts again.
 - **Only approved time goes on an invoice.** If an agent later changes time you approved, it becomes a draft again.
 
-**Time** shows drafts too, marked **Draft**; press the mark to open the Inbox. You can still type time yourself: it needs no approval.
+**Time** shows drafts too, marked **Draft**; press the mark to open the Inbox. A month's total counts approved time only; press **+ 3:15 waiting** beside it to open the Inbox. You can still type time yourself: it needs no approval.
 
 Do you trust one agent to log without asking? Untick **Drafts only** beside it on **Agents** (in the account menu). **Turn off** there stops an agent at once; its past time keeps its name. To connect an agent, see [Connecting an AI app](/help?a=connect-assistant).`,
   },

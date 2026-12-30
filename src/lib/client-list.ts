@@ -55,10 +55,16 @@ export function defaultClientId(groups: { toBill: { id: string }[]; billed: { cl
 
 /**
  * The line under a client's name in the list: "4:15 this month", or how long it has been quiet ("quiet for 3 weeks"),
- * or "No time yet". `last` is the newest day with time for the client; `today` is the browser's date (null before load).
+ * or "No time yet". `monthMinutes` is approved time; with only drafts in the month the line says "0:00 this month".
+ * `last` is the newest day with time for the client; `today` is the browser's date (null before load).
  */
-export function clientListLine(monthMinutes: number, last: string | null, today: string | null): string {
-  if (monthMinutes > 0) return `${formatDuration(monthMinutes)} this month`;
+export function clientListLine(
+  monthMinutes: number,
+  last: string | null,
+  today: string | null,
+  waitingMinutes = 0,
+): string {
+  if (monthMinutes > 0 || waitingMinutes > 0) return `${formatDuration(monthMinutes)} this month`;
   if (!last) return "No time yet";
   const days = today ? spanDays(last, today) - 1 : 0;
   if (days < 1) return "No time this month";

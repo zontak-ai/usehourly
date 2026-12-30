@@ -82,6 +82,54 @@ describe("Clients split view: the list", () => {
     expect(clientListLine(0, "2026-08-01", today)).toBe("quiet for 11 weeks");
     expect(clientListLine(0, "2026-10-01", null)).toBe("No time this month"); // before the browser's date is known
   });
+
+  it("says 0:00 this month, not that nothing was logged, when the month holds only drafts", () => {
+    expect(clientListLine(0, "2026-10-22", "2026-10-23", 195)).toBe("0:00 this month");
+    expect(clientListLine(60, "2026-10-22", "2026-10-23", 195)).toBe("1:00 this month");
+  });
+
+  it("shows the confirmed hours with the waiting link in the list, and a client with only a draft is not quiet", async () => {
+    const w = sqliteWorld();
+    const monthRange = { from: "2026-12-01", to: "2026-12-31" };
+    const { id: draftsOnly } = await w.c.clients.create({ name: "Zed" });
+    const project = await w.c.project.create({ clientId: draftsOnly, name: "Work", hourlyRate: 0 });
+    await w.c.entry.create({ projectId: "p1", date: "2026-12-15", minutes: 60, note: "" });
+    w.db.exec(
+      `INSERT INTO time_entries (id, user_id, project_id, date, minutes, note, state, logged_by, created_at, updated_at)
+       VALUES ('d1', 'u1', '${project.id}', '2026-12-15', 195, '', 'draft', 'Flow', '2026-12-15T10:00:00.000Z', '2026-12-15T10:00:00.000Z')`,
+    );
+    const totals = await w.c.project.totals(monthRange);
+    expect(totals[project.id]).toEqual({ total: 0, range: 0, waiting: 195, last: "2026-12-15" });
+    expect(totals.p1).toEqual({ total: 180, range: 60, waiting: 0, last: "2026-12-15" });
+    expect(await w.callerFor("u2").project.totals(monthRange)).toEqual({});
+
+    const listed = JSON.parse(JSON.stringify(await w.c.clients.list())) as ClientRow[];
+    const items = listed.map((client) => {
+      const sum = (key: "range" | "waiting") => client.projects.reduce((n, p) => n + (totals[p.id]?.[key] ?? 0), 0);
+      return { client, line: clientListLine(sum("range"), null, null, sum("waiting")), waitingMinutes: sum("waiting") };
+    });
+    const groups = groupClientList(
+      listed,
+      () => undefined,
+      (c) => (c.id === draftsOnly ? totals[project.id].range + totals[project.id].waiting : totals.p1.range),
+    );
+    expect(groups.billed.map((r) => r.quiet)).toEqual([false, false]);
+    const html = renderToStaticMarkup(
+      createElement(ClientListPane, {
+        toBill: [],
+        billed: items,
+        selectedId: null,
+        search: "",
+        onSearch: () => undefined,
+        showSearch: false,
+        onOpen: () => undefined,
+      }),
+    );
+    const words = html.split(/<[^>]*>/).join("");
+    expect(words).toContain("Acme1:00 this month");
+    expect(words).toContain("Zed0:00 this month+ 3:15 waiting");
+    expect(html.match(/href="\/dashboard\/inbox"/g)).toHaveLength(1);
+  });
 });
 
 describe("Clients split view: figures after a change", () => {

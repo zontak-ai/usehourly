@@ -43,7 +43,7 @@ function matches(c: ClientRow, words: string[]): boolean {
   return words.every((w) => text.includes(w));
 }
 
-const clientMinutes = (c: ClientRow, totals: ProjectTotals | undefined, key: "range" | "total") =>
+const clientMinutes = (c: ClientRow, totals: ProjectTotals | undefined, key: "range" | "waiting") =>
   c.projects.reduce((sum, p) => sum + (totals?.[p.id]?.[key] ?? 0), 0);
 
 const lastDay = (c: ClientRow, totals: ProjectTotals | undefined) =>
@@ -93,17 +93,22 @@ export function ClientsView() {
   const currencyOf = (c: ClientRow) => effectiveCurrency(c.currency, accountCurrency);
   const all = clients.data ?? [];
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  // For the order of the list and for who is quiet, drafts count: they are activity this month.
+  const activeMinutes = (c: ClientRow) =>
+    totals.data ? clientMinutes(c, totals.data, "range") + clientMinutes(c, totals.data, "waiting") : undefined;
   const groups = groupClientList(
     all.filter((c) => matches(c, words)),
     (c) => unbilledOf(c.id),
-    (c) => (totals.data ? clientMinutes(c, totals.data, "range") : undefined),
+    activeMinutes,
   );
   const item = (c: ClientRow, quiet = false): ListItem => {
     const u = unbilledOf(c.id);
+    const waitingMinutes = clientMinutes(c, totals.data, "waiting");
     return {
       client: c,
       quiet,
-      line: clientListLine(clientMinutes(c, totals.data, "range"), lastDay(c, totals.data), today),
+      line: clientListLine(clientMinutes(c, totals.data, "range"), lastDay(c, totals.data), today, waitingMinutes),
+      waitingMinutes,
       amount: u && u.cents > 0 ? formatMoney(u.cents, currencyOf(c)) : undefined,
       noRate: u && u.noRate.minutes > 0 ? formatDuration(u.noRate.minutes) : undefined,
     };
@@ -111,11 +116,7 @@ export function ClientsView() {
 
   // The list's order needs what is waiting to be billed, so a wide screen picks its first client only once that is in.
   const orderReady = Boolean(clients.data) && (unbilled.data !== undefined || unbilled.isError);
-  const fullGroups = groupClientList(
-    all,
-    (c) => unbilledOf(c.id),
-    (c) => (totals.data ? clientMinutes(c, totals.data, "range") : undefined),
-  );
+  const fullGroups = groupClientList(all, (c) => unbilledOf(c.id), activeMinutes);
   // The default client is held for the visit: a saved change can reorder the list, and the card on screen must not
   // switch to another client. It is picked only from figures that are not being reloaded.
   const [heldClientId, setHeldClientId] = useState<string | null>(null);

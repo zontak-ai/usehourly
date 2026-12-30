@@ -9,7 +9,8 @@ import { type DehydratedState, dehydrate, hydrate, type QueryClient } from "@tan
 export const QUERY_CACHE_KEY = "hourly:queryCache";
 export const OWNER_KEY = "hourly:cacheOwner";
 // 2: report.annual is stored, and a copy saved by version 1 has no `waitingMinutes`.
-const VERSION = 2;
+// 3: a copy saved by version 2 has `project.totals` without `waiting` and with drafts in its hours.
+const VERSION = 3;
 
 /**
  * Only these queries are kept: the lists and totals each page opens with, so a returning visit (or a visit with no

@@ -1,23 +1,28 @@
+import { WaitingLink } from "@/components/waiting-link";
 import { formatHoursWords } from "@/lib/month-goal";
 import { PALETTE } from "@/lib/palette";
+import { splitByState } from "@/lib/timesheet";
 
 /**
- * The month's hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin progress bar. A faint tick marks
+ * The month's approved hours against its goal: the words ("37 h 30 of 184 h · 20%") and a thin progress bar. A faint tick marks
  * where today's pace would put the bar (only in the month that is under way). The words always say what the bar shows.
  */
 export function MonthProgress(props: {
   month: { first: string; last: string };
-  /** Every project's entries; days outside the month (the grid shows some of the months around it) are left out. */
-  entries: { date: string; minutes: number }[] | undefined;
+  /**
+   * Every project's entries; days outside the month (the grid shows some of the months around it) are left out. Drafts
+   * are not counted, only named beside the words.
+   */
+  entries: { date: string; minutes: number; state?: string }[] | undefined;
   goal: { goal?: { goalMinutes: number; paceFraction: number | undefined }; error?: unknown };
 }) {
   const { month, entries } = props;
   const goal = props.goal.goal;
   if (props.goal.error) return <p className="text-destructive text-sm">Couldn't work out this month's goal.</p>;
   if (!goal || !entries) return null;
-  const totalMinutes = entries
-    .filter((e) => e.date >= month.first && e.date <= month.last)
-    .reduce((sum, e) => sum + e.minutes, 0);
+  const { confirmed: totalMinutes, waiting } = splitByState(
+    entries.filter((e) => e.date >= month.first && e.date <= month.last),
+  );
   const percent = Math.round((totalMinutes / goal.goalMinutes) * 100);
   const words = `${formatHoursWords(totalMinutes)} of ${formatHoursWords(goal.goalMinutes)} · ${percent}%`;
   const pace = goal.paceFraction;
@@ -25,10 +30,13 @@ export function MonthProgress(props: {
     pace === undefined ? "" : ` · today's pace: ${formatHoursWords(Math.round(goal.goalMinutes * pace))}`;
   return (
     <div className="flex flex-col gap-1.5 px-1">
-      <p className="text-foreground/75 text-sm tabular-nums">
-        <strong className="text-foreground font-semibold">{formatHoursWords(totalMinutes)}</strong> of{" "}
-        {formatHoursWords(goal.goalMinutes)} · {percent}%
-      </p>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <p className="text-foreground/75 text-sm tabular-nums">
+          <strong className="text-foreground font-semibold">{formatHoursWords(totalMinutes)}</strong> of{" "}
+          {formatHoursWords(goal.goalMinutes)} · {percent}%
+        </p>
+        <WaitingLink minutes={waiting} />
+      </div>
       <div
         role="progressbar"
         aria-label="Hours this month"

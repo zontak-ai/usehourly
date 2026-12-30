@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ValueSlider } from "@/components/value-slider";
+import { WaitingLink } from "@/components/waiting-link";
 import { type BudgetStatus, budgetInputValue } from "@/lib/budget";
 import { budgetStopsFor } from "@/lib/budget-scale";
 import { formatDuration } from "@/lib/duration";
@@ -100,9 +101,10 @@ export function ProjectLine({
           {allTime}
         </p>
       </div>
-      <p className="text-right font-mono font-medium tabular-nums max-sm:col-start-2 max-sm:row-start-1 sm:col-start-3 sm:row-start-1">
-        {month}
-      </p>
+      <div className="text-right max-sm:col-start-2 max-sm:row-start-1 sm:col-start-3 sm:row-start-1">
+        <p className="font-mono font-medium tabular-nums">{month}</p>
+        <WaitingLink minutes={totals?.[p.id]?.waiting ?? 0} />
+      </div>
       {/* One button per row (Edit), in the same column on every card; archiving lives in the edit form. */}
       <span className="flex justify-end max-sm:col-start-2 max-sm:row-start-2 sm:col-start-5 sm:row-start-1">
         <IconAction label={`Edit ${p.name}`} tip="Edit project" onClick={onEdit}>
