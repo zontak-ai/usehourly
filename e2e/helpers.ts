@@ -373,12 +373,37 @@ export async function addEntries(page: Page, date: string, count: number) {
  * (cents an hour), a 60-minute entry today on it, then `invoice.create` for today under `number`. Returns the new id.
  */
 export async function invoiceTodayByApi(page: Page, number: string, rate = 10_000): Promise<{ id: string }> {
+  return invoiceDayByApi(page, { number, rate, date: localToday() });
+}
+
+/** `invoiceTodayByApi` for any day: the entry, the invoiced period and the issue date are all `date` (YYYY-MM-DD). */
+async function invoiceDayByApi(
+  page: Page,
+  { number, rate, date }: { number: string; rate: number; date: string },
+): Promise<{ id: string }> {
   const client = await firstClient(page);
   const projectId = client.projects[0].id;
   await trpc(page, "project.update", { id: projectId, hourlyRate: rate, billable: true });
-  const date = localToday();
   await trpc(page, "entry.create", { projectId, date, minutes: 60, note: "Export check" });
   return trpc(page, "invoice.create", { clientId: client.id, from: date, to: date, number, issueDate: date });
+}
+
+/**
+ * The browser days the year report's seeded tests run on (issue 1438): in January the demo's 35 days lie in two years,
+ * so no year of the demo is right on every day.
+ */
+export const YEAR_REPORT_CLOCK_DAYS = ["2027-01-01", "2027-01-04", "2027-01-15", "2027-07-01"] as const;
+
+/**
+ * A new account whose only activity is one hour on 2025-06-10, invoiced and paid that day, and a browser clock set to
+ * 10:00 on `clockDay`. Open a page after it, with `?year=2025`.
+ */
+export async function seedPaidDayOf2025(page: Page, clockDay: string) {
+  await signUpReady(page);
+  const date = "2025-06-10";
+  const { id } = await invoiceDayByApi(page, { number: "INV-2025-001", rate: 10_000, date });
+  await trpc(page, "invoice.markPaid", { id, paidDate: date });
+  await page.clock.install({ time: new Date(`${clockDay}T10:00:00`) });
 }
 
 export const clientEmail = () => `e2e-client-${stamp()}@example.test`;

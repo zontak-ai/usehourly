@@ -1,40 +1,53 @@
-import { expect, logTimeWithToken, setTheme, signUpReady, startDemo, test, today, trpc } from "./helpers";
+import {
+  expect,
+  logTimeWithToken,
+  seedPaidDayOf2025,
+  setTheme,
+  signUpReady,
+  startDemo,
+  test,
+  today,
+  trpc,
+  YEAR_REPORT_CLOCK_DAYS,
+} from "./helpers";
 
-test("the year summary hides empty months until asked, writes empties as dashes, and is compact on a phone", async ({
-  page,
-}, info) => {
-  await startDemo(page);
-  await page.goto("/dashboard/report#months");
+for (const clockDay of YEAR_REPORT_CLOCK_DAYS) {
+  test(`the year summary hides empty months until asked, writes empties as dashes, and is compact on a phone (browser clock ${clockDay})`, async ({
+    page,
+  }, info) => {
+    await seedPaidDayOf2025(page, clockDay);
+    await page.goto("/dashboard/report?year=2025#months");
 
-  const months = page.getByRole("region", { name: "By month" });
-  await expect(months).toBeVisible();
-  const visibleRows = () =>
-    info.project.name === "phone" ? months.locator("ul.sm\\:hidden > li") : months.locator("tbody tr");
+    const months = page.getByRole("region", { name: "By month" });
+    await expect(months).toBeVisible();
+    const visibleRows = () =>
+      info.project.name === "phone" ? months.locator("ul.sm\\:hidden > li") : months.locator("tbody tr");
 
-  // The sample data only has recent months: the rest are hidden behind a button.
-  const folded = await visibleRows().count();
-  expect(folded).toBeLessThan(12);
-  const showAll = months.getByRole("button", { name: /^Show all 12 months/ });
-  await expect(showAll).toBeVisible();
-  await showAll.click();
-  await expect(visibleRows()).toHaveCount(info.project.name === "phone" ? 13 : 12); // a phone also lists the Total row
-  await months.getByRole("button", { name: "Show only months with activity" }).click();
-  await expect(visibleRows()).toHaveCount(folded);
+    // Only June 2025 has time and a payment: the other months are hidden behind a button.
+    const folded = await visibleRows().count();
+    expect(folded).toBeLessThan(12);
+    const showAll = months.getByRole("button", { name: /^Show all 12 months/ });
+    await expect(showAll).toBeVisible();
+    await showAll.click();
+    await expect(visibleRows()).toHaveCount(info.project.name === "phone" ? 13 : 12); // a phone also lists the Total row
+    await months.getByRole("button", { name: "Show only months with activity" }).click();
+    await expect(visibleRows()).toHaveCount(folded);
 
-  // an empty figure is a dash everywhere, never "0.00 h" in one table and "–" in another
-  await page.goto("/dashboard/report#quarters");
-  const quarters = page.getByRole("region", { name: "By quarter" });
-  await expect(quarters).toBeVisible();
-  await expect(quarters).not.toContainText("0.00 h");
-  await expect(quarters).not.toContainText("$0.00");
+    // an empty figure is a dash everywhere, never "0.00 h" in one table and "–" in another
+    await page.goto("/dashboard/report?year=2025#quarters");
+    const quarters = page.getByRole("region", { name: "By quarter" });
+    await expect(quarters).toBeVisible();
+    await expect(quarters).not.toContainText("0.00 h");
+    await expect(quarters).not.toContainText("$0.00");
 
-  if (info.project.name === "phone") {
-    await page.goto("/dashboard/report#months");
-    // two lines per row on a phone: the month and what it earned, the rest in one muted line (no "Hours / Billable" label lists)
-    await expect(months.getByText("Billable", { exact: true }).locator("visible=true")).toHaveCount(0);
-    await expect(months.locator("ul.sm\\:hidden > li").first().locator("p").nth(1)).toContainText("worked");
-  }
-});
+    if (info.project.name === "phone") {
+      await page.goto("/dashboard/report?year=2025#months");
+      // two lines per row on a phone: the month and what it earned, the rest in one muted line (no "Hours / Billable" label lists)
+      await expect(months.getByText("Billable", { exact: true }).locator("visible=true")).toHaveCount(0);
+      await expect(months.locator("ul.sm\\:hidden > li").first().locator("p").nth(1)).toContainText("worked");
+    }
+  });
+}
 
 test("?year= opens that year (the emailed summary's button), and a year in the future falls back to this one", async ({
   page,
