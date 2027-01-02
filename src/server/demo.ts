@@ -10,6 +10,7 @@ import {
   MAX_LIVE_DEMOS,
 } from "@/lib/demo";
 import { hitRateLimit } from "@/lib/rate-limit";
+import { nextInvoiceNumber } from "@/lib/unbilled";
 
 import { appRouter } from "./routers/_app";
 import { createCallerFactory } from "./trpc";
@@ -137,12 +138,16 @@ async function seedDemo(prisma: PrismaClient, userId: string, todayIso: string) 
     session: { user: { id: userId, demo: true }, expires: "" },
     prisma,
   });
-  for (const [i, inv] of data.invoices.entries()) {
+  // The account is new, so the numbers given here are all it has.
+  const usedNumbers: string[] = [];
+  for (const inv of data.invoices) {
+    const number = nextInvoiceNumber(Number(inv.issueDate.slice(0, 4)), usedNumbers);
+    usedNumbers.push(number);
     const made = await caller.invoice.create({
       clientId: clientIds.get(inv.clientKey) as string,
       from: inv.from,
       to: inv.to,
-      number: `INV-${inv.issueDate.slice(0, 4)}-${String(i + 1).padStart(3, "0")}`,
+      number,
       issueDate: inv.issueDate,
       dueDate: inv.dueDate,
       notes: "Thank you for your business!",
