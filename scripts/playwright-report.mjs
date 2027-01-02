@@ -1,9 +1,13 @@
-// Reads a Playwright JSON report (the json reporter): which tests failed or passed only at the retry, and why. Used by
-// scripts/live-walk.mjs (the live site's check) and scripts/release.mjs (the issue of a held release and the issues of
-// wavering tests). No disk, network or processes, and Node built-ins only: both run without `npm ci`.
+// Reads a Playwright JSON report (the json reporter): which tests failed or passed only at the retry, and why, and how
+// often one test ran. Used by scripts/live-walk.mjs (the live site's check), scripts/release.mjs (the issue of a held
+// release and the issues of wavering tests) and scripts/waver-repeat.mjs (the 20 runs of a wavering test). No disk,
+// network or processes, and Node built-ins only: they run without `npm ci`.
 import { stripVTControlCharacters } from "node:util";
 
 const MAX_ERROR_LENGTH = 200;
+
+/** Written by the json reporter in playwright.config.ts. */
+export const REPORT_PATH = "e2e/report/results.json";
 
 /**
  * The first non-empty line of an error, safe to put in a public issue: no colour codes, no query strings (they can
@@ -65,6 +69,39 @@ function testsWithStatus(report, status) {
     }));
 }
 
+/** The first line of each error outside any test, for example a spec file that does not load. */
+const outsideErrors = (report) => listOf(report.errors ?? [], "errors").map((error) => firstErrorLine([error]));
+
+/**
+ * How often one test ran, per project, in the text of a Playwright JSON report: the runs (a skipped one is none), the
+ * failed ones and their distinct first error lines. A project on which the test was only skipped is listed with no run.
+ * `title` is compared after plainLine. `outside` has the first line of each error outside any test. Throws when the
+ * report is invalid.
+ * @returns {{ projects: Map<string, { runs: number, failures: number, errors: string[] }>, outside: string[] }}
+ */
+export function runsOf(reportText, { file, title }) {
+  const report = JSON.parse(reportText);
+  const projects = new Map();
+  const entries = listOf(report?.suites, "suites")
+    .flatMap(testsOf)
+    .filter((entry) => entry.file === file && plainLine(entry.title) === title);
+  for (const { test } of entries) {
+    const status = textOf(test?.status, "status");
+    const project = textOf(test.projectName, "projectName");
+    const counted = projects.get(project) ?? { runs: 0, failures: 0, errors: [] };
+    projects.set(project, counted);
+    if (status === "skipped") continue;
+    counted.runs += 1;
+    // `flaky` counts too: a spec can set retries of its own, and the run failed once.
+    if (status !== "expected") {
+      counted.failures += 1;
+      const error = firstErrorLine(errorsOf(test));
+      if (!counted.errors.includes(error)) counted.errors.push(error);
+    }
+  }
+  return { projects, outside: outsideErrors(report) };
+}
+
 /**
  * The tests in the text of a Playwright JSON report that failed and then passed at Playwright's own retry (`flaky`).
  * `error` is the one of the failed try. Empty when there is none; throws when the report is invalid.
@@ -84,11 +121,7 @@ export function flakyTestsIn(reportText) {
 export function failuresIn(reportText) {
   const report = JSON.parse(reportText);
   const failedTests = testsWithStatus(report, "unexpected");
-  // Errors outside any test, for example a spec file that does not load.
-  const otherErrors = listOf(report.errors ?? [], "errors").map((error) => ({
-    test: "Outside any test",
-    error: firstErrorLine([error]),
-  }));
+  const otherErrors = outsideErrors(report).map((error) => ({ test: "Outside any test", error }));
   const failures = [...failedTests, ...otherErrors];
   if (failures.length === 0) throw new Error("it names no failed test");
   return failures;

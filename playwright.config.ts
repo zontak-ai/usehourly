@@ -66,7 +66,7 @@ export default defineConfig({
   // Spec FILES run side by side (the tests inside one file still run in order). Most tests make their own account; the
   // files that call `withSharedAccount()` share one made once per run (the "shared-account" project below), and each of
   // their tests reads only data it named with `stamp()`, so no test sees another's. Override with E2E_WORKERS. The one
-  // spec that flips a global setting runs first, alone (the "serial" project below).
+  // spec that flips a global setting runs first, alone, also beside its own repeats (the "serial" project below).
   fullyParallel: false,
   // A slow shared CI machine now and then times a test out that passes alone (issue #197). One retry there; a test that
   // needs it is listed as "flaky" in the report, so it is never hidden. Locally a failure is a failure.
@@ -78,12 +78,15 @@ export default defineConfig({
   globalTeardown: external ? undefined : "./e2e/global-teardown.ts",
   use: { baseURL: BASE, trace: "retain-on-failure", actionTimeout: 20_000 * SLOW, navigationTimeout: 30_000 * SLOW },
   projects: [
-    // The spec that switches a setting every account sees (the "chip in" note): it runs first and alone.
+    // The spec that switches a setting every account sees (the "chip in" note): it runs first and alone. One worker:
+    // with --repeat-each every repeat is a group of its own, and all of them write the one row that all accounts see
+    // (app_settings.support_notice).
     ...(SKIP_SERIAL
       ? []
       : [
           {
             name: "serial",
+            workers: 1,
             testMatch: SERIAL_SPECS,
             use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
           },

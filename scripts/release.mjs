@@ -555,7 +555,7 @@ export function secondTryDecision({ attempt, checks, reports, openIssueTitles, n
 }
 
 const WAVERING_ORDER =
-  "Run this test 20 times on this commit first and write down how often it fails and why; the fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
+  "The pull request's check `waver-repeat` runs this test 20 times on the head commit and must show 20 of 20 passed. 20 of 20 is no proof for a rare fault: name the cause. The fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
 const WAVERING_MARKER = /<!-- release-wavering run=(\d+) -->/g;
 const runIn = (body) => [...body.matchAll(WAVERING_MARKER)].at(-1)?.[1];
 

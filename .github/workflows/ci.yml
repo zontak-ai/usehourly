@@ -6,6 +6,8 @@ name: CI
 # Only a push to main deploys: when `check` passes and the browser tests pass or are skipped
 # for that reason, `deploy` ships it and smoke-tests the live site, and `report-live-failure` opens an urgent issue when
 # that fails twice. A push run on next that ends green or failed starts release.yml.
+# A pull request that closes the issue of a wavering test also gets that test 20 times: `waver-target` reads the issue
+# and `waver-repeat` runs the test (repository variable WAVER_REPEAT=off skips both).
 # Free: GitHub's standard runners cost nothing for a public repository (CircleCI was used until 2026-11).
 #
 # The deploy reads everything from the GitHub Environment `production` (Settings > Environments), whose deployment
@@ -104,13 +106,7 @@ jobs:
           fi
           echo "Playwright $INSTALLED matches the e2e image v$IMAGE_VERSION"
       - name: Local config with throwaway secrets
-        run: |
-          cp wrangler.example.jsonc wrangler.jsonc
-          secret=$(openssl rand -hex 32)
-          # Dummy provider ids: the tests wait for the "Continue with Google" button as proof the page's script has
-          # loaded, and that button only renders when a provider is configured. Nothing here ever calls Google or GitHub.
-          printf 'AUTH_SECRET=%s\nAUTH_URL=http://localhost:3029\nAUTH_GITHUB_ID=e2e\nAUTH_GITHUB_SECRET=e2e\nAUTH_GOOGLE_ID=e2e\nAUTH_GOOGLE_SECRET=e2e\n' "$secret" > .dev.vars
-          cp .dev.vars .env.local
+        run: bash scripts/e2e-local-config.sh
       # No separate migration step: the tests' own database folder is migrated by e2e/start-app.mjs while the app builds.
       - name: Browser tests (this shard's spec files)
         env:
@@ -156,6 +152,73 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - run: echo "The browser suite was reused from an earlier green push run. The log of job e2e-proof names that run."
+
+  # The wavering tests whose issues the pull request closes (a closing word and `#N`): the title of each issue and the
+  # screens that it names. A job of its own, because a job's `if` cannot read an issue, and so that the tests of
+  # `waver-repeat` run without a token that reads issues.
+  waver-target:
+    if: github.event_name == 'pull_request' && vars.WAVER_REPEAT != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      tests: ${{ steps.target.outputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The pull request's text goes through env only, never into a script.
+      - name: Read the issues that the pull request closes
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/waver-repeat.mjs target
+
+  # Runs each of those tests 20 times on every screen that has it. The issue of a wavering test names this check.
+  waver-repeat:
+    needs: waver-target
+    # GitHub counts a skipped job as success for a required check, so a failed lookup must not skip this job.
+    if: ${{ !cancelled() && needs.waver-target.result != 'skipped' && (needs.waver-target.result != 'success' || needs.waver-target.outputs.tests != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: The wavering test could be looked up
+        if: needs.waver-target.result != 'success'
+        run: |
+          echo "::error::The issue could not be read (see the log of job waver-target), so the wavering test ran 0 times. Run the failed jobs again."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Local config with throwaway secrets
+        run: bash scripts/e2e-local-config.sh
+      # A title comes from an issue: through env only, never into a script.
+      - name: Run the wavering test 20 times
+        env:
+          WAVER_TESTS: ${{ needs.waver-target.outputs.tests }}
+        run: node scripts/waver-repeat.mjs check
+      - name: Keep the report (only when it failed)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: waver-repeat-report
+          path: e2e/report
+          retention-days: 14
+          if-no-files-found: ignore
 
   # Pushing to main is the release: a D1 Time Travel bookmark, migrations, deploy, a wait until the live pages ask for
   # this build's script files and each answers 200 (just after a deploy they can 404, which once failed a good release),
