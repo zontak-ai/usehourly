@@ -16,8 +16,8 @@ async function fitScreen(page: Page, isPhone: boolean) {
   await page.setViewportSize(isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
 }
 
-async function expectFigures(page: Page, [hours, ready, unpaid]: [string, string, string]) {
-  await expect(strip(page)).toContainText(`This month ${hours}`);
+async function expectFigures(page: Page, month: string, [hours, ready, unpaid]: [string, string, string]) {
+  await expect(strip(page)).toContainText(`${month} ${hours}`);
   await expect(strip(page)).toContainText(`Ready to invoice ${ready}`);
   await expect(strip(page)).toContainText(`Unpaid ${unpaid}`);
 }
@@ -64,7 +64,7 @@ async function openDecember(page: Page) {
 
   await page.clock.install({ time: new Date(`${TODAY}T10:00:00`) });
   await page.goto("/dashboard/month");
-  await expectFigures(page, ["60:00", "$2,831.25", "$4,961.25"]);
+  await expectFigures(page, "This month", ["60:00", "$2,831.25", "$4,961.25"]);
   await page.waitForLoadState("networkidle");
   return { website };
 }
@@ -234,7 +234,7 @@ test("another month changes all three figures, and nothing jumps while it loads"
   held.release();
 
   await test.step("November's figures, with the first block where December's was", async () => {
-    await expectFigures(page, ["2:00", "$150.00", "$100.00"]);
+    await expectFigures(page, "November", ["2:00", "$150.00", "$100.00"]);
     await expect(calendar(page)).toBeVisible();
     if (isPhone) await expect(dayPanel(page)).toHaveAccessibleName("Monday, November 30");
     expect(await top(firstBlock)).toBeCloseTo(before.firstBlock, 0);

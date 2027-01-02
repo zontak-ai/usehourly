@@ -50,7 +50,7 @@ const DECEMBER = {
   hasRates: true,
 };
 
-const strip = (firstRun = false) => screen(mount(MonthTotals, { first: "2026-12-01", firstRun }));
+const strip = (firstRun = false) => screen(mount(MonthTotals, { first: "2026-12-01", today: "2026-12-15", firstRun }));
 const FIGURES = /60:00|2,831\.25|4,961\.25/;
 
 beforeEach(() => {

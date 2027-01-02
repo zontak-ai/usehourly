@@ -28,13 +28,17 @@ import { callToolOverHttp } from "./helpers/mcp-http-call";
 const api = vi.hoisted(() => ({
   /** What each query answers, by procedure; a query not named here is still loading. */
   answers: new Map<string, unknown>(),
+  /** The day the browser is on, the query of the page's address, and the queries that failed, by procedure. */
+  today: "2026-12-15",
+  address: "",
+  errors: new Map<string, Error>(),
 }));
 
 vi.mock("@/lib/trpc", () => {
   const procedure = (name: string) => ({
     useQuery: () => ({
       data: api.answers.get(name),
-      error: null,
+      error: api.errors.get(name) ?? null,
       isError: false,
       isLoading: false,
       isFetching: false,
@@ -48,9 +52,9 @@ vi.mock("@/lib/trpc", () => {
     trpc: new Proxy({}, { get: (_, key) => (key === "useUtils" ? () => ({}) : router(String(key))) }),
   };
 });
-vi.mock("@/lib/use-today", () => ({ useToday: () => "2026-12-15" }));
+vi.mock("@/lib/use-today", () => ({ useToday: () => api.today }));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(api.address),
   usePathname: () => "/dashboard/clients/c1",
   useRouter: () => ({ push: () => undefined, replace: () => undefined }),
 }));
@@ -178,9 +182,91 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 15, 12));
   api.answers.clear();
+  api.errors.clear();
+  Object.assign(api, { today: "2026-12-15", address: "" });
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+/** What names the shown month on Time: the strip, and the card under the calendar, found by its region name. */
+function monthNames(html: string, name: string) {
+  const card = new RegExp(`<section aria-label="${name}"[\\s\\S]*?</section>`).exec(html)?.[0];
+  if (!card) throw new Error(`no card named ${name}`);
+  return {
+    strip: part(html, /<section aria-label="Month totals"[\s\S]*?<\/section>/).words,
+    card: words(card),
+    heading: /<h2[^>]*>([^<]*)<\/h2>/.exec(card)?.[1],
+    bar: /role="progressbar" aria-label="([^"]*)"/.exec(card)?.[1],
+  };
+}
+
+/** From here on the browser is on January 2, 2027. */
+function enterJanuary() {
+  vi.setSystemTime(new Date(2027, 0, 2, 12));
+  api.today = "2027-01-02";
+}
+
+describe("the shown month's name on Time (issue 1451)", () => {
+  it("#1451: is December 2026 for that month seen from January, and This month for January", async () => {
+    const w = await world({ confirmed: 226 });
+    enterJanuary();
+
+    api.address = "month=2026-12";
+    const december = monthNames(w.draw(MonthView, {}), "December 2026");
+    expect(december.strip).toContain("December 2026 3:46");
+    expect(december.heading).toBe("December 2026");
+    expect(december.bar).toBe("Hours in December 2026");
+    expect(december.strip).not.toContain("This month");
+    expect(december.card).not.toContain("This month");
+
+    api.address = "";
+    const january = monthNames(w.draw(MonthView, {}), "This month");
+    expect(january.strip).toContain("This month ");
+    expect(january.heading).toBe("This month");
+    expect(january.bar).toBe("Hours this month");
+    w.close();
+  });
+
+  it("has no year for another month of this year", async () => {
+    const w = await world({ confirmed: 226 });
+    api.address = "month=2026-11";
+
+    const november = monthNames(w.draw(MonthView, {}), "November");
+
+    expect(november.strip).toMatch(/^November \d/);
+    expect(november.heading).toBe("November");
+    w.close();
+  });
+
+  it("stands in the card's lines for a month without approved time", async () => {
+    const w = await world({ confirmed: 0 });
+    enterJanuary();
+    api.address = "month=2026-12";
+
+    const drafts = monthNames(w.draw(MonthView, {}), "December 2026");
+    expect(drafts.card).toContain("No approved time in December 2026 yet.");
+
+    api.answers.set("entry.list", []);
+    const empty = monthNames(w.draw(MonthView, {}), "December 2026");
+    expect(empty.card).toContain("No time logged in December 2026 yet.");
+    w.close();
+  });
+
+  it("stands in the card when its goal cannot be worked out", async () => {
+    const w = await world({ confirmed: 226 });
+    enterJanuary();
+    api.errors.set("pace.usualDay", new Error("down"));
+
+    api.address = "month=2026-12";
+    const december = monthNames(w.draw(MonthView, {}), "December 2026");
+    expect(december.card).toContain("Couldn&#x27;t work out December 2026&#x27;s goal.");
+
+    api.address = "";
+    const january = monthNames(w.draw(MonthView, {}), "This month");
+    expect(january.card).toContain("Couldn&#x27;t work out this month&#x27;s goal.");
+    w.close();
+  });
 });
 
 describe("this month's hours on Time, Clients and Totals", () => {

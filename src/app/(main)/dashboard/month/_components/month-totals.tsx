@@ -14,6 +14,8 @@ import { invoicePath } from "@/lib/invoice-list";
 import { formatMoney } from "@/lib/money";
 import { trpc } from "@/lib/trpc";
 
+import { shownMonthWords } from "./shown-month-words";
+
 const NAME = "Month totals";
 const TOTALS_PAGE = "/dashboard/report";
 /** On a phone the label stands over its figure; 44px high in every state, so the strip never changes height. */
@@ -67,9 +69,10 @@ function Separator() {
 /**
  * The thin strip at the top of the Time page: the shown month's approved hours (with the time in drafts that waits beside
  * them), money ready to invoice and money unpaid on the invoices issued in it, over every project. Unpaid opens those
- * invoices. Without a rate, or before the first entry (`firstRun`), only the hours show.
+ * invoices. Without a rate, or before the first entry (`firstRun`), only the hours show. The hours' label names the shown
+ * month.
  */
-export function MonthTotals({ first, firstRun }: { first: string; firstRun: boolean }) {
+export function MonthTotals({ first, today, firstRun }: { first: string; today: string; firstRun: boolean }) {
   const totals = trpc.timeStrip.month.useQuery({ month: first.slice(0, 7) }, { placeholderData: keepPreviousData });
   if (totals.isError && !totals.data) {
     return (
@@ -89,7 +92,7 @@ export function MonthTotals({ first, firstRun }: { first: string; firstRun: bool
       className="flex flex-wrap items-center justify-between gap-x-2 px-1 text-sm sm:justify-start"
     >
       <Figure
-        label="This month"
+        label={shownMonthWords(first, today).label}
         value={shown && formatDuration(shown.minutes)}
         // The negative margin keeps the cell 44px high on a phone, where the link stands under the label.
         after={shown && <WaitingLink minutes={shown.waitingMinutes} className="-my-0.5" />}

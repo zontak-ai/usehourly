@@ -161,9 +161,9 @@ test("on a wide screen the Day view is a bento grid whose tiles close into a rec
   await expect(async () => {
     const calendar = await box("Calendar");
     const day = await box("Tuesday, March 31");
-    const month = await box("This month");
+    const month = await box("March 2026");
     const week = await box("Week of Mar 30");
-    // Left column: the calendar, then "This month"; right column: the day. Both columns end on the same line.
+    // Left column: the calendar, then "March 2026"; right column: the day. Both columns end on the same line.
     expect(day.left).toBeGreaterThan(calendar.right);
     expect(month.top).toBeGreaterThan(calendar.bottom);
     expect(Math.abs(month.bottom - day.bottom)).toBeLessThanOrEqual(1);
@@ -172,7 +172,7 @@ test("on a wide screen the Day view is a bento grid whose tiles close into a rec
     expect(Math.abs(week.left - calendar.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(week.right - day.right)).toBeLessThanOrEqual(1);
   }).toPass();
-  await expect(page.getByRole("region", { name: "This month" })).toContainText("2 days worked");
+  await expect(page.getByRole("region", { name: "March 2026", exact: true })).toContainText("2 days worked");
   // The page-wide controls on the title's line: the switch and the filter in one row, ending on the day's right edge.
   // Export is not up here: it lives in the Month view's list, the entries it exports.
   const title = await page.getByRole("heading", { level: 1 }).boundingBox();
