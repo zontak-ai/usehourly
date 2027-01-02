@@ -1,90 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { plainLine } from "../../scripts/playwright-report.mjs";
+import { issueTitle, ROOT, SHA, setUpWaverFakes } from "./helpers/fake-waver";
 import { playwrightReport } from "./helpers/held-release";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The 20 runs of a wavering test (scripts/waver-repeat.mjs) through its command line, with fake gh, git, npm and npx.
-// The last block uses the installed Playwright, without a browser.
-const ROOT = join(__dirname, "../..");
-const SCRIPT = join(ROOT, "scripts/waver-repeat.mjs");
-const SHA = "a".repeat(40);
-const LONG_TIMEOUT_MS = 180_000;
+// The 20 runs of a wavering test (scripts/waver-repeat.mjs) through its command line, with fake commands.
+// waver-repeat-playwright.test.ts runs what it asks of the installed Playwright.
+const fakes = setUpWaverFakes();
+const { calls, planned, playwrightCalls, waver } = fakes;
 
-let folder = "";
-beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), "waver-repeat-"));
-  fake(
-    "gh",
-    `const number = process.argv[3].split("/").pop();
-     if (process.env.GH_ERROR) { console.error("gh: " + process.env.GH_ERROR); process.exit(1); }
-     const title = plan.issues?.[number];
-     if (!title) { console.error("gh: Not Found (HTTP 404)"); process.exit(1); }
-     console.log(JSON.stringify({ title }));`,
-  );
-  fake(
-    "git",
-    `if (plan.gitStatus) process.exit(plan.gitStatus);
-     fs.mkdirSync(args[3]);
-     fs.writeFileSync(args[3] + "/wrangler.example.jsonc", "{}");`,
-  );
-  // npm and npx: \`playwright test\` writes the report of the plan, when it has one, and ends with its status.
-  const tool = `
-     if (args[1] === "test") {
-       const title = args[2];
-       const report = plan.reports?.[title] ?? plan.report;
-       fs.mkdirSync("e2e/report", { recursive: true });
-       if (report) fs.writeFileSync("e2e/report/results.json", report);
-       process.exit(plan.status ?? 0);
-     }
-     if (plan.hangs === call) {
-       const options = { detached: true, stdio: "ignore" };
-       const left = require("node:child_process").spawn("sleep", ["60"], options);
-       fs.writeFileSync(shared + "/left.pid", String(left.pid));
-       setTimeout(() => {}, 60000);
-     } else process.exit(plan.fails === call ? 1 : 0);`;
-  fake("npm", tool);
-  fake("npx", tool);
-});
-afterEach(() => rmSync(folder, { recursive: true, force: true }));
-
-/** Puts a command written in Node on the PATH. It lists its call and reads what to do from plan.json. */
-function fake(name: string, code: string) {
-  const head = `#!/usr/bin/env node
-const fs = require("node:fs");
-const args = process.argv.slice(2);
-const shared = ${JSON.stringify(folder)};
-const call = [${JSON.stringify(name)}, ...args].join(" ");
-fs.appendFileSync(shared + "/calls.jsonl", JSON.stringify([${JSON.stringify(name)}, ...args]) + "\\n");
-const plan = fs.existsSync(shared + "/plan.json") ? JSON.parse(fs.readFileSync(shared + "/plan.json")) : {};
-`;
-  writeFileSync(join(folder, name), head + code, { mode: 0o755 });
+/** Killed: gone, or a zombie (Z) that its new parent has not collected yet. */
+function expectEnded(pidFile: string) {
+  if (!existsSync("/proc")) return;
+  const stat = `/proc/${readFileSync(join(fakes.folder(), pidFile), "utf8")}/stat`;
+  expect(existsSync(stat) ? readFileSync(stat, "utf8") : ") Z ").toContain(") Z ");
 }
-
-const planned = (plan: object) => writeFileSync(join(folder, "plan.json"), JSON.stringify(plan));
-
-const calls = (): string[][] =>
-  existsSync(join(folder, "calls.jsonl"))
-    ? readFileSync(join(folder, "calls.jsonl"), "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line))
-    : [];
-const playwrightCalls = () => calls().filter(([name, , command]) => name === "npx" && command === "test");
-
-function waver(command: string, env: Record<string, string> = {}, input = "") {
-  return spawnSync(process.execPath, [SCRIPT, command], {
-    cwd: folder,
-    env: { NODE_ENV: "test", PATH: `${folder}:${process.env.PATH}`, HOME: folder, ...env },
-    input,
-    encoding: "utf8",
-  });
-}
-
-const issueTitle = (title: string, file = "x.spec.ts") => `Wavering test: ${file} › ${title}`;
 
 interface Runs {
   title?: string;
@@ -105,7 +36,7 @@ const report = (screens: Runs[] = [{}], { title = "y", file = "x.spec.ts" }: Run
 
 describe("target: the wavering tests of a pull request", () => {
   function target(body: string, env: Record<string, string> = {}) {
-    const output = join(folder, "output.txt");
+    const output = join(fakes.folder(), "output.txt");
     const result = waver("target", {
       PR_BODY: body,
       GITHUB_REPOSITORY: "acme/app",
@@ -190,8 +121,8 @@ describe("check: 20 runs on the pull request", () => {
   });
 
   it("never counts a report that was there before", () => {
-    mkdirSync(join(folder, "e2e/report"), { recursive: true });
-    writeFileSync(join(folder, "e2e/report/results.json"), report());
+    mkdirSync(join(fakes.folder(), "e2e/report"), { recursive: true });
+    writeFileSync(join(fakes.folder(), "e2e/report/results.json"), report());
     planned({});
     expect(check().status).toBe(1);
   });
@@ -233,7 +164,7 @@ describe("count: 20 runs for a new issue", () => {
     const input = JSON.stringify({ title: issueTitle("y"), sha: SHA, projects: ["desktop"], ...entry });
     return waver(
       "count",
-      { RUNNER_TEMP: folder, WAVER_COUNT_TIMEOUT_MINUTES: "10", WAVER_COUNT_UNTIL: until(1200), ...env },
+      { RUNNER_TEMP: fakes.folder(), WAVER_COUNT_TIMEOUT_MINUTES: "10", WAVER_COUNT_UNTIL: until(1200), ...env },
       input,
     );
   }
@@ -243,8 +174,13 @@ describe("count: 20 runs for a new issue", () => {
     ["the worktree cannot be made", { gitStatus: 128 }, "git worktree add failed with status 128"],
     ["npm ci fails", { fails: "npm ci" }, "npm ci failed with status 1"],
     [
+      "the system packages cannot be installed",
+      { fails: "sudo" },
+      "system packages of the browser failed with status 1",
+    ],
+    [
       "the browser install fails",
-      { fails: "npx playwright install --with-deps chromium" },
+      { fails: "npx playwright install chromium" },
       "the browser install failed with status 1",
     ],
     ["Playwright cannot start", { status: 1 }, "Playwright ended with status 1 and wrote no report"],
@@ -289,10 +225,25 @@ describe("count: 20 runs for a new issue", () => {
     planned({ hangs: "npm ci" });
     const result = count({ WAVER_COUNT_UNTIL: until(3) });
     expect(result.stdout).toContain(notCounted("npm ci passed its time limit"));
-    if (!existsSync("/proc")) return;
-    const stat = `/proc/${readFileSync(join(folder, "left.pid"), "utf8")}/stat`;
-    // Killed: gone, or a zombie (Z) that its new parent has not collected yet.
-    expect(existsSync(stat) ? readFileSync(stat, "utf8") : ") Z ").toContain(") Z ");
+    expectEnded("left.pid");
+  });
+
+  it("installs the system packages under a limit of root, which also ends what the count cannot", {
+    timeout: 30_000,
+  }, () => {
+    planned({ hangs: "install-deps" });
+    const result = count({ WAVER_COUNT_UNTIL: until(5) });
+    expect(result.stdout).toContain(notCounted("the system packages of the browser passed its time limit"));
+    const [sudo] = calls().filter(([name]) => name === "sudo");
+    const seconds = Number(sudo[4]);
+    const limiter = join(ROOT, "scripts/counted-command.mjs");
+    const cli = join(fakes.folder(), `waver-${SHA}`, "node_modules/playwright/cli.js");
+    const limited = [process.execPath, limiter, String(seconds), process.execPath, cli];
+    expect(sudo).toEqual(["sudo", "-n", ...limited, "install-deps", "chromium"]);
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(5);
+    expect(calls().filter(([name]) => name === "npx")).toEqual([]);
+    expectEnded("left.pid");
   });
 
   it("sets the worktree up once for two tests of one commit, and again after a set-up that failed", () => {
@@ -305,7 +256,7 @@ describe("count: 20 runs for a new issue", () => {
     expect(made.filter((call) => call === "git worktree")).toHaveLength(1);
     expect(made.filter((call) => call === "npm ci")).toHaveLength(2);
     expect(playwrightCalls()).toHaveLength(2);
-    expect(readFileSync(join(folder, `waver-${SHA}`, ".dev.vars"), "utf8")).toContain("AUTH_SECRET=");
+    expect(readFileSync(join(fakes.folder(), `waver-${SHA}`, ".dev.vars"), "utf8")).toContain("AUTH_SECRET=");
   });
 
   it.each([
@@ -316,93 +267,5 @@ describe("count: 20 runs for a new issue", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`count: "${field}" on stdin`);
     expect(calls()).toEqual([]);
-  });
-});
-
-describe("with the installed Playwright", () => {
-  const PLAYWRIGHT = "node_modules/.bin/playwright";
-  // What would change the projects or the tests that Playwright lists.
-  const UNSET = ["E2E_BASE_URL", "E2E_SKIP_SERIAL", "E2E_WORKERS", "E2E_FULL_PHONE", "SWEEP"];
-  function playwright(cwd: string, args: string[]) {
-    const inherited = Object.entries(process.env).filter(([name]) => !UNSET.includes(name));
-    // Playwright keeps its compiled files in the temporary folder: use this test's own, not one shared on the machine.
-    const env = { NODE_ENV: "test" as const, ...Object.fromEntries(inherited), CI: "1", TMPDIR: folder };
-    return spawnSync(join(ROOT, PLAYWRIGHT), args, { cwd, env, encoding: "utf8" });
-  }
-
-  /** The Playwright arguments that `check` gives for this issue title. */
-  function checkArgs(title: string) {
-    rmSync(join(folder, "calls.jsonl"), { force: true });
-    waver("check", { WAVER_TITLES: JSON.stringify([title]) });
-    return playwrightCalls()[0].slice(2);
-  }
-
-  it("finds the real test of a title with brackets", { timeout: LONG_TIMEOUT_MS }, () => {
-    const title = "Stop on another day gives the title back (#1324)";
-    const args = checkArgs(issueTitle(title, "timer-panel.spec.ts")).slice(0, 4);
-    const { stdout, stderr } = playwright(ROOT, [...args, "--list", "--reporter=list"]);
-    expect(stdout, stderr).toContain(`› timer-panel.spec.ts:`);
-    expect(stdout).toContain(`› ${title}`);
-  });
-
-  /** A project of its own beside the real one: its config without servers, and one spec that opens no page. */
-  function standIn(spec: string, file: string) {
-    const project = join(folder, "stand-in");
-    mkdirSync(join(project, "e2e"), { recursive: true });
-    symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"));
-    writeFileSync(
-      join(project, "playwright.config.ts"),
-      `import config from ${JSON.stringify(join(ROOT, "playwright.config"))};
-export default { ...config, webServer: undefined, globalSetup: undefined, globalTeardown: undefined };\n`,
-    );
-    writeFileSync(join(project, "e2e", file), spec);
-    return project;
-  }
-
-  it("finds a title that plainLine changed, that one only, and runs nothing of it", {
-    timeout: LONG_TIMEOUT_MS,
-  }, () => {
-    const pwned = join(folder, "pwned");
-    const titles = [
-      "shows `code` in a row",
-      "opens /dashboard/month?day=2026-01-02 at once",
-      `keeps ${"a very long title ".repeat(15)}to the end`,
-      `$(touch ${pwned}) "quoted" 'single' \`touch ${pwned}\``,
-      "saves",
-    ];
-    const tests = [...titles, "saves twice"].map((title) => `test(${JSON.stringify(title)}, () => {});`);
-    const project = standIn(`import { test } from "@playwright/test";\n${tests.join("\n")}\n`, "x.spec.ts");
-
-    for (const title of titles) {
-      const args = checkArgs(issueTitle(plainLine(title))).slice(0, 4);
-      const { stdout, stderr } = playwright(project, [...args, "--project=desktop", "--list", "--reporter=list"]);
-      const listed = [...stdout.matchAll(/^\s*\[desktop\] › x\.spec\.ts:\d+:\d+ › (.*)$/gm)].map(([, name]) => name);
-      expect(listed, `${stdout}${stderr}`).toEqual([title]);
-    }
-    expect(existsSync(pwned)).toBe(false);
-  });
-
-  it("never runs two repeats of the serial spec side by side", { timeout: LONG_TIMEOUT_MS }, () => {
-    const log = join(folder, "runs.log");
-    const spec = `import { appendFileSync } from "node:fs";
-import { test } from "@playwright/test";
-const note = (line) => appendFileSync(${JSON.stringify(log)}, line + "\\n");
-const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
-test.afterAll(async () => { await wait(); note("end"); });
-test("the note", async () => { note("start"); await wait(); });
-`;
-    const project = standIn(spec, "support-notice.spec.ts");
-    const title = issueTitle("the note", "support-notice.spec.ts");
-
-    const env = { RUNNER_TEMP: folder, WAVER_COUNT_TIMEOUT_MINUTES: "10" };
-    const input = JSON.stringify({ title, sha: SHA, projects: ["serial"] });
-    waver("count", { ...env, WAVER_COUNT_UNTIL: String(Math.floor(Date.now() / 1000) + 1200) }, input);
-    const counted = playwrightCalls()[0].slice(2);
-    for (const args of [counted, checkArgs(title)]) {
-      rmSync(log, { force: true });
-      const { status, stdout, stderr } = playwright(project, args);
-      expect(status, `${stdout}${stderr}`).toBe(0);
-      expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(Array(20).fill(["start", "end"]).flat());
-    }
   });
 });

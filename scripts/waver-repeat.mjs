@@ -9,27 +9,17 @@
 //                                          count that cannot be made is printed as `not counted: <reason>`, with exit 0.
 //                                          Reads RUNNER_TEMP, WAVER_COUNT_TIMEOUT_MINUTES and WAVER_COUNT_UNTIL
 // Node built-ins only: `target` runs without `npm ci`.
+import { BACKSTOP_MS, runAsRoot, runCounted } from "./counted-command.mjs";
 import { requiredEnv } from "./live-walk.mjs";
 import { plainLine, REPORT_PATH, runsOf } from "./playwright-report.mjs";
 import { isName, isNameList, isSha, parseFields, readStdin, waveringTestOf } from "./release.mjs";
 import { spawnSync } from "node:child_process";
-import {
-  appendFileSync,
-  existsSync,
-  readdirSync,
-  readFileSync,
-  readlinkSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const REPEATS = 20;
 const REPEAT_ARGS = [`--repeat-each=${REPEATS}`, "--retries=0"];
-/** Playwright stops itself at --global-timeout; it is killed only when it has not ended this much later. */
-const KILL_AFTER_LIMIT_MS = 60_000;
 const CONFIG_SCRIPT = fileURLToPath(new URL("./e2e-local-config.sh", import.meta.url));
 const CLOSES = /\bcloses\s+#(\d+)/gi;
 
@@ -37,6 +27,9 @@ const CLOSES = /\bcloses\s+#(\d+)/gi;
  * The `-g` pattern of a test title as an issue holds it (after plainLine). Playwright reads it as a regular expression
  * and matches it against "<project> <file> <describes> <title> <tags>". It allows for what plainLine changed: a ' may
  * have been a backtick, a space more white space, and a path or a long title may have lost its end.
+ * Limit: it also selects a test of the same file whose title only ends in this one (`saves` selects `quickly saves`).
+ * runsOf does not count that test, but its failure makes Playwright end badly: `check` then fails, and `count` says
+ * `no run failed`, without naming it.
  */
 function titlePattern(title) {
   const isCut = title.endsWith("…");
@@ -117,61 +110,6 @@ function check() {
   if (titles.map(checkTest).includes(false)) process.exitCode = 1;
 }
 
-/** Linux: the processes whose working folder is in `folder`, also those that left their parent's process group. */
-function processesIn(folder) {
-  if (!existsSync("/proc") || !existsSync(folder)) return [];
-  const root = realpathSync(folder);
-  return readdirSync("/proc")
-    .filter((name) => /^\d+$/.test(name))
-    .filter((pid) => {
-      try {
-        const cwd = readlinkSync(`/proc/${pid}/cwd`);
-        return cwd === root || cwd.startsWith(`${root}/`);
-      } catch (error) {
-        // The process has ended, or it is another user's: not one that this count can end.
-        if (["ENOENT", "ESRCH", "EACCES", "EPERM"].includes(error.code)) return false;
-        throw error;
-      }
-    })
-    .map(Number);
-}
-
-function killProcessesIn(folder) {
-  for (const pid of processesIn(folder)) {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch (error) {
-      if (error.code !== "ESRCH") throw error;
-    }
-  }
-}
-
-/**
- * One command of a count, its output in the log. It gets no token of the job and no GITHUB_ENV, and no process stays in
- * the worktree after it: the later steps of the release job run on the same machine.
- */
-function runCounted(command, args, { folder, cwd = folder, timeoutMs }) {
-  const { PATH, HOME, CI, TMPDIR } = process.env;
-  try {
-    return spawnSync(command, args, {
-      cwd,
-      env: { PATH, HOME, CI, TMPDIR },
-      stdio: ["ignore", 2, 2],
-      timeout: timeoutMs,
-      killSignal: "SIGKILL",
-    });
-  } finally {
-    killProcessesIn(folder);
-  }
-}
-
-/** Why a command did not end by itself, or undefined when it did. */
-function breakOf({ error, signal }) {
-  if (error?.code === "ETIMEDOUT") return "passed its time limit";
-  if (error) return `could not start: ${error.message}`;
-  return signal ? `was ended by ${signal}` : undefined;
-}
-
 function positiveEnv(name) {
   const value = Number(requiredEnv(name));
   if (!Number.isInteger(value) || value <= 0) throw new Error(`${name} is not a positive whole number`);
@@ -191,16 +129,21 @@ function worktreeOf(sha, untilMs) {
   // Written after the last set-up command, so a set-up that stopped halfway is done again.
   const ready = `${folder}.ready`;
   if (existsSync(ready)) return folder;
-  const setUp = (label, command, args, cwd) => {
-    const run = runCounted(command, args, { folder, cwd, timeoutMs: timeLeft(untilMs) });
-    const problem = breakOf(run) ?? (run.status !== 0 ? `failed with status ${run.status}` : undefined);
-    if (problem) throw new Error(`${label} ${problem}`);
+  const setUp = (label, command, args, { run = runCounted, cwd } = {}) => {
+    const { status, problem } = run(command, args, { folder, cwd, timeoutMs: timeLeft(untilMs) });
+    const failure = problem ?? (status !== 0 ? `failed with status ${status}` : undefined);
+    if (failure) throw new Error(`${label} ${failure}`);
   };
   if (!existsSync(folder)) {
-    setUp("git worktree add", "git", ["worktree", "add", "--detach", folder, sha], process.cwd());
+    setUp("git worktree add", "git", ["worktree", "add", "--detach", folder, sha], { cwd: process.cwd() });
   }
   setUp("npm ci", "npm", ["ci"]);
-  setUp("the browser install", "npx", ["playwright", "install", "--with-deps", "chromium"]);
+  // Not `install --with-deps`: that starts apt-get through sudo, and a limit of this script cannot end it. The system
+  // packages are installed as root under root's own limit (the runner's user has sudo without a password).
+  const playwrightCli = join(folder, "node_modules/playwright/cli.js");
+  const systemPackages = [playwrightCli, "install-deps", "chromium"];
+  setUp("the system packages of the browser", process.execPath, systemPackages, { run: runAsRoot });
+  setUp("the browser install", "npx", ["playwright", "install", "chromium"]);
   // By its own path: the commit that is counted may not have the script.
   setUp("the local config", "bash", [CONFIG_SCRIPT]);
   writeFileSync(ready, "");
@@ -213,17 +156,17 @@ function countOn(project, { test, folder, untilMs, limitMs }) {
   const report = join(folder, REPORT_PATH);
   rmSync(report, { force: true });
   const args = [...playwrightArgs(test), `--project=${project}`, ...REPEAT_ARGS, `--global-timeout=${globalMs}`];
-  const run = runCounted("npx", args, { folder, timeoutMs: globalMs + KILL_AFTER_LIMIT_MS });
-  const problem = breakOf(run);
+  // Playwright stops itself at --global-timeout; it is killed only when it has not.
+  const { status, problem } = runCounted("npx", args, { folder, timeoutMs: globalMs + BACKSTOP_MS });
   if (problem) throw new Error(`Playwright ${problem}`);
-  if (!existsSync(report)) throw new Error(`Playwright ended with status ${run.status} and wrote no report`);
+  if (!existsSync(report)) throw new Error(`Playwright ended with status ${status} and wrote no report`);
   const { projects, outside } = runsOf(readFileSync(report, "utf8"), test);
   // The app's server did not start, or the run reached its time limit.
   if (outside.length > 0) throw new Error(outside[0]);
   const counted = projects.get(project) ?? { runs: 0, failures: 0, errors: [] };
   if (counted.runs < REPEATS) throw new Error(`only ${counted.runs} of ${REPEATS} runs ended`);
-  if (run.status !== 0 && counted.failures === 0) {
-    throw new Error(`Playwright ended with status ${run.status}, but no run failed`);
+  if (status !== 0 && counted.failures === 0) {
+    throw new Error(`Playwright ended with status ${status}, but no run failed`);
   }
   return counted;
 }

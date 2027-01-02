@@ -1133,9 +1133,9 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
            console.log(commits.slice(from, from + Number(args[2].split("=")[1])).join("\\n"));
          } else throw new Error("unknown git call: " + args.join(" "));`,
       );
-      // npm and npx of the 20 runs: each call is listed with its environment, and Playwright writes the report of
+      // sudo, npm and npx of the 20 runs: each call is listed with its environment, and Playwright writes the report of
       // count.json. Without that file it writes none, as a Playwright that cannot start.
-      for (const name of ["npm", "npx"]) {
+      for (const name of ["sudo", "npm", "npx"]) {
         fakeCommand(
           name,
           `const fs = require("node:fs");
@@ -1270,9 +1270,12 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       expect(body).not.toContain("Run this test 20 times");
 
       // In a worktree of the commit of the issue, with these commands.
-      const [worktree, ci, browser, test, ...rest] = countCalls();
+      const [worktree, ci, packages, browser, test, ...rest] = countCalls();
       expect(worktree).toBe(`git worktree add --detach ${join(folder, `waver-${NEXT}`)} ${NEXT}`);
-      expect([ci, browser, rest]).toEqual(["npm ci", "npx playwright install --with-deps chromium", []]);
+      expect([ci, browser, rest]).toEqual(["npm ci", "npx playwright install chromium", []]);
+      expect(packages).toMatch(
+        /^sudo -n \S+ \S+\/scripts\/counted-command\.mjs \d+ \S+ \S+\/node_modules\/playwright\/cli\.js install-deps chromium$/,
+      );
       expect(test).toMatch(
         /^npx playwright test e2e\/global-search\.spec\.ts -g \S.* --project=phone --repeat-each=20 --retries=0 --global-timeout=600000$/,
       );
