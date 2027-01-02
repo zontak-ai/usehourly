@@ -72,7 +72,7 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 - Bridge `bridge/` is published as `usehourly-mcp`: to release, bump `version` in `bridge/package.json` AND `server.json` (top level and `packages[0]`), then merge.
 
 ## UI
-- The UI spec is `docs/ui-spec.md`: read it before changing how anything looks; update it in the same PR when a pattern changes.
+- The UI spec is `docs/ui-spec.md` (shared rules and the colour legend): read it and the file of the screen before changing how anything looks; update the spec in the same PR when a pattern changes. The rules of one screen are in a file of their own, `docs/ui-spec/pages/<screen>.md`: update the file of the screen you change; a new screen gets a new file and a link under "Per page" in `docs/ui-spec.md`.
 - One solid (`primary`) button per screen. Cards go one level deep. A new colour goes into `src/lib/palette.ts` and the legend in the same PR; the colour ratchet only goes down.
 - Do not modify `src/components/ui/`; style where it is used.
 
@@ -85,4 +85,4 @@ Secrets: `.env.local` and `.dev.vars` (keep in sync). Production secrets are Wor
 - Local runs without the robot check: `TURNSTILE_SITE_KEY= TURNSTILE_SECRET_KEY= npm run dev`.
 
 ## Layout
-`src/app/(main)/dashboard/<screen>/` (screens, `_components/` beside them) · `src/app/(landing)/` (`/` only) · `src/server/routers/` (tRPC) · `src/server/mcp/` · `src/lib/` (pure rules) · `src/__tests__/` (scenarios) · `e2e/` (Playwright) · `migrations/` (D1) · `packages/` (`trpc-mcp`, `quality-gates`) · `bridge/` (stdio MCP) · `docs/` (`ui-spec.md`, `operations.md`, `decisions/`).
+`src/app/(main)/dashboard/<screen>/` (screens, `_components/` beside them) · `src/app/(landing)/` (`/` only) · `src/server/routers/` (tRPC) · `src/server/mcp/` · `src/lib/` (pure rules) · `src/__tests__/` (scenarios) · `e2e/` (Playwright) · `migrations/` (D1) · `packages/` (`trpc-mcp`, `quality-gates`) · `bridge/` (stdio MCP) · `docs/` (`ui-spec.md`, `ui-spec/pages/`, `operations.md`, `decisions/`).
