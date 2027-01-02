@@ -7,10 +7,12 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatDate } from "@/lib/dates";
 
 /**
  * Mark an invoice paid on a date (defaults to today), change that date, or mark it unpaid. Opens inside the invoice's
- * own card (not in a popup); the card owns whether it is open.
+ * own card (not in a popup); the card owns whether it is open. A date before the invoice's date is pointed out under
+ * the box and can still be saved.
  */
 export function PaidPanel({
   invoice,
@@ -19,7 +21,7 @@ export function PaidPanel({
   onClose,
   busy,
 }: {
-  invoice: { number: string; paid_date: string | null };
+  invoice: { number: string; issue_date: string; paid_date: string | null };
   today: string;
   /** False when the change was refused or failed (the caller has already said why). */
   onSave: (date: string | null) => Promise<boolean>;
@@ -27,6 +29,8 @@ export function PaidPanel({
   busy: boolean;
 }) {
   const [date, setDate] = useState(invoice.paid_date ?? today);
+  // Both are YYYY-MM-DD, so text order is date order.
+  const isBeforeIssueDate = date !== "" && date < invoice.issue_date;
 
   async function save(next: string | null) {
     // A refused date stays in the box, to be corrected.
@@ -56,7 +60,22 @@ export function PaidPanel({
       </div>
       <div className="grid max-w-xs gap-1.5">
         <Label htmlFor={`paid-date-${invoice.number}`}>Date the money arrived</Label>
-        <Input id={`paid-date-${invoice.number}`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <div>
+          <Input
+            id={`paid-date-${invoice.number}`}
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          {/* Always in the page: a screen reader announces reliably only into a region that was there before. */}
+          <div role="status">
+            {isBeforeIssueDate && (
+              <p className="text-foreground/75 mt-1.5 text-sm">
+                {`This is before the invoice's date, ${formatDate(invoice.issue_date, "full")}. It will count toward ${date.slice(0, 4)}.`}
+              </p>
+            )}
+          </div>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={busy || !date} onClick={() => save(date)}>
