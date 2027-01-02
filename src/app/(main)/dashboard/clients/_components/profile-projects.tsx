@@ -76,7 +76,7 @@ export function ProfileProjects({
       </ul>
 
       {c.projects.length === 0 && !adding && (
-        <p className="text-foreground/70 px-3 py-3 text-sm">
+        <p className="text-foreground/70 px-3 py-3 text-sm break-words">
           No projects yet. Use <span className="text-foreground font-medium">Add a project</span> to start logging time
           for {c.name}.
         </p>

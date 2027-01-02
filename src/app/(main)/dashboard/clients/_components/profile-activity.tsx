@@ -41,7 +41,7 @@ export function ProfileTime({
       </div>
       {entries.isLoading && <Skeleton className="h-24 w-full" />}
       {entries.data && mine.length === 0 && (
-        <p className="text-foreground/70 px-3 py-3 text-sm">No time logged for {c.name} this month.</p>
+        <p className="text-foreground/70 px-3 py-3 text-sm break-words">No time logged for {c.name} this month.</p>
       )}
       <ul className="empty:hidden">
         {mine.map((e) => (
@@ -88,7 +88,9 @@ export function ProfileInvoices({
       {pages.error && (
         <p className="text-destructive px-3 py-3 text-sm">Couldn't load invoices: {pages.error.message}</p>
       )}
-      {mine?.length === 0 && <p className="text-foreground/70 px-3 py-3 text-sm">No invoices for {c.name} yet.</p>}
+      {mine?.length === 0 && (
+        <p className="text-foreground/70 px-3 py-3 text-sm break-words">No invoices for {c.name} yet.</p>
+      )}
       <ul className="empty:hidden">
         {(mine ?? []).map((inv) => (
           <li
