@@ -12,7 +12,7 @@ import { mount } from "./helpers/hook-runtime";
 /**
  * Issue 1323: a date in a wrong year is easy to see and to correct. The entry row writes the year of a day that is not
  * in the current one, and the paid panel keeps a refused date in its box. The server's limits are in the journeys of
- * each procedure.
+ * each procedure. Issue 1454: the paid panel points out a date before the invoice's date, and still saves it.
  */
 
 vi.mock("react", async (real) => ({
@@ -105,7 +105,7 @@ describe("the paid panel", () => {
   async function pressSave(saved: boolean) {
     const onSave = vi.fn(async () => saved);
     const onClose = vi.fn();
-    const invoice = { number: "INV-2026-001", paid_date: null };
+    const invoice = { number: "INV-2026-001", issue_date: "2026-12-29", paid_date: null };
     const panel = (): ReactNode =>
       createElement(PaidPanel, { invoice, today: "2026-12-29", onSave, onClose, busy: false });
     screen(mount(panel, {})).press("Save");
@@ -117,5 +117,45 @@ describe("the paid panel", () => {
   it("stays open when the date was refused, and closes when it was saved", async () => {
     expect(await pressSave(false)).not.toHaveBeenCalled();
     expect(await pressSave(true)).toHaveBeenCalledOnce();
+  });
+
+  const DATE_FIELD = "Date the money arrived";
+  const BEFORE_ISSUE = "This is before the invoice's date, January 2, 2027. It will count toward 2026.";
+
+  /** The panel of an invoice issued on 2027-01-02, opened that same day. It is mounted itself, so it keeps its date. */
+  function openPanel(paid_date: string | null = null) {
+    const onSave = vi.fn(async () => true);
+    const onClose = vi.fn();
+    const invoice = { number: "INV-2027-001", issue_date: "2027-01-02", paid_date };
+    const page = screen(mount(PaidPanel, { invoice, today: "2027-01-02", onSave, onClose, busy: false }));
+    return { page, onSave, onClose };
+  }
+
+  it("#1454: says that a date is before the invoice's date, and still saves it", async () => {
+    const { page, onSave, onClose } = openPanel();
+    page.type("2026-01-02", DATE_FIELD);
+    expect(page.announced()).toBe(BEFORE_ISSUE);
+
+    page.press("Save");
+    await new Promise((settled) => setImmediate(settled));
+    expect(onSave).toHaveBeenCalledWith("2026-01-02");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("#1454: keeps an empty status line for a date on or after the invoice's date, and for an empty box", () => {
+    const { page } = openPanel();
+    expect(page.byRole("status")).toEqual([""]);
+    page.type("2027-01-03", DATE_FIELD);
+    expect(page.byRole("status")).toEqual([""]);
+    page.type("2027-01-01", DATE_FIELD);
+    expect(page.announced()).not.toBe("");
+    page.type("2027-01-02", DATE_FIELD);
+    expect(page.byRole("status")).toEqual([""]);
+    page.type("", DATE_FIELD);
+    expect(page.byRole("status")).toEqual([""]);
+  });
+
+  it("#1454: says it as soon as the panel of a payment dated before the invoice opens", () => {
+    expect(openPanel("2026-01-02").page.announced()).toBe(BEFORE_ISSUE);
   });
 });
