@@ -8,14 +8,12 @@
 //   node scripts/live-walk.mjs issue-title   prints the issue's title. Reads GITHUB_SHA
 //   node scripts/live-walk.mjs issue-body    prints the issue's body. Reads FAILURES and the GITHUB_* variables
 // Node built-ins only: the two issue commands run without `npm ci`.
-import { failuresIn, listOf, plainLine, textOf } from "./playwright-report.mjs";
+import { failuresIn, listOf, plainLine, REPORT_PATH, textOf } from "./playwright-report.mjs";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, rmSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const SECOND_TRY_WAIT_MS = 60_000;
-/** Written by the json reporter in playwright.config.ts. */
-const REPORT_PATH = "e2e/report/results.json";
 /** Written by Playwright itself in the config's outputDir; `--last-failed` reads it. */
 const LAST_RUN_PATH = "e2e/report/artifacts/.last-run.json";
 const WALK_ARGS = ["playwright", "test", "e2e/smoke", "--project=desktop", "--project=phone"];
@@ -74,7 +72,8 @@ export function issueBody({ failures, sha, repositoryUrl }) {
   ].join("\n");
 }
 
-function requiredEnv(name) {
+/** The value of the environment variable `name`; throws when it is not set or empty. */
+export function requiredEnv(name) {
   const value = process.env[name];
   if (!value) throw new Error(`The environment variable ${name} is not set`);
   return value;

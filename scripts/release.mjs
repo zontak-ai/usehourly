@@ -32,8 +32,8 @@
 //     second-try               stdin: JSON { attempt, checks, reports, openIssueTitles, nextSha, branchSha }   prints
 //                              { retry: true }, or { retry: false, isHeld, code, why } for the first broken condition
 //     wavering-issues          stdin: JSON { sha, firstChecks, newestChecks, reports }   prints a JSON list of
-//                              { title, body, endedAt }: one per test that failed first and passed later, or that
-//                              passed at Playwright's own retry
+//                              { title, body, endedAt, sha, projects }: one per test that failed first and passed
+//                              later, or that passed at Playwright's own retry; `projects` are those it wavered on
 //     new-wavering-issues      stdin: JSON { issues, wavering }   prints the entries of `wavering` that need an issue
 // No disk or network: it only reads stdin and prints.
 import { SHARD_JOBS } from "./e2e-proof.mjs";
@@ -518,8 +518,27 @@ function unknownTests(jobs) {
 const SPEC_SUFFIX = /\.spec\.ts$/;
 const isGuarded = (file) => GUARDED_SPECS.includes(basename(file).replace(SPEC_SUFFIX, ""));
 
+const WAVERING_PREFIX = "Wavering test:";
+const TITLE_SEPARATOR = " › ";
+/** A spec or setup file below e2e/: waver-repeat.mjs gives it to Playwright as `e2e/<file>`. */
+const TEST_FILE = /^[\w./-]+\.(spec|setup)\.ts$/;
+
 /** The title of the issue of a wavering test: one per test, whichever screen (desktop or phone) it failed on. */
-const waveringTitle = ({ file, title }) => `Wavering test: ${plainLine(file)} › ${title}`;
+const waveringTitle = ({ file, title }) => `${WAVERING_PREFIX} ${plainLine(file)}${TITLE_SEPARATOR}${title}`;
+
+/**
+ * The file and test title in the title of a wavering test's issue, or undefined for the title of another issue. Throws
+ * when it starts like one but does not name a test file below e2e/ and a title.
+ */
+export function waveringTestOf(issueTitle) {
+  if (!issueTitle.startsWith(WAVERING_PREFIX)) return undefined;
+  const [file, ...rest] = issueTitle.slice(WAVERING_PREFIX.length).trim().split(TITLE_SEPARATOR);
+  const title = rest.join(TITLE_SEPARATOR);
+  if (!TEST_FILE.test(file) || file.includes("..") || title === "") {
+    throw new Error(`Cannot read the test file and title of the issue title: ${plainLine(issueTitle)}`);
+  }
+  return { file, title };
+}
 
 /**
  * Whether a red push run of next gets its second try: `{ retry: true }`, or the first of the six conditions that is
@@ -555,7 +574,7 @@ export function secondTryDecision({ attempt, checks, reports, openIssueTitles, n
 }
 
 const WAVERING_ORDER =
-  "Run this test 20 times on this commit first and write down how often it fails and why; the fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
+  "The pull request's check `waver-repeat` runs this test 20 times on the head commit and must show 20 of 20 passed. The fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
 const WAVERING_MARKER = /<!-- release-wavering run=(\d+) -->/g;
 const runIn = (body) => [...body.matchAll(WAVERING_MARKER)].at(-1)?.[1];
 
@@ -603,8 +622,16 @@ function failedJobIssues({ sha, firstChecks, newestChecks, reports }) {
     const { failures = [] } = testsIn(reports[jobId]);
     for (const failure of failures.filter(({ file }) => file)) {
       const title = waveringTitle(failure);
-      const test = found.get(title) ?? { lead, runId, endedAt: newest.completedAt, errors: [], links: new Set() };
+      const test = found.get(title) ?? {
+        lead,
+        runId,
+        endedAt: newest.completedAt,
+        errors: [],
+        links: new Set(),
+        projects: new Set(),
+      };
       test.endedAt = laterTime(test.endedAt, newest.completedAt);
+      test.projects.add(failure.project);
       test.errors.push(testLine(check.name, failure));
       test.links.add(`Failed attempt of \`${check.name}\`: ${check.detailsUrl}`);
       test.links.add(`Green attempt of \`${check.name}\`: ${newest.detailsUrl}`);
@@ -628,8 +655,16 @@ function retriedTestIssues({ sha, firstChecks, newestChecks, reports }) {
         `Guarded spec file (\`GUARDED_SPECS\` in \`scripts/release.mjs\`): ${isGuarded(test.file) ? "yes" : "no"}`,
       ];
       const endedAt = endOf(check);
-      const issue = found.get(title) ?? { lead, runId, endedAt, errors: new Set(), links: new Set() };
+      const issue = found.get(title) ?? {
+        lead,
+        runId,
+        endedAt,
+        errors: new Set(),
+        links: new Set(),
+        projects: new Set(),
+      };
       issue.endedAt = laterTime(issue.endedAt, endedAt);
+      issue.projects.add(test.project);
       issue.errors.add(testLine(check.name, test));
       issue.links.add(`Job \`${check.name}\`: ${check.detailsUrl}`);
       found.set(title, issue);
@@ -649,10 +684,12 @@ function retriedTestIssues({ sha, firstChecks, newestChecks, reports }) {
 export function waveringIssues(run) {
   const failed = failedJobIssues(run);
   const retried = [...retriedTestIssues(run)].filter(([title]) => !failed.has(title));
-  return [...failed, ...retried].map(([title, { endedAt, errors, links, ...issue }]) => ({
+  return [...failed, ...retried].map(([title, { endedAt, errors, links, projects, ...issue }]) => ({
     title,
     body: waveringBody({ ...issue, errors: [...errors], links: [...links] }),
     endedAt,
+    sha: run.sha,
+    projects: [...projects].sort(),
   }));
 }
 
@@ -660,7 +697,7 @@ export function waveringIssues(run) {
  * The entries of `wavering` that still need an issue. An issue with the same title covers an entry when it is open, when
  * it was closed after the entry's run ended (the test was repaired since), or when it was opened for the same run.
  * @param {{ issues: { title: string, state: "OPEN" | "CLOSED", body: string, closedAt?: string }[],
- *   wavering: { title: string, body: string, endedAt: string }[] }} lists
+ *   wavering: { title: string, body: string, endedAt: string, sha: string, projects: string[] }[] }} lists
  */
 export function newWaveringIssues({ issues, wavering }) {
   const covers = (issue, { title, body, endedAt }) => {
@@ -698,7 +735,7 @@ function parseJson(command, input) {
 }
 
 /** The JSON object that `command` reads from stdin, with each field in `checks` checked. */
-function parseFields(command, input, checks) {
+export function parseFields(command, input, checks) {
   const fields = parseJson(command, input);
   for (const [name, isValid] of Object.entries(checks)) {
     if (!isValid(fields?.[name])) throw new Error(`${command}: "${name}" on stdin is missing or has the wrong type`);
@@ -706,7 +743,8 @@ function parseFields(command, input, checks) {
   return fields;
 }
 
-const isName = (value) => isText(value) && value !== "";
+/** A text that is not empty. */
+export const isName = (value) => isText(value) && value !== "";
 const isStartTime = (value) =>
   value === undefined || value === null || value === "" || (isText(value) && !Number.isNaN(Date.parse(value)));
 
@@ -744,10 +782,12 @@ function parseCheckList(command, parsed, moreFields = {}) {
 const isLink = (value) => isText(value) && value.startsWith("https://");
 const isOptionalLink = (value) => value === undefined || value === null || value === "" || isLink(value);
 const LINK_FIELDS = { detailsUrl: isOptionalLink };
-const isSha = (value) => isText(value) && /^[0-9a-f]{40}$/.test(value);
+/** A full commit SHA. */
+export const isSha = (value) => isText(value) && /^[0-9a-f]{40}$/.test(value);
 const isReadableTime = (value) => isText(value) && !Number.isNaN(Date.parse(value));
 const isTextList = (value) => Array.isArray(value) && value.every(isText);
-const isNameList = (value) => Array.isArray(value) && value.every(isName);
+/** A list of texts that are not empty. */
+export const isNameList = (value) => Array.isArray(value) && value.every(isName);
 /** A code of the second-try decision, as the held marker can hold it. */
 const isCode = (value) => isText(value) && /^[a-z-]+$/.test(value);
 const isPresent = (value) => value !== undefined;
@@ -904,7 +944,13 @@ function newWaveringIssuesCommand(input) {
     body: isText,
     closedAt: (value, issue) => issue.state === "OPEN" || isReadableTime(value),
   });
-  checkEntries(command, lists.wavering, { title: isName, body: isText, endedAt: isReadableTime });
+  checkEntries(command, lists.wavering, {
+    title: isName,
+    body: isText,
+    endedAt: isReadableTime,
+    sha: isSha,
+    projects: (value) => isNameList(value) && value.length > 0,
+  });
   return JSON.stringify(newWaveringIssues(lists));
 }
 
@@ -942,7 +988,8 @@ const NEEDS_ARGUMENT = {
 };
 const NO_STDIN = new Set(["sync-message", "sync-hand-fix"]);
 
-async function readStdin() {
+/** All of stdin as one text. */
+export async function readStdin() {
   let text = "";
   for await (const chunk of process.stdin) text += chunk;
   return text;

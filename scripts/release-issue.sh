@@ -12,8 +12,9 @@
 # --close: a release is live. Comments on each open release issue it resolves and closes it; which ones is decided in
 # scripts/release.mjs (resolved-issues). Reads SYNC_SHA: empty or not set when this run opened no sync PR.
 # --list-open: prints the open issues as JSON (number, title, state) and writes nothing.
-# --wavering: the issues of wavering tests, from a JSON list of { title, body, endedAt }. Creates and assigns each one
-# that scripts/release.mjs (new-wavering-issues) finds missing. No label, no comment, no reopening.
+# --wavering: the issues of wavering tests, from a JSON list of { title, body, endedAt, sha, projects }. Creates and
+# assigns each one that scripts/release.mjs (new-wavering-issues) finds missing, after scripts/waver-repeat.mjs (count)
+# has run its test 20 times for the body. No label, no comment, no reopening.
 set -euo pipefail
 
 mode=open
@@ -79,6 +80,10 @@ if [ "$mode" = "wavering" ]; then
   for ((index = 0; index < count; index++)); do
     title=$(jq -r --argjson index "$index" '.[$index].title' <<< "$missing")
     jq -r --argjson index "$index" '.[$index].body' <<< "$missing" > "$1.body"
+    # Only for an issue that opens now. Text from a test report goes only through files and stdin.
+    jq --argjson index "$index" '.[$index] | {title, sha, projects}' <<< "$missing" \
+      | node scripts/waver-repeat.mjs count > "$1.count"
+    { echo; cat "$1.count"; } >> "$1.body"
     gh issue create --title "$title" --body-file "$1.body" --assignee dzontak
   done
   exit 0

@@ -107,6 +107,35 @@ describe("the release workflow", () => {
     expect(jobNamed("e2e-reused")).not.toMatch(/uses:|container:/);
   });
 
+  it("#1443: reads the wavering test of a pull request, and never skips its 20 runs after a failed lookup", () => {
+    expect(jobLevel("waver-target", "if")).toBe("github.event_name == 'pull_request' && vars.WAVER_REPEAT != 'off'");
+    expect(jobLevel("waver-repeat", "needs")).toBe("waver-target");
+    expect(jobLevel("waver-repeat", "if")).toBe(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
+      "${{ !cancelled() && needs.waver-target.result != 'skipped' && (needs.waver-target.result != 'success' || needs.waver-target.outputs.titles != '') }}",
+    );
+    // The check that the issue of a wavering test names is the job's own name.
+    expect(jobLevel("waver-repeat", "name")).toBe("");
+
+    const permissions = (name: string) => jobNamed(name).match(/\n {4}permissions:\n((?: {6}.+\n)+)/)?.[1];
+    expect(permissions("waver-target")).toBe("      contents: read\n      issues: read\n");
+    expect(permissions("waver-repeat")).toBe("      contents: read\n");
+    expect(jobNamed("waver-target").match(/secrets\.|github\.token/g)).toEqual(["github.token"]);
+    expect(jobNamed("waver-repeat")).not.toMatch(/secrets\.|github\.token|GH_TOKEN/);
+
+    const [first, checkout] = jobNamed("waver-repeat")
+      .split(/\n {6}- /)
+      .slice(1);
+    expect(first).toMatch(/^name: The wavering test could be looked up\n/);
+    expect(first).toContain("\n        if: needs.waver-target.result != 'success'\n");
+    expect(checkout).toMatch(/^uses: actions\/checkout@/);
+    const script = (first.split("\n        run: |\n")[1] ?? "").replace(/^ {10}/gm, "");
+    const { status, stdout } = spawnSync("bash", ["-e", "-c", script], { encoding: "utf8" });
+    expect(status).toBe(1);
+    expect(stdout).toContain("job waver-target");
+    expect(stdout).toContain("ran 0 times");
+  });
+
   it("has exactly the four job permissions", () => {
     const permissions = workflow
       .match(/ {4}permissions:\n((?: {6}.+\n)+)/)?.[1]
@@ -279,8 +308,10 @@ describe("the release workflow's sync steps", () => {
     ]);
   });
 
-  it("allows 290 minutes, with 60 minutes for the sync PR's checks, 5 retries 5 seconds apart for its merge and 30 minutes for each wait of the second try", () => {
-    expect(workflow).toContain("timeout-minutes: 290");
+  it("allows 310 minutes, with 60 minutes for the sync PR's checks, 5 retries 5 seconds apart for its merge, 30 minutes for each wait of the second try and 20 for counting wavering tests", () => {
+    expect(workflow).toContain("timeout-minutes: 310");
+    expect(workflow).toContain("WAVER_COUNT_TIMEOUT_MINUTES: 10\n");
+    expect(workflow).toContain("WAVER_COUNT_TOTAL_MINUTES: 20\n");
     expect(workflow).toContain("SYNC_CHECKS_TIMEOUT_MINUTES: 60");
     expect(workflow).toContain("SYNC_MERGE_RETRIES: 5\n");
     expect(workflow).toContain("SYNC_MERGE_RETRY_SECONDS: 5\n");
@@ -494,6 +525,16 @@ describe("the commands the workflow calls", () => {
       'entry 1 on stdin: "closedAt"',
     ],
     ["new-wavering-issues", '{"issues":[],"wavering":[{"title":"a","body":""}]}', 'entry 1 on stdin: "endedAt"'],
+    [
+      "new-wavering-issues",
+      '{"issues":[],"wavering":[{"title":"a","body":"","endedAt":"2026-12-26T14:59:50Z","projects":["phone"]}]}',
+      'entry 1 on stdin: "sha"',
+    ],
+    [
+      "new-wavering-issues",
+      `{"issues":[],"wavering":[{"title":"a","body":"","endedAt":"2026-12-26T14:59:50Z","sha":"${"a".repeat(40)}","projects":[]}]}`,
+      'entry 1 on stdin: "projects"',
+    ],
     ["release-verdict", "{", "stdin is not JSON"],
     ["release-verdict", '{"checks":[],"runs":{},"workflows":["CI"]}', '"runs" on stdin'],
     [

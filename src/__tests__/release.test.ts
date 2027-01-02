@@ -633,6 +633,8 @@ describe("#1215: the issues of wavering tests", () => {
     expect(rest).toEqual([]);
     expect(issue).toMatchObject({ title: SEARCH_TITLE, endedAt: "2026-12-26T15:20:00Z" });
     for (const link of ["101", "102", "201", "202"].map((id) => jobUrl(id))) expect(issue.body).toContain(link);
+    // The commit and the screens that the release counts the test on.
+    expect(issue).toMatchObject({ sha: NEXT_SHA, projects: ["desktop", "phone"] });
   });
 
   it("is an error that names the job when the newest attempt does not have it", () => {
@@ -672,6 +674,7 @@ describe("#1215: the issues of wavering tests", () => {
     const reports = { "101": searchReport({}), "102": flaky("desktop", "at the retry") };
     const [issue, ...rest] = waveringIssues({ sha: NEXT_SHA, firstChecks: first, newestChecks: newest, reports });
     expect(rest).toEqual([]);
+    expect(issue).toMatchObject({ sha: NEXT_SHA, projects: ["phone"] });
     expect(issue.body).toContain("passed when its job ran again");
     expect(issue.body).not.toContain("at the retry");
   });
@@ -682,7 +685,13 @@ describe("#1215: the issues of wavering tests", () => {
   });
 
   const marker = (runId: string) => `<!-- release-wavering run=${runId} -->`;
-  const entry = { title: SEARCH_TITLE, body: marker("7"), endedAt: "2026-12-26T14:59:50Z" };
+  const entry = {
+    title: SEARCH_TITLE,
+    body: marker("7"),
+    endedAt: "2026-12-26T14:59:50Z",
+    sha: NEXT_SHA,
+    projects: ["phone"],
+  };
   const closed = (closedAt: string, runId = "6", title = SEARCH_TITLE) => ({
     title,
     state: "CLOSED" as const,

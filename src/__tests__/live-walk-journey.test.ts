@@ -1026,7 +1026,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     const UNGUARDED = "global-search.spec.ts";
     const WAVERING = `Wavering test: ${UNGUARDED} › ${FAILED_TITLE}`;
     const ORDER =
-      "Run this test 20 times on this commit first and write down how often it fails and why; the fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
+      "The pull request's check `waver-repeat` runs this test 20 times on the head commit and must show 20 of 20 passed. The fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
     const state = (attempt: number, conclusion: string) => ({
       attempt,
       status: conclusion ? "completed" : "in_progress",
@@ -1124,12 +1124,56 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
          const tree = args[0] === "rev-parse" && args[1].replace("^{tree}", "");
          if (args.join(" ") === "ls-remote origin refs/heads/next") console.log(head + "\\trefs/heads/next");
          else if (tree) console.log("tree-of-" + (tree === "${LIVE_MAIN}" ? released : tree));
-         else if (args[0] === "rev-list" && args[1] === "--first-parent") {
+         else if (args[0] === "worktree" && args[1] === "add") {
+           fs.mkdirSync(args[3]);
+           fs.writeFileSync(args[3] + "/wrangler.example.jsonc", "{}");
+           fs.appendFileSync(${JSON.stringify(folder)} + "/count-calls.txt", "git " + args.join(" ") + "\\n");
+         } else if (args[0] === "rev-list" && args[1] === "--first-parent") {
            const from = commits.indexOf(args[3]);
            console.log(commits.slice(from, from + Number(args[2].split("=")[1])).join("\\n"));
          } else throw new Error("unknown git call: " + args.join(" "));`,
       );
+      // npm and npx of the 20 runs: each call is listed with its environment, and Playwright writes the report of
+      // count.json. Without that file it writes none, as a Playwright that cannot start.
+      for (const name of ["npm", "npx"]) {
+        fakeCommand(
+          name,
+          `const fs = require("node:fs");
+           const args = process.argv.slice(2);
+           const shared = ${JSON.stringify(folder)};
+           const call = [${JSON.stringify(name)}, ...args].join(" ");
+           fs.appendFileSync(shared + "/count-calls.txt", call + "\\n");
+           fs.appendFileSync(shared + "/count-env.txt", Object.keys(process.env).sort().join(",") + "\\n");
+           if (args[1] === "test" && fs.existsSync(shared + "/count.json")) {
+             fs.mkdirSync("e2e/report", { recursive: true });
+             fs.copyFileSync(shared + "/count.json", "e2e/report/results.json");
+             const { detach } = JSON.parse(fs.readFileSync(shared + "/count.json", "utf8"));
+             // A server that the run leaves behind, in a process group of its own.
+             if (detach) {
+               const options = { detached: true, stdio: "ignore" };
+               const left = require("node:child_process").spawn("sleep", ["60"], options);
+               left.unref();
+               fs.writeFileSync(shared + "/left.pid", String(left.pid));
+             }
+           }`,
+        );
+      }
     });
+
+    const countCalls = () =>
+      existsSync(join(folder, "count-calls.txt"))
+        ? readFileSync(join(folder, "count-calls.txt"), "utf8").trim().split("\n")
+        : [];
+
+    /** What the 20 runs of the test find: one run per entry. */
+    const countFinds = (runs: NonNullable<FakeTest["runs"]>, more: object = {}) =>
+      write("count.json", { ...JSON.parse(playwrightReport({ file: UNGUARDED, runs })), ...more });
+    const runsOn = (projectName: string, failures: string[] = []) =>
+      Array.from({ length: 20 }, (_, index) => ({
+        projectName,
+        status: index < failures.length ? ("unexpected" as const) : ("expected" as const),
+        message: failures[index] ?? "",
+      }));
 
     /**
      * One release run over the new steps and the held-issue step, exactly as written in release.yml and under their
@@ -1148,6 +1192,8 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
         SECOND_TRY_TIMEOUT_MINUTES: "1",
         WAVERING_LOOKBACK_COMMITS: "20",
         WAVERING_FIRST_ATTEMPT_COMMITS: "5",
+        WAVER_COUNT_TIMEOUT_MINUTES: "10",
+        WAVER_COUNT_TOTAL_MINUTES: "20",
         ...overrides,
       };
       const written = () =>
@@ -1211,6 +1257,68 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       ]) {
         expect(issues()[0].body).toContain(part);
       }
+    });
+
+    it("#1443: opens the issue of a wavering test with its own 20 runs, and an order that asks nobody to run it", () => {
+      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
+      countFinds(runsOn("phone", ["Error: first", "Error: second", "Error: first"]));
+      releaseRun({ GH_TOKEN: "invented-test-token", CI: "true" });
+      const [{ body }] = issues();
+      expect(body).toContain("- `phone`: 20 runs, 3 failed\n\n      Error: first\n      Error: second");
+      for (const error of ["Error: first", "Error: second"]) expect(body.split(error)).toHaveLength(2);
+      expect(body).toContain(ORDER);
+      expect(body).not.toContain("Run this test 20 times");
+
+      // In a worktree of the commit of the issue, with these commands.
+      const [worktree, ci, browser, test, ...rest] = countCalls();
+      expect(worktree).toBe(`git worktree add --detach ${join(folder, `waver-${NEXT}`)} ${NEXT}`);
+      expect([ci, browser, rest]).toEqual(["npm ci", "npx playwright install --with-deps chromium", []]);
+      expect(test).toMatch(
+        /^npx playwright test e2e\/global-search\.spec\.ts -g \S.* --project=phone --repeat-each=20 --retries=0 --global-timeout=600000$/,
+      );
+      // No token and no GITHUB_ENV, although the step has both.
+      for (const names of readFileSync(join(folder, "count-env.txt"), "utf8").trim().split("\n")) {
+        expect(names.split(",").filter((name) => !["CI", "HOME", "PATH", "TMPDIR"].includes(name))).toEqual([]);
+      }
+    });
+
+    it("#1443: counts each screen of one issue, once for each issue that opens", () => {
+      const tests = [
+        { file: UNGUARDED, status: "flaky" as const, projectName: "desktop" },
+        { file: UNGUARDED, status: "flaky" as const, projectName: "phone" },
+      ];
+      github({ [NEXT]: flakyRun({ tests }) });
+      countFinds([...runsOn("desktop"), ...runsOn("phone", ["Error: on the phone"])]);
+      releaseRun();
+      expect(titles()).toEqual([WAVERING]);
+      expect(issues()[0].body).toContain("- `desktop`: 20 runs, 0 failed\n- `phone`: 20 runs, 1 failed");
+      expect(countCalls().filter((call) => call.startsWith("npx playwright test "))).toHaveLength(2);
+
+      rmSync(join(folder, "count-calls.txt"));
+      releaseRun();
+      expect(countCalls()).toEqual([]);
+    });
+
+    it("#1443: says why a test was not counted when the time of the release run is used up, and goes on", () => {
+      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
+      countFinds(runsOn("phone"));
+      expect(releaseRun({ WAVER_COUNT_TOTAL_MINUTES: "0" }).env).toBe("");
+      expect(issues()[0].body).toContain(
+        "- `phone`: not counted: the time that this release run has for counting is used up",
+      );
+      expect(issues()[0].body).not.toContain("0 failed");
+      expect(countCalls()).toEqual([]);
+    });
+
+    it.skipIf(!existsSync("/proc"))("#1443: leaves no process of the count running for the later steps", async () => {
+      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
+      countFinds(runsOn("phone"), { detach: true });
+      releaseRun();
+      const pid = readFileSync(join(folder, "left.pid"), "utf8");
+      // A killed process can stay listed as a zombie (Z) until its new parent collects it.
+      const isRunning = () =>
+        existsSync(`/proc/${pid}/stat`) && !/\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
+      await vi.waitFor(() => expect(isRunning()).toBe(false));
     });
 
     it("holds when attempt 2 is red again, never reruns a second time, and then writes nothing", () => {
@@ -1577,7 +1685,16 @@ describe("the workflow files", () => {
   });
 
   it("gives issues: write only to the job that reports, which has no Cloudflare token", () => {
-    expect([...ciJobs.keys()]).toEqual(["check", "e2e-proof", "e2e", "e2e-reused", "deploy", "report-live-failure"]);
+    expect([...ciJobs.keys()]).toEqual([
+      "check",
+      "e2e-proof",
+      "e2e",
+      "e2e-reused",
+      "waver-target",
+      "waver-repeat",
+      "deploy",
+      "report-live-failure",
+    ]);
     const canWriteIssues = [...ciJobs].filter(([, job]) => /^\s*issues: write$/m.test(job)).map(([key]) => key);
     expect(canWriteIssues).toEqual(["report-live-failure"]);
     expect(ciWorkflow.match(/^\s*issues: write$/gm)).toHaveLength(1);
