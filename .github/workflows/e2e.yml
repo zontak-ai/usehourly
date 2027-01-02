@@ -32,13 +32,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Local config with throwaway secrets
-        run: |
-          cp wrangler.example.jsonc wrangler.jsonc
-          secret=$(openssl rand -hex 32)
-          # Dummy provider ids: the tests wait for the "Continue with Google" button as proof the page's script has
-          # loaded, and that button only renders when a provider is configured. Nothing here ever calls Google or GitHub.
-          printf 'AUTH_SECRET=%s\nAUTH_URL=http://localhost:3029\nAUTH_GITHUB_ID=e2e\nAUTH_GITHUB_SECRET=e2e\nAUTH_GOOGLE_ID=e2e\nAUTH_GOOGLE_SECRET=e2e\n' "$secret" > .dev.vars
-          cp .dev.vars .env.local
+        run: bash scripts/e2e-local-config.sh
       # The tests' own database folder is migrated by e2e/start-app.mjs while the app builds (issue 197).
       - run: npm run e2e
         env:

@@ -1026,7 +1026,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     const UNGUARDED = "global-search.spec.ts";
     const WAVERING = `Wavering test: ${UNGUARDED} › ${FAILED_TITLE}`;
     const ORDER =
-      "Run this test 20 times on this commit first and write down how often it fails and why; the fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
+      "The pull request's check `waver-repeat` runs this test 20 times on the head commit and must show 20 of 20 passed. 20 of 20 is no proof for a rare fault: name the cause. The fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
     const state = (attempt: number, conclusion: string) => ({
       attempt,
       status: conclusion ? "completed" : "in_progress",
@@ -1211,6 +1211,8 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       ]) {
         expect(issues()[0].body).toContain(part);
       }
+      // #1443: nobody is ordered to run a browser.
+      expect(issues()[0].body).not.toContain("Run this test 20 times");
     });
 
     it("holds when attempt 2 is red again, never reruns a second time, and then writes nothing", () => {
@@ -1577,7 +1579,16 @@ describe("the workflow files", () => {
   });
 
   it("gives issues: write only to the job that reports, which has no Cloudflare token", () => {
-    expect([...ciJobs.keys()]).toEqual(["check", "e2e-proof", "e2e", "e2e-reused", "deploy", "report-live-failure"]);
+    expect([...ciJobs.keys()]).toEqual([
+      "check",
+      "e2e-proof",
+      "e2e",
+      "e2e-reused",
+      "waver-target",
+      "waver-repeat",
+      "deploy",
+      "report-live-failure",
+    ]);
     const canWriteIssues = [...ciJobs].filter(([, job]) => /^\s*issues: write$/m.test(job)).map(([key]) => key);
     expect(canWriteIssues).toEqual(["report-live-failure"]);
     expect(ciWorkflow.match(/^\s*issues: write$/gm)).toHaveLength(1);

@@ -29,8 +29,9 @@
 .DS_Store
 *.pem
 *.sh
-# the release workflow's shell scripts are source
+# the workflows' shell scripts are source
 !/scripts/release-*.sh
+!/scripts/e2e-local-config.sh
 
 # debug
 npm-debug.log*

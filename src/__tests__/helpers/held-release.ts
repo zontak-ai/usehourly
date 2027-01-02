@@ -111,28 +111,36 @@ interface FakeTest {
   message?: string;
   file?: string;
   projectName?: string;
+  /** Several runs of the one test, as `--repeat-each` leaves them: Playwright merges them into one spec. */
+  runs?: Pick<FakeTest, "status" | "message" | "projectName">[];
+  /** Not a test: an error outside any test, such as a server that did not start. */
+  outsideError?: string;
+}
+
+function testEntry({ status = "unexpected", message = ECONNRESET, projectName = "phone" }: FakeTest) {
+  const failedTry = { status: "failed", retry: 0, error: { message: `${ESC}[31m${message}${ESC}[39m` } };
+  // A flaky test failed and then passed at the retry: Playwright keeps a result for each try.
+  const results = status === "flaky" ? [failedTry, { status: "passed", retry: 1, errors: [] }] : [failedTry];
+  return { projectName, status, results: status === "expected" || status === "skipped" ? [] : results };
 }
 
 /** The text of a results.json: a file suite, a describe inside it, and one spec per test. */
 export function playwrightReport(...tests: FakeTest[]) {
   const file = "persona-fixes.spec.ts";
-  const specs = tests.map((fake) => {
-    const { title = FAILED_TITLE, status = "unexpected", message = ECONNRESET, projectName = "phone" } = fake;
-    const failedTry = { status: "failed", retry: 0, error: { message: `${ESC}[31m${message}${ESC}[39m` } };
-    // A flaky test failed and then passed at the retry: Playwright keeps a result for each try.
-    const results = status === "flaky" ? [failedTry, { status: "passed", retry: 1, errors: [] }] : [failedTry];
-    return {
-      title,
-      ok: status !== "unexpected",
+  const specs = tests
+    .filter((fake) => fake.outsideError === undefined)
+    .map((fake) => ({
+      title: fake.title ?? FAILED_TITLE,
+      ok: fake.status !== undefined && fake.status !== "unexpected",
       file: fake.file ?? file,
       line: 174,
-      tests: [{ projectName, status, results }],
-    };
-  });
+      tests: (fake.runs ?? [fake]).map(testEntry),
+    }));
+  const errors = tests.flatMap(({ outsideError }) => (outsideError === undefined ? [] : [{ message: outsideError }]));
   return JSON.stringify({
     config: {},
     suites: [{ title: file, file, specs: [], suites: [{ title: "the row", file, specs }] }],
-    errors: [],
+    errors,
     stats: {},
   });
 }
