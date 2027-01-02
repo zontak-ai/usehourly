@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The local config with throwaway secrets that the app needs for the browser tests; writes into the current folder.
-# Used by ci.yml, e2e.yml and scripts/waver-repeat.mjs.
+# Used by ci.yml and e2e.yml.
 set -euo pipefail
 
 cp wrangler.example.jsonc wrangler.jsonc

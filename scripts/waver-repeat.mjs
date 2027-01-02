@@ -1,35 +1,63 @@
 // The 20 runs of a wavering browser test (docs/operations.md, "The issues of wavering tests").
 //   node scripts/waver-repeat.mjs target   reads the issues that PR_BODY closes (job waver-target of ci.yml) and writes
-//                                          `titles=<JSON list>` to GITHUB_OUTPUT when one is of a wavering test.
+//                                          `tests=<JSON list of { title, screens }>` to GITHUB_OUTPUT when one is of a
+//                                          wavering test; `screens` are those that the issue names in its test lines.
 //                                          Reads GITHUB_REPOSITORY and, for gh, GH_TOKEN
-//   node scripts/waver-repeat.mjs check    runs each test of WAVER_TITLES 20 times on every screen that has it (job
-//                                          waver-repeat); exits 1 unless each of these runs passed
-//   node scripts/waver-repeat.mjs count    stdin: JSON { title, sha, projects }   runs the test 20 times per project in
-//                                          a worktree of `sha` and prints the markdown for its issue (release.yml). A
-//                                          count that cannot be made is printed as `not counted: <reason>`, with exit 0.
-//                                          Reads RUNNER_TEMP, WAVER_COUNT_TIMEOUT_MINUTES and WAVER_COUNT_UNTIL
+//   node scripts/waver-repeat.mjs check    runs each test of WAVER_TESTS 20 times on every screen that has it (job
+//                                          waver-repeat); exits 1 unless all the runs that it needs passed
 // Node built-ins only: `target` runs without `npm ci`.
-import { BACKSTOP_MS, runAsRoot, runCounted } from "./counted-command.mjs";
 import { requiredEnv } from "./live-walk.mjs";
-import { plainLine, REPORT_PATH, runsOf } from "./playwright-report.mjs";
-import { isName, isNameList, isSha, parseFields, readStdin, waveringTestOf } from "./release.mjs";
+import { listOf, plainLine, REPORT_PATH, runsOf, textOf } from "./playwright-report.mjs";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { appendFileSync, readFileSync, rmSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const REPEATS = 20;
 const REPEAT_ARGS = [`--repeat-each=${REPEATS}`, "--retries=0"];
-const CONFIG_SCRIPT = fileURLToPath(new URL("./e2e-local-config.sh", import.meta.url));
-const CLOSES = /\bcloses\s+#(\d+)/gi;
+/** GitHub's closing words, each with an optional colon, before `#N`. */
+const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi;
+
+// scripts/release.mjs writes the title of a wavering test's issue (waveringTitle) and its test lines (testLine) in the
+// forms that testOf and screensOf read. A test ties the two.
+const WAVERING_PREFIX = "Wavering test:";
+const TITLE_SEPARATOR = " › ";
+/** A spec or setup file below e2e/: Playwright gets it as `e2e/<file>`. */
+const TEST_FILE = /^[\w./-]+\.(spec|setup)\.ts$/;
+/** ``- `<job>`: `<file>`, `<title> (<screen>)`: `<error>` ``: no part between two backticks holds one. */
+const TEST_LINE = /^- `[^`]*`: `([^`]*)`, `([^`]*)`: `[^`]*`$/;
+const SCREEN = /^[\w-]+$/;
+
+/**
+ * The file and test title in the title of a wavering test's issue, or undefined for the title of another issue. Throws
+ * when it starts like one but does not name a test file below e2e/ and a title.
+ */
+function testOf(issueTitle) {
+  if (!issueTitle.startsWith(WAVERING_PREFIX)) return undefined;
+  const [file, ...rest] = issueTitle.slice(WAVERING_PREFIX.length).trim().split(TITLE_SEPARATOR);
+  const title = rest.join(TITLE_SEPARATOR);
+  if (!TEST_FILE.test(file) || file.includes("..") || title === "") {
+    throw new Error(`Cannot read the test file and title of the issue title: ${plainLine(issueTitle)}`);
+  }
+  return { file, title };
+}
+
+/** The screens that the test lines of an issue body name for this test, sorted; empty when none can be read. */
+function screensOf(body, { file, title }) {
+  const screens = body.split(/\r?\n/).flatMap((line) => {
+    const [, lineFile, named = ""] = TEST_LINE.exec(line) ?? [];
+    if (lineFile !== file || !named.startsWith(`${title} (`) || !named.endsWith(")")) return [];
+    const screen = named.slice(`${title} (`.length, -1);
+    return SCREEN.test(screen) ? [screen] : [];
+  });
+  return [...new Set(screens)].sort();
+}
 
 /**
  * The `-g` pattern of a test title as an issue holds it (after plainLine). Playwright reads it as a regular expression
  * and matches it against "<project> <file> <describes> <title> <tags>". It allows for what plainLine changed: a ' may
  * have been a backtick, a space more white space, and a path or a long title may have lost its end.
  * Limit: it also selects a test of the same file whose title only ends in this one (`saves` selects `quickly saves`).
- * runsOf does not count that test, but its failure makes Playwright end badly: `check` then fails, and `count` says
- * `no run failed`, without naming it.
+ * runsOf does not count that test, but its failure makes Playwright end badly: `check` then fails, without naming it.
  */
 function titlePattern(title) {
   const isCut = title.endsWith("…");
@@ -42,14 +70,8 @@ function titlePattern(title) {
 
 const playwrightArgs = ({ file, title }) => ["playwright", "test", `e2e/${file}`, "-g", titlePattern(title)];
 
-function testOf(issueTitle) {
-  const test = waveringTestOf(issueTitle);
-  if (!test) throw new Error(`Not the title of a wavering test: ${issueTitle}`);
-  return test;
-}
-
-/** The title of issue `number`, or undefined when there is no such issue. Every other failure of gh is thrown. */
-function issueTitleOf(repository, number) {
+/** The title and body of issue `number`, or undefined when there is no such issue. Other failures of gh are thrown. */
+function issueOf(repository, number) {
   const path = `repos/${repository}/issues/${number}`;
   const { error, status, stdout, stderr } = spawnSync("gh", ["api", path], { encoding: "utf8" });
   if (!error && status !== 0 && /\(HTTP (404|410)\)/.test(stderr)) {
@@ -60,9 +82,13 @@ function issueTitleOf(repository, number) {
     const cause = error?.message ?? stderr.trim();
     throw new Error(`target: could not read issue #${number} of ${repository}: ${cause}`);
   }
-  const { title } = JSON.parse(stdout);
-  if (!isName(title)) throw new Error(`target: issue #${number} of ${repository} has no title`);
-  return title;
+  const { title, body } = JSON.parse(stdout);
+  const issue = `target: issue #${number} of ${repository}`;
+  if (typeof title !== "string" || title === "") throw new Error(`${issue} has no title`);
+  // An issue without a text has the body null.
+  const text = body ?? "";
+  if (typeof text !== "string") throw new Error(`${issue} has a body that is not a text`);
+  return { title, body: text };
 }
 
 function target() {
@@ -70,146 +96,92 @@ function target() {
   const output = requiredEnv("GITHUB_OUTPUT");
   // A pull request without a text has an empty PR_BODY.
   const numbers = new Set([...(process.env.PR_BODY ?? "").matchAll(CLOSES)].map(([, number]) => number));
-  const titles = [...numbers]
-    .map((number) => issueTitleOf(repository, number))
-    .filter((title) => title !== undefined && waveringTestOf(title) !== undefined);
-  if (titles.length === 0) return console.log("The pull request closes no issue of a wavering test.");
-  appendFileSync(output, `titles=${JSON.stringify(titles)}\n`);
-  console.log(titles.join("\n"));
+  const tests = [...numbers].flatMap((number) => {
+    const issue = issueOf(repository, number);
+    const test = issue && testOf(issue.title);
+    return test ? [{ title: issue.title, screens: screensOf(issue.body, test) }] : [];
+  });
+  if (tests.length === 0) return console.log("The pull request closes no issue of a wavering test.");
+  appendFileSync(output, `tests=${JSON.stringify(tests)}\n`);
+  for (const { title, screens } of tests) console.log(`${title} (screens named: ${screens.join(", ") || "none"})`);
 }
 
-/** Runs one test of WAVER_TITLES on every screen that has it. Whether every screen that ran it passed 20 of 20. */
-function checkTest(issueTitle) {
-  console.log(issueTitle);
+const NO_RUNS = { runs: 0, failures: 0, errors: [] };
+
+/** Prints the runs of each screen. A screen that the issue names and that has no run counts 0 of 20. */
+function printScreens(projects, named) {
+  for (const screen of new Set([...named, ...projects.keys()])) {
+    const { runs, failures, errors } = projects.get(screen) ?? NO_RUNS;
+    const name = plainLine(screen);
+    if (runs > 0) {
+      console.log(`${name}: ${runs - failures} of ${Math.max(runs, REPEATS)} passed`);
+      for (const line of errors) console.log(`  ${line}`);
+    } else if (named.includes(screen)) {
+      const reason = projects.has(screen) ? "the test was skipped there" : "not in the report";
+      console.log(`${name}: 0 of ${REPEATS} passed (${reason})`);
+    } else console.log(`${name}: the test was skipped there, and the issue does not name this screen`);
+  }
+}
+
+/**
+ * Whether all needed runs passed: 20 without a failure on each screen that the issue names and on each other screen
+ * that ran the test, at least one screen, and a good end of Playwright. It does not show that no rare fault is left.
+ */
+function haveNeededRunsPassed({ projects, named, status }) {
+  const ran = [...projects].filter(([, { runs }]) => runs > 0).map(([screen]) => screen);
+  const needed = [...new Set([...named, ...ran])];
+  const short = needed.filter((screen) => {
+    const { runs, failures } = projects.get(screen) ?? NO_RUNS;
+    return runs < REPEATS || failures > 0;
+  });
+  const isPassed = status === 0 && needed.length > 0 && short.length === 0;
+  if (!isPassed) {
+    const where = short.length > 0 ? ` on ${plainLine(short.join(", "))}` : "";
+    console.log(`::error::Not ${REPEATS} of ${REPEATS} passed${where} (Playwright ended with status ${status}).`);
+  }
+  return isPassed;
+}
+
+/** Runs one test of WAVER_TESTS on every screen that has it. Whether all the runs that it needs passed. */
+function checkTest({ title, screens }) {
+  console.log(title);
   try {
-    const test = testOf(issueTitle);
+    const test = testOf(title);
+    if (!test) throw new Error(`Not the title of a wavering test: ${title}`);
     // Playwright writes no report when it crashes: the report of the test before must not count for this one.
     rmSync(REPORT_PATH, { force: true });
     const { error, status } = spawnSync("npx", [...playwrightArgs(test), ...REPEAT_ARGS], { stdio: "inherit" });
     if (error) throw new Error(`Could not start Playwright: ${error.message}`);
     const { projects, outside } = runsOf(readFileSync(REPORT_PATH, "utf8"), test);
-    for (const [project, { runs, failures, errors }] of projects) {
-      console.log(`${project}: ${runs - failures} of ${Math.max(runs, REPEATS)} passed`);
-      for (const line of errors) console.log(`  ${line}`);
-    }
+    printScreens(projects, screens);
     for (const line of outside) console.log(`Outside any test: ${line}`);
-    const isEveryScreenGreen = [...projects.values()].every(({ runs, failures }) => runs >= REPEATS && failures === 0);
-    const isProven = status === 0 && projects.size > 0 && isEveryScreenGreen;
-    if (!isProven)
-      console.log(`::error::Not ${REPEATS} of ${REPEATS} passed (Playwright ended with status ${status}).`);
-    return isProven;
+    return haveNeededRunsPassed({ projects, named: screens, status });
   } catch (error) {
     console.log(`::error::${plainLine(String(error?.message ?? error))}`);
     return false;
   }
 }
 
-function check() {
-  const titles = JSON.parse(requiredEnv("WAVER_TITLES"));
-  if (!isNameList(titles) || titles.length === 0) throw new Error("WAVER_TITLES is not a list of titles");
-  if (titles.map(checkTest).includes(false)) process.exitCode = 1;
-}
-
-function positiveEnv(name) {
-  const value = Number(requiredEnv(name));
-  if (!Number.isInteger(value) || value <= 0) throw new Error(`${name} is not a positive whole number`);
-  return value;
-}
-
-/** The milliseconds that this release run still has for counting; throws when there are none. */
-function timeLeft(untilMs) {
-  const left = untilMs - Date.now();
-  if (left <= 0) throw new Error("the time that this release run has for counting is used up");
-  return left;
-}
-
-/** The worktree of `sha` with its packages, browser and local config: made once per release run, then reused. */
-function worktreeOf(sha, untilMs) {
-  const folder = join(requiredEnv("RUNNER_TEMP"), `waver-${sha}`);
-  // Written after the last set-up command, so a set-up that stopped halfway is done again.
-  const ready = `${folder}.ready`;
-  if (existsSync(ready)) return folder;
-  const setUp = (label, command, args, { run = runCounted, cwd } = {}) => {
-    const { status, problem } = run(command, args, { folder, cwd, timeoutMs: timeLeft(untilMs) });
-    const failure = problem ?? (status !== 0 ? `failed with status ${status}` : undefined);
-    if (failure) throw new Error(`${label} ${failure}`);
-  };
-  if (!existsSync(folder)) {
-    setUp("git worktree add", "git", ["worktree", "add", "--detach", folder, sha], { cwd: process.cwd() });
-  }
-  setUp("npm ci", "npm", ["ci"]);
-  // Not `install --with-deps`: that starts apt-get through sudo, and a limit of this script cannot end it. The system
-  // packages are installed as root under root's own limit (the runner's user has sudo without a password).
-  const playwrightCli = join(folder, "node_modules/playwright/cli.js");
-  const systemPackages = [playwrightCli, "install-deps", "chromium"];
-  setUp("the system packages of the browser", process.execPath, systemPackages, { run: runAsRoot });
-  setUp("the browser install", "npx", ["playwright", "install", "chromium"]);
-  // By its own path: the commit that is counted may not have the script.
-  setUp("the local config", "bash", [CONFIG_SCRIPT]);
-  writeFileSync(ready, "");
-  return folder;
-}
-
-/** The runs of one test on one project in the worktree; throws when they are not a full count. */
-function countOn(project, { test, folder, untilMs, limitMs }) {
-  const globalMs = Math.min(limitMs, timeLeft(untilMs));
-  const report = join(folder, REPORT_PATH);
-  rmSync(report, { force: true });
-  const args = [...playwrightArgs(test), `--project=${project}`, ...REPEAT_ARGS, `--global-timeout=${globalMs}`];
-  // Playwright stops itself at --global-timeout; it is killed only when it has not.
-  const { status, problem } = runCounted("npx", args, { folder, timeoutMs: globalMs + BACKSTOP_MS });
-  if (problem) throw new Error(`Playwright ${problem}`);
-  if (!existsSync(report)) throw new Error(`Playwright ended with status ${status} and wrote no report`);
-  const { projects, outside } = runsOf(readFileSync(report, "utf8"), test);
-  // The app's server did not start, or the run reached its time limit.
-  if (outside.length > 0) throw new Error(outside[0]);
-  const counted = projects.get(project) ?? { runs: 0, failures: 0, errors: [] };
-  if (counted.runs < REPEATS) throw new Error(`only ${counted.runs} of ${REPEATS} runs ended`);
-  if (status !== 0 && counted.failures === 0) {
-    throw new Error(`Playwright ended with status ${status}, but no run failed`);
-  }
-  return counted;
-}
-
-const notCounted = (project, error) => `- \`${project}\`: not counted: ${plainLine(String(error?.message ?? error))}`;
-
-const countedLines = (project, { runs, failures, errors }) => [
-  `- \`${project}\`: ${runs} runs, ${failures} failed`,
-  ...(errors.length > 0 ? ["", ...errors.map((line) => `      ${line}`), ""] : []),
-];
-
-/** One entry of the list per project. Nothing that stops a count stops the issue. */
-function countLines({ title, sha, projects }) {
-  let setUp;
+/** The tests of WAVER_TESTS, as `target` wrote them. */
+function testsToCheck() {
+  const text = requiredEnv("WAVER_TESTS");
   try {
-    const test = testOf(title);
-    const limitMs = positiveEnv("WAVER_COUNT_TIMEOUT_MINUTES") * 60_000;
-    const untilMs = positiveEnv("WAVER_COUNT_UNTIL") * 1000;
-    timeLeft(untilMs);
-    setUp = { test, limitMs, untilMs, folder: worktreeOf(sha, untilMs) };
-  } catch (error) {
-    return projects.map((project) => notCounted(project, error));
+    const tests = listOf(JSON.parse(text), "tests").map((entry) => ({
+      title: textOf(entry?.title, "title"),
+      screens: listOf(entry?.screens, "screens").map((screen) => textOf(screen, "screens")),
+    }));
+    if (tests.length === 0) throw new Error("the list is empty");
+    return tests;
+  } catch (cause) {
+    throw new Error(`WAVER_TESTS is not a list of tests: ${cause.message}`, { cause });
   }
-  return projects.flatMap((project) => {
-    try {
-      return countedLines(project, countOn(project, setUp));
-    } catch (error) {
-      return [notCounted(project, error)];
-    }
-  });
 }
 
-async function count() {
-  const entry = parseFields("count", await readStdin(), {
-    title: isName,
-    sha: isSha,
-    projects: (value) => isNameList(value) && value.length > 0,
-  });
-  const heading = `Repeated on this commit, ${REPEATS} times on each screen, without retries:`;
-  console.log([heading, "", ...countLines(entry)].join("\n").trimEnd());
+function check() {
+  if (testsToCheck().map(checkTest).includes(false)) process.exitCode = 1;
 }
 
-const COMMANDS = { target, check, count };
+const COMMANDS = { target, check };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const command = process.argv[2] ?? "";
@@ -217,5 +189,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`Unknown command "${command}". Commands: ${Object.keys(COMMANDS).join(", ")}`);
     process.exit(1);
   }
-  await COMMANDS[command]();
+  COMMANDS[command]();
 }

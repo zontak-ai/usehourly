@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { expectEnded, issueTitle, ROOT, SHA, setUpWaverFakes } from "./helpers/fake-waver";
-import { playwrightReport } from "./helpers/held-release";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { waveringIssues } from "../../scripts/release.mjs";
+import { issueTitle, setUpWaverFakes } from "./helpers/fake-waver";
+import { checkRun, jobUrl, playwrightReport } from "./helpers/held-release";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The 20 runs of a wavering test (scripts/waver-repeat.mjs) through its command line, with fake commands.
@@ -27,47 +28,67 @@ const runsOfOne = ({ projectName = "desktop", passed = 20, failed = 0, skipped =
 const report = (screens: Runs[] = [{}], { title = "y", file = "x.spec.ts" }: Runs = {}) =>
   playwrightReport({ title, file, runs: screens.flatMap(runsOfOne) });
 
+const PHONE_SKIPPED: Runs = { projectName: "phone", passed: 0, skipped: 20 };
+const DESKTOP_SKIPPED: Runs = { passed: 0, skipped: 20 };
+
+function target(body: string, env: Record<string, string> = {}) {
+  const output = join(fakes.folder(), "output.txt");
+  rmSync(output, { force: true });
+  const result = waver("target", { PR_BODY: body, GITHUB_REPOSITORY: "acme/app", GITHUB_OUTPUT: output, ...env });
+  return { ...result, output: existsSync(output) ? readFileSync(output, "utf8") : "" };
+}
+
+/** What `target` wrote for the test jobs of ci.yml. */
+const written = (output: string): { title: string; screens: string[] }[] => {
+  expect(output).toMatch(/^tests=.+\n$/);
+  return JSON.parse(output.slice("tests=".length));
+};
+
 describe("target: the wavering tests of a pull request", () => {
-  function target(body: string, env: Record<string, string> = {}) {
-    const output = join(fakes.folder(), "output.txt");
-    const result = waver("target", {
-      PR_BODY: body,
-      GITHUB_REPOSITORY: "acme/app",
-      GITHUB_OUTPUT: output,
-      ...env,
-    });
-    return { ...result, output: existsSync(output) ? readFileSync(output, "utf8") : "" };
-  }
   const WAVERING = issueTitle("y");
 
   it("writes the title of the wavering issue that the pull request closes", () => {
-    planned({ issues: { 7: WAVERING } });
+    planned({ issues: { 7: { title: WAVERING, body: null } } });
     const result = target("Fixes a wait.\n\nCloses #7");
     expect(result.status, result.stderr).toBe(0);
-    expect(result.output).toBe(`titles=${JSON.stringify([WAVERING])}\n`);
+    expect(written(result.output)).toEqual([{ title: WAVERING, screens: [] }]);
     expect(calls()).toEqual([["gh", "api", "repos/acme/app/issues/7"]]);
   });
 
-  it("writes every wavering issue, once, in any letter case", () => {
-    planned({ issues: { 7: WAVERING, 8: issueTitle("z"), 9: "Another issue" } });
+  it("writes every wavering issue, once", () => {
+    planned({ issues: { 7: { title: WAVERING }, 8: { title: issueTitle("z") }, 9: { title: "Another issue" } } });
     const result = target("closes #7, CLOSES #8\nCloses #9\nCloses #7");
-    expect(result.output).toBe(`titles=${JSON.stringify([WAVERING, issueTitle("z")])}\n`);
+    expect(written(result.output).map(({ title }) => title)).toEqual([WAVERING, issueTitle("z")]);
   });
+
+  it.each(["close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved"])(
+    "#1443: reads `%s` in either case, with and without a colon",
+    (word) => {
+      const titles = ["a", "b", "c", "d"].map((title) => issueTitle(title));
+      planned({ issues: Object.fromEntries(titles.map((title, index) => [index + 1, { title }])) });
+      const upper = word.toUpperCase();
+      const result = target(`${word} #1\n${word}: #2\n${upper} #3\n${upper}: #4`);
+      expect(result.status, result.stderr).toBe(0);
+      expect(written(result.output).map(({ title }) => title)).toEqual(titles);
+    },
+  );
 
   it.each([
     ["closes another issue", "Closes #9"],
-    ["closes nothing", "See #7"],
+    ["only mentions the issue", "See #7"],
+    ["has a word that only ends like a closing word", "prefixes #7"],
+    ["has a closing word without a number", "Fixes a wait"],
     ["closes a number that is no issue", "Closes #404"],
     ["has no text", ""],
   ])("writes nothing when the pull request %s", (_case, body) => {
-    planned({ issues: { 7: WAVERING, 9: "Another issue" } });
+    planned({ issues: { 7: { title: WAVERING }, 9: { title: "Another issue" } } });
     const result = target(body);
     expect(result.status, result.stderr).toBe(0);
     expect(result.output).toBe("");
   });
 
   it.each(["Server Error (HTTP 502)", "API rate limit exceeded (HTTP 403)"])(
-    "fails, writes no titles and names the issue when gh answers %s",
+    "fails, writes no tests and names the issue when gh answers %s",
     (GH_ERROR) => {
       const result = target("Closes #7", { GH_ERROR });
       expect(result.status).not.toBe(0);
@@ -75,10 +96,22 @@ describe("target: the wavering tests of a pull request", () => {
       expect(result.output).toBe("");
     },
   );
+
+  it("fails and names the issue when its body is not a text", () => {
+    planned({ issues: { 7: { title: WAVERING, body: 5 } } });
+    const result = target("Closes #7");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("issue #7 of acme/app has a body that is not a text");
+    expect(result.output).toBe("");
+  });
 });
 
 describe("check: 20 runs on the pull request", () => {
-  const check = (titles: unknown = [issueTitle("y")]) => waver("check", { WAVER_TITLES: JSON.stringify(titles) });
+  const check = (tests: unknown = [{ title: issueTitle("y"), screens: [] }]) =>
+    waver("check", { WAVER_TESTS: JSON.stringify(tests) });
+  /** `check` for an issue that names these screens. */
+  const checkNamed = (...screens: string[]) => check([{ title: issueTitle("y"), screens }]);
+  const errorLine = (log: string) => log.split("\n").find((line) => line.startsWith("::error::")) ?? "";
 
   it("runs the test 20 times on every screen without retries, and passes with 20 of 20", () => {
     planned({ report: report([{}, { projectName: "phone" }]) });
@@ -102,7 +135,7 @@ describe("check: 20 runs on the pull request", () => {
   it.each([
     ["one run failed", { report: report([{ passed: 19, failed: 1 }]), status: 1 }, "desktop: 19 of 20 passed"],
     ["the test was not found", { report: playwrightReport({ outsideError: "No tests found" }), status: 1 }, "No tests"],
-    ["all runs were skipped", { report: report([{ passed: 0, skipped: 20 }]) }, "Not 20 of 20"],
+    ["all runs were skipped", { report: report([DESKTOP_SKIPPED, PHONE_SKIPPED]) }, "Not 20 of 20"],
     ["fewer than 20 runs ended", { report: report([{ passed: 19 }]) }, "desktop: 19 of 20 passed"],
     ["Playwright ended badly", { report: report(), status: 1 }, "ended with status 1"],
     ["Playwright wrote no report", { status: 1 }, "ENOENT"],
@@ -121,144 +154,127 @@ describe("check: 20 runs on the pull request", () => {
   });
 
   it("passes when a screen always skips the test and another has 20 of 20", () => {
-    planned({ report: report([{}, { projectName: "phone", passed: 0, skipped: 20 }]) });
-    expect(check().status).toBe(0);
+    planned({ report: report([{}, PHONE_SKIPPED]) });
+    const result = check();
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("phone: the test was skipped there, and the issue does not name this screen");
+  });
+
+  it.each([
+    ["skips the test", report([{}, PHONE_SKIPPED]), "the test was skipped there"],
+    ["is not in the report", report(), "not in the report"],
+  ])("#1443: fails and names a screen of the issue that %s", (_case, runs, reason) => {
+    planned({ report: runs });
+    const result = checkNamed("phone");
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(`phone: 0 of 20 passed (${reason})`);
+    expect(errorLine(result.stdout)).toContain("phone");
+    expect(errorLine(result.stdout)).not.toContain("desktop");
+  });
+
+  it.each([
+    ["desktop", report([{}, PHONE_SKIPPED]), "phone"],
+    ["phone", report([DESKTOP_SKIPPED, { projectName: "phone" }]), "desktop"],
+  ])("passes when the issue names only %s, and logs the other screen as skipped", (named, runs, skipped) => {
+    planned({ report: runs });
+    const result = checkNamed(named);
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(`${skipped}: the test was skipped there`);
+  });
+
+  it.each([
+    ["has a failed run", { projectName: "phone", passed: 19, failed: 1 }],
+    ["has fewer than 20 runs", { projectName: "phone", passed: 19 }],
+  ])("fails when a screen that the issue does not name %s", (_case, phone) => {
+    planned({ report: report([{}, phone]) });
+    const result = checkNamed("desktop");
+    expect(result.status).toBe(1);
+    expect(errorLine(result.stdout)).toContain("on phone");
   });
 
   it("checks both tests of a pull request that closes two wavering issues", () => {
     const passing = report();
     const failing = report([{ passed: 18, failed: 2 }], { title: "z", file: "z.spec.ts" });
     planned({ reports: { "e2e/x.spec.ts": passing, "e2e/z.spec.ts": failing } });
-    const result = check([issueTitle("y"), issueTitle("z", "z.spec.ts")]);
+    const result = check([
+      { title: issueTitle("y"), screens: [] },
+      { title: issueTitle("z", "z.spec.ts"), screens: ["desktop"] },
+    ]);
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("desktop: 20 of 20 passed");
     expect(result.stdout).toContain("desktop: 18 of 20 passed\n  Error: broke");
     expect(playwrightCalls()).toHaveLength(2);
   });
 
+  const listOfOne = (entry: object) => ({ WAVER_TESTS: JSON.stringify([entry]) });
+
   it.each([
     ["missing", {}],
-    ["empty", { WAVER_TITLES: "" }],
-    ["not JSON", { WAVER_TITLES: "y" }],
-    ["an empty list", { WAVER_TITLES: "[]" }],
-    ["not a list of titles", { WAVER_TITLES: "[1]" }],
-    ["not a wavering title", { WAVER_TITLES: '["Another issue"]' }],
-    ["a file outside e2e/", { WAVER_TITLES: JSON.stringify([issueTitle("y", "../x.spec.ts")]) }],
-  ])("fails, and runs nothing, when WAVER_TITLES is %s", (_case, env) => {
+    ["empty", { WAVER_TESTS: "" }],
+    ["not JSON", { WAVER_TESTS: "y" }],
+    ["an empty list", { WAVER_TESTS: "[]" }],
+    ["a list with an entry without a title", listOfOne({ screens: [] })],
+    ["a list with an entry without screens", listOfOne({ title: issueTitle("y") })],
+    ["a list with screens that are no texts", listOfOne({ title: issueTitle("y"), screens: [1] })],
+    ["not a wavering title", listOfOne({ title: "Another issue", screens: [] })],
+    ["a file outside e2e/", listOfOne({ title: issueTitle("y", "../x.spec.ts"), screens: [] })],
+  ])("fails, and runs nothing, when WAVER_TESTS is %s", (_case, env) => {
     planned({ report: report() });
     expect(waver("check", env).status).not.toBe(0);
     expect(calls()).toEqual([]);
   });
 });
 
-describe("count: 20 runs for a new issue", () => {
-  const until = (seconds: number) => String(Math.floor(Date.now() / 1000) + seconds);
-  function count(env: Record<string, string> = {}, entry: object = {}) {
-    const input = JSON.stringify({ title: issueTitle("y"), sha: SHA, projects: ["desktop"], ...entry });
-    return waver(
-      "count",
-      { RUNNER_TEMP: fakes.folder(), WAVER_COUNT_TIMEOUT_MINUTES: "10", WAVER_COUNT_UNTIL: until(1200), ...env },
-      input,
-    );
+describe("#1443: the screens that the issue names", () => {
+  /** The issue that the release writes for a test that passed only at the retry on these screens. */
+  function releaseIssue(title: string, screens: string[]) {
+    const checks = [checkRun("e2e 1/4", { detailsUrl: jobUrl("101"), conclusion: "SUCCESS" })];
+    const runs = screens.map((projectName) => ({ projectName, status: "flaky" as const }));
+    const reports = { "101": playwrightReport({ title, file: "x.spec.ts", runs }) };
+    const [issue] = waveringIssues({ sha: "a".repeat(40), firstChecks: checks, newestChecks: checks, reports });
+    return { title: issue.title, body: issue.body };
   }
-  const notCounted = (reason: string) => `- \`desktop\`: not counted: ${reason}`;
 
-  it.each([
-    ["the worktree cannot be made", { gitStatus: 128 }, "git worktree add failed with status 128"],
-    ["npm ci fails", { fails: "npm ci" }, "npm ci failed with status 1"],
-    [
-      "the system packages cannot be installed",
-      { fails: "sudo" },
-      "system packages of the browser failed with status 1",
-    ],
-    [
-      "the browser install fails",
-      { fails: "npx playwright install chromium" },
-      "the browser install failed with status 1",
-    ],
-    ["Playwright cannot start", { status: 1 }, "Playwright ended with status 1 and wrote no report"],
-    [
-      "the app's server does not start",
-      { status: 1, report: playwrightReport({ outsideError: "Error: Process from config.webServer was not able" }) },
-      "Error: Process from config.webServer was not able",
-    ],
-    [
-      "Playwright reaches its time limit",
-      { status: 1, report: playwrightReport({ outsideError: "Timed out waiting 600s for the entire test run" }) },
-      "Timed out waiting 600s for the entire test run",
-    ],
-    ["fewer than 20 runs ended", { report: report([{ passed: 7 }]) }, "only 7 of 20 runs ended"],
-    ["Playwright ends badly without a failed run", { status: 1, report: report() }, "but no run failed"],
-    ["the report cannot be read", { report: "<html>" }, "not valid JSON"],
-  ])("says `not counted` when %s, and ends well", (_case, plan, reason) => {
-    planned(plan);
-    const result = count();
+  function testsFor(issue: { title: string; body?: string | null }) {
+    planned({ issues: { 7: issue } });
+    const result = target("Closes #7");
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain("- `desktop`: not counted: ");
-    expect(result.stdout).toContain(reason);
-    expect(result.stdout).not.toContain("0 failed");
+    return written(result.output);
+  }
+
+  it("go from the issue that the release writes, through target, into check", () => {
+    const issue = releaseIssue("y", ["desktop", "phone"]);
+    const tests = testsFor(issue);
+    expect(tests).toEqual([{ title: issue.title, screens: ["desktop", "phone"] }]);
+
+    planned({ report: report([{}, PHONE_SKIPPED]) });
+    const result = waver("check", { WAVER_TESTS: JSON.stringify(tests) });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("phone: 0 of 20 passed (the test was skipped there)");
   });
 
-  it("starts nothing when the time of the release run is used up", () => {
-    const result = count({ WAVER_COUNT_UNTIL: until(-10) });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain(notCounted("the time that this release run has for counting is used up"));
-    expect(calls()).toEqual([]);
+  it("are not read from a title that ends like a screen", () => {
+    const [test] = testsFor(releaseIssue("opens the menu (phone)", ["desktop"]));
+    expect(test.screens).toEqual(["desktop"]);
   });
 
-  it("gives Playwright no more than the time that is left", () => {
-    planned({ report: report() });
-    expect(count({ WAVER_COUNT_UNTIL: until(100) }).stdout).toContain("- `desktop`: 20 runs, 0 failed");
-    const limit = Number(playwrightCalls()[0].at(-1)?.replace("--global-timeout=", ""));
-    expect(limit).toBeGreaterThan(0);
-    expect(limit).toBeLessThanOrEqual(100_000);
+  it("are none when the test line of the issue was cut", () => {
+    const issue = releaseIssue("a very long title ".repeat(15), ["phone"]);
+    expect(issue.body).toContain("…`: `");
+    expect(testsFor(issue)).toEqual([{ title: issue.title, screens: [] }]);
   });
 
-  it("stops a set-up command at the time limit, and everything that it started", async () => {
-    planned({ hangs: "npm ci" });
-    const result = count({ WAVER_COUNT_UNTIL: until(3) });
-    expect(result.stdout).toContain(notCounted("npm ci passed its time limit"));
-    await expectEnded(join(fakes.folder(), "left.pid"));
-  });
-
-  it("installs the system packages under a limit of root, which also ends what the count cannot", {
-    timeout: 30_000,
-  }, async () => {
-    planned({ hangs: "install-deps" });
-    const result = count({ WAVER_COUNT_UNTIL: until(5) });
-    expect(result.stdout).toContain(notCounted("the system packages of the browser passed its time limit"));
-    const [sudo] = calls().filter(([name]) => name === "sudo");
-    const seconds = Number(sudo[4]);
-    const limiter = join(ROOT, "scripts/counted-command.mjs");
-    const cli = join(fakes.folder(), `waver-${SHA}`, "node_modules/playwright/cli.js");
-    const limited = [process.execPath, limiter, String(seconds), process.execPath, cli];
-    expect(sudo).toEqual(["sudo", "-n", ...limited, "install-deps", "chromium"]);
-    expect(seconds).toBeGreaterThan(0);
-    expect(seconds).toBeLessThanOrEqual(5);
-    expect(calls().filter(([name]) => name === "npx")).toEqual([]);
-    await expectEnded(join(fakes.folder(), "left.pid"));
-  });
-
-  it("sets the worktree up once for two tests of one commit, and again after a set-up that failed", () => {
-    planned({ fails: "npm ci" });
-    count();
-    planned({ report: report() });
-    count();
-    count();
-    const made = calls().map((call) => call.slice(0, 2).join(" "));
-    expect(made.filter((call) => call === "git worktree")).toHaveLength(1);
-    expect(made.filter((call) => call === "npm ci")).toHaveLength(2);
-    expect(playwrightCalls()).toHaveLength(2);
-    expect(readFileSync(join(fakes.folder(), `waver-${SHA}`, ".dev.vars"), "utf8")).toContain("AUTH_SECRET=");
-  });
+  const LINES = [
+    "- `e2e 1/4`: `x.spec.ts`, `y (desktop)`: `Error: y (phone)`",
+    "- `e2e 1/4`: `x.spec.ts`, `z (phone)`: `Error: broke`",
+    "- `e2e 1/4`: `z.spec.ts`, `y (phone)`: `Error: broke`",
+  ];
 
   it.each([
-    ["sha", { sha: "next" }],
-    ["projects", { projects: [] }],
-  ])("refuses an entry with a wrong %s", (field, entry) => {
-    const result = count({}, entry);
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain(`count: "${field}" on stdin`);
-    expect(calls()).toEqual([]);
+    ["LF", "\n"],
+    ["CRLF", "\r\n"],
+  ])("come only from the test lines of this test and file, with %s line ends", (_case, lineEnd) => {
+    const [test] = testsFor({ title: issueTitle("y"), body: LINES.join(lineEnd) });
+    expect(test.screens).toEqual(["desktop"]);
   });
 });

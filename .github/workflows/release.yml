@@ -49,9 +49,9 @@ jobs:
     runs-on: ubuntu-latest
     # The release PR's own CI run also has head branch `next` (event pull_request): only a push run starts a release.
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'))
-    # Second try: the run (30) and its second attempt (30) + counting wavering tests (20) + checks (60) + deploy run
-    # appearing (10) + deploy run (85) + sync checks (60) + the live check and set-up.
-    timeout-minutes: 310
+    # Second try: the run (30) and its second attempt (30) + checks (60) + deploy run appearing (10) + deploy run (85)
+    # + sync checks (60) + the live check and set-up.
+    timeout-minutes: 290
     # For CLOUDFLARE_API_TOKEN and the variables below. Its deployment branches are limited to main, where schedules and workflow_run runs use the workflow file.
     environment: production
     permissions:
@@ -65,9 +65,6 @@ jobs:
       SECOND_TRY_TIMEOUT_MINUTES: 30
       WAVERING_LOOKBACK_COMMITS: 20
       WAVERING_FIRST_ATTEMPT_COMMITS: 5
-      # The 20 runs of a wavering test (scripts/waver-repeat.mjs): one Playwright run, and all of one release run.
-      WAVER_COUNT_TIMEOUT_MINUTES: 10
-      WAVER_COUNT_TOTAL_MINUTES: 20
       CHECKS_TIMEOUT_MINUTES: 60
       RUN_APPEAR_TIMEOUT_MINUTES: 10
       DEPLOY_TIMEOUT_MINUTES: 85
@@ -252,15 +249,10 @@ jobs:
       # release run did not. A run with a second attempt counts within WAVERING_LOOKBACK_COMMITS. A run that is green at
       # its first attempt counts only since the last release that went live, within WAVERING_FIRST_ATTEMPT_COMMITS: most
       # runs are such runs, and reading the reports of all of them would make every release slow.
-      # Before an issue opens, its test runs 20 times in a worktree of its commit. Hence three steps: this one queues the
-      # missing issues, the next one counts, and the third opens them.
-      - name: Collect the wavering tests that need an issue
+      - name: Open the issues of wavering tests
         id: wavering
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
-          queue="$RUNNER_TEMP/wavering/missing.json"
-          mkdir -p "$RUNNER_TEMP/wavering"
-          echo '[]' > "$queue"
           source scripts/release-reports.sh
           commits=$(git rev-list --first-parent --max-count="$WAVERING_LOOKBACK_COMMITS" "$NEXT_SHA")
           # A green push run of main has deployed and checked the live site. The squash commit of a release has the tree
@@ -297,34 +289,8 @@ jobs:
               --slurpfile reports "$folder/reports.json" \
               '{sha: $sha, firstChecks: $first[0], newestChecks: $newest[0], reports: $reports[0]}' \
               | node scripts/release.mjs wavering-issues > "$folder/wavering.json"
-            bash scripts/release-issue.sh --wavering-missing "$folder/wavering.json" "$queue"
+            bash scripts/release-issue.sh --wavering "$folder/wavering.json"
           done
-
-      # The code of next runs only here. This step has no token and reads no secret, so that code finds none in the
-      # environment of a parent process either. Text from a test report goes only through files and stdin.
-      # `!cancelled()`: what was queued before the step above failed is still counted and opened.
-      - name: Count the wavering tests
-        id: wavering_count
-        if: "!cancelled() && env.STOP != '1' && env.DRY_RUN != 'true' && steps.wavering.outcome != 'skipped'"
-        env:
-          GH_TOKEN: ''
-        run: |
-          export WAVER_COUNT_UNTIL=$(( $(date +%s) + WAVER_COUNT_TOTAL_MINUTES * 60 ))
-          queue="$RUNNER_TEMP/wavering/missing.json"
-          count=$(jq length "$queue")
-          for ((index = 0; index < count; index++)); do
-            file="$RUNNER_TEMP/wavering/count-$index.md"
-            if ! jq --argjson index "$index" '.[$index] | {title, sha, projects}' "$queue" \
-              | node scripts/waver-repeat.mjs count > "$file"; then
-              echo "::warning::Could not count entry $index (from 0) of $queue."
-              rm "$file"
-            fi
-          done
-
-      - name: Open the issues of wavering tests
-        id: wavering_issues
-        if: "!cancelled() && env.STOP != '1' && env.DRY_RUN != 'true' && steps.wavering.outcome != 'skipped'"
-        run: bash scripts/release-issue.sh --wavering-open "$RUNNER_TEMP/wavering/missing.json" "$RUNNER_TEMP/wavering"
 
       - name: Write the release PR body
         id: pr_body
@@ -660,9 +626,7 @@ jobs:
             Decide what to release=${{ steps.plan.outcome }}
             Give the browser tests of next a second try=${{ steps.second_try.outcome }}
             Dry run report (nothing is written)=${{ steps.dry_run.outcome }}
-            Collect the wavering tests that need an issue=${{ steps.wavering.outcome }}
-            Count the wavering tests=${{ steps.wavering_count.outcome }}
-            Open the issues of wavering tests=${{ steps.wavering_issues.outcome }}
+            Open the issues of wavering tests=${{ steps.wavering.outcome }}
             Write the release PR body=${{ steps.pr_body.outcome }}
             Open the release PR=${{ steps.open_pr.outcome }}
             Wait for the release PR's checks to be green=${{ steps.pr_checks.outcome }}

@@ -65,7 +65,6 @@ function testsWithStatus(report, status) {
       ...(file !== undefined && { file: textOf(file, "file") }),
       title: plainLine(title),
       test: plainLine(`${title} (${textOf(test.projectName, "projectName")})`),
-      project: test.projectName,
       error: firstErrorLine(errorsOf(test)),
     }));
 }
@@ -75,8 +74,9 @@ const outsideErrors = (report) => listOf(report.errors ?? [], "errors").map((err
 
 /**
  * How often one test ran, per project, in the text of a Playwright JSON report: the runs (a skipped one is none), the
- * failed ones and their distinct first error lines. `title` is compared after plainLine. `outside` has the first line of
- * each error outside any test. Throws when the report is invalid.
+ * failed ones and their distinct first error lines. A project on which the test was only skipped is listed with no run.
+ * `title` is compared after plainLine. `outside` has the first line of each error outside any test. Throws when the
+ * report is invalid.
  * @returns {{ projects: Map<string, { runs: number, failures: number, errors: string[] }>, outside: string[] }}
  */
 export function runsOf(reportText, { file, title }) {
@@ -87,9 +87,10 @@ export function runsOf(reportText, { file, title }) {
     .filter((entry) => entry.file === file && plainLine(entry.title) === title);
   for (const { test } of entries) {
     const status = textOf(test?.status, "status");
-    if (status === "skipped") continue;
     const project = textOf(test.projectName, "projectName");
     const counted = projects.get(project) ?? { runs: 0, failures: 0, errors: [] };
+    projects.set(project, counted);
+    if (status === "skipped") continue;
     counted.runs += 1;
     // `flaky` counts too: a spec can set retries of its own, and the run failed once.
     if (status !== "expected") {
@@ -97,7 +98,6 @@ export function runsOf(reportText, { file, title }) {
       const error = firstErrorLine(errorsOf(test));
       if (!counted.errors.includes(error)) counted.errors.push(error);
     }
-    projects.set(project, counted);
   }
   return { projects, outside: outsideErrors(report) };
 }
@@ -105,7 +105,7 @@ export function runsOf(reportText, { file, title }) {
 /**
  * The tests in the text of a Playwright JSON report that failed and then passed at Playwright's own retry (`flaky`).
  * `error` is the one of the failed try. Empty when there is none; throws when the report is invalid.
- * @returns {{ file?: string, title: string, test: string, project: string, error: string }[]}
+ * @returns {{ file?: string, title: string, test: string, error: string }[]}
  */
 export function flakyTestsIn(reportText) {
   return testsWithStatus(JSON.parse(reportText), "flaky");
@@ -114,9 +114,9 @@ export function flakyTestsIn(reportText) {
 /**
  * The failures in the text of a Playwright JSON report: each test that failed in the end (a test that passed on a retry
  * is `flaky`, not failed) and each error outside any test. Throws when the report is invalid or names no failure.
- * `test` names the test with its project; `title` is the same without it. An error outside any test has no `title`, no
- * `project` and no `file`.
- * @returns {{ file?: string, title?: string, test: string, project?: string, error: string }[]}
+ * `test` names the test with its project; `title` is the same without it. An error outside any test has no `title` and
+ * no `file`.
+ * @returns {{ file?: string, title?: string, test: string, error: string }[]}
  */
 export function failuresIn(reportText) {
   const report = JSON.parse(reportText);

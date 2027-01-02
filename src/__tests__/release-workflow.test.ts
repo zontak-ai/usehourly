@@ -112,7 +112,7 @@ describe("the release workflow", () => {
     expect(jobLevel("waver-repeat", "needs")).toBe("waver-target");
     expect(jobLevel("waver-repeat", "if")).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched as written in ci.yml
-      "${{ !cancelled() && needs.waver-target.result != 'skipped' && (needs.waver-target.result != 'success' || needs.waver-target.outputs.titles != '') }}",
+      "${{ !cancelled() && needs.waver-target.result != 'skipped' && (needs.waver-target.result != 'success' || needs.waver-target.outputs.tests != '') }}",
     );
     // The check that the issue of a wavering test names is the job's own name.
     expect(jobLevel("waver-repeat", "name")).toBe("");
@@ -164,8 +164,6 @@ describe("the release workflow", () => {
       /DRY_RUN: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.dry_run == true \}\}/,
     );
     for (const name of [
-      "Collect the wavering tests that need an issue",
-      "Count the wavering tests",
       "Open the issues of wavering tests",
       "Write the release PR body",
       "Open the release PR",
@@ -183,15 +181,6 @@ describe("the release workflow", () => {
     ]) {
       expect(stepNamed(name), name).toContain("env.DRY_RUN != 'true'");
     }
-  });
-
-  it("#1443: counts the wavering tests in the one step that runs code of next, which has no token", () => {
-    const counting = steps.filter((step) => step.includes("waver-repeat.mjs"));
-    expect(counting).toEqual([stepNamed("Count the wavering tests")]);
-    expect(counting[0]).toContain("\n        env:\n          GH_TOKEN: ''\n        run: |\n");
-    // Without the comment of the step that follows it.
-    const code = counting[0].replace(/^\s*#.*$/gm, "");
-    expect(code).not.toMatch(/secrets\.|github\.token|\bgh |release-issue/);
   });
 
   it("judges changes and migrations by two-dot content diffs", () => {
@@ -319,10 +308,8 @@ describe("the release workflow's sync steps", () => {
     ]);
   });
 
-  it("allows 310 minutes, with 60 minutes for the sync PR's checks, 5 retries 5 seconds apart for its merge, 30 minutes for each wait of the second try and 20 for counting wavering tests", () => {
-    expect(workflow).toContain("timeout-minutes: 310");
-    expect(workflow).toContain("WAVER_COUNT_TIMEOUT_MINUTES: 10\n");
-    expect(workflow).toContain("WAVER_COUNT_TOTAL_MINUTES: 20\n");
+  it("allows 290 minutes, with 60 minutes for the sync PR's checks, 5 retries 5 seconds apart for its merge and 30 minutes for each wait of the second try", () => {
+    expect(workflow).toContain("timeout-minutes: 290");
     expect(workflow).toContain("SYNC_CHECKS_TIMEOUT_MINUTES: 60");
     expect(workflow).toContain("SYNC_MERGE_RETRIES: 5\n");
     expect(workflow).toContain("SYNC_MERGE_RETRY_SECONDS: 5\n");
@@ -536,16 +523,6 @@ describe("the commands the workflow calls", () => {
       'entry 1 on stdin: "closedAt"',
     ],
     ["new-wavering-issues", '{"issues":[],"wavering":[{"title":"a","body":""}]}', 'entry 1 on stdin: "endedAt"'],
-    [
-      "new-wavering-issues",
-      '{"issues":[],"wavering":[{"title":"a","body":"","endedAt":"2026-12-26T14:59:50Z","projects":["phone"]}]}',
-      'entry 1 on stdin: "sha"',
-    ],
-    [
-      "new-wavering-issues",
-      `{"issues":[],"wavering":[{"title":"a","body":"","endedAt":"2026-12-26T14:59:50Z","sha":"${"a".repeat(40)}","projects":[]}]}`,
-      'entry 1 on stdin: "projects"',
-    ],
     ["release-verdict", "{", "stdin is not JSON"],
     ["release-verdict", '{"checks":[],"runs":{},"workflows":["CI"]}', '"runs" on stdin'],
     [

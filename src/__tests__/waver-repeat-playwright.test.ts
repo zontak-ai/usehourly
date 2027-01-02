@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { plainLine } from "../../scripts/playwright-report.mjs";
-import { issueTitle, ROOT, SHA, setUpWaverFakes } from "./helpers/fake-waver";
+import { issueTitle, ROOT, setUpWaverFakes } from "./helpers/fake-waver";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // What scripts/waver-repeat.mjs asks of Playwright, run with the installed Playwright and without a browser.
@@ -25,7 +25,7 @@ describe("with the installed Playwright", () => {
   /** The Playwright arguments that `check` gives for this issue title. */
   function checkArgs(title: string) {
     fakes.forgetCalls();
-    fakes.waver("check", { WAVER_TITLES: JSON.stringify([title]) });
+    fakes.waver("check", { WAVER_TESTS: JSON.stringify([{ title, screens: [] }]) });
     return fakes.playwrightCalls()[0].slice(2);
   }
 
@@ -84,17 +84,10 @@ test.afterAll(async () => { await wait(); note("end"); });
 test("the note", async () => { note("start"); await wait(); });
 `;
     const project = standIn(spec, "support-notice.spec.ts");
-    const title = issueTitle("the note", "support-notice.spec.ts");
+    const args = checkArgs(issueTitle("the note", "support-notice.spec.ts"));
 
-    const env = { RUNNER_TEMP: fakes.folder(), WAVER_COUNT_TIMEOUT_MINUTES: "10" };
-    const input = JSON.stringify({ title, sha: SHA, projects: ["serial"] });
-    fakes.waver("count", { ...env, WAVER_COUNT_UNTIL: String(Math.floor(Date.now() / 1000) + 1200) }, input);
-    const counted = fakes.playwrightCalls()[0].slice(2);
-    for (const args of [counted, checkArgs(title)]) {
-      rmSync(log, { force: true });
-      const { status, stdout, stderr } = playwright(project, args);
-      expect(status, `${stdout}${stderr}`).toBe(0);
-      expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(Array(20).fill(["start", "end"]).flat());
-    }
+    const { status, stdout, stderr } = playwright(project, args);
+    expect(status, `${stdout}${stderr}`).toBe(0);
+    expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(Array(20).fill(["start", "end"]).flat());
   });
 });

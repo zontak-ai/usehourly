@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { issueBody, issueTitle, walkLive } from "../../scripts/live-walk.mjs";
 import { RELEASE_ISSUE_TITLES } from "../../scripts/release.mjs";
-import { expectEnded } from "./helpers/fake-waver";
 import {
   checkRun,
   ECONNRESET_LINE,
@@ -1021,15 +1020,13 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     const HELD_TITLE = "Release held: checks on next are not green";
     const SECOND_STEP = "Give the browser tests of next a second try";
     const HELD_STEP = "Open or update the issue of the held release";
-    const COLLECT_STEP = "Collect the wavering tests that need an issue";
-    const COUNT_STEP = "Count the wavering tests";
     const WAVERING_STEP = "Open the issues of wavering tests";
     const NEXT = "a".repeat(40);
     const LATER = "b".repeat(40);
     const UNGUARDED = "global-search.spec.ts";
     const WAVERING = `Wavering test: ${UNGUARDED} › ${FAILED_TITLE}`;
     const ORDER =
-      "The pull request's check `waver-repeat` runs this test 20 times on the head commit and must show 20 of 20 passed. The fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
+      "The pull request's check `waver-repeat` runs this test 20 times on the head commit and must show 20 of 20 passed. 20 of 20 is no proof for a rare fault: name the cause. The fault can be in the page as well as in the test. Never delete, skip or loosen the test to make it pass.";
     const state = (attempt: number, conclusion: string) => ({
       attempt,
       status: conclusion ? "completed" : "in_progress",
@@ -1127,56 +1124,12 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
          const tree = args[0] === "rev-parse" && args[1].replace("^{tree}", "");
          if (args.join(" ") === "ls-remote origin refs/heads/next") console.log(head + "\\trefs/heads/next");
          else if (tree) console.log("tree-of-" + (tree === "${LIVE_MAIN}" ? released : tree));
-         else if (args[0] === "worktree" && args[1] === "add") {
-           fs.mkdirSync(args[3]);
-           fs.writeFileSync(args[3] + "/wrangler.example.jsonc", "{}");
-           fs.appendFileSync(${JSON.stringify(folder)} + "/count-calls.txt", "git " + args.join(" ") + "\\n");
-         } else if (args[0] === "rev-list" && args[1] === "--first-parent") {
+         else if (args[0] === "rev-list" && args[1] === "--first-parent") {
            const from = commits.indexOf(args[3]);
            console.log(commits.slice(from, from + Number(args[2].split("=")[1])).join("\\n"));
          } else throw new Error("unknown git call: " + args.join(" "));`,
       );
-      // sudo, npm and npx of the 20 runs: each call is listed with its environment, and Playwright writes the report of
-      // count.json. Without that file it writes none, as a Playwright that cannot start.
-      for (const name of ["sudo", "npm", "npx"]) {
-        fakeCommand(
-          name,
-          `const fs = require("node:fs");
-           const args = process.argv.slice(2);
-           const shared = ${JSON.stringify(folder)};
-           const call = [${JSON.stringify(name)}, ...args].join(" ");
-           fs.appendFileSync(shared + "/count-calls.txt", call + "\\n");
-           fs.appendFileSync(shared + "/count-env.txt", Object.keys(process.env).sort().join(",") + "\\n");
-           if (args[1] === "test" && fs.existsSync(shared + "/count.json")) {
-             fs.mkdirSync("e2e/report", { recursive: true });
-             fs.copyFileSync(shared + "/count.json", "e2e/report/results.json");
-             const { detach } = JSON.parse(fs.readFileSync(shared + "/count.json", "utf8"));
-             // A server that the run leaves behind, in a process group of its own.
-             if (detach) {
-               const options = { detached: true, stdio: "ignore" };
-               const left = require("node:child_process").spawn("sleep", ["60"], options);
-               left.unref();
-               fs.writeFileSync(shared + "/left.pid", String(left.pid));
-             }
-           }`,
-        );
-      }
     });
-
-    const countCalls = () =>
-      existsSync(join(folder, "count-calls.txt"))
-        ? readFileSync(join(folder, "count-calls.txt"), "utf8").trim().split("\n")
-        : [];
-
-    /** What the 20 runs of the test find: one run per entry. */
-    const countFinds = (runs: NonNullable<FakeTest["runs"]>, more: object = {}) =>
-      write("count.json", { ...JSON.parse(playwrightReport({ file: UNGUARDED, runs })), ...more });
-    const runsOn = (projectName: string, failures: string[] = []) =>
-      Array.from({ length: 20 }, (_, index) => ({
-        projectName,
-        status: index < failures.length ? ("unexpected" as const) : ("expected" as const),
-        message: failures[index] ?? "",
-      }));
 
     /**
      * One release run over the new steps and the held-issue step, exactly as written in release.yml and under their
@@ -1195,25 +1148,19 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
         SECOND_TRY_TIMEOUT_MINUTES: "1",
         WAVERING_LOOKBACK_COMMITS: "20",
         WAVERING_FIRST_ATTEMPT_COMMITS: "5",
-        WAVER_COUNT_TIMEOUT_MINUTES: "10",
-        WAVER_COUNT_TOTAL_MINUTES: "20",
         ...overrides,
       };
       const written = () =>
         existsSync(join(folder, "github-env")) ? readFileSync(join(folder, "github-env"), "utf8") : "";
       let log = "";
-      const step = (name: string, stepLevel: Record<string, string> = {}) => {
-        const result = releaseStep(name, { ...env, ...stepLevel });
+      const step = (name: string) => {
+        const result = releaseStep(name, env);
         expect(result.status, `${name}: ${result.stderr}`).toBe(0);
         log += result.stdout;
       };
       step(SECOND_STEP);
       if (written().includes("HELD_REASON=")) step(HELD_STEP);
-      if (!written().includes("STOP=1") && env.DRY_RUN !== "true") {
-        step(COLLECT_STEP);
-        step(COUNT_STEP, { GH_TOKEN: "" });
-        step(WAVERING_STEP);
-      }
+      if (!written().includes("STOP=1") && env.DRY_RUN !== "true") step(WAVERING_STEP);
       return { log, env: written() };
     }
 
@@ -1264,82 +1211,8 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       ]) {
         expect(issues()[0].body).toContain(part);
       }
-    });
-
-    it("#1443: opens the issue of a wavering test with its own 20 runs, and an order that asks nobody to run it", () => {
-      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
-      countFinds(runsOn("phone", ["Error: first", "Error: second", "Error: first"]));
-      releaseRun({ GH_TOKEN: "invented-test-token", CI: "true" });
-      const [{ body }] = issues();
-      expect(body).toContain("- `phone`: 20 runs, 3 failed\n\n      Error: first\n      Error: second");
-      for (const error of ["Error: first", "Error: second"]) expect(body.split(error)).toHaveLength(2);
-      expect(body).toContain(ORDER);
-      expect(body).not.toContain("Run this test 20 times");
-
-      // In a worktree of the commit of the issue, with these commands.
-      const [worktree, ci, packages, browser, test, ...rest] = countCalls();
-      expect(worktree).toBe(`git worktree add --detach ${join(folder, `waver-${NEXT}`)} ${NEXT}`);
-      expect([ci, browser, rest]).toEqual(["npm ci", "npx playwright install chromium", []]);
-      expect(packages).toMatch(
-        /^sudo -n \S+ \S+\/scripts\/counted-command\.mjs \d+ \S+ \S+\/node_modules\/playwright\/cli\.js install-deps chromium$/,
-      );
-      expect(test).toMatch(
-        /^npx playwright test e2e\/global-search\.spec\.ts -g \S.* --project=phone --repeat-each=20 --retries=0 --global-timeout=600000$/,
-      );
-      // No token and no GITHUB_ENV, although the step has both.
-      for (const names of readFileSync(join(folder, "count-env.txt"), "utf8").trim().split("\n")) {
-        expect(names.split(",").filter((name) => !["CI", "HOME", "PATH", "TMPDIR"].includes(name))).toEqual([]);
-      }
-    });
-
-    it("#1443: counts each screen of one issue, once for each issue that opens", () => {
-      const tests = [
-        { file: UNGUARDED, status: "flaky" as const, projectName: "desktop" },
-        { file: UNGUARDED, status: "flaky" as const, projectName: "phone" },
-      ];
-      github({ [NEXT]: flakyRun({ tests }) });
-      countFinds([...runsOn("desktop"), ...runsOn("phone", ["Error: on the phone"])]);
-      releaseRun();
-      expect(titles()).toEqual([WAVERING]);
-      expect(issues()[0].body).toContain("- `desktop`: 20 runs, 0 failed\n- `phone`: 20 runs, 1 failed");
-      expect(countCalls().filter((call) => call.startsWith("npx playwright test "))).toHaveLength(2);
-
-      rmSync(join(folder, "count-calls.txt"));
-      releaseRun();
-      expect(countCalls()).toEqual([]);
-    });
-
-    it("#1443: says why a test was not counted when the time of the release run is used up, and goes on", () => {
-      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
-      countFinds(runsOn("phone"));
-      expect(releaseRun({ WAVER_COUNT_TOTAL_MINUTES: "0" }).env).toBe("");
-      expect(issues()[0].body).toContain(
-        "- `phone`: not counted: the time that this release run has for counting is used up",
-      );
-      expect(issues()[0].body).not.toContain("0 failed");
-      expect(countCalls()).toEqual([]);
-    });
-
-    it.skipIf(!existsSync("/proc"))("#1443: leaves no process of the count running for the later steps", async () => {
-      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
-      countFinds(runsOn("phone"), { detach: true });
-      releaseRun();
-      await expectEnded(join(folder, "left.pid"));
-    });
-
-    it("#1443: opens the issue also when the count fails, and says that it was not counted", () => {
-      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
-      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", WAVERING_FIRST_ATTEMPT_COMMITS: "5" };
-      expect(releaseStep(COLLECT_STEP, { ...env, GH_REPO: "acme/app" }).status).toBe(0);
-      // An entry that the counting command refuses, so that it ends with a failure.
-      const queue = join(folder, "wavering/missing.json");
-      write("wavering/missing.json", [{ ...JSON.parse(readFileSync(queue, "utf8"))[0], sha: "next" }]);
-      const counted = releaseStep(COUNT_STEP, { GH_TOKEN: "" });
-      expect(counted.status, counted.stderr).toBe(0);
-      expect(counted.stdout).toContain("::warning::Could not count entry 0");
-      expect(releaseStep(WAVERING_STEP, { GH_REPO: "acme/app" }).status).toBe(0);
-      expect(titles()).toHaveLength(1);
-      expect(issues()[0].body).toContain("not counted: the counting step did not count this test");
+      // #1443: nobody is ordered to run a browser.
+      expect(issues()[0].body).not.toContain("Run this test 20 times");
     });
 
     it("holds when attempt 2 is red again, never reruns a second time, and then writes nothing", () => {
@@ -1402,7 +1275,6 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       releaseRun({ NEXT_SHA: LATER });
       expect(titles()).toEqual([WAVERING]);
       expect(issues()[0].body).toContain(`Commit of \`next\`: ${LATER}`);
-      expect(countCalls().filter((call) => call.startsWith("npx playwright test "))).toHaveLength(1);
 
       closeAll("2026-12-28T09:00:00Z");
       releaseRun({ NEXT_SHA: LATER });
@@ -1418,15 +1290,10 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       expect(titles()).toEqual([WAVERING]);
     });
 
-    it.each([
-      ["run list", COLLECT_STEP],
-      ["run view", COLLECT_STEP],
-      ["issue create", WAVERING_STEP],
-    ])("fails its wavering step when `gh %s` fails", (GH_FAILS, failingStep) => {
+    it.each(["run list", "run view", "issue create"])("fails the wavering step when `gh %s` fails", (GH_FAILS) => {
       github({ [NEXT]: ciRun({ states: [GREEN_AGAIN] }) });
-      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", GH_REPO: "acme/app" };
-      if (failingStep === WAVERING_STEP) expect(releaseStep(COLLECT_STEP, env).status).toBe(0);
-      expect(releaseStep(failingStep, { ...env, GH_FAILS }).status).not.toBe(0);
+      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", GH_REPO: "acme/app", GH_FAILS };
+      expect(releaseStep(WAVERING_STEP, env).status).not.toBe(0);
       expect(titles()).toEqual([]);
     });
 
@@ -1578,7 +1445,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       const run = flakyRun();
       github({ [NEXT]: { ...run, reports: { ...run.reports, 501: "<html>" } } });
       const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", WAVERING_FIRST_ATTEMPT_COMMITS: "5" };
-      const result = releaseStep(COLLECT_STEP, { ...env, GH_REPO: "acme/app" });
+      const result = releaseStep(WAVERING_STEP, { ...env, GH_REPO: "acme/app" });
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr.match(/::warning::wavering-issues: no test of e2e 1\/4/g)).toHaveLength(1);
       expect(writes()).toEqual([]);

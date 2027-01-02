@@ -153,8 +153,9 @@ jobs:
     steps:
       - run: echo "The browser suite was reused from an earlier green push run. The log of job e2e-proof names that run."
 
-  # The titles of the wavering tests whose issues the pull request closes (`Closes #N`). A job of its own, because a
-  # job's `if` cannot read an issue, and so that the tests of `waver-repeat` run without a token that reads issues.
+  # The wavering tests whose issues the pull request closes (a closing word and `#N`): the title of each issue and the
+  # screens that it names. A job of its own, because a job's `if` cannot read an issue, and so that the tests of
+  # `waver-repeat` run without a token that reads issues.
   waver-target:
     if: github.event_name == 'pull_request' && vars.WAVER_REPEAT != 'off'
     runs-on: ubuntu-latest
@@ -163,7 +164,7 @@ jobs:
       contents: read
       issues: read
     outputs:
-      titles: ${{ steps.target.outputs.titles }}
+      tests: ${{ steps.target.outputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -183,7 +184,7 @@ jobs:
   waver-repeat:
     needs: waver-target
     # GitHub counts a skipped job as success for a required check, so a failed lookup must not skip this job.
-    if: ${{ !cancelled() && needs.waver-target.result != 'skipped' && (needs.waver-target.result != 'success' || needs.waver-target.outputs.titles != '') }}
+    if: ${{ !cancelled() && needs.waver-target.result != 'skipped' && (needs.waver-target.result != 'success' || needs.waver-target.outputs.tests != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -208,7 +209,7 @@ jobs:
       # A title comes from an issue: through env only, never into a script.
       - name: Run the wavering test 20 times
         env:
-          WAVER_TITLES: ${{ needs.waver-target.outputs.titles }}
+          WAVER_TESTS: ${{ needs.waver-target.outputs.tests }}
         run: node scripts/waver-repeat.mjs check
       - name: Keep the report (only when it failed)
         if: failure()

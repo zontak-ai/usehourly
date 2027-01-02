@@ -3,8 +3,7 @@
 #        bash scripts/release-issue.sh --held <title> <body-file>
 #        bash scripts/release-issue.sh --close <comment>
 #        bash scripts/release-issue.sh --list-open
-#        bash scripts/release-issue.sh --wavering-missing <file> <queue-file>
-#        bash scripts/release-issue.sh --wavering-open <queue-file> <counts-folder>
+#        bash scripts/release-issue.sh --wavering <file>
 # One open issue per title: opens it, or comments on the open one with the same title. A repeat failure
 # comments instead of opening another. Needs GH_TOKEN, GH_REPO and the GITHUB_* run variables.
 # --urgent: one issue per title ever. A closed one is reopened, and a new one is labelled `urgent` and assigned.
@@ -13,11 +12,8 @@
 # --close: a release is live. Comments on each open release issue it resolves and closes it; which ones is decided in
 # scripts/release.mjs (resolved-issues). Reads SYNC_SHA: empty or not set when this run opened no sync PR.
 # --list-open: prints the open issues as JSON (number, title, state) and writes nothing.
-# --wavering-missing: from a JSON list of wavering tests { title, body, endedAt, sha, projects }, appends to the JSON
-# list in <queue-file> each one that scripts/release.mjs (new-wavering-issues) finds missing. A title that is already
-# queued counts as an open issue. Writes nothing to GitHub.
-# --wavering-open: creates and assigns the issue of each entry of <queue-file>, with the 20-run count of entry N (from 0)
-# in <counts-folder>/count-N.md. Without that file the body says `not counted`. No label, no comment, no reopening.
+# --wavering: the issues of wavering tests, from a JSON list of { title, body, endedAt }. Creates and assigns each one
+# that scripts/release.mjs (new-wavering-issues) finds missing. No label, no comment, no reopening.
 set -euo pipefail
 
 mode=open
@@ -44,8 +40,8 @@ case "${1:-}" in
     limit=10000
     shift
     ;;
-  --wavering-missing)
-    mode=wavering-missing
+  --wavering)
+    mode=wavering
     # Closed issues count here: one of them can cover a test that wavered before it was closed.
     state=all
     limit=10000
@@ -53,26 +49,6 @@ case "${1:-}" in
     # Into a variable first: a file that cannot be read ends the script here.
     wanted=$(jq length "$1")
     if [ "$wanted" = "0" ]; then exit 0; fi
-    ;;
-  --wavering-open)
-    shift
-    # Into a variable first: a file that cannot be read ends the script here.
-    count=$(jq length "$1")
-    for ((index = 0; index < count; index++)); do
-      title=$(jq -r --argjson index "$index" '.[$index].title' "$1")
-      {
-        jq -r --argjson index "$index" '.[$index].body' "$1"
-        echo
-        # An uncounted test never stops its issue.
-        if [ -s "$2/count-$index.md" ]; then
-          cat "$2/count-$index.md"
-        else
-          echo "not counted: the counting step did not count this test (see the log of the release run)"
-        fi
-      } > "$1.body"
-      gh issue create --title "$title" --body-file "$1.body" --assignee dzontak
-    done
-    exit 0
     ;;
 esac
 
@@ -88,7 +64,7 @@ ensure_urgent_label() {
 run_line="Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 fields=number,title,state
 if [ "$mode" = "held" ]; then fields="$fields,body,labels,assignees"; fi
-if [ "$mode" = "wavering-missing" ]; then fields="$fields,body,closedAt"; fi
+if [ "$mode" = "wavering" ]; then fields="$fields,body,closedAt"; fi
 issues=$(gh issue list --state "$state" --limit "$limit" --json "$fields")
 
 if [ "$mode" = "list-open" ]; then
@@ -96,12 +72,15 @@ if [ "$mode" = "list-open" ]; then
   exit 0
 fi
 
-if [ "$mode" = "wavering-missing" ]; then
-  missing=$(jq --slurpfile wavering "$1" --slurpfile queued "$2" \
-    '{issues: (. + ($queued[0] | map({title, state: "OPEN", body: ""}))), wavering: $wavering[0]}' <<< "$issues" \
+if [ "$mode" = "wavering" ]; then
+  missing=$(jq --slurpfile wavering "$1" '{issues: ., wavering: $wavering[0]}' <<< "$issues" \
     | node scripts/release.mjs new-wavering-issues)
-  jq --slurpfile queued "$2" '$queued[0] + .' <<< "$missing" > "$2.new"
-  mv "$2.new" "$2"
+  count=$(jq length <<< "$missing")
+  for ((index = 0; index < count; index++)); do
+    title=$(jq -r --argjson index "$index" '.[$index].title' <<< "$missing")
+    jq -r --argjson index "$index" '.[$index].body' <<< "$missing" > "$1.body"
+    gh issue create --title "$title" --body-file "$1.body" --assignee dzontak
+  done
   exit 0
 fi
 
