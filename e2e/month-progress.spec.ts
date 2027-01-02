@@ -24,7 +24,8 @@ async function seed(page: Page) {
   return add;
 }
 
-const bar = (page: Page) => page.getByRole("progressbar", { name: "Hours this month" });
+const bar = (page: Page, name: string) => page.getByRole("progressbar", { name });
+const MARCH_BAR = "Hours in March 2026";
 
 test("the words and the bar follow the logged time, and the goal is learned from the days", async ({ page }) => {
   const add = await seed(page);
@@ -32,8 +33,8 @@ test("the words and the bar follow the logged time, and the goal is learned from
 
   await test.step("a new account has 8 hour days; a past month has no pace tick", async () => {
     await expect(page.getByText("4 h 30 of 176 h (your usual month) · 3%")).toBeVisible();
-    await expect(bar(page)).toHaveAttribute("aria-valuenow", "3");
-    await expect(bar(page)).toHaveAttribute("aria-valuetext", "4 h 30 of 176 h (your usual month) · 3%");
+    await expect(bar(page, MARCH_BAR)).toHaveAttribute("aria-valuenow", "3");
+    await expect(bar(page, MARCH_BAR)).toHaveAttribute("aria-valuetext", "4 h 30 of 176 h (your usual month) · 3%");
     await expect(page.getByTestId("month-pace-tick")).toHaveCount(0);
   });
 
@@ -44,7 +45,7 @@ test("the words and the bar follow the logged time, and the goal is learned from
     await card.getByLabel("Description").fill("Delta work");
     await card.getByRole("button", { name: /^Log time/ }).click();
     await expect(page.getByText("8 h 30 of 176 h (your usual month) · 5%")).toBeVisible();
-    await expect(bar(page)).toHaveAttribute("aria-valuenow", "5");
+    await expect(bar(page, MARCH_BAR)).toHaveAttribute("aria-valuenow", "5");
   });
 
   await test.step("after a reload the usual day is learned from five days (4 h)", async () => {
@@ -52,11 +53,11 @@ test("the words and the bar follow the logged time, and the goal is learned from
     await add("2026-03-04", 360);
     await page.goto(MARCH);
     await expect(page.getByText("20 h 30 of 88 h (your usual month) · 23%")).toBeVisible();
-    await expect(bar(page)).toHaveAttribute("aria-valuenow", "23");
+    await expect(bar(page, MARCH_BAR)).toHaveAttribute("aria-valuenow", "23");
   });
 
   await test.step("the bar's fill follows the theme: ocean blue in light, honey in dark", async () => {
-    const fill = bar(page).locator("> *").first();
+    const fill = bar(page, MARCH_BAR).locator("> *").first();
     await setTheme(page, "light");
     await expect(fill).toHaveCSS("background-color", "rgb(37, 99, 201)");
     await setTheme(page, "dark");
@@ -71,9 +72,10 @@ test("this month shows the pace tick, and the bar is 6 px on a phone and 8 px on
   await seed(page);
   await page.goto(MARCH);
   await page.getByRole("button", { name: "This month" }).click();
-  await expect(bar(page)).toBeVisible();
+  const current = bar(page, "Hours this month");
+  await expect(current).toBeVisible();
   await expect(page.getByTestId("month-pace-tick")).toBeVisible();
-  const box = await bar(page).boundingBox();
+  const box = await current.boundingBox();
   expect(box?.height).toBe(isPhone ? 6 : 8);
 });
 

@@ -39,6 +39,11 @@ export function yearIfOther(date: string, today: string | null): Intl.DateTimeFo
   return today !== null && date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" };
 }
 
+/** The month of `first` as text: "November", or "December 2026" when its year is not `today`'s. */
+export function monthName(first: string, today: string): string {
+  return fromISODate(first).toLocaleDateString(DATE_LOCALE, { month: "long", ...yearIfOther(first, today) });
+}
+
 /** The longest span one list or invoice request may cover; wider asks are paged or refused. */
 export const MAX_QUERY_DAYS = 366;
 
