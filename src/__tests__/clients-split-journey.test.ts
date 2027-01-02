@@ -9,6 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ClientListPane } from "@/app/(main)/dashboard/clients/_components/client-list-pane";
 import { ClientProfile } from "@/app/(main)/dashboard/clients/_components/client-profile";
 import type { ClientRow } from "@/app/(main)/dashboard/clients/_components/client-types";
+import { ProfileProjects } from "@/app/(main)/dashboard/clients/_components/profile-projects";
+import { ClientInitial } from "@/components/client-initial";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   billBarDetail,
@@ -38,6 +40,19 @@ const cents: Record<string, number> = { f: 107_250, n: 41_250, m: 0, g: 0 };
 const month: Record<string, number> = { f: 1230, n: 600, m: 135, g: 0 };
 /** Waiting money only: every project has a rate. */
 const rated = (amount: number) => ({ cents: amount, noRate: { minutes: 0, projectIds: [] } });
+/** The text between the tags of React's own output, to read what a person sees. It does not sanitize anything. */
+const words = (html: string) => html.split(/<[^>]*>/).join("");
+/** The profile's `editing` prop while no project is being edited. */
+const notEditing = {
+  editingId: null,
+  logoDraft: undefined,
+  isSaving: false,
+  saveProject: async () => undefined,
+  pickProjectLogo: async () => undefined,
+  removeLogoDraft: () => undefined,
+  startEditing: () => undefined,
+  stopEditing: () => undefined,
+};
 
 describe("Clients split view: the list", () => {
   it("puts clients with time to bill first, most money first, then the billed-up ones (active before quiet)", () => {
@@ -237,9 +252,6 @@ describe("Clients split view: hours without a rate", () => {
     const clientRows = JSON.parse(JSON.stringify(listed)) as ClientRow[];
     const unbilledOf = (c: { id: string }) => unbilled.find((u) => u.clientId === c.id);
     const groups = groupClientList(clientRows, unbilledOf, () => undefined);
-    // The text between the tags of React's own output, to read what a person sees. It does not sanitize anything.
-    const words = (html: string) => html.split(/<[^>]*>/).join("");
-
     const acme = () => {
       const client = clientRows.find((c) => c.id === "c1");
       if (!client) throw new Error("Acme is not listed");
@@ -253,16 +265,7 @@ describe("Clients split view: hours without a rate", () => {
         logos: {},
         totals: undefined,
         budgets: undefined,
-        editing: {
-          editingId: null,
-          logoDraft: undefined,
-          isSaving: false,
-          saveProject: async () => undefined,
-          pickProjectLogo: async () => undefined,
-          removeLogoDraft: () => undefined,
-          startEditing: () => undefined,
-          stopEditing: () => undefined,
-        },
+        editing: notEditing,
         unbilled: unbilledOf(client),
         invoiceCount: 1,
         month: { from: "2026-12-01", to: "2026-12-31" },
@@ -462,5 +465,43 @@ describe("Clients split view: the profile", () => {
     expect(clientIdFromPath("/dashboard/clients/%E0%A4%A")).toBeNull(); // a broken address is no client
     expect(usagePageForPath("/dashboard/clients/abc-1")).toBe("clients");
     expect(usagePageForPath("/dashboard/clients/archived")).toBeNull();
+  });
+
+  it("#1452: shows the name's first whole character as the initial", () => {
+    const initial = (name: string) => words(renderToStaticMarkup(createElement(ClientInitial, { name })));
+    expect(initial("🚀 Rocket")).toBe("🚀");
+    expect(initial("acme")).toBe("A");
+    expect(initial("")).toBe("?");
+    expect(initial("Ada Lovelace")).toBe("A");
+    expect(initial("🇨🇿 Praha")).toBe("🇨🇿");
+    expect(initial("👩‍💻 Studio")).toBe("👩‍💻");
+  });
+
+  it("#1452: lets a long one-word name wrap in the line that says there are no projects", async () => {
+    const w = sqliteWorld();
+    const name = "W".repeat(80);
+    const { id } = await w.c.clients.create({ name });
+    // As the browser receives them: over the wire a date is text.
+    const clientRows = JSON.parse(JSON.stringify(await w.c.clients.list())) as ClientRow[];
+    const client = clientRows.find((c) => c.id === id);
+    if (!client) throw new Error("the new client is not listed");
+
+    const html = renderToStaticMarkup(
+      createElement(ProfileProjects, {
+        client,
+        allClients: clientRows,
+        logos: {},
+        totals: undefined,
+        budgets: undefined,
+        editing: notEditing,
+        adding: false,
+        onAddingChange: () => undefined,
+        onArchiveProject: () => undefined,
+      }),
+    );
+
+    const paragraph = /<p class="([^"]*)">No projects yet\.[\s\S]*?<\/p>/.exec(html);
+    expect(words(paragraph?.[0] ?? "")).toContain(`for ${name}.`);
+    expect(paragraph?.[1].split(" ")).toContain("break-words");
   });
 });

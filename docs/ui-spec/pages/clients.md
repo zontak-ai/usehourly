@@ -2,9 +2,9 @@
 
 - **Clients (split view with a bill bar, 2026-10-23, issue 238; replaces the card-per-client page):** ONE card split in two (`SplitView`: a 17rem list, 20rem from 1280px; a long name takes a second line, never an ellipsis after one).
 
-- **Left, the list:** a search, then "To bill · N" (clients with billable time not invoiced yet, most money first, each with its amount in its own currency) and "All billed up · N" (time this month first, then the quiet ones); one row per client: the tinted `ClientInitial`, the name, and "h:mm this month" or "quiet for N weeks" / "No time yet".
+- **Left, the list:** a search, then "To bill · N" (clients with billable time not invoiced yet, most money first, each with its amount in its own currency) and "All billed up · N" (time this month first, then the quiet ones); one row per client: the tinted `ClientInitial` (the name's first whole character, so an emoji stays whole), the name, and "h:mm this month" or "quiet for N weeks" / "No time yet".
 
-- **Right, the chosen client's profile:** initial, name, "email · usually $95.00/h", ··· (Billing details, Archive client); three calm figures of equal weight (`ROW_FIGURE`, no amber: Not invoiced, This month, All time); flat underline tabs Projects · N (rows: dot, name, rate, this month, all time, one Edit; "Add a project" under them), Time (this month's entries), Invoices, Billing details.
+- **Right, the chosen client's profile:** initial, name, "email · usually $95.00/h", ··· (Billing details, Archive client); three calm figures of equal weight (`ROW_FIGURE`, no amber: Not invoiced, This month, All time); flat underline tabs Projects · N (rows: dot, name, rate, this month, all time, one Edit; "Add a project" under them), Time (this month's entries), Invoices, Billing details. A long one-word name wraps in the profile's sentences.
 
 - **The bill bar** is pinned (sticky) to the foot of the profile while the client has time to bill: "$1,072.50 not invoiced" and "11:30 h from Oct 9 to Oct 22 · oldest day 14 days ago", with **Make invoice** (the page's one solid button; it steps down to an outline while a form with its own Save is open) at its right end; no bar when the client is all billed up.
 

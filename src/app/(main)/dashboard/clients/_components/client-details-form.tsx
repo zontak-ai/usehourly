@@ -194,9 +194,9 @@ export function ClientDetailsForm({ id, onDone }: { id: string; onDone: () => vo
   return (
     <form method="post" onSubmit={save} aria-label={`Billing details for ${c.name}`} className="flex flex-col gap-5">
       <header className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-base font-semibold">Billing details</h3>
-          <p className="text-foreground/70 text-sm">How {c.name} appears on your invoices.</p>
+          <p className="text-foreground/70 text-sm break-words">How {c.name} appears on your invoices.</p>
         </div>
         <Button
           type="button"
