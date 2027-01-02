@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { issueBody, issueTitle, walkLive } from "../../scripts/live-walk.mjs";
 import { RELEASE_ISSUE_TITLES } from "../../scripts/release.mjs";
+import { expectEnded } from "./helpers/fake-waver";
 import {
   checkRun,
   ECONNRESET_LINE,
@@ -1020,6 +1021,8 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
     const HELD_TITLE = "Release held: checks on next are not green";
     const SECOND_STEP = "Give the browser tests of next a second try";
     const HELD_STEP = "Open or update the issue of the held release";
+    const COLLECT_STEP = "Collect the wavering tests that need an issue";
+    const COUNT_STEP = "Count the wavering tests";
     const WAVERING_STEP = "Open the issues of wavering tests";
     const NEXT = "a".repeat(40);
     const LATER = "b".repeat(40);
@@ -1199,14 +1202,18 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       const written = () =>
         existsSync(join(folder, "github-env")) ? readFileSync(join(folder, "github-env"), "utf8") : "";
       let log = "";
-      const step = (name: string) => {
-        const result = releaseStep(name, env);
+      const step = (name: string, stepLevel: Record<string, string> = {}) => {
+        const result = releaseStep(name, { ...env, ...stepLevel });
         expect(result.status, `${name}: ${result.stderr}`).toBe(0);
         log += result.stdout;
       };
       step(SECOND_STEP);
       if (written().includes("HELD_REASON=")) step(HELD_STEP);
-      if (!written().includes("STOP=1") && env.DRY_RUN !== "true") step(WAVERING_STEP);
+      if (!written().includes("STOP=1") && env.DRY_RUN !== "true") {
+        step(COLLECT_STEP);
+        step(COUNT_STEP, { GH_TOKEN: "" });
+        step(WAVERING_STEP);
+      }
       return { log, env: written() };
     }
 
@@ -1317,11 +1324,22 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
       countFinds(runsOn("phone"), { detach: true });
       releaseRun();
-      const pid = readFileSync(join(folder, "left.pid"), "utf8");
-      // A killed process can stay listed as a zombie (Z) until its new parent collects it.
-      const isRunning = () =>
-        existsSync(`/proc/${pid}/stat`) && !/\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
-      await vi.waitFor(() => expect(isRunning()).toBe(false));
+      await expectEnded(join(folder, "left.pid"));
+    });
+
+    it("#1443: opens the issue also when the count fails, and says that it was not counted", () => {
+      github({ [NEXT]: flakyRun({ tests: [{ file: UNGUARDED, status: "flaky" }] }) });
+      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", WAVERING_FIRST_ATTEMPT_COMMITS: "5" };
+      expect(releaseStep(COLLECT_STEP, { ...env, GH_REPO: "acme/app" }).status).toBe(0);
+      // An entry that the counting command refuses, so that it ends with a failure.
+      const queue = join(folder, "wavering/missing.json");
+      write("wavering/missing.json", [{ ...JSON.parse(readFileSync(queue, "utf8"))[0], sha: "next" }]);
+      const counted = releaseStep(COUNT_STEP, { GH_TOKEN: "" });
+      expect(counted.status, counted.stderr).toBe(0);
+      expect(counted.stdout).toContain("::warning::Could not count entry 0");
+      expect(releaseStep(WAVERING_STEP, { GH_REPO: "acme/app" }).status).toBe(0);
+      expect(titles()).toHaveLength(1);
+      expect(issues()[0].body).toContain("not counted: the counting step did not count this test");
     });
 
     it("holds when attempt 2 is red again, never reruns a second time, and then writes nothing", () => {
@@ -1384,6 +1402,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       releaseRun({ NEXT_SHA: LATER });
       expect(titles()).toEqual([WAVERING]);
       expect(issues()[0].body).toContain(`Commit of \`next\`: ${LATER}`);
+      expect(countCalls().filter((call) => call.startsWith("npx playwright test "))).toHaveLength(1);
 
       closeAll("2026-12-28T09:00:00Z");
       releaseRun({ NEXT_SHA: LATER });
@@ -1399,10 +1418,15 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       expect(titles()).toEqual([WAVERING]);
     });
 
-    it.each(["run list", "run view", "issue create"])("fails the wavering step when `gh %s` fails", (GH_FAILS) => {
+    it.each([
+      ["run list", COLLECT_STEP],
+      ["run view", COLLECT_STEP],
+      ["issue create", WAVERING_STEP],
+    ])("fails its wavering step when `gh %s` fails", (GH_FAILS, failingStep) => {
       github({ [NEXT]: ciRun({ states: [GREEN_AGAIN] }) });
-      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", GH_REPO: "acme/app", GH_FAILS };
-      expect(releaseStep(WAVERING_STEP, env).status).not.toBe(0);
+      const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", GH_REPO: "acme/app" };
+      if (failingStep === WAVERING_STEP) expect(releaseStep(COLLECT_STEP, env).status).toBe(0);
+      expect(releaseStep(failingStep, { ...env, GH_FAILS }).status).not.toBe(0);
       expect(titles()).toEqual([]);
     });
 
@@ -1554,7 +1578,7 @@ describe("the urgent issue of a broken live site, and the issues of a release", 
       const run = flakyRun();
       github({ [NEXT]: { ...run, reports: { ...run.reports, 501: "<html>" } } });
       const env = { NEXT_SHA: NEXT, WAVERING_LOOKBACK_COMMITS: "20", WAVERING_FIRST_ATTEMPT_COMMITS: "5" };
-      const result = releaseStep(WAVERING_STEP, { ...env, GH_REPO: "acme/app" });
+      const result = releaseStep(COLLECT_STEP, { ...env, GH_REPO: "acme/app" });
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr.match(/::warning::wavering-issues: no test of e2e 1\/4/g)).toHaveLength(1);
       expect(writes()).toEqual([]);

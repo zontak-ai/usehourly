@@ -9,6 +9,6 @@
 - The repeats of the `serial` project run one at a time (`workers: 1`): its spec writes a setting that all accounts see. All other tests keep the 2 workers of CI.
 - Off switch for the check: repository variable `WAVER_REPEAT=off`.
 - Time limits: 10 minutes for one Playwright run, 20 minutes for all counting of one release run, 45 minutes for the job `waver-repeat`.
-- The count runs the code of `next` without the release job's token and without `GITHUB_ENV`, and kills every process that it leaves in its worktree.
+- The count runs the code of `next` in a release step of its own, which has no token and reads no secret: removing the token from the child processes alone would leave it readable in the environment of their parents. The counted commands get no `GITHUB_ENV`, and every process that they leave in their worktree is killed.
 
 Operations: `docs/operations.md`, "Staging and releases".

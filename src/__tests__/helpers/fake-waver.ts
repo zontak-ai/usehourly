@@ -1,6 +1,6 @@
 // scripts/waver-repeat.mjs through its command line, with fake gh, git, sudo, npm and npx on the PATH of a temporary
 // folder that each test gets new.
-import { afterEach, beforeEach } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +12,16 @@ const SCRIPT = join(ROOT, "scripts/waver-repeat.mjs");
 export const SHA = "a".repeat(40);
 
 export const issueTitle = (title: string, file = "x.spec.ts") => `Wavering test: ${file} › ${title}`;
+
+/**
+ * Waits until the process whose id `pidFile` holds has ended: gone, or a zombie (Z) that its new parent has not
+ * collected yet. A killed process can need a moment for that. Without /proc it checks nothing.
+ */
+export async function expectEnded(pidFile: string) {
+  if (!existsSync("/proc")) return;
+  const stat = `/proc/${readFileSync(pidFile, "utf8")}/stat`;
+  await vi.waitFor(() => expect(existsSync(stat) ? readFileSync(stat, "utf8") : ") Z ").toContain(") Z "));
+}
 
 /** What each fake does; all of them read plan.json. */
 const FAKES: Record<string, string> = {

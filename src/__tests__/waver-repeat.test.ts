@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { issueTitle, ROOT, SHA, setUpWaverFakes } from "./helpers/fake-waver";
+import { expectEnded, issueTitle, ROOT, SHA, setUpWaverFakes } from "./helpers/fake-waver";
 import { playwrightReport } from "./helpers/held-release";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,13 +9,6 @@ import { join } from "node:path";
 // waver-repeat-playwright.test.ts runs what it asks of the installed Playwright.
 const fakes = setUpWaverFakes();
 const { calls, planned, playwrightCalls, waver } = fakes;
-
-/** Killed: gone, or a zombie (Z) that its new parent has not collected yet. */
-function expectEnded(pidFile: string) {
-  if (!existsSync("/proc")) return;
-  const stat = `/proc/${readFileSync(join(fakes.folder(), pidFile), "utf8")}/stat`;
-  expect(existsSync(stat) ? readFileSync(stat, "utf8") : ") Z ").toContain(") Z ");
-}
 
 interface Runs {
   title?: string;
@@ -221,16 +214,16 @@ describe("count: 20 runs for a new issue", () => {
     expect(limit).toBeLessThanOrEqual(100_000);
   });
 
-  it("stops a set-up command at the time limit, and everything that it started", () => {
+  it("stops a set-up command at the time limit, and everything that it started", async () => {
     planned({ hangs: "npm ci" });
     const result = count({ WAVER_COUNT_UNTIL: until(3) });
     expect(result.stdout).toContain(notCounted("npm ci passed its time limit"));
-    expectEnded("left.pid");
+    await expectEnded(join(fakes.folder(), "left.pid"));
   });
 
   it("installs the system packages under a limit of root, which also ends what the count cannot", {
     timeout: 30_000,
-  }, () => {
+  }, async () => {
     planned({ hangs: "install-deps" });
     const result = count({ WAVER_COUNT_UNTIL: until(5) });
     expect(result.stdout).toContain(notCounted("the system packages of the browser passed its time limit"));
@@ -243,7 +236,7 @@ describe("count: 20 runs for a new issue", () => {
     expect(seconds).toBeGreaterThan(0);
     expect(seconds).toBeLessThanOrEqual(5);
     expect(calls().filter(([name]) => name === "npx")).toEqual([]);
-    expectEnded("left.pid");
+    await expectEnded(join(fakes.folder(), "left.pid"));
   });
 
   it("sets the worktree up once for two tests of one commit, and again after a set-up that failed", () => {

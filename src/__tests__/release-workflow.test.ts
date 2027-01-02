@@ -164,6 +164,8 @@ describe("the release workflow", () => {
       /DRY_RUN: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.dry_run == true \}\}/,
     );
     for (const name of [
+      "Collect the wavering tests that need an issue",
+      "Count the wavering tests",
       "Open the issues of wavering tests",
       "Write the release PR body",
       "Open the release PR",
@@ -181,6 +183,15 @@ describe("the release workflow", () => {
     ]) {
       expect(stepNamed(name), name).toContain("env.DRY_RUN != 'true'");
     }
+  });
+
+  it("#1443: counts the wavering tests in the one step that runs code of next, which has no token", () => {
+    const counting = steps.filter((step) => step.includes("waver-repeat.mjs"));
+    expect(counting).toEqual([stepNamed("Count the wavering tests")]);
+    expect(counting[0]).toContain("\n        env:\n          GH_TOKEN: ''\n        run: |\n");
+    // Without the comment of the step that follows it.
+    const code = counting[0].replace(/^\s*#.*$/gm, "");
+    expect(code).not.toMatch(/secrets\.|github\.token|\bgh |release-issue/);
   });
 
   it("judges changes and migrations by two-dot content diffs", () => {

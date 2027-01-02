@@ -252,12 +252,15 @@ jobs:
       # release run did not. A run with a second attempt counts within WAVERING_LOOKBACK_COMMITS. A run that is green at
       # its first attempt counts only since the last release that went live, within WAVERING_FIRST_ATTEMPT_COMMITS: most
       # runs are such runs, and reading the reports of all of them would make every release slow.
-      # Before an issue opens, its test runs 20 times in a worktree of its commit; those processes get no token.
-      - name: Open the issues of wavering tests
+      # Before an issue opens, its test runs 20 times in a worktree of its commit. Hence three steps: this one queues the
+      # missing issues, the next one counts, and the third opens them.
+      - name: Collect the wavering tests that need an issue
         id: wavering
         if: env.STOP != '1' && env.DRY_RUN != 'true'
         run: |
-          export WAVER_COUNT_UNTIL=$(( $(date +%s) + WAVER_COUNT_TOTAL_MINUTES * 60 ))
+          queue="$RUNNER_TEMP/wavering/missing.json"
+          mkdir -p "$RUNNER_TEMP/wavering"
+          echo '[]' > "$queue"
           source scripts/release-reports.sh
           commits=$(git rev-list --first-parent --max-count="$WAVERING_LOOKBACK_COMMITS" "$NEXT_SHA")
           # A green push run of main has deployed and checked the live site. The squash commit of a release has the tree
@@ -294,8 +297,34 @@ jobs:
               --slurpfile reports "$folder/reports.json" \
               '{sha: $sha, firstChecks: $first[0], newestChecks: $newest[0], reports: $reports[0]}' \
               | node scripts/release.mjs wavering-issues > "$folder/wavering.json"
-            bash scripts/release-issue.sh --wavering "$folder/wavering.json"
+            bash scripts/release-issue.sh --wavering-missing "$folder/wavering.json" "$queue"
           done
+
+      # The code of next runs only here. This step has no token and reads no secret, so that code finds none in the
+      # environment of a parent process either. Text from a test report goes only through files and stdin.
+      # `!cancelled()`: what was queued before the step above failed is still counted and opened.
+      - name: Count the wavering tests
+        id: wavering_count
+        if: "!cancelled() && env.STOP != '1' && env.DRY_RUN != 'true' && steps.wavering.outcome != 'skipped'"
+        env:
+          GH_TOKEN: ''
+        run: |
+          export WAVER_COUNT_UNTIL=$(( $(date +%s) + WAVER_COUNT_TOTAL_MINUTES * 60 ))
+          queue="$RUNNER_TEMP/wavering/missing.json"
+          count=$(jq length "$queue")
+          for ((index = 0; index < count; index++)); do
+            file="$RUNNER_TEMP/wavering/count-$index.md"
+            if ! jq --argjson index "$index" '.[$index] | {title, sha, projects}' "$queue" \
+              | node scripts/waver-repeat.mjs count > "$file"; then
+              echo "::warning::Could not count entry $index (from 0) of $queue."
+              rm "$file"
+            fi
+          done
+
+      - name: Open the issues of wavering tests
+        id: wavering_issues
+        if: "!cancelled() && env.STOP != '1' && env.DRY_RUN != 'true' && steps.wavering.outcome != 'skipped'"
+        run: bash scripts/release-issue.sh --wavering-open "$RUNNER_TEMP/wavering/missing.json" "$RUNNER_TEMP/wavering"
 
       - name: Write the release PR body
         id: pr_body
@@ -631,7 +660,9 @@ jobs:
             Decide what to release=${{ steps.plan.outcome }}
             Give the browser tests of next a second try=${{ steps.second_try.outcome }}
             Dry run report (nothing is written)=${{ steps.dry_run.outcome }}
-            Open the issues of wavering tests=${{ steps.wavering.outcome }}
+            Collect the wavering tests that need an issue=${{ steps.wavering.outcome }}
+            Count the wavering tests=${{ steps.wavering_count.outcome }}
+            Open the issues of wavering tests=${{ steps.wavering_issues.outcome }}
             Write the release PR body=${{ steps.pr_body.outcome }}
             Open the release PR=${{ steps.open_pr.outcome }}
             Wait for the release PR's checks to be green=${{ steps.pr_checks.outcome }}
