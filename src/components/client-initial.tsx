@@ -1,3 +1,5 @@
+import { initialsOf } from "@/lib/initials";
+
 /**
  * A client's initial on a soft tint of the client's own colour (drawing audit, 2026-10-23). It used to be a saturated
  * tile with a white letter: the loudest mark on each card, and its amber, green or violet read as "main action", "paid"
@@ -14,7 +16,7 @@ export function ClientInitial({ name, colour, quiet = false }: { name: string; c
         boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${c} 40%, transparent)`,
       }}
     >
-      {name.trim().charAt(0).toUpperCase() || "?"}
+      {initialsOf(name, 1)}
     </span>
   );
 }

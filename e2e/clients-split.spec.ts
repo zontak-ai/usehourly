@@ -242,6 +242,36 @@ test("a long client name is shown in full in the list, on a wide screen and on a
   }
 });
 
+/** The right edge of what the locator shows, in px; fails when it has no box. */
+async function rightEdge(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`no bounding box: ${locator}`);
+  return box.x + box.width;
+}
+
+test("#1452: a long one-word client name wraps in every tab of its profile on a phone", async ({ page }) => {
+  await signUpByApi(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = "W".repeat(80);
+  await trpc(page, "clients.create", { name });
+  await gotoClient(page, name);
+  const profile = page.getByRole("region", { name, exact: true });
+
+  for (const tab of ["Projects", "Time", "Invoices", "Billing"]) {
+    await profile.getByRole("tab", { name: tab }).click();
+    const sentence = profile.getByRole("tabpanel").locator("p").filter({ hasText: name });
+    await expect(sentence).toBeVisible();
+    const fits = await sentence.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(fits, `${tab}: the sentence runs out of its own box`).toBe(true);
+    const edge = await rightEdge(profile);
+    expect(await rightEdge(sentence), `${tab}: the sentence ends past the profile`).toBeLessThanOrEqual(edge);
+    if (tab === "Billing") {
+      const close = profile.getByRole("button", { name: "Close", exact: true });
+      expect(await rightEdge(close), `${tab}: Close ends past the profile`).toBeLessThanOrEqual(edge);
+    }
+  }
+});
+
 /** A link of the app's own navigation: following it keeps the page and its cached figures. */
 const mainLink = (page: Page, name: "Time" | "Invoices" | "Clients") =>
   page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name, exact: true });

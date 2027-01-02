@@ -3,6 +3,8 @@ import { formatHoursWords } from "@/lib/month-goal";
 import { PALETTE } from "@/lib/palette";
 import { splitByState } from "@/lib/timesheet";
 
+import type { shownMonthWords } from "./shown-month-words";
+
 /**
  * The month's approved hours against its goal: the words ("37 h 30 of 184 h (your usual month) · 20%") and a thin
  * progress bar. A faint tick marks where today's pace would put the bar (only in the month that is under way). The words
@@ -10,6 +12,8 @@ import { splitByState } from "@/lib/timesheet";
  */
 export function MonthProgress(props: {
   month: { first: string; last: string };
+  /** What the shown month is called. */
+  words: ReturnType<typeof shownMonthWords>;
   /**
    * Every project's entries; days outside the month (the grid shows some of the months around it) are left out. Drafts
    * are not counted, only named beside the words.
@@ -19,7 +23,9 @@ export function MonthProgress(props: {
 }) {
   const { month, entries } = props;
   const goal = props.goal.goal;
-  if (props.goal.error) return <p className="text-destructive text-sm">Couldn't work out this month's goal.</p>;
+  if (props.goal.error) {
+    return <p className="text-destructive text-sm">Couldn't work out {props.words.name}'s goal.</p>;
+  }
   if (!goal || !entries) return null;
   const { confirmed: totalMinutes, waiting } = splitByState(
     entries.filter((e) => e.date >= month.first && e.date <= month.last),
@@ -42,7 +48,7 @@ export function MonthProgress(props: {
       </div>
       <div
         role="progressbar"
-        aria-label="Hours this month"
+        aria-label={`Hours ${props.words.during}`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.min(100, percent)}

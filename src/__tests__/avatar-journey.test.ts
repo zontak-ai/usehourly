@@ -64,5 +64,6 @@ describe("initials", () => {
     expect(initialsOf("")).toBe("?");
     expect(initialsOf(null)).toBe("?");
     expect(initialsOf("   ")).toBe("?");
+    expect(initialsOf("🇨🇿 Praha")).toBe("🇨🇿P"); // #1452: a flag is two code points and stays whole
   });
 });

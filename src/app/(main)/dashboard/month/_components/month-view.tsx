@@ -179,7 +179,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
         ) : undefined
       }
     >
-      <MonthTotals first={first} firstRun={firstRun} />
+      <MonthTotals first={first} today={today} firstRun={firstRun} />
       {/* Both, so the day panel is seeded from the start (its own query would be a second request). */}
       <MonthLoadingArea isLoading={!entries.error && (entries.isLoading || nonBillableDays.isLoading)}>
         {entries.error ? (
@@ -231,6 +231,7 @@ export function MonthView({ initialProject }: { initialProject?: string }) {
                 />
                 <MonthSummary
                   month={{ first, last }}
+                  today={today}
                   entries={entries.data}
                   goal={monthGoal}
                   dayTotals={sheet.dayTotals}

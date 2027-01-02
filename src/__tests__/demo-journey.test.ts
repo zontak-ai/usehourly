@@ -1,5 +1,5 @@
 import { compare } from "bcryptjs";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   buildDemoData,
@@ -261,6 +261,34 @@ describe("a visitor tries the demo", () => {
     expect(w.invoices.every((i) => i.total_cents > 0)).toBe(true);
     // the sample invoice never carries a demo address as the seller's email
     expect(w.invoices.every((i) => JSON.parse(i.snapshot).seller.email === "you@yourbusiness.example")).toBe(true);
+  });
+
+  it("#1453: numbers the sample invoices from 001 within each year of their issue date", async () => {
+    const numbersOn = async (day: string) => {
+      const now = new Date(`${day}T12:00:00Z`);
+      vi.setSystemTime(now); // marking an invoice paid refuses a date after the clock's day
+      const w = world();
+      await createDemoUser(w.prisma as never, { now });
+      return w.invoices.map((i) => [i.number, i.issue_date]);
+    };
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    expect(await numbersOn("2027-01-02")).toEqual([
+      ["INV-2026-001", "2026-12-19"],
+      ["INV-2027-001", "2027-01-02"],
+    ]);
+    // the last day on which the two invoices fall in different years
+    expect(await numbersOn("2027-01-14")).toEqual([
+      ["INV-2026-001", "2026-12-31"],
+      ["INV-2027-001", "2027-01-14"],
+    ]);
+    // the first day on which both are issued in the new year
+    expect(await numbersOn("2027-01-15")).toEqual([
+      ["INV-2027-001", "2027-01-01"],
+      ["INV-2027-002", "2027-01-15"],
+    ]);
   });
 
   it("dates the sample invoice by the visitor's own day, not the server's UTC day (8:26 pm in New York)", async () => {

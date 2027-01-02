@@ -1,4 +1,4 @@
-import { addDays, fromISODate, isRealDate, monthBounds } from "@/lib/dates";
+import { addDays, fromISODate, isRealDate, monthBounds, monthName } from "@/lib/dates";
 import { daysBetween as daysFrom } from "@/lib/invoice-mail";
 
 /*
@@ -67,16 +67,13 @@ export function periodInvoiced(
   return invoices.some((i) => i.period_from <= p.from && i.period_to >= p.to);
 }
 
-const monthName = new Intl.DateTimeFormat("en-US", { month: "long" });
-const monthYear = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
 /** What the period is called on screen: "October" (or "December 2025" across a new year) or "Oct 5 – Oct 18". */
 export function periodName(p: { from: string; to: string }, today: string): string {
-  const start = fromISODate(p.from);
   const wholeMonth = p.from === monthBounds(p.from).from && p.to === monthBounds(p.from).to;
-  if (wholeMonth) return (p.from.slice(0, 4) === today.slice(0, 4) ? monthName : monthYear).format(start);
-  return `${shortDate.format(start)} – ${shortDate.format(fromISODate(p.to))}`;
+  if (wholeMonth) return monthName(p.from, today);
+  return `${shortDate.format(fromISODate(p.from))} – ${shortDate.format(fromISODate(p.to))}`;
 }
 
 /** The invoice builder's address for one client and period. */
